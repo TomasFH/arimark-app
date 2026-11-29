@@ -1369,6 +1369,35 @@ Solo PC. El celu queda afuera: lo que escribe sigue igual y los campos nuevos le
 6. **Corregir o anular una visita, con el turno abierto.** Dos canales nuevos, con sus tests. *Corregir:* se editan cantidad, kilos y precio. Se recalcula el total. El gasto de la visita cambia solo en la diferencia de lo pagado de esa mercadería, y el pago de deuda anterior no se toca. La deuda lleva el evento de corrección. *Anular:* pide motivo. Saca la mercadería, deja la deuda de la visita en cero con un evento y devuelve el efectivo de esa mercadería. El gasto sigue sin poder borrarse desde Gastos. Antes de codear, revisar cómo se reparte hoy el gasto entre la mercadería y la deuda anterior (`expenseCash.ts`). Con el turno cerrado no se puede: eso es B3.
 7. **Cierre de la tanda.** `pnpm test`, cobertura y `pnpm test:rules`. Las reglas no deberían cambiar (`customerDebtEvents` y `providerPurchasePrices` ya aceptan campos nuevos), pero se confirma con el emulador. Una sola publicación al final, con reglas e índices. Después, la 0.6.21.
 
+**Cambio del 29/11, después del paso 1:** la cuenta del cliente muestra **quién** hizo cada movimiento, no la PC. Cada PC la usan varias cajeras, y una cajera puede cubrir en el otro local. Migración `0067`: `debt_events.created_by_name`, que se guarda al escribir, porque una cajera no puede leer el perfil de otra en Firestore. La PC se sigue guardando y no se muestra.
+
+### Orden hasta la 1.0 — acordado 2026-11-29
+
+Meta: la 1.0 antes del domingo 6/12. Todo esto va en la 1.0. El orden es por riesgo de errores de plata, no por tamaño.
+
+1. B2 paso 3: ver los fiados de los dos locales.
+2. B2 paso 4: cobro cruzado de fiado.
+3. B2 paso 6: corregir o anular una visita con el turno abierto.
+4. B3: corregir un turno cerrado (venta, gasto, cierre), con motivo, quién y cuándo.
+5. B3: «a cuenta de proveedor» como forma de pago. Hoy, si el Oso baja $1.000.000, la cajera paga $800.000 y el resto se compensa con mercadería que se lleva el proveedor, la cuenta no cierra sin un ajuste del admin: la cajera no puede tocar la deuda del proveedor. Con esta forma de pago, la venta baja la deuda y el cierre lo muestra en una línea aparte.
+6. B2 paso 5: «No se vende» recuerda la compra.
+7. Historial de un cliente al día (ver abajo). Es el único que se puede postergar si no llega.
+8. Publicar reglas e índices una sola vez (incluye el índice de vales de B3) y armar el instalador.
+
+El checklist de cierre 1.0 se prueba sobre todo en lo nuevo. Las cajeras siguen una semana más en modo de prueba.
+
+### Anotado 2026-11-29 — historial de un cliente al día, antes de la 1.0 si llega
+
+Hoy la pantalla de Fiados solo lista cuentas con saldo. Un cliente al día no aparece, y no se puede ver qué compró ni qué pagó. Al admin le interesa sobre todo con los clientes grandes (restaurantes, mayoristas).
+
+**Propuesta, sin implementar:**
+
+- **Sin marcar clientes «especiales».** Cualquier cliente se puede buscar por nombre en Fiados, aunque esté en cero. Elegirlo abre su historial. No hace falta decidir de antemano cuáles importan, y la app no suma un ajuste nuevo.
+- **El costo lo pone quien mira, no la lista.** La lista de Fiados sigue igual: no lee el historial de nadie. El historial se pide solo al abrir un cliente.
+- **Por páginas.** Primero se muestra lo que ya está en esta PC (no gasta lecturas). Si falta, «Ver más» pide a Firestore los 20 movimientos anteriores de ese cliente en ese local (20 lecturas por toque). Un historial largo nunca se baja entero.
+- **Estimación:** abrir un cliente cuesta 0 lecturas, o 20 si toca «Ver más». Aunque alguien abra 100 clientes por día y pida una página de cada uno, son 2.000 lecturas, el 4% del cupo diario.
+- **A revisar al codear:** que exista el índice de Firestore para pedir los movimientos de un cliente y un local ordenados por fecha. Si no existe, entra en la misma publicación de índices de la 1.0.
+
 ### Anotado 2026-11-29 — pulir el historial, sin hacerlo ahora
 
 En el detalle de un turno cerrado, «Quedó en la caja» aparece dos veces: en la línea de Caja y otra vez junto a «Corregir cierre». Tiene que quedar una sola. No se toca en esta publicación.
