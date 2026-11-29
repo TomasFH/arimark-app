@@ -98,7 +98,8 @@ service cloud.firestore {
     }
 
     // Plata de la ficha, más las horas que se sellan junto con ella.
-    // cashLeft y deliveredAmount no están: los sigue escribiendo quien cierra.
+    // cashLeft y deliveredAmount no están: quien cierra los escribe después.
+    // sobreAparteTotal sí: una vez sellada la ficha, nadie lo pisa (tampoco con 0).
     function fichaMoneyKeys() {
       return [
         'soldTotal',
@@ -113,7 +114,8 @@ service cloud.firestore {
         'walletCashTotal',
         'soldHoursJson',
         'moneySnapshottedAt',
-        'providerExpenseTotal'
+        'providerExpenseTotal',
+        'sobreAparteTotal'
       ];
     }
 
@@ -243,7 +245,10 @@ service cloud.firestore {
 
     match /licenses/{licenseKey}/shifts/{shiftId} {
       allow read, create: if isActiveMember(licenseKey);
-      allow update: if isAdmin(licenseKey) || cashierMayUpdateShift(licenseKey);
+      // Sellada: la plata no se toca, ni el admin. El sellado en sí pasa
+      // porque el documento anterior todavía no tiene la marca.
+      allow update: if (isAdmin(licenseKey) || cashierMayUpdateShift(licenseKey))
+        && (fichaUnsealed() || fichaMoneyUntouched());
       allow delete: if false;
     }
 

@@ -136,6 +136,7 @@ describe('reglas por rol', () => {
     }))
     await assertFails(updateDoc(shift(cashier, 'sealed'), { soldTotal: 1 }))
     await assertFails(updateDoc(shift(cashier, 'sealed'), { providerExpenseTotal: 99 }))
+    await assertFails(updateDoc(shift(cashier, 'sealed'), { sobreAparteTotal: 1 }))
   })
 
   it('un reenvío con los mismos valores de plata no se rechaza', async () => {
@@ -167,9 +168,11 @@ describe('reglas por rol', () => {
     await assertFails(getDocs(collection(cashier, 'licenses', TENANT, 'employeeVales')))
   })
 
-  it('el admin puede corregir la ficha y listar sueldos, y no puede borrar', async () => {
+  it('el admin no reescribe la plata sellada, lista sueldos y no puede borrar', async () => {
     const admin = db('admin-a')
-    await assertSucceeds(updateDoc(shift(admin, 'sealed'), { soldTotal: 50 }))
+    await assertFails(updateDoc(shift(admin, 'sealed'), { soldTotal: 50 }))
+    await assertFails(updateDoc(shift(admin, 'sealed'), { sobreAparteTotal: 0 }))
+    await assertSucceeds(updateDoc(shift(admin, 'sealed'), { cashLeft: 0, deliveredAmount: 1200 }))
     await assertSucceeds(getDocs(collection(admin, 'licenses', TENANT, 'salaryPayments')))
     await assertSucceeds(setDoc(doc(admin, 'licenses', TENANT, 'salaryPayments', 'pay-admin'), {
       employeeId: 'emp-1',
@@ -178,6 +181,30 @@ describe('reglas por rol', () => {
     }))
     await assertFails(deleteDoc(doc(admin, 'licenses', TENANT, 'sales', 'sale-1')))
     await assertFails(deleteDoc(shift(admin, 'sealed')))
+  })
+
+  it('el sellado escribe el sobre y un reenvío igual no se rechaza', async () => {
+    const admin = db('admin-a')
+    await env.withSecurityRulesDisabled(async context => {
+      await setDoc(shift(context.firestore(), 'sealed-sobre'), {
+        storeId: 'local-1',
+        ...sealedMoney,
+        sobreAparteTotal: 0,
+      })
+    })
+    await assertSucceeds(setDoc(shift(admin, 'to-seal'), {
+      storeId: 'local-1',
+      soldTotal: null,
+      moneySnapshottedAt: null,
+    }))
+    await assertSucceeds(updateDoc(shift(admin, 'to-seal'), {
+      soldTotal: 10,
+      sobreAparteTotal: 0,
+      moneySnapshottedAt: SEAL,
+    }))
+    await assertFails(updateDoc(shift(admin, 'to-seal'), { sobreAparteTotal: 5 }))
+    await assertSucceeds(updateDoc(shift(admin, 'sealed-sobre'), { sobreAparteTotal: 0, notes: 'reenvio' }))
+    await assertSucceeds(updateDoc(shift(admin, 'sealed-sobre'), { cashLeft: 0, deliveredAmount: 0 }))
   })
 
   it('el carnicero no accede a datos operativos y sí lee su perfil', async () => {
