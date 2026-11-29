@@ -1347,6 +1347,28 @@ El original queda intacto. Se guarda una versión nueva, con motivo obligatorio,
 
 **Índice de vales.** El pendiente es `employeeVales` por `storeId` + `createdAt`. Va en la publicación de reglas e índices de esta tanda.
 
+### Plan de la tanda B2 — 2026-11-29
+
+Solo PC. El celu queda afuera: lo que escribe sigue igual y los campos nuevos le quedan vacíos. Cada paso es un commit con la suite en verde.
+
+**Decidido el 29/11:**
+
+- **Corregir una visita escribe un evento nuevo.** No se pisa el evento de deuda de la visita. Los saldos salen de cortes en Firestore (`advanceDebtCheckpoint` pliega por `createdAtServer`), y un evento cambiado después del corte deja el saldo mal sin aviso. La visita muestra el total corregido. En Proveedores aparece un renglón «Corrección de la visita», con el mismo `expenseId`, por la diferencia. El saldo queda igual que si se hubiera cargado bien desde el principio. Esto reemplaza «el evento de deuda de la visita queda en el monto nuevo» del 26/11.
+- **Cancelar un fiado: la cajera y el admin, con motivo.** Hoy `CANCEL_DEBT` no mira el rol y deja el texto fijo «Deuda cancelada por administrador.» aunque cancele la cajera. Ese texto desaparece.
+- **Cobro cruzado: la cajera elige la cuenta.** Cobra desde el renglón del local que quiere bajar. Si paga las dos, son dos cobros. Para la cajera no hay reparto automático. El admin con «Todos» sigue como hoy.
+
+**Lo que ya existe:** cada PC baja los clientes de los dos locales (`onSnapshot` de `customers`), y los saldos por cliente y local salen del corte más la cola. La caja del turno ya cuenta los cobros por `shiftId`, no por el local de la deuda. Ver los dos locales es sobre todo sacar el filtro, no traer datos nuevos.
+
+**Pasos:**
+
+1. **Desde qué PC.** Migración `0066`: `debt_events.device_hint` (nullable), con el mismo texto que usa `activity_log` (`hostname/plataforma/arquitectura`). La función sale de `licensing/installation.ts` a un módulo compartido, sin duplicarla. La llenan el alta, el cobro y la cancelación. Se sincroniza como `deviceHint`. En la cuenta del cliente se ve el equipo en cada movimiento.
+2. **Motivo obligatorio al cancelar.** `cancelDebtSchema` pide `reason` (texto, 3 a 500 caracteres) y se guarda en `notes`. Sin motivo, el proceso principal rechaza. El modal pide el motivo y no deja confirmar vacío.
+3. **Ver los fiados de los dos locales.** `GET_DEBTS` acepta el filtro de local también para la cajera. Arranca en su local y puede pasar a otro o a Todos, igual que las pantallas de consulta. Cada renglón dice de qué local es la cuenta. Se actualiza la regla de AGENTS.md («Fiados y Pedidos de la cajera no tienen ese selector»): Fiados pasa a tenerlo y Pedidos sigue sin él.
+4. **Cobro cruzado.** `ADD_DEBT_PAYMENT` deja que la cajera mande el local de la cuenta, nunca `all`. El evento queda con `storeId` del local de la deuda y `shiftId` de su turno. Columna nueva `cash_store_id` (en la misma `0066`): el local donde entró la plata, null si no hubo turno. En el cierre y en el historial del turno, el renglón dice «Cobro de fiado de un cliente de Camarones» cuando la cuenta es de otro local. En el Resumen, los cobros suman en `cash_store_id ?? storeId`: una segunda consulta por `cashStoreId` y la semana, con índice nuevo (`cashStoreId` + `createdAt`), y unos pocos documentos más por apertura. El saldo de la deuda sigue en el local del cliente.
+5. **«No se vende» recuerda la compra.** Migración `0067`: `provider_purchase_prices.not_for_sale`. Hoy la memoria salta esos renglones (`if (l.notForSale …) continue`). Se guardan con su propia clave (`n:` + nombre), la forma (kilo, unidad o cajón) y el último precio. Se sincronizan con la memoria de precios que ya existe entre los dos locales. La próxima visita del proveedor los ofrece ya marcados como «No se vende», sin crear producto. En la cobertura semanal cuentan como Compras. Archivar los que no se usan queda para después.
+6. **Corregir o anular una visita, con el turno abierto.** Dos canales nuevos, con sus tests. *Corregir:* se editan cantidad, kilos y precio. Se recalcula el total. El gasto de la visita cambia solo en la diferencia de lo pagado de esa mercadería, y el pago de deuda anterior no se toca. La deuda lleva el evento de corrección. *Anular:* pide motivo. Saca la mercadería, deja la deuda de la visita en cero con un evento y devuelve el efectivo de esa mercadería. El gasto sigue sin poder borrarse desde Gastos. Antes de codear, revisar cómo se reparte hoy el gasto entre la mercadería y la deuda anterior (`expenseCash.ts`). Con el turno cerrado no se puede: eso es B3.
+7. **Cierre de la tanda.** `pnpm test`, cobertura y `pnpm test:rules`. Las reglas no deberían cambiar (`customerDebtEvents` y `providerPurchasePrices` ya aceptan campos nuevos), pero se confirma con el emulador. Una sola publicación al final, con reglas e índices. Después, la 0.6.21.
+
 ### Anotado 2026-11-29 — pulir el historial, sin hacerlo ahora
 
 En el detalle de un turno cerrado, «Quedó en la caja» aparece dos veces: en la línea de Caja y otra vez junto a «Corregir cierre». Tiene que quedar una sola. No se toca en esta publicación.
