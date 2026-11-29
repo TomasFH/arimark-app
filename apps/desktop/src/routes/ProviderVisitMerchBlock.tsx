@@ -12,6 +12,7 @@ import {
   MERCH_INTAKE_NAME_MAX,
   emptyMediaResFormLine,
   emptyMerchVisitFormLine,
+  formatPurchaseUnitCost,
   formatPurchaseUnitCostInput,
   matchVisitMerchProducts,
   MEDIA_RES_VISIT_NAME,
@@ -76,6 +77,22 @@ export function formLineFromProduct(product: VisitCatalogProduct, memory?: Purch
     moneyRole: 'payable',
     notForSale: false,
     unitCostRaw: memory && memory.unitCost > 0 ? formatPurchaseUnitCostInput(memory.unitCost) : '',
+  })
+}
+
+/** Un «No se vende» que ese proveedor ya trajo: nombre, forma y último precio. */
+export function formLineFromRemembered(memory: PurchaseMemory & { name: string }): MerchVisitFormLine {
+  const pack = memory.costUnit === 'pack'
+  return emptyFormLine({
+    name: memory.name.slice(0, MERCH_INTAKE_NAME_MAX),
+    catalogUnit: memory.costUnit === 'kg' ? 'kg' : 'unit',
+    purchasePackLabel: pack ? 'Cajón' : null,
+    purchasePackContents: pack ? memory.packContents : null,
+    costUnit: memory.costUnit,
+    weighMode: memory.weighMode,
+    moneyRole: 'payable',
+    notForSale: true,
+    unitCostRaw: memory.unitCost > 0 ? formatPurchaseUnitCostInput(memory.unitCost) : '',
   })
 }
 
@@ -224,6 +241,20 @@ export default function ProviderVisitMerchBlock({ products, memory, lines, onCha
       pluNumber: product.pluNumber,
       line: formLineFromProduct(product, memory[merchProductKey(product.id, product.name)]),
     }))
+    // Insumos que ese proveedor ya trajo como «No se vende», con el último precio.
+    const queryNorm = normalizeCatalogSearch(query)
+    for (const [key, remembered] of Object.entries(memory)) {
+      if (!remembered.notForSale || !remembered.name) continue
+      if (!queryNorm || !normalizeCatalogSearch(remembered.name).includes(queryNorm)) continue
+      rows.push({
+        id: `remembered:${key}`,
+        label: `No se vende: «${remembered.name}» · ${formatPurchaseUnitCost(remembered.unitCost)}`,
+        title: remembered.name,
+        muted: true,
+        pluNumber: null,
+        line: formLineFromRemembered({ ...remembered, name: remembered.name }),
+      })
+    }
     if (showAdd) {
       const name = query.trim()
       rows.push({

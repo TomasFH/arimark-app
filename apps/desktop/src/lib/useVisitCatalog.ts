@@ -47,6 +47,8 @@ export function usePurchaseMemory(providerId: string | null): PurchaseMemoryMap 
           costUnit: row.costUnit,
           packContents: row.packContents ?? null,
           weighMode: row.weighMode ?? null,
+          name: row.name,
+          notForSale: row.notForSale,
         }
       }
       setMemory(map)

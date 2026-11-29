@@ -307,13 +307,13 @@ export function attachVisitProducts(
 
 /**
  * Lo que la próxima visita de ese proveedor recuerda: un renglón por producto,
- * con precio. «No se vende» y lo que no tiene precio no se recuerdan.
+ * con precio. «No se vende» también se recuerda, marcado. Sin precio, no.
  */
 export function purchaseMemoryLines(lines: MerchIntakeLineSnapshot[]) {
   const seenKeys = new Set<string>()
   const memoryLines = []
   for (const l of lines) {
-    if (l.notForSale || l.unitCost <= 0 || !l.costUnit) continue
+    if (l.unitCost <= 0 || !l.costUnit) continue
     const productKey = merchProductKey(l.productId, l.rubroName)
     if (seenKeys.has(productKey)) continue
     seenKeys.add(productKey)
@@ -324,6 +324,7 @@ export function purchaseMemoryLines(lines: MerchIntakeLineSnapshot[]) {
       unitCost: l.unitCost,
       packContents: l.costUnit === 'pack' ? l.packContents : null,
       weighMode: l.weighMode,
+      notForSale: l.notForSale,
     })
   }
   return memoryLines
@@ -880,6 +881,7 @@ export function registerMerchIntakeHandlers(): void {
           unitCost: r.unitCost,
           packContents: r.packContents,
           weighMode: r.weighMode,
+          notForSale: r.notForSale,
         })),
       }
     } catch (err) {

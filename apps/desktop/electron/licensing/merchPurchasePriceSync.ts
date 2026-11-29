@@ -24,6 +24,7 @@ export interface PurchasePriceRow {
   unitCost: number
   packContents: number | null
   weighMode: MerchWeighMode | null
+  notForSale: boolean
   updatedAt: string
 }
 
@@ -56,6 +57,7 @@ export async function pullProviderPurchasePrices(
     if (!costUnit || !Number.isFinite(unitCost) || unitCost < 0 || !name) continue
     const packContents = packContentsOf(row['packContents'])
     const weighMode = coerceMerchWeighMode(row['weighMode'])
+    const notForSale = row['notForSale'] === true
     const updatedAt = typeof row['updatedAt'] === 'string' ? row['updatedAt'] : now
     const existing = db.select().from(providerPurchasePrices).where(and(
       eq(providerPurchasePrices.providerId, providerId),
@@ -70,11 +72,12 @@ export async function pullProviderPurchasePrices(
       unitCost,
       packContents,
       weighMode,
+      notForSale,
       updatedAt,
       syncedAt: now,
     }).onConflictDoUpdate({
       target: [providerPurchasePrices.providerId, providerPurchasePrices.productKey],
-      set: { name: name.slice(0, 80), costUnit, unitCost, packContents, weighMode, updatedAt, syncedAt: now },
+      set: { name: name.slice(0, 80), costUnit, unitCost, packContents, weighMode, notForSale, updatedAt, syncedAt: now },
     }).run()
   }
 }
@@ -102,6 +105,7 @@ export async function pushUnsyncedProviderPurchasePrices(tenantId: string): Prom
         unitCost: number
         packContents: number | null
         weighMode: string | null
+        notForSale: boolean
         updatedAt: string
       }> = {}
       for (const row of all) {
@@ -111,6 +115,7 @@ export async function pushUnsyncedProviderPurchasePrices(tenantId: string): Prom
           unitCost: row.unitCost,
           packContents: row.packContents,
           weighMode: row.weighMode,
+          notForSale: row.notForSale,
           updatedAt: row.updatedAt,
         }
       }
@@ -147,6 +152,7 @@ export function localPurchasePrices(providerId: string): PurchasePriceRow[] {
       unitCost: r.unitCost,
       packContents: r.packContents,
       weighMode: coerceMerchWeighMode(r.weighMode),
+      notForSale: r.notForSale,
       updatedAt: r.updatedAt,
     }))
 }
@@ -162,6 +168,8 @@ export function applyPurchasePrices(
       unitCost: number
       packContents?: number | null
       weighMode?: MerchWeighMode | null
+      /** «No se vende»: la próxima visita lo ofrece así, sin pasar por el catálogo. */
+      notForSale?: boolean
     }>
     acceptPriceUpdates: boolean
     now: string
@@ -176,6 +184,7 @@ export function applyPurchasePrices(
     )).get()
     const packContents = line.packContents != null && line.packContents > 0 ? Math.round(line.packContents) : null
     const weighMode = coerceMerchWeighMode(line.weighMode)
+    const notForSale = line.notForSale === true
     const previous = existing ? roundPurchaseUnitCost(existing.unitCost) : null
     const shapeChanged = existing != null && (
       existing.costUnit !== line.costUnit
@@ -192,6 +201,7 @@ export function applyPurchasePrices(
       unitCost,
       packContents,
       weighMode,
+      notForSale,
       updatedAt: opts.now,
       syncedAt: null,
     }).onConflictDoUpdate({
@@ -202,6 +212,7 @@ export function applyPurchasePrices(
         unitCost,
         packContents,
         weighMode,
+        notForSale,
         updatedAt: opts.now,
         syncedAt: null,
       },

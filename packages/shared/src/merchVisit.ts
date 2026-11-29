@@ -211,6 +211,10 @@ export interface PurchaseMemory {
   costUnit: MerchCostUnit
   packContents: number | null
   weighMode: MerchWeighMode | null
+  /** Nombre como se anotó la última vez. */
+  name?: string
+  /** Se compró como «No se vende»: la próxima visita lo ofrece así. */
+  notForSale?: boolean
 }
 
 export interface PurchaseRecallChange {

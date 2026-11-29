@@ -212,6 +212,27 @@ describe('merchIntake.handler visita', () => {
     expect(price?.unitCost).toBe(9000)
   })
 
+  it('«No se vende» queda recordado con su forma y su precio, sin crear producto', async () => {
+    const result = getHandler('ipc:confirm-merch-visit')(null, {
+      lines: [{
+        productId: null, name: 'Pan rallado', catalogUnit: 'kg', purchasePackLabel: null, purchasePackContents: null,
+        kg: 5, packCount: null, count: null, weightsKg: [], unitCost: 1500, notForSale: true,
+      }],
+      provider: 'Oso',
+      amount: 7500,
+      acceptPriceUpdates: true,
+    }) as { ok: boolean }
+    expect(result.ok).toBe(true)
+    expect(db.select().from(products).all().some(p => p.name === 'Pan rallado')).toBe(false)
+    const price = db.select().from(providerPurchasePrices).all()[0]
+    expect(price).toMatchObject({ name: 'Pan rallado', costUnit: 'kg', unitCost: 1500, notForSale: true })
+
+    const listed = await getHandler('ipc:get-provider-purchase-prices')(null, { providerId: price!.providerId }) as {
+      ok: boolean; data: Array<{ name: string; notForSale: boolean }>
+    }
+    expect(listed.data).toEqual([expect.objectContaining({ name: 'Pan rallado', notForSale: true })])
+  })
+
   it('si no acepta el precio nuevo, la memoria queda igual', () => {
     getHandler('ipc:confirm-merch-visit')(null, {
       lines: [MAPLE_LINE],

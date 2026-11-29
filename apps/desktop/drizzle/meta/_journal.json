@@ -498,6 +498,13 @@
       "when": 1795994597273,
       "tag": "0070_debt_event_old_debt_fix",
       "breakpoints": true
+    },
+    {
+      "idx": 71,
+      "version": "6",
+      "when": 1795995304611,
+      "tag": "0071_purchase_price_not_for_sale",
+      "breakpoints": true
     }
   ]
 }

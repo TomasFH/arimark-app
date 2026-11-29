@@ -154,3 +154,37 @@ describe('ProviderVisitMerchBlock — búsqueda de lo que llegó', () => {
     expect(screen.queryByText('Precio (opcional, $/kg)')).not.toBeInTheDocument()
   })
 })
+
+describe('ProviderVisitMerchBlock — «No se vende» recordado', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('ofrece el insumo que ese proveedor ya trajo, con el último precio y marcado', async () => {
+    mockSuggestLayout()
+    const onChange = vi.fn()
+    render(
+      <Modal open onClose={() => {}} title="Gasto">
+        <ProviderVisitMerchBlock
+          products={[]}
+          memory={{
+            'c:pan rallado': {
+              unitCost: 1500, costUnit: 'kg', packContents: null, weighMode: null, name: 'Pan rallado', notForSale: true,
+            },
+            'p:vacio': { unitCost: 9000, costUnit: 'kg', packContents: null, weighMode: null, name: 'Vacío' },
+          }}
+          lines={[]}
+          onChange={onChange}
+        />
+      </Modal>,
+    )
+    const user = userEvent.setup()
+    await user.type(screen.getByPlaceholderText(/Buscar producto/), 'pan')
+    const option = await screen.findByText(/No se vende: «Pan rallado» · /)
+    await user.click(option)
+    const line = onChange.mock.calls.at(-1)?.[0]?.[0] as MerchVisitFormLine
+    expect(line).toMatchObject({ name: 'Pan rallado', notForSale: true, costUnit: 'kg', catalogUnit: 'kg' })
+    expect(line.unitCostRaw).toMatch(/^1\.500/)
+    expect(screen.queryByText(/Vacío/)).not.toBeInTheDocument()
+  })
+})

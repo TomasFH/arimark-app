@@ -643,7 +643,7 @@ export default function ExpenseModal({ onRegistered, onSaved, onCancel, onDraftC
         return
       }
       const changes = purchaseRecallChanges(
-        merchResolved.drafts.filter(d => !d.notForSale && d.unitCost > 0 && d.costUnit).map(d => ({
+        merchResolved.drafts.filter(d => d.unitCost > 0 && d.costUnit).map(d => ({
           productKey: merchProductKey(d.productId, d.name),
           name: d.name,
           unitCost: d.unitCost,

@@ -1156,4 +1156,21 @@ describe('migrations', () => {
     expect(column?.type.toLowerCase()).toBe('integer')
     expect(column).toMatchObject({ notnull: 1, dflt_value: '0' })
   })
+
+  it('recuerda si una compra es «No se vende», en falso para las viejas (migración 0071)', async () => {
+    const journal = JSON.parse(fs.readFileSync(
+      path.resolve(__dirname, '../../../drizzle/meta/_journal.json'),
+      'utf8',
+    )) as { entries: { tag: string; when: number }[] }
+    const previous = journal.entries.find(entry => entry.tag === '0070_debt_event_old_debt_fix')
+    const current = journal.entries.find(entry => entry.tag === '0071_purchase_price_not_for_sale')
+    expect(current?.when).toBeGreaterThan(previous!.when)
+    const { sqlite } = await createInMemoryDb()
+    const cols = sqlite.prepare('PRAGMA table_info(provider_purchase_prices)').all() as {
+      name: string; type: string; notnull: number; dflt_value: string | null
+    }[]
+    const column = cols.find(col => col.name === 'not_for_sale')
+    expect(column?.type.toLowerCase()).toBe('integer')
+    expect(column).toMatchObject({ notnull: 1, dflt_value: '0' })
+  })
 })

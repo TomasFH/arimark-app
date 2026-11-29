@@ -1146,6 +1146,8 @@ export const providerPurchasePrices = sqliteTable(
     packContents: integer('pack_contents'),
     /** each | total. Null si no se pesa. */
     weighMode: text('weigh_mode'),
+    /** Insumo que se compra y no se vende (pan rallado): la próxima visita lo ofrece así. */
+    notForSale: integer('not_for_sale', { mode: 'boolean' }).notNull().default(false),
     updatedAt: text('updated_at').notNull(),
     syncedAt: text('synced_at'),
   },

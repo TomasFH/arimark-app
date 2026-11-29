@@ -2093,6 +2093,8 @@ export interface HwApi {
     unitCost: number
     packContents: number | null
     weighMode: 'each' | 'total' | null
+    /** «No se vende»: la visita lo ofrece así. */
+    notForSale: boolean
   }>>>
   listMerchRubros: (payload?: { includeArchived?: boolean }) => Promise<IpcResult<MerchRubroRow[]>>
   createMerchRubro: (payload: {

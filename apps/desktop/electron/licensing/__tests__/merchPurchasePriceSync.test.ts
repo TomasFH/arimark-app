@@ -45,6 +45,21 @@ describe('merchPurchasePriceSync', () => {
     expect(localPurchasePrices('prov-oso')[0]?.unitCost).toBe(9000)
   })
 
+  it('guarda si es «No se vende» y lo devuelve', () => {
+    applyPurchasePrices(db as unknown as ReturnType<typeof getDb>, {
+      providerId: 'prov-oso',
+      lines: [
+        { productKey: 'c:pan rallado', name: 'Pan rallado', costUnit: 'kg', unitCost: 1500, notForSale: true },
+        { productKey: 'p:maple', name: 'Maple', costUnit: 'pack', unitCost: 9000 },
+      ],
+      acceptPriceUpdates: true,
+      now: new Date().toISOString(),
+    })
+    const rows = localPurchasePrices('prov-oso')
+    expect(rows.find(row => row.productKey === 'c:pan rallado')?.notForSale).toBe(true)
+    expect(rows.find(row => row.productKey === 'p:maple')?.notForSale).toBe(false)
+  })
+
   it('si no acepta, no pisa el último costo', () => {
     applyPurchasePrices(db as unknown as ReturnType<typeof getDb>, {
       providerId: 'prov-oso',
