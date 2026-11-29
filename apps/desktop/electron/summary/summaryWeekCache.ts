@@ -51,6 +51,7 @@ export function readCachedSummaryWeek(
     moneySnapshottedAt: row.moneySnapshottedAt,
     soldHoursJson: row.soldHoursJson,
     providerExpenseTotal: row.providerExpenseTotal,
+    sobreAparteTotal: row.sobreAparteTotal,
   }))
 }
 
@@ -93,6 +94,7 @@ export function replaceSummaryWeek(
         moneySnapshottedAt: shift.moneySnapshottedAt,
         soldHoursJson: shift.soldHoursJson,
         providerExpenseTotal: shift.providerExpenseTotal,
+        sobreAparteTotal: shift.sobreAparteTotal,
       }).run()
     }
     tx.insert(summaryWeekPulls).values({ storeId, weekStartIso, pulledAt }).onConflictDoUpdate({
@@ -129,6 +131,9 @@ export function patchCachedSummaryShift(db: AppDb, card: SummaryShiftCard): void
     soldHoursJson: soldHoursJson(card.soldHours),
     ...(typeof card.providerExpenseTotal === 'number'
       ? { providerExpenseTotal: card.providerExpenseTotal }
+      : {}),
+    ...(typeof card.sobreAparteTotal === 'number'
+      ? { sobreAparteTotal: card.sobreAparteTotal }
       : {}),
   }).where(eq(summaryShiftCache.id, card.id)).run()
 }

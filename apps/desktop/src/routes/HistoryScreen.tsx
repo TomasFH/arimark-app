@@ -19,7 +19,7 @@ import {
   type HistoryVisitReturnState,
 } from '../lib/historyVisitReturn'
 import { clampHistoryRange, planHistoryFetch, type HistorySpan } from '../lib/historyRange'
-import { cashierHistoryWindow, exceptionalDiscountLabel, injectHistoryLabel } from '@carniceria/shared'
+import { cashierHistoryWindow, exceptionalDiscountLabel, injectHistoryLabel, isSobreAparte } from '@carniceria/shared'
 import type { HistoryShiftRow, HistoryShiftDetail, HistoryOrderRow, GetHistoryShiftsPayload, StoreRow } from '../types/hw-api'
 
 const SHIFT_TYPE_LABEL = { morning: 'Mañana', evening: 'Tarde' }
@@ -641,13 +641,16 @@ function ShiftDetail({
       {/* Tabs */}
       <div className="flex gap-1 border-b border-line">
         {([
-          { key: 'sales', label: `Ventas (${sales.length})` },
-          { key: 'expenses', label: `Gastos (${expenses.filter(row => row.kind !== 'inject').length})` },
-          { key: 'injects', label: `Ingresos (${expenses.filter(row => row.kind === 'inject').length})` },
-          { key: 'debts', label: `Fiados (${debts.length})` },
-          { key: 'deposits', label: `Señas (${deposits.length})` },
-          { key: 'vales', label: `Vales (${vales.length})` },
-        ] as const).map(tab => (
+          { key: 'sales' as const, label: `Ventas (${sales.length})` },
+          { key: 'expenses' as const, label: `Gastos (${expenses.filter(row => row.kind !== 'inject').length})` },
+          { key: 'injects' as const, label: `Ingresos (${expenses.filter(row => row.kind === 'inject' && !isSobreAparte(row.injectReason)).length})` },
+          ...(expenses.some(row => isSobreAparte(row.injectReason))
+            ? [{ key: 'sobres' as const, label: `Sobre aparte (${expenses.filter(row => isSobreAparte(row.injectReason)).length})` }]
+            : []),
+          { key: 'debts' as const, label: `Fiados (${debts.length})` },
+          { key: 'deposits' as const, label: `Señas (${deposits.length})` },
+          { key: 'vales' as const, label: `Vales (${vales.length})` },
+        ]).map(tab => (
           <button
             key={tab.key}
             onClick={() => onActiveTab(tab.key)}
@@ -744,14 +747,26 @@ function ShiftDetail({
         </div>
       )}
 
-      {(activeTab === 'expenses' || activeTab === 'injects') && (
+      {(activeTab === 'expenses' || activeTab === 'injects' || activeTab === 'sobres') && (
         <div className="space-y-2">
-          {(activeTab === 'injects' ? expenses.filter(row => row.kind === 'inject') : expenses.filter(row => row.kind !== 'inject')).length === 0 && (
+          {(activeTab === 'sobres'
+            ? expenses.filter(row => isSobreAparte(row.injectReason))
+            : activeTab === 'injects'
+              ? expenses.filter(row => row.kind === 'inject' && !isSobreAparte(row.injectReason))
+              : expenses.filter(row => row.kind !== 'inject')).length === 0 && (
             <p className="text-muted text-sm py-4 text-center">
-              {activeTab === 'injects' ? 'Sin ingresos en este turno.' : 'Sin gastos en este turno.'}
+              {activeTab === 'sobres'
+                ? 'No hay sobres en este turno.'
+                : activeTab === 'injects'
+                  ? 'Sin ingresos en este turno.'
+                  : 'Sin gastos en este turno.'}
             </p>
           )}
-          {(activeTab === 'injects' ? expenses.filter(row => row.kind === 'inject') : expenses.filter(row => row.kind !== 'inject')).map(exp => {
+          {(activeTab === 'sobres'
+            ? expenses.filter(row => isSobreAparte(row.injectReason))
+            : activeTab === 'injects'
+              ? expenses.filter(row => row.kind === 'inject' && !isSobreAparte(row.injectReason))
+              : expenses.filter(row => row.kind !== 'inject')).map(exp => {
             const isInject = exp.kind === 'inject'
             const injectLabel = isInject ? injectHistoryLabel(exp.injectReason, exp.concept) : ''
             const title = isInject ? injectLabel : (exp.provider ?? exp.concept ?? '')
@@ -927,6 +942,10 @@ function drawerFacts(summary: HistoryShiftDetail['summary'], shift: HistoryShift
   const items: FactItem[] = []
   if (summary.totalExpenses > 0) items.push({ label: 'Gastos', value: `- ${formatARS(summary.totalExpenses)}`, tone: 'muted' })
   if (summary.totalCashInjects > 0) items.push({ label: 'Ingresos', value: formatARS(summary.totalCashInjects) })
+  items.push({
+    label: 'Sobre aparte',
+    value: shift.sobreAparteTotal == null ? 'sin dato' : formatARS(shift.sobreAparteTotal),
+  })
   if (summary.cashDeposits > 0) items.push({ label: 'Señas en efectivo', value: formatARS(summary.cashDeposits) })
   if (summary.digitalDeposits > 0) items.push({ label: 'Señas digitales', value: formatARS(summary.digitalDeposits) })
   items.push({ label: 'Efectivo esperado', value: formatARS(summary.cashInHand) })

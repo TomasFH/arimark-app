@@ -9,7 +9,7 @@ import { and, eq, ne } from 'drizzle-orm'
 import log from 'electron-log'
 import { getDb } from './client'
 import { debtEvents, expenses, orders, sales, salePayments, shifts } from './schema'
-import { sealedSoldHoursJson, type PaymentSplit } from '@carniceria/shared'
+import { isSobreAparte, sealedSoldHoursJson, type PaymentSplit } from '@carniceria/shared'
 import { addDepositToTotals, emptyDepositTotals } from '../lib/depositPayments'
 import { readProviderExpenseTotal } from './providerExpenseTotal'
 
@@ -23,6 +23,8 @@ export interface ShiftMoneySnapshot {
   expenseTotal: number
   contributionTotal: number
   walletCashTotal: number
+  /** Sobre aparte. No entra en la caja. 0 es un dato de este cálculo. */
+  sobreAparteTotal: number
   debitTotal: number
   walletTotal: number
   creditTotal: number
@@ -144,10 +146,12 @@ export function computeShiftMoney(
   let expenseTotal = 0
   let contributionTotal = 0
   let walletCashTotal = 0
+  let sobreAparteTotal = 0
   for (const row of expenseRows) {
     const amount = Number(row.amount ?? 0)
     if (row.kind === 'inject') {
-      if (isWalletCash(row)) walletCashTotal += amount
+      if (isSobreAparte(row.injectReason)) sobreAparteTotal += amount
+      else if (isWalletCash(row)) walletCashTotal += amount
       else contributionTotal += amount
     } else {
       expenseTotal += amount
@@ -174,6 +178,7 @@ export function computeShiftMoney(
     expenseTotal,
     contributionTotal,
     walletCashTotal,
+    sobreAparteTotal,
     paymentSplit,
     soldHoursJson: hoursJson,
     providerExpenseTotal,

@@ -20,7 +20,7 @@ import {
   digitalAmountFromDeposit,
   depositPaymentsToJson,
 } from '../lib/depositPayments'
-import { argentinaCivilDay, argentinaEndOfDayIso, argentinaMidnightIso, buildCashHandoverAudit, parseBillLines, parseMerchLinesFromUnknown } from '@carniceria/shared'
+import { argentinaCivilDay, argentinaEndOfDayIso, argentinaMidnightIso, buildCashHandoverAudit, coerceInjectReason, isSobreAparte, parseBillLines, parseMerchLinesFromUnknown, sobreAparteShown } from '@carniceria/shared'
 import { historyListRowFromFicha } from './historyListRow'
 import { historyVisitLinesFromSnapshots, unpaidArrivalFromIntake } from './historyVisitLines'
 import type {
@@ -66,6 +66,7 @@ interface FsShift {
   contributionTotal?: number | null
   walletCashTotal?: number | null
   moneySnapshottedAt?: string | null
+  sobreAparteTotal?: number | null
 }
 
 interface FsSaleItem {
@@ -322,11 +323,15 @@ export function mergeHistoryShiftDetails(
   const debts = unionById(remote.debts, local.debts)
   const deposits = unionById(remote.deposits, local.deposits)
   const vales = unionById(remote.vales, local.vales)
-  const shift = local.shift.closedAt
+  const chosen = local.shift.closedAt
     ? local.shift
     : remote.shift.closedAt
       ? remote.shift
       : local.shift
+  const shift = {
+    ...chosen,
+    sobreAparteTotal: chosen.sobreAparteTotal ?? local.shift.sobreAparteTotal ?? remote.shift.sobreAparteTotal ?? null,
+  }
 
   const confirmed = sales.filter(s => s.status === 'confirmed')
   const totalRevenue = confirmed.reduce((a, s) => a + s.total, 0)
@@ -335,7 +340,9 @@ export function mergeHistoryShiftDetails(
   const totalWalletSales = confirmed.reduce((a, s) => a + (s.paymentMethods.includes('wallet') ? s.digitalAmount : 0), 0)
   const totalCreditSales = confirmed.reduce((a, s) => a + (s.paymentMethods.includes('credit') ? s.digitalAmount : 0), 0)
   const totalExpenses = expenses.filter(e => e.kind !== 'inject').reduce((a, e) => a + e.amount, 0)
-  const totalCashInjects = expenses.filter(e => e.kind === 'inject').reduce((a, e) => a + e.amount, 0)
+  const totalCashInjects = expenses
+    .filter(e => e.kind === 'inject' && !isSobreAparte(e.injectReason))
+    .reduce((a, e) => a + e.amount, 0)
   const cashDeposits = deposits.reduce((a, d) => a + cashAmountFromDeposit({
     depositAmount: d.depositAmount,
     depositMethod: d.depositMethod,
@@ -443,9 +450,7 @@ export async function fetchHistoryShiftDetailFromFirestore(
         notes: e.notes ?? null,
         createdBy: e.createdBy,
         kind: e.kind === 'inject' ? 'inject' : 'expense',
-        injectReason: e.kind === 'inject'
-          ? (e.injectReason === 'wallet_cash' ? 'wallet_cash' : 'aporte')
-          : undefined,
+        injectReason: e.kind === 'inject' ? coerceInjectReason(e.injectReason) : undefined,
       })
     }
     historyExpenses.sort((a, b) => a.createdAt.localeCompare(b.createdAt))
@@ -607,7 +612,7 @@ export async function fetchHistoryShiftDetailFromFirestore(
       .filter(e => e.kind !== 'inject')
       .reduce((a, e) => a + e.amount, 0)
     const totalCashInjects = historyExpenses
-      .filter(e => e.kind === 'inject')
+      .filter(e => e.kind === 'inject' && !isSobreAparte(e.injectReason))
       .reduce((a, e) => a + e.amount, 0)
     const cashDeposits = historyDeposits.reduce((a, d) => a + cashAmountFromDeposit({
       depositAmount: d.depositAmount,
@@ -635,6 +640,7 @@ export async function fetchHistoryShiftDetailFromFirestore(
         cashLeft: shift.cashLeft ?? null,
         deliveredAmount: shift.deliveredAmount,
         deliveredTo: shift.deliveredTo,
+        sobreAparteTotal: sobreAparteShown(shift.sobreAparteTotal, historyExpenses),
         notes: shift.notes,
         source: shift.source === 'mobile' ? 'mobile' : 'desktop',
       },

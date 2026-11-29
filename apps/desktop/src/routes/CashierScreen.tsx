@@ -563,6 +563,7 @@ export default function CashierScreen({
   const [error, setError] = useState('')
   const [lastSaleId, setLastSaleId] = useState<string | null>(null)
   const [cashInHand, setCashInHand] = useState<number | null>(null)
+  const [sobreAparte, setSobreAparte] = useState(0)
   const [scanFlash, setScanFlash] = useState<string | null>(null)
   const [openPriceScan, setOpenPriceScan] = useState<OpenPriceRequest | null>(null)
 
@@ -697,7 +698,10 @@ export default function CashierScreen({
 
   function refreshBalance(): void {
     void window.hw.getShiftSummary().then(r => {
-      if (r.ok) setCashInHand(r.data.cashInHand)
+      if (r.ok) {
+        setCashInHand(r.data.cashInHand)
+        setSobreAparte(r.data.sobreAparteTotal ?? 0)
+      }
     })
   }
 
@@ -1196,8 +1200,15 @@ export default function CashierScreen({
           actions={
             <>
               {cashInHand !== null && (
-                <span className="font-mono text-xs tabular-nums text-success shrink-0" title="Efectivo estimado en caja">
-                  {formatARS(cashInHand)} en caja
+                <span className="flex items-center gap-3 shrink-0">
+                  {sobreAparte > 0 && (
+                    <span className="font-mono text-xs tabular-nums text-ink" title="Sobre aparte. No entra en la caja.">
+                      {formatARS(sobreAparte)} sobre
+                    </span>
+                  )}
+                  <span className="font-mono text-xs tabular-nums text-success" title="Efectivo estimado en caja">
+                    {formatARS(cashInHand)} en caja
+                  </span>
                 </span>
               )}
               {hasMerchVisitDraft && (

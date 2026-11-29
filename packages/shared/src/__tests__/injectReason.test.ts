@@ -4,11 +4,13 @@ import {
   injectConceptForReason,
   injectHistoryLabel,
   INJECT_REASON_LABELS,
+  sobreAparteShown,
 } from '../injectReason'
 
 describe('injectReason', () => {
   it('coacciona wallet_cash y el resto a aporte', () => {
     expect(coerceInjectReason('wallet_cash')).toBe('wallet_cash')
+    expect(coerceInjectReason('sobre_aparte')).toBe('sobre_aparte')
     expect(coerceInjectReason('aporte')).toBe('aporte')
     expect(coerceInjectReason(null)).toBe('aporte')
     expect(coerceInjectReason('otro')).toBe('aporte')
@@ -24,5 +26,15 @@ describe('injectReason', () => {
     expect(injectHistoryLabel('aporte', 'Aporte')).toBe('Aporte')
     expect(injectHistoryLabel(undefined, 'Efectivo por digital')).toBe('Efectivo por digital')
     expect(injectHistoryLabel(undefined, 'Aporte')).toBe('Aporte')
+    expect(injectHistoryLabel('sobre_aparte')).toBe('Sobre aparte')
+  })
+
+  it('sin número sellado y sin sobres no inventa un cero', () => {
+    expect(sobreAparteShown(null, [])).toBeNull()
+    expect(sobreAparteShown(0, [])).toBe(0)
+    expect(sobreAparteShown(null, [
+      { kind: 'inject', injectReason: 'sobre_aparte', amount: 80 },
+      { kind: 'inject', injectReason: 'aporte', amount: 20 },
+    ])).toBe(80)
   })
 })

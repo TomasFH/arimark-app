@@ -275,6 +275,7 @@ export default function CloseShiftScreen({ onConfirmed, onCancel }: Props) {
         totalCreditDeposits: summary.totalCreditDeposits,
         totalDigitalDeposits: summary.totalDigitalDeposits,
         cashInHand: summary.cashInHand,
+        sobreAparteTotal: summary.sobreAparteTotal ?? 0,
         deliveredAmount: closedSummary.deliveredAmount,
         deliveredTo: closedSummary.deliveredTo,
         countedRegister: closedSummary.countedRegister,
@@ -349,6 +350,9 @@ export default function CloseShiftScreen({ onConfirmed, onCancel }: Props) {
                 )}
                 {summary.totalCashInjects > 0 && (
                   <Stat label="Ingresos" value={fmt(summary.totalCashInjects)} />
+                )}
+                {(summary.sobreAparteTotal ?? 0) > 0 && (
+                  <Stat label="Sobre aparte" value={fmt(summary.sobreAparteTotal ?? 0)} />
                 )}
                 {summary.totalCashDebtPayments > 0 && (
                   <Stat label="Fiados cobrados (efectivo)" value={fmt(summary.totalCashDebtPayments)} />
@@ -432,6 +436,21 @@ export default function CloseShiftScreen({ onConfirmed, onCancel }: Props) {
                 className={FIELD}
               />
             </Field>
+
+            {(summary?.sobreAparteTotal ?? 0) > 0 && (
+              <div className="space-y-2 text-sm">
+                <div className="flex items-baseline justify-between gap-3">
+                  <span className="min-w-0 truncate text-muted" title="Sobre aparte">Sobre aparte</span>
+                  <span className="shrink-0 tabular-nums text-ink">{fmt(summary?.sobreAparteTotal ?? 0)}</span>
+                </div>
+                <div className="flex items-baseline justify-between gap-3">
+                  <span className="min-w-0 truncate text-ink" title="Lo que sale del cajón más el sobre">Total a los dueños</span>
+                  <span className="shrink-0 font-semibold tabular-nums text-ink">
+                    {fmt(deliveredAmount + (summary?.sobreAparteTotal ?? 0))}
+                  </span>
+                </div>
+              </div>
+            )}
 
             {deliveredAmount > 0 && (
               <Field label="¿A quién se entregó / dónde se depositó? (opcional)">
@@ -581,10 +600,24 @@ export default function CloseShiftScreen({ onConfirmed, onCancel }: Props) {
               <span className="text-success font-semibold">{fmt(summary.cashInHand)}</span>
             </div>
             {deliveredAmount > 0 && (
-              <div className="flex justify-between">
-                <span className="text-muted">Monto a entregar</span>
-                <span className="text-ink">{fmt(deliveredAmount)}</span>
+              <div className="flex justify-between gap-3">
+                <span className="min-w-0 truncate text-muted">Monto a entregar</span>
+                <span className="shrink-0 text-ink">{fmt(deliveredAmount)}</span>
               </div>
+            )}
+            {(summary.sobreAparteTotal ?? 0) > 0 && (
+              <>
+                <div className="flex justify-between gap-3">
+                  <span className="min-w-0 truncate text-muted" title="Sobre aparte">Sobre aparte</span>
+                  <span className="shrink-0 text-ink">{fmt(summary.sobreAparteTotal ?? 0)}</span>
+                </div>
+                <div className="flex justify-between gap-3">
+                  <span className="min-w-0 truncate text-ink">Total a los dueños</span>
+                  <span className="shrink-0 font-semibold text-ink">
+                    {fmt(deliveredAmount + (summary.sobreAparteTotal ?? 0))}
+                  </span>
+                </div>
+              </>
             )}
             {declaredLeft !== null && (
               <div className="flex justify-between">

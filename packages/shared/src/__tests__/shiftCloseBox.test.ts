@@ -96,6 +96,22 @@ describe('tallyShiftMoney', () => {
     expect(money.contributionTotal).toBe(700)
     expect(money.walletCashTotal).toBe(40)
   })
+
+  it('el sobre no entra en la caja ni en los aportes', () => {
+    const money = tallyShiftMoney({
+      sales: [{ status: 'confirmed', total: 1000, payments: [{ method: 'cash', amount: 1000 }] }],
+      debtEvents: [],
+      movements: [
+        { kind: 'inject', amount: 200, injectReason: 'aporte', concept: 'Aporte' },
+        { kind: 'inject', amount: 40, injectReason: 'wallet_cash', concept: 'Efectivo por digital' },
+        { kind: 'inject', amount: 80, injectReason: 'sobre_aparte', concept: 'Sobre aparte' },
+      ],
+    })
+    expect(money.cashTotal).toBe(1000)
+    expect(money.contributionTotal).toBe(200)
+    expect(money.walletCashTotal).toBe(40)
+    expect(money.sobreAparteTotal).toBe(80)
+  })
 })
 
 function card(partial: Partial<SummaryShiftCard> & Pick<SummaryShiftCard, 'id'>): SummaryShiftCard {
@@ -162,8 +178,24 @@ describe('summaryMoneyView', () => {
       'Gastos',
     ])
     expect(view.lines.every(line => line.amount === 0)).toBe(true)
-    expect(view.separate.map(line => line.label)).toEqual(['Aportes', 'Efectivo por digital'])
+    expect(view.separate.map(line => line.label)).toEqual(['Aportes', 'Efectivo por digital', 'Sobre aparte'])
+    expect(view.separate.find(line => line.label === 'Sobre aparte')?.amount).toBe(0)
     expect(view.pendingCount).toBe(0)
+  })
+
+  it('una ficha vieja sin el campo no muestra el sobre en cero', () => {
+    const view = summaryMoneyView([card({
+      id: 'viejo',
+      soldTotal: 1,
+      cashTotal: 1,
+      cardWalletTotal: 0,
+      debtTotal: 0,
+      expenseTotal: 0,
+      contributionTotal: 0,
+      walletCashTotal: 0,
+      moneySnapshottedAt: '2026-10-26T20:00:00.000Z',
+    })])
+    expect(view.separate.find(line => line.label === 'Sobre aparte')?.amount).toBeNull()
   })
 
   it('si la ficha no llegó no suma cero', () => {

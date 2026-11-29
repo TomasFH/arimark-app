@@ -107,7 +107,7 @@ const updateExpenseSchema = expenseBaseSchema.extend({ id: z.string().uuid() })
 const registerCashInjectSchema = z.object({
   amount: z.number().positive(),
   notes: z.string().max(200).optional(),
-  injectReason: z.enum(['aporte', 'wallet_cash']).optional(),
+  injectReason: z.enum(['aporte', 'wallet_cash', 'sobre_aparte']).optional(),
 })
 
 const getProviderDebtSchema = z.object({

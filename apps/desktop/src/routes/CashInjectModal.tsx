@@ -65,7 +65,7 @@ export default function CashInjectModal({ onCancel, onSaved }: Props) {
       onClose={onCancel}
       closeOnOverlay={!saving}
       closeOnEscape={!saving}
-      title="Ingreso de efectivo"
+      title={injectReason === 'sobre_aparte' ? 'Sobre aparte' : 'Ingreso de efectivo'}
       size="sm"
       footer={(
         <>
@@ -79,7 +79,9 @@ export default function CashInjectModal({ onCancel, onSaved }: Props) {
       )}
     >
       <p className="mb-4 text-sm text-muted">
-        Suma el monto a la caja del turno. La acreditación digital se hace afuera de la app.
+        {injectReason === 'sobre_aparte'
+          ? 'No entra en la caja ni en el conteo. Queda anotado para los dueños.'
+          : 'Suma el monto a la caja del turno. La acreditación digital se hace afuera de la app.'}
       </p>
 
       <fieldset className="mb-4 space-y-2">
@@ -110,6 +112,19 @@ export default function CashInjectModal({ onCancel, onSaved }: Props) {
             <span className="block text-xs text-muted">El cliente deja efectivo; la acreditación es afuera.</span>
           </span>
         </label>
+        <label className={reasonOptionClass(injectReason === 'sobre_aparte')}>
+          <input
+            type="radio"
+            name="inject-reason"
+            checked={injectReason === 'sobre_aparte'}
+            onChange={() => setInjectReason('sobre_aparte')}
+            className="mt-1 accent-[var(--accent)]"
+          />
+          <span className="min-w-0">
+            <span className="block text-sm text-ink">{INJECT_REASON_LABELS.sobre_aparte}</span>
+            <span className="block text-xs text-muted">El efectivo se va en el sobre y no entra en la caja.</span>
+          </span>
+        </label>
       </fieldset>
 
       <div className="mb-4 space-y-1">
@@ -129,7 +144,13 @@ export default function CashInjectModal({ onCancel, onSaved }: Props) {
           type="text"
           value={notes}
           onChange={e => setNotes(e.target.value)}
-          placeholder={injectReason === 'wallet_cash' ? 'Nombre del cliente (opcional)' : 'Quién aportó, motivo…'}
+          placeholder={
+            injectReason === 'sobre_aparte'
+              ? 'Nota (opcional)'
+              : injectReason === 'wallet_cash'
+                ? 'Nombre del cliente (opcional)'
+                : 'Quién aportó, motivo…'
+          }
           maxLength={200}
           className={fieldClass}
         />

@@ -63,6 +63,7 @@ export function SummarySalesPanel({
   tarjeta,
   gastos,
   digital,
+  sobre,
   payment,
   shifts,
   moneyReady,
@@ -75,6 +76,7 @@ export function SummarySalesPanel({
   tarjeta: number | null
   gastos: number | null
   digital: number | null
+  sobre: number | null
   payment: SummaryPaymentBreakdown
   shifts: Array<Pick<SummaryShiftCard, 'id' | 'cashierName'>>
   moneyReady: boolean
@@ -104,6 +106,7 @@ export function SummarySalesPanel({
           <MoneyRow label="Tarjeta y billetera" amount={tarjeta} />
           <MoneyRow label="Gastos" amount={gastos} />
           <MoneyRow label="Efectivo por digital" amount={digital} />
+          <MoneyRow label="Sobre aparte" amount={sobre} empty="sin dato" />
           <MoneyRow label="Efectivo" amount={efectivo} />
           <MoneyRow label="Débito" amount={payment.debit} empty="sin dato" />
           <MoneyRow label="Billetera virtual" amount={payment.wallet} empty="sin dato" />

@@ -133,6 +133,7 @@ describe('computeShiftMoney desglose', () => {
     expect(money.cashTotal).toBe(2000)
     expect(money.contributionTotal).toBe(1000)
     expect(money.walletCashTotal).toBe(50)
+    expect(money.sobreAparteTotal).toBe(0)
     const hours = JSON.parse(money.soldHoursJson) as number[]
     expect(hours).toHaveLength(24)
     expect(hours.reduce((acc, amount) => acc + amount, 0)).toBe(money.soldTotal)

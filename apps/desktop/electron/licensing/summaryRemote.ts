@@ -45,6 +45,8 @@ export interface RemoteSummaryShift {
   soldHoursJson: string | null
   /** Null = la ficha no trajo el número. 0 es un dato. */
   providerExpenseTotal: number | null
+  /** Null = la ficha no trajo el sobre. 0 es un dato. */
+  sobreAparteTotal: number | null
 }
 
 function sealedHoursField(value: unknown): string | null {
@@ -125,6 +127,7 @@ export async function fetchRemoteSummaryShifts(
       moneySnapshottedAt: parts ? text(data['moneySnapshottedAt']) : null,
       soldHoursJson: sealedHoursField(data['soldHoursJson']),
       providerExpenseTotal: finiteAmount(data['providerExpenseTotal']),
+      sobreAparteTotal: finiteAmount(data['sobreAparteTotal']),
     })
   }
   return shifts
@@ -171,8 +174,8 @@ function readSale(data: Record<string, unknown>, id: string): SaleDoc | null {
 export async function fetchRemoteShiftMoney(
   shiftIds: string[],
   startedAtById: Readonly<Record<string, string>> = {},
-): Promise<Map<string, ShiftMoneyParts & { paymentSplit: PaymentSplit; soldHoursJson: string | null }>> {
-  const result = new Map<string, ShiftMoneyParts & { paymentSplit: PaymentSplit; soldHoursJson: string | null }>()
+): Promise<Map<string, ShiftMoneyParts & { paymentSplit: PaymentSplit; soldHoursJson: string | null; sobreAparteTotal: number }>> {
+  const result = new Map<string, ShiftMoneyParts & { paymentSplit: PaymentSplit; soldHoursJson: string | null; sobreAparteTotal: number }>()
   if (shiftIds.length === 0) return result
   const tenant = getBusinessConfig().tenant_id
   const firestore = getFirestore(getFirebaseApp())
@@ -351,6 +354,7 @@ export async function writeRemoteShiftMoney(
     paymentSplit?: PaymentSplit | null
     soldHoursJson?: string | null
     providerExpenseTotal?: number | null
+    sobreAparteTotal?: number
   },
   at: string,
 ): Promise<void> {
@@ -377,6 +381,7 @@ export async function writeRemoteShiftMoney(
       : {}),
     ...(hoursJson ? { soldHoursJson: hoursJson } : {}),
     ...(typeof parts.providerExpenseTotal === 'number' ? { providerExpenseTotal: parts.providerExpenseTotal } : {}),
+    ...(typeof parts.sobreAparteTotal === 'number' ? { sobreAparteTotal: parts.sobreAparteTotal } : {}),
     moneySnapshottedAt: at,
   }, { merge: true })
 }

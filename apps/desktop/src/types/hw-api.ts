@@ -173,8 +173,10 @@ export interface ShiftSummary {
   creditSaleCount: number
   /** Total gastado en efectivo durante el turno (no incluye aportes) */
   totalExpenses: number
-  /** Ingresos de efectivo a caja durante el turno */
+  /** Ingresos de efectivo a caja durante el turno. El sobre no entra. */
   totalCashInjects: number
+  /** Sobre aparte. No entra en la caja ni en el conteo. 0 si no hubo. */
+  sobreAparteTotal?: number
   /**
    * Efectivo estimado en caja = apertura + ventas en efectivo + señas en efectivo
    * + cobranzas de fiado en efectivo + aportes − gastos en efectivo.
@@ -1371,7 +1373,7 @@ export interface HistoryExpenseRow {
   notes: string | null
   createdBy: string
   kind?: 'expense' | 'inject'
-  injectReason?: 'aporte' | 'wallet_cash'
+  injectReason?: 'aporte' | 'wallet_cash' | 'sobre_aparte'
   /** Nombres de los renglones cuando el gasto salió de una visita. El concepto guardado solo conserva los tres primeros. */
   lineNames?: string[]
   visitLines?: Array<{
@@ -1471,6 +1473,11 @@ export interface HistoryShiftDetail {
     cashLeft?: number | null
     deliveredAmount: number | null
     deliveredTo: string | null
+    /**
+     * Sobre aparte sellado. Null = la ficha no lo tiene.
+     * 0 es un dato. Ausente en detalles viejos en caché.
+     */
+    sobreAparteTotal?: number | null
     notes: string | null
     source?: 'desktop' | 'mobile'
   }
@@ -1881,7 +1888,7 @@ export interface HwApi {
   registerCashInject: (payload: {
     amount: number
     notes?: string
-    injectReason?: 'aporte' | 'wallet_cash'
+    injectReason?: 'aporte' | 'wallet_cash' | 'sobre_aparte'
   }) => Promise<IpcResult<{ id: string }>>
 
   /** Actualiza un gasto del turno activo (solo mientras el turno está abierto) */

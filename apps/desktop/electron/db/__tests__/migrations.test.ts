@@ -939,4 +939,37 @@ describe('migrations', () => {
     original.close()
     copy.close()
   })
+
+  it('agrega el sobre aparte nullable y no rellena los turnos viejos (migración 0065)', async () => {
+    const journal = JSON.parse(fs.readFileSync(
+      path.resolve(__dirname, '../../../drizzle/meta/_journal.json'),
+      'utf8',
+    )) as { entries: { tag: string; when: number }[] }
+    const previous = journal.entries.find(entry => entry.tag === '0064_provider_debt_expense_id')
+    const current = journal.entries.find(entry => entry.tag === '0065_sobre_aparte')
+    expect(previous?.when).toBe(1795717967361)
+    expect(current?.when).toBeGreaterThan(1795717967361)
+
+    const migrationSql = fs.readFileSync(
+      path.resolve(__dirname, '../../../drizzle/0065_sobre_aparte.sql'),
+      'utf8',
+    )
+    expect(migrationSql).toContain('ALTER TABLE `shifts` ADD `sobre_aparte_total` real;')
+    expect(migrationSql).toContain('ALTER TABLE `summary_shift_cache` ADD `sobre_aparte_total` real;')
+    expect(migrationSql.toLowerCase()).not.toContain('default')
+    expect(migrationSql.toLowerCase()).not.toContain('not null')
+
+    const { sqlite } = await createInMemoryDb()
+    for (const table of ['shifts', 'summary_shift_cache']) {
+      const cols = sqlite.prepare(`PRAGMA table_info(${table})`).all() as {
+        name: string
+        type: string
+        notnull: number
+        dflt_value: string | null
+      }[]
+      const column = cols.find(col => col.name === 'sobre_aparte_total')
+      expect(column?.type.toLowerCase(), table).toBe('real')
+      expect(column, table).toMatchObject({ notnull: 0, dflt_value: null })
+    }
+  })
 })

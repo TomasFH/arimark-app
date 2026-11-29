@@ -756,6 +756,7 @@ export default function SummaryScreen({ onBack, onLogout }: Props) {
                   tarjeta={shown.tarjeta}
                   gastos={shown.gastos}
                   digital={shown.digital}
+                  sobre={shown.sobre}
                   payment={payment}
                   shifts={shownShifts}
                   moneyReady={moneyReady}

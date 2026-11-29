@@ -54,6 +54,8 @@ export {
   coerceInjectReason,
   injectConceptForReason,
   injectHistoryLabel,
+  isSobreAparte,
+  sobreAparteShown,
 } from './injectReason'
 export type { InjectReason } from './injectReason'
 export {

@@ -415,7 +415,8 @@ export function registerShiftHandlers(): void {
       const [expenseStats] = db
         .select({
           totalExpenses: sql<number>`coalesce(sum(case when ${expenses.kind} = 'inject' then 0 else ${expenses.amount} end), 0)`,
-          totalInjects: sql<number>`coalesce(sum(case when ${expenses.kind} = 'inject' then ${expenses.amount} else 0 end), 0)`,
+          totalInjects: sql<number>`coalesce(sum(case when ${expenses.kind} = 'inject' and coalesce(${expenses.injectReason}, '') != 'sobre_aparte' then ${expenses.amount} else 0 end), 0)`,
+          sobreAparte: sql<number>`coalesce(sum(case when ${expenses.kind} = 'inject' and ${expenses.injectReason} = 'sobre_aparte' then ${expenses.amount} else 0 end), 0)`,
         })
         .from(expenses)
         .where(eq(expenses.shiftId, session.shiftId))
@@ -427,6 +428,7 @@ export function registerShiftHandlers(): void {
       const totalCreditSales = digitalByMethod['credit'] ?? 0
       const totalExpenses = Number(expenseStats?.totalExpenses ?? 0)
       const totalCashInjects = Number(expenseStats?.totalInjects ?? 0)
+      const sobreAparteTotal = Number(expenseStats?.sobreAparte ?? 0)
 
       // Señas recibidas en este turno — desglosa por medio de pago parseando depositPayments JSON
       const depositOrders = db
@@ -496,6 +498,7 @@ export function registerShiftHandlers(): void {
           creditSaleCount,
           totalExpenses,
           totalCashInjects,
+          sobreAparteTotal,
           cashInHand,
           debtsCount: debtStats?.debtsCount ?? 0,
           totalDebts: Number(debtStats?.totalDebts ?? 0),

@@ -2,7 +2,7 @@
  * Estado del historial mientras se abre «Ver visita».
  * Al volver se restaura. Entrar desde el hub no lo usa.
  */
-export type HistoryDetailTab = 'sales' | 'expenses' | 'injects' | 'debts' | 'deposits' | 'vales'
+export type HistoryDetailTab = 'sales' | 'expenses' | 'injects' | 'sobres' | 'debts' | 'deposits' | 'vales'
 
 export interface HistoryVisitReturnState {
   fromDate: string

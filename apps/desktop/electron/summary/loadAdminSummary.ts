@@ -127,6 +127,7 @@ function saveOriginMoney(
   hoursJson: string | null,
   at: string,
   providerExpenseTotal: number | null,
+  sobreAparteTotal: number | null = null,
 ): void {
   const splitSame = row.debitTotal != null
     && row.walletTotal != null
@@ -145,6 +146,7 @@ function saveOriginMoney(
     creditTotal: split.credit,
     ...(hoursJson ? { soldHoursJson: hoursJson } : {}),
     ...(typeof providerExpenseTotal === 'number' ? { providerExpenseTotal } : {}),
+    ...(typeof sobreAparteTotal === 'number' ? { sobreAparteTotal } : {}),
     moneySnapshottedAt: at,
     syncedAt: null,
   }).where(eq(shifts.id, row.id)).run()
@@ -157,10 +159,12 @@ function cacheFilledMoney(
   split: PaymentSplit,
   hoursJson: string | null,
   at: string,
+  sobreAparteTotal: number | null = null,
 ): void {
   if (row.openedLocally || row.moneySnapshottedAt) return
   db.update(shifts).set({
     ...parts,
+    ...(typeof sobreAparteTotal === 'number' ? { sobreAparteTotal } : {}),
     debitTotal: split.debit,
     walletTotal: split.wallet,
     creditTotal: split.credit,
@@ -188,6 +192,7 @@ function cardFrom(
   live: boolean,
   soldHours: SoldHourBucket[] | null,
   providerExpenseTotal: number | null,
+  sobreAparteTotal: number | null = null,
 ): SummaryShiftCard {
   return {
     id,
@@ -210,6 +215,7 @@ function cardFrom(
     paymentSplit: parts ? paymentSplit : null,
     soldHours,
     providerExpenseTotal,
+    sobreAparteTotal,
   }
 }
 
@@ -225,12 +231,14 @@ function moneyPartsOnly(
     paymentSplit?: PaymentSplit
     soldHoursJson?: string | null
     providerExpenseTotal?: number | null
+    sobreAparteTotal?: number
   },
 ): ShiftMoneyParts {
-  const { paymentSplit, soldHoursJson, providerExpenseTotal, ...parts } = computed
+  const { paymentSplit, soldHoursJson, providerExpenseTotal, sobreAparteTotal, ...parts } = computed
   void paymentSplit
   void soldHoursJson
   void providerExpenseTotal
+  void sobreAparteTotal
   return parts
 }
 
@@ -288,7 +296,7 @@ async function loadShifts(
     if (action === 'backfill') backfillIds.push(id)
   }
 
-  let remoteMoney = new Map<string, ShiftMoneyParts & { paymentSplit: PaymentSplit; soldHoursJson: string | null }>()
+  let remoteMoney = new Map<string, ShiftMoneyParts & { paymentSplit: PaymentSplit; soldHoursJson: string | null; sobreAparteTotal?: number }>()
   const needRemote = [...liveIds, ...backfillIds]
   const startedAtById: Record<string, string> = {}
   for (const id of needRemote) {
@@ -334,6 +342,7 @@ async function loadShifts(
       const parts = moneyPartsOnly(computed)
       saveOriginMoney(
         db, local, parts, computed.paymentSplit, computed.soldHoursJson, at, computed.providerExpenseTotal,
+        computed.sobreAparteTotal,
       )
       if (cloud && typeof computed.providerExpenseTotal === 'number') {
         cloud.providerExpenseTotal = computed.providerExpenseTotal
@@ -349,6 +358,7 @@ async function loadShifts(
         id, cashierName, shiftType, startedAt, closedAt, openingCash, cashLeft, withdrawn,
         parts, computed.paymentSplit, at, false, hoursFrom(computed.soldHoursJson),
         computed.providerExpenseTotal,
+        computed.sobreAparteTotal,
       ))
       continue
     }
@@ -360,6 +370,7 @@ async function loadShifts(
         id, cashierName, shiftType, startedAt, closedAt, openingCash, cashLeft, withdrawn,
         parts, computed.paymentSplit, null, true, null,
         computed.providerExpenseTotal,
+        computed.sobreAparteTotal,
       ))
       continue
     }
@@ -382,6 +393,7 @@ async function loadShifts(
         parts != null,
         null,
         knownProvider(local?.providerExpenseTotal, cloud?.providerExpenseTotal),
+        remote?.sobreAparteTotal ?? knownProvider(local?.sobreAparteTotal, cloud?.sobreAparteTotal),
       ))
       continue
     }
@@ -397,17 +409,19 @@ async function loadShifts(
             log.warn('[summary] No se pudo guardar la plata del turno', { id, err })
           }
         }
-        if (local) cacheFilledMoney(db, local, parts, remote.paymentSplit, remote.soldHoursJson, at)
+        if (local) cacheFilledMoney(db, local, parts, remote.paymentSplit, remote.soldHoursJson, at, remote.sobreAparteTotal)
         cards.push(cardFrom(
           id, cashierName, shiftType, startedAt, closedAt, openingCash, cashLeft, withdrawn,
           parts, remote.paymentSplit ?? null, at, false, hoursFrom(remote.soldHoursJson),
           knownProvider(local?.providerExpenseTotal, cloud?.providerExpenseTotal),
+          remote.sobreAparteTotal,
         ))
       } else {
         cards.push(cardFrom(
           id, cashierName, shiftType, startedAt, closedAt, openingCash, cashLeft, withdrawn,
           null, null, null, false, null,
           knownProvider(local?.providerExpenseTotal, cloud?.providerExpenseTotal),
+          knownProvider(local?.sobreAparteTotal, cloud?.sobreAparteTotal),
         ))
       }
       continue
@@ -431,6 +445,7 @@ async function loadShifts(
       false,
       hoursFrom(local?.soldHoursJson) ?? hoursFrom(cloud?.soldHoursJson),
       knownProvider(local?.providerExpenseTotal, cloud?.providerExpenseTotal),
+      knownProvider(local?.sobreAparteTotal, cloud?.sobreAparteTotal),
     ))
   }
 
@@ -509,6 +524,9 @@ function applyResolved(shifts: RemoteSummaryShift[], cards: SummaryShiftCard[]):
       soldHoursJson: soldHoursJson(card.soldHours),
       ...(typeof card.providerExpenseTotal === 'number'
         ? { providerExpenseTotal: card.providerExpenseTotal }
+        : {}),
+      ...(typeof card.sobreAparteTotal === 'number'
+        ? { sobreAparteTotal: card.sobreAparteTotal }
         : {}),
     }
   })

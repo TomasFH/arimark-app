@@ -607,6 +607,38 @@ describe('shift.handler', () => {
       expect(result.data.totalCashInjects).toBe(2000)
       // opening(1000) + cash(0) + injects(2000) - expenses(500) = 2500
       expect(result.data.cashInHand).toBe(2500)
+
+      db.insert(expenses).values([
+        {
+          id: 'exp-sobre',
+          storeId: 'store-001',
+          shiftId: 'shift-001',
+          kind: 'inject',
+          injectReason: 'sobre_aparte',
+          concept: 'Sobre aparte',
+          amount: 700,
+          createdAt: now,
+          createdBy: 'user-001',
+        },
+        {
+          id: 'exp-digital',
+          storeId: 'store-001',
+          shiftId: 'shift-001',
+          kind: 'inject',
+          injectReason: 'wallet_cash',
+          concept: 'Efectivo por digital',
+          amount: 300,
+          createdAt: now,
+          createdBy: 'user-001',
+        },
+      ]).run()
+      const withSobre = getHandler('ipc:get-shift-summary')({}) as {
+        ok: boolean
+        data: { cashInHand: number; totalCashInjects: number; sobreAparteTotal: number }
+      }
+      expect(withSobre.data.sobreAparteTotal).toBe(700)
+      expect(withSobre.data.totalCashInjects).toBe(2300)
+      expect(withSobre.data.cashInHand).toBe(2800)
     })
 
     it('caja ignora ventas anuladas y suma aportes (DB real)', async () => {

@@ -6,6 +6,7 @@ import { civilYmd, DISPLAY_TIMEZONE } from './pickupHours'
 import type { SoldHourBucket } from './summaryHours'
 import { addDaysYmd } from './weekRange'
 import { WEEKDAY_SHORT_LABELS, weekdayFromYmd } from './storeHours'
+import { isSobreAparte } from './injectReason'
 import {
   isWrittenAmount,
   shiftCloseBox,
@@ -40,6 +41,11 @@ export interface SummaryShiftCard {
   expenseTotal: number | null
   contributionTotal: number | null
   walletCashTotal: number | null
+  /**
+   * Sobre aparte. No entra en la caja ni en Efectivo por digital.
+   * Ausente o null = la ficha no lo tiene. 0 es un dato.
+   */
+  sobreAparteTotal?: number | null
   /** Null = la plata de ese turno todavía no llegó. */
   moneySnapshottedAt: string | null
   /** Turno abierto sumado para esta pantalla, sin sellar la ficha. */
@@ -192,10 +198,12 @@ export function tallyShiftMoney(input: {
   let expenseTotal = 0
   let contributionTotal = 0
   let walletCashTotal = 0
+  let sobreAparteTotal = 0
   for (const row of input.movements) {
     const amount = Number(row.amount) || 0
     if (row.kind === 'inject') {
-      if (isWalletCash(row)) walletCashTotal += amount
+      if (isSobreAparte(row.injectReason)) sobreAparteTotal += amount
+      else if (isWalletCash(row)) walletCashTotal += amount
       else contributionTotal += amount
     } else {
       expenseTotal += amount
@@ -207,6 +215,7 @@ export function tallyShiftMoney(input: {
     cashTotal: cashSales + cashDeposits + cashDebt,
     cardWalletTotal: cardSales + cardDeposits + cardDebt,
     debtTotal,
+    sobreAparteTotal,
     expenseTotal,
     contributionTotal,
     walletCashTotal,
@@ -312,6 +321,8 @@ export function summaryMoneyView(cards: SummaryShiftCard[]): SummaryMoneyView {
   }
   let arrived = 0
   let pendingCount = 0
+  let sobreSum = 0
+  let sobreMissing = false
   const boxes: SummaryBoxRow[] = []
 
   for (const card of cards) {
@@ -324,6 +335,11 @@ export function summaryMoneyView(cards: SummaryShiftCard[]): SummaryMoneyView {
       totals.expenseTotal += parts.expenseTotal
       totals.contributionTotal += parts.contributionTotal
       totals.walletCashTotal += parts.walletCashTotal
+      if (typeof card.sobreAparteTotal === 'number' && Number.isFinite(card.sobreAparteTotal)) {
+        sobreSum += card.sobreAparteTotal
+      } else {
+        sobreMissing = true
+      }
     } else {
       pendingCount += 1
     }
@@ -370,6 +386,10 @@ export function summaryMoneyView(cards: SummaryShiftCard[]): SummaryMoneyView {
     separate: [
       { label: 'Aportes', amount: amount(totals.contributionTotal) },
       { label: 'Efectivo por digital', amount: amount(totals.walletCashTotal) },
+      {
+        label: 'Sobre aparte',
+        amount: cards.length === 0 ? 0 : arrived === 0 || sobreMissing ? null : sobreSum,
+      },
     ],
     pendingCount,
     boxes,
@@ -417,6 +437,7 @@ export function summaryShownAmounts(view: SummaryMoneyView): {
   tarjeta: number | null
   gastos: number | null
   digital: number | null
+  sobre: number | null
 } {
   return {
     vendio: view.lines[0]?.amount ?? null,
@@ -424,6 +445,7 @@ export function summaryShownAmounts(view: SummaryMoneyView): {
     tarjeta: view.lines[2]?.amount ?? null,
     gastos: view.lines[3]?.amount ?? null,
     digital: view.separate[1]?.amount ?? null,
+    sobre: view.separate[2]?.amount ?? null,
   }
 }
 

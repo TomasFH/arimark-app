@@ -30,7 +30,7 @@ import type {
   ValeItem,
 } from '../../src/types/hw-api'
 import { cashAmountFromDeposit, digitalAmountFromDeposit } from '../lib/depositPayments'
-import { argentinaEndOfDayIso, argentinaMidnightIso, buildCashHandoverAudit, cashierHistoryWindow, civilYmd } from '@carniceria/shared'
+import { argentinaEndOfDayIso, argentinaMidnightIso, buildCashHandoverAudit, cashierHistoryWindow, civilYmd, coerceInjectReason, isSobreAparte, sobreAparteShown } from '@carniceria/shared'
 import { merchDbLineToSnapshot } from '../licensing/merchIntakeDb'
 import { historyListRowFromFicha } from '../licensing/historyListRow'
 import { historyVisitLinesFromSnapshots, unpaidArrivalFromIntake, type HistoryUnpaidArrival } from '../licensing/historyVisitLines'
@@ -360,9 +360,7 @@ export function registerHistoryHandlers(): void {
           notes: r.notes,
           createdBy: expUserMap.get(r.createdBy) ?? r.createdBy,
           kind: r.kind === 'inject' ? 'inject' as const : 'expense' as const,
-          injectReason: r.kind === 'inject'
-            ? (r.injectReason === 'wallet_cash' ? 'wallet_cash' as const : 'aporte' as const)
-            : undefined,
+          injectReason: r.kind === 'inject' ? coerceInjectReason(r.injectReason) : undefined,
           ...(visit && visit.lines.length > 0 ? {
             lineNames: visit.lines.map(line => line.name),
             visitLines: visit.lines,
@@ -520,7 +518,7 @@ export function registerHistoryHandlers(): void {
         .filter(e => e.kind !== 'inject')
         .reduce((a, e) => a + e.amount, 0)
       const totalCashInjects = historyExpenses
-        .filter(e => e.kind === 'inject')
+        .filter(e => e.kind === 'inject' && !isSobreAparte(e.injectReason))
         .reduce((a, e) => a + e.amount, 0)
       const cashDeposits = depositRowsWithAmount.reduce((a, r) => a + cashAmountFromDeposit(r), 0)
       const digitalDeposits = depositRowsWithAmount.reduce((a, r) => a + digitalAmountFromDeposit(r), 0)
@@ -547,6 +545,7 @@ export function registerHistoryHandlers(): void {
           cashLeft: shift.cashLeft,
           deliveredAmount: shift.deliveredAmount,
           deliveredTo: shift.deliveredTo,
+          sobreAparteTotal: sobreAparteShown(shift.sobreAparteTotal, historyExpenses),
           notes: shift.notes,
           source: shift.source === 'mobile' ? 'mobile' : 'desktop',
         },

@@ -335,6 +335,11 @@ export const shifts = sqliteTable(
      * más el pago posterior de deuda. Null = la ficha no lo tiene. 0 es un dato.
      */
     providerExpenseTotal: real('provider_expense_total'),
+    /**
+     * Sobre aparte de este turno. No entra en la caja.
+     * Null = la ficha no lo tiene. 0 es un dato.
+     */
+    sobreAparteTotal: real('sobre_aparte_total'),
   },
   table => [index('idx_shifts_store').on(table.storeId, table.startedAt)]
 )
@@ -525,9 +530,10 @@ export const expenses = sqliteTable(
     /**
      * Motivo del ingreso (solo kind=inject).
      * `aporte` = plata de admin; `wallet_cash` = efectivo por acreditación digital afuera.
+     * `sobre_aparte` = efectivo que no entra en la caja.
      * Filas anteriores a 0039: aporte.
      */
-    injectReason: text('inject_reason', { enum: ['aporte', 'wallet_cash'] }).default('aporte'),
+    injectReason: text('inject_reason', { enum: ['aporte', 'wallet_cash', 'sobre_aparte'] }).default('aporte'),
     createdAt: text('created_at').notNull(),
     createdBy: text('created_by')
       .notNull()
@@ -1073,6 +1079,8 @@ export const summaryShiftCache = sqliteTable(
     soldHoursJson: text('sold_hours_json'),
     /** Copia del número de la ficha. Null = esa semana no lo traía. */
     providerExpenseTotal: real('provider_expense_total'),
+    /** Copia del sobre. Null = la ficha no lo tenía. 0 es un dato. */
+    sobreAparteTotal: real('sobre_aparte_total'),
   },
   table => [
     index('idx_summary_shift_cache_store').on(table.storeId, table.startedAt),

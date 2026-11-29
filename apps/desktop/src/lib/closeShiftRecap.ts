@@ -46,6 +46,8 @@ export interface CloseRecapInput {
   totalCreditDeposits: number
   totalDigitalDeposits: number
   cashInHand: number
+  /** Sobre aparte. No entra en el efectivo esperado. */
+  sobreAparteTotal?: number
   deliveredAmount: number
   deliveredTo: string
   countedRegister: number
@@ -124,6 +126,13 @@ export function buildCloseShiftRecapLines(input: CloseRecapInput): CloseRecapLin
     lines.push({
       label: input.deliveredTo ? `Entregado a ${input.deliveredTo}` : 'Monto entregado',
       value: formatRecapMoney(input.deliveredAmount),
+    })
+  }
+  if ((input.sobreAparteTotal ?? 0) > 0) {
+    lines.push({ label: 'Sobre aparte', value: formatRecapMoney(input.sobreAparteTotal ?? 0) })
+    lines.push({
+      label: 'Total a los dueños',
+      value: formatRecapMoney(input.deliveredAmount + (input.sobreAparteTotal ?? 0)),
     })
   }
   lines.push({ label: 'Queda en la caja', value: formatRecapMoney(input.countedRegister) })

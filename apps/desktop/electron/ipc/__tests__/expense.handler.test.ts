@@ -708,6 +708,18 @@ describe('expense.handler', () => {
       expect(row?.notes).toBe('Cliente Pérez')
     })
 
+    it('registra un sobre aparte sin tratarlo como aporte', () => {
+      const handler = getHandler('ipc:register-cash-inject')
+      const result = handler(null, {
+        amount: 80000,
+        injectReason: 'sobre_aparte',
+      }) as { ok: boolean; data: { id: string } }
+      expect(result.ok).toBe(true)
+      const row = db.select().from(expenses).all().find(e => e.id === result.data.id)
+      expect(row?.injectReason).toBe('sobre_aparte')
+      expect(row?.concept).toBe('Sobre aparte')
+    })
+
     it('rechaza injectReason inválido', () => {
       const handler = getHandler('ipc:register-cash-inject')
       const result = handler(null, { amount: 100, injectReason: 'postnet' }) as { ok: boolean; code: string }
