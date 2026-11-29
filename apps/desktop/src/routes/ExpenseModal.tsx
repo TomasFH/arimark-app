@@ -19,7 +19,7 @@ import { isAdminAdjustNote } from '../lib/providerLedgerNotes'
 import { Button, CollapseReveal, Modal, SuggestPopover } from '../components/ui'
 import { namedSuggest } from '../lib/namedSuggest'
 import type { ExpenseRow, ProviderDebtRow, ProviderRow, StoreRow } from '../types/hw-api'
-import ProviderVisitMerchBlock, { type PurchaseMemoryMap, type VisitCatalogProduct } from './ProviderVisitMerchBlock'
+import ProviderVisitMerchBlock from './ProviderVisitMerchBlock'
 import {
   emptyMediaResFormLine,
   isPieceArrivalFormLine,
@@ -28,7 +28,6 @@ import {
   formatWeighMode,
   merchProductKey,
   merchVisitReceiptItems,
-  productsForCatalogIntake,
   purchaseRecallChanges,
   resolveMerchVisitLine,
   visitLinesFromForm,
@@ -37,6 +36,7 @@ import {
   type PurchaseRecallChange,
 } from '@carniceria/shared'
 import { MediaResVisitForm } from './ProviderVisitKindUi'
+import { usePurchaseMemory, useVisitCatalog } from '../lib/useVisitCatalog'
 
 interface Props {
   onRegistered: () => void
@@ -150,8 +150,6 @@ export default function ExpenseModal({ onRegistered, onSaved, onCancel, onDraftC
   ))
   const [notes, setNotes] = useState(editingExpense?.notes ?? '')
   const [merchLines, setMerchLines] = useState<MerchVisitFormLine[]>([])
-  const [catalog, setCatalog] = useState<VisitCatalogProduct[]>([])
-  const [memory, setMemory] = useState<PurchaseMemoryMap>({})
   const [confirmStep, setConfirmStep] = useState<'prices' | 'summary' | null>(null)
   const [recallChanges, setRecallChanges] = useState<PurchaseRecallChange[]>([])
   const [suppliesOnly, setSuppliesOnly] = useState(false)
@@ -287,40 +285,8 @@ export default function ExpenseModal({ onRegistered, onSaved, onCancel, onDraftC
     void fetchProviderDebt(selectedProviderId)
   }, [selectedProviderId, fetchProviderDebt])
 
-  useEffect(() => {
-    if (!currentStoreId) return
-    void window.hw.getAllProducts(currentStoreId).then(r => {
-      if (!r.ok) return
-      setCatalog(productsForCatalogIntake(r.data.filter(p => p.active && p.available)).map(p => ({
-        id: p.id,
-        name: p.name,
-        unit: p.unit,
-        pluNumber: p.pluNumber,
-        purchasePackLabel: p.purchasePackLabel,
-        purchasePackContents: p.purchasePackContents,
-      })))
-    })
-  }, [currentStoreId])
-
-  useEffect(() => {
-    if (!selectedProviderId) {
-      setMemory({})
-      return
-    }
-    void window.hw.getProviderPurchasePrices({ providerId: selectedProviderId }).then(r => {
-      if (!r.ok) return
-      const map: PurchaseMemoryMap = {}
-      for (const row of r.data) {
-        map[row.productKey] = {
-          unitCost: row.unitCost,
-          costUnit: row.costUnit,
-          packContents: row.packContents ?? null,
-          weighMode: row.weighMode ?? null,
-        }
-      }
-      setMemory(map)
-    })
-  }, [selectedProviderId])
+  const catalog = useVisitCatalog(currentStoreId)
+  const memory = usePurchaseMemory(selectedProviderId)
 
   function selectProviderFromList(p: ProviderRow) {
     setProviderInput(p.name)

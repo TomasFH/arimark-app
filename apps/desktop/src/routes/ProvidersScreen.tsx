@@ -15,6 +15,7 @@ import type { ProviderWithDebtRow, ProviderRow, ProviderAccountHistory, Provider
 import { formatPhoneInput, parsePhoneNumber, digitsOnly } from '../lib/phoneInput'
 import { ActionMenu, Button, CollapseReveal, ModalCloseButton, ModalLayer } from '../components/ui'
 import { AdminSectionHeader } from '../components/AdminSectionHeader'
+import VisitRevisionNote from '../components/VisitRevisionNote'
 
 interface Props {
   onBack: () => void
@@ -958,6 +959,7 @@ function ProviderDebtHistoryModal({ provider, initialStoreId, onClose, onSettled
                       {isCargo && evt.concept && (
                         <p className="min-w-0 truncate text-xs text-muted" title={evt.concept}>{evt.concept}</p>
                       )}
+                      {isCargo && evt.revision && <VisitRevisionNote revision={evt.revision} />}
                       {isMoved && evt.remainderStoreName && (
                         <p className="min-w-0 truncate text-xs text-muted" title={evt.remainderStoreName}>
                           {evt.remainderStoreName}

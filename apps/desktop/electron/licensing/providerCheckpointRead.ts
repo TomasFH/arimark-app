@@ -36,6 +36,8 @@ export interface ProviderAccountSliceEvent {
   createdBy: string
   expenseId: string | null
   notes: string | null
+  /** Visita que corrige. Null si no es una corrección. */
+  correctsIntakeId: string | null
 }
 
 export interface ProviderAccountSlice {
@@ -99,6 +101,7 @@ export async function readProviderAccountSlice(
       createdBy: textOrNull(data.createdBy) ?? '',
       expenseId: textOrNull(data.expenseId),
       notes: textOrNull(data.notes) ?? textOrNull(data.description),
+      correctsIntakeId: textOrNull(data.correctsIntakeId),
     })
   }
   const visible = events.filter(event => !createdAtInsideCheckpoint(event.createdAt, checkpoint.checkpointAt))

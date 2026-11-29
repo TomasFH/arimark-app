@@ -120,6 +120,8 @@ export function applyRemoteProviderDebtEvent(data: {
   deleted?: boolean
   description?: string | null
   notes?: string | null
+  /** Visita que corrige. Ausente en los eventos que no son una corrección. */
+  correctsIntakeId?: string | null
 }, docId: string): void {
   if (data.deleted === true) {
     const id = data.id || docId
@@ -168,6 +170,9 @@ export function applyRemoteProviderDebtEvent(data: {
     : null
 
   const notes = data.notes ?? data.description ?? null
+  const correctsIntakeId = typeof data.correctsIntakeId === 'string' && data.correctsIntakeId.trim()
+    ? data.correctsIntakeId.trim()
+    : null
 
   db.insert(providerDebtEvents).values({
     id,
@@ -181,6 +186,7 @@ export function applyRemoteProviderDebtEvent(data: {
     createdAt,
     createdBy,
     notes,
+    correctsIntakeId,
     syncedAt: now,
   })
     .onConflictDoUpdate({
@@ -190,6 +196,7 @@ export function applyRemoteProviderDebtEvent(data: {
         amount: Math.abs(amount),
         provider: data.provider || parent.name,
         notes,
+        correctsIntakeId,
         syncedAt: now,
         // Una copia vieja pudo haber perdido el id. Si Firestore lo trae, se recupera.
         ...(expenseId ? { expenseId } : {}),
@@ -287,6 +294,7 @@ export async function pushUnsyncedDebtEvents(licenseKey: string): Promise<void> 
         createdByName: userNameMap.get(evt.createdBy) ?? evt.createdBy,
         description: evt.notes ?? null,
         notes: evt.notes ?? null,
+        correctsIntakeId: evt.correctsIntakeId ?? null,
         ...debtEventServerTimestampFields(),
       }, { merge: true })
 

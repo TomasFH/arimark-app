@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react'
 import type { ExpenseRow, ProviderDebtRow } from '../types/hw-api'
 import { formatARS } from '../lib/datetime'
 import ExpenseModal from './ExpenseModal'
+import MerchVisitCorrectionModal, { type MerchVisitCorrectionMode } from './MerchVisitCorrectionModal'
 import { Button, Modal, ModalCloseButton } from '../components/ui'
 
 interface Props {
@@ -28,6 +29,7 @@ export default function ExpenseListModal({ onClose, onChanged }: Props) {
   const [error, setError] = useState<string | null>(null)
   const [expandedId, setExpandedId] = useState<string | null>(null)
   const [editingExpense, setEditingExpense] = useState<ExpenseRow | null>(null)
+  const [correcting, setCorrecting] = useState<{ intakeId: string; mode: MerchVisitCorrectionMode } | null>(null)
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
   const [deleting, setDeleting] = useState(false)
   // Balance actual por proveedor: undefined = no consultado aún, null = sin historial de deuda
@@ -83,6 +85,17 @@ export default function ExpenseListModal({ onClose, onChanged }: Props) {
         editingExpense={editingExpense}
         onRegistered={() => { setEditingExpense(null); void loadExpenses(); onChanged?.() }}
         onCancel={() => setEditingExpense(null)}
+      />
+    )
+  }
+
+  if (correcting) {
+    return (
+      <MerchVisitCorrectionModal
+        intakeId={correcting.intakeId}
+        mode={correcting.mode}
+        onClose={() => setCorrecting(null)}
+        onDone={() => { setCorrecting(null); void loadExpenses(); onChanged?.() }}
       />
     )
   }
@@ -291,9 +304,27 @@ export default function ExpenseListModal({ onClose, onChanged }: Props) {
                             </button>
                           )}
                         </div>
+                        {e.visit && !e.visit.voided && (
+                          <div className="flex gap-2">
+                            <button
+                              onClick={() => setCorrecting({ intakeId: e.visit!.intakeId, mode: 'correct' })}
+                              className="flex-1 py-1.5 rounded-lg border border-line bg-raised hover:bg-hover text-xs text-ink transition-colors"
+                            >
+                              Corregir visita
+                            </button>
+                            <button
+                              onClick={() => setCorrecting({ intakeId: e.visit!.intakeId, mode: 'void' })}
+                              className="flex-1 py-1.5 rounded-lg bg-red-950/60 hover:bg-red-900/60 border border-danger/30 text-xs text-danger transition-colors"
+                            >
+                              Anular visita
+                            </button>
+                          </div>
+                        )}
                         {e.visit && (
                           <p className="text-xs text-muted">
-                            No se puede eliminar. Este gasto es de una visita: borrarlo sacaría la deuda de esa visita.
+                            {e.visit.voided
+                              ? 'Visita anulada. Queda el pago de deuda anterior, si lo hubo.'
+                              : 'No se puede eliminar. Este gasto es de una visita: para sacarla, anulá la visita.'}
                           </p>
                         )}
 

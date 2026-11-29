@@ -81,7 +81,7 @@ const listMerchWeekSchema = z.object({
 const MERCH_WEEK_STALE_WARNING = 'Puede faltar mercadería cargada en otra caja.'
 const MERCH_WEEK_NO_COPY = 'Sin conexión. No hay una copia de esta semana en esta computadora.'
 
-const visitLineDraftSchema = z.object({
+export const visitLineDraftSchema = z.object({
   productId: z.string().min(1).max(64).nullable(),
   name: z.string().min(1).max(MERCH_INTAKE_NAME_MAX),
   catalogUnit: z.enum(['kg', 'unit']).nullable(),
@@ -191,6 +191,18 @@ function canEditMerch(
   return role === 'admin' || createdBy === userId
 }
 
+/** Total de la visita al confirmarla, guardado antes de la primera corrección. */
+function originalTotalOf(raw: string | null): number | null {
+  if (!raw) return null
+  try {
+    const parsed = JSON.parse(raw) as { total?: unknown }
+    return typeof parsed.total === 'number' && Number.isFinite(parsed.total) ? parsed.total : null
+  } catch (err) {
+    log.warn('[ipc:merch-intake] originalJson de una visita ilegible', err)
+    return null
+  }
+}
+
 function namesById(db: ReturnType<typeof getDb>, ids: string[]): Map<string, string> {
   const unique = [...new Set(ids.filter(Boolean))]
   if (unique.length === 0) return new Map()
@@ -210,7 +222,7 @@ function saleUnitForLine(line: MerchIntakeLineSnapshot): 'kg' | 'unit' {
  * Sin PLU y sin precio de venta. «No se vende» no crea nada.
  * La línea ya tiene su propia copia del nombre y del importe.
  */
-function attachVisitProducts(
+export function attachVisitProducts(
   tx: Pick<ReturnType<typeof getDb>, 'insert' | 'select'>,
   lines: MerchIntakeLineSnapshot[],
   userId: string,
@@ -262,6 +274,30 @@ function attachVisitProducts(
     byName.set(line.nameKey || merchNameKey(name), id)
     byId.add(id)
   }
+}
+
+/**
+ * Lo que la próxima visita de ese proveedor recuerda: un renglón por producto,
+ * con precio. «No se vende» y lo que no tiene precio no se recuerdan.
+ */
+export function purchaseMemoryLines(lines: MerchIntakeLineSnapshot[]) {
+  const seenKeys = new Set<string>()
+  const memoryLines = []
+  for (const l of lines) {
+    if (l.notForSale || l.unitCost <= 0 || !l.costUnit) continue
+    const productKey = merchProductKey(l.productId, l.rubroName)
+    if (seenKeys.has(productKey)) continue
+    seenKeys.add(productKey)
+    memoryLines.push({
+      productKey,
+      name: l.rubroName,
+      costUnit: l.costUnit,
+      unitCost: l.unitCost,
+      packContents: l.costUnit === 'pack' ? l.packContents : null,
+      weighMode: l.weighMode,
+    })
+  }
+  return memoryLines
 }
 
 function reactivateArchivedProviderIfNeeded(
@@ -325,7 +361,7 @@ function resolveProvider(
   return null
 }
 
-function schedulePushes(opts: {
+export function schedulePushes(opts: {
   tenantId: string
   hasProvider: boolean
   hasExpense: boolean
@@ -453,6 +489,8 @@ function readMerchWeekBook(
     }).from(providerDebtEvents).where(and(
       inArray(providerDebtEvents.expenseId, expenseIds),
       eq(providerDebtEvents.type, 'payment'),
+      // Bajar la deuda al corregir una visita no es pagar deuda vieja.
+      isNull(providerDebtEvents.correctsIntakeId),
     )).all()
   const oldDebtByVisit = oldDebtByIntake(
     intakes.map(row => ({ id: row.id, expenseId: row.expenseId })),
@@ -477,6 +515,15 @@ function readMerchWeekBook(
     cashOut: cashLeftDrawer(row.paymentChannel, row.expenseId, row.expenseId ? expenseAmount.get(row.expenseId) : undefined),
     oldDebtSettled: oldDebtByVisit.get(row.id) ?? 0,
     lines: linesByIntake.get(row.id) ?? [],
+    revision: row.revisedAt
+      ? {
+        reason: row.revisionReason,
+        byName: row.revisedByName,
+        at: row.revisedAt,
+        voided: row.voided,
+        originalTotal: originalTotalOf(row.originalJson),
+      }
+      : null,
   })))
   return { ...book, warning: null }
 }
@@ -570,6 +617,8 @@ export function registerMerchIntakeHandlers(): void {
     const storeId = session.storeId
     const bounds = mondayWeekRange(parsed.data.weekOffset ?? 0)
 
+    const sessionShiftId = session.shiftId
+
     function mapRows(
       db: ReturnType<typeof getDb>,
       sessionRole: 'cashier' | 'admin',
@@ -615,6 +664,18 @@ export function registerMerchIntakeHandlers(): void {
           updatedByName: r.updatedBy ? (nameMap.get(r.updatedBy) ?? r.updatedBy) : null,
           updatedAt: r.updatedAt,
           canEdit: canEditMerch(sessionRole, sessionUserId, r.createdBy),
+          providerId: r.providerId,
+          paymentChannel: r.paymentChannel,
+          canCorrect: !r.voided && sessionShiftId != null && r.shiftId === sessionShiftId,
+          revision: r.revisedAt
+            ? {
+              reason: r.revisionReason,
+              byName: r.revisedByName ?? (r.revisedBy ? nameMap.get(r.revisedBy) ?? null : null),
+              at: r.revisedAt,
+              voided: r.voided,
+              originalTotal: originalTotalOf(r.originalJson),
+            }
+            : null,
         }
       })
     }
@@ -963,25 +1024,9 @@ export function registerMerchIntakeHandlers(): void {
         }
         replaceIntakeLines(tx, id, lines)
         if (!factsOnly) {
-          const seenKeys = new Set<string>()
-          const memoryLines = []
-          for (const l of lines) {
-            if (l.notForSale || l.unitCost <= 0 || !l.costUnit) continue
-            const productKey = merchProductKey(l.productId, l.rubroName)
-            if (seenKeys.has(productKey)) continue
-            seenKeys.add(productKey)
-            memoryLines.push({
-              productKey,
-              name: l.rubroName,
-              costUnit: l.costUnit,
-              unitCost: l.unitCost,
-              packContents: l.costUnit === 'pack' ? l.packContents : null,
-              weighMode: l.weighMode,
-            })
-          }
           applyPurchasePrices(tx, {
             providerId: resolved.id,
-            lines: memoryLines,
+            lines: purchaseMemoryLines(lines),
             acceptPriceUpdates: parsed.data.acceptPriceUpdates,
             now,
           })

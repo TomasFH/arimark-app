@@ -18,6 +18,7 @@ import { AdminSectionHeader } from '../components/AdminSectionHeader'
 import HistoryStoreSelect from '../components/HistoryStoreSelect'
 import NumericInput from '../components/NumericInput'
 import { Button } from '../components/ui'
+import VisitRevisionNote, { VisitRevisionBadge } from '../components/VisitRevisionNote'
 import { formatARS, toVisitDayLabel, toVisitTime, utcToLocalYmd } from '../lib/datetime'
 import { formatNumericInputValue, parseNumericInput } from '../lib/numericInput'
 import type { MerchWeekBookResult, StoreRow } from '../types/hw-api'
@@ -448,7 +449,10 @@ export default function IngresosScreen({ onBack, onLogout, canPriceMediaRes, foc
                           <span className="truncate">{when}</span>
                         </button>
                         <div className="min-w-0">
-                          <p className="truncate text-sm font-semibold text-ink" title={providerName}>{providerName}</p>
+                          <div className="flex min-w-0 items-center gap-2">
+                            <p className="min-w-0 flex-1 truncate text-sm font-semibold text-ink" title={providerName}>{providerName}</p>
+                            {delivery.revision && <VisitRevisionBadge revision={delivery.revision} />}
+                          </div>
                           {providerId && onOpenAccount && (
                             <button
                               type="button"
@@ -477,6 +481,7 @@ export default function IngresosScreen({ onBack, onLogout, canPriceMediaRes, foc
                           <p className="min-w-0 truncate text-xs text-muted" title={delivery.createdByName}>
                             Recibió {delivery.createdByName}
                           </p>
+                          {delivery.revision && <VisitRevisionNote revision={delivery.revision} />}
                           <div className="grid w-full min-w-0 grid-cols-[minmax(0,1.4fr)_minmax(0,0.6fr)_minmax(0,0.7fr)_minmax(0,0.7fr)] gap-x-6 gap-y-2">
                             <span className="text-xs text-muted">Producto</span>
                             <span className="text-xs text-muted">Cantidad</span>

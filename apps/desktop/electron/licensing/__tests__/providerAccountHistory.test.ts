@@ -16,6 +16,7 @@ function event(partial: Partial<ProviderAccountEvent> & Pick<ProviderAccountEven
     createdBy: 'user',
     expenseId: null,
     notes: null,
+    correctsIntakeId: null,
     ...partial,
   }
 }
@@ -53,6 +54,7 @@ function visit(partial: Partial<ProviderAccountVisit> & Pick<ProviderAccountVisi
     createdBy: 'ana',
     expenseId: 'exp-1',
     concept: 'Pan rallado',
+    revision: null,
     ...partial,
   }
 }
@@ -97,5 +99,57 @@ describe('weaveProviderVisits', () => {
     expect(lines.find(line => line.id === 'pago-viejo')).toMatchObject({ amount: 15_000, role: 'abono' })
     expect(lines.some(line => line.id === 'deuda')).toBe(false)
     expect(providerNotebookMatchesLedger([debt, oldPayment], lines)).toBe(true)
+  })
+})
+
+describe('weaveProviderVisits — visita corregida o anulada', () => {
+  const revision = {
+    reason: 'Se cargó mal el peso', byName: 'Ana', at: '2026-11-27T15:00:00.000Z', voided: false, originalTotal: 1_000_000,
+  }
+
+  it('una corrección queda dentro de la visita: un solo cargo con el total nuevo, marcado', () => {
+    const debt = event({ id: 'deuda', type: 'debt', amount: 200_000, storeId: 'sm', expenseId: 'exp-1' })
+    const fix = event({
+      id: 'correccion', type: 'payment', amount: 50_000, storeId: 'sm', expenseId: 'exp-1',
+      correctsIntakeId: 'visita-1', createdAt: '2026-11-27T15:00:00.000Z',
+    })
+    const lines = weaveProviderVisits({
+      events: [debt, fix],
+      visits: [visit({ id: 'visita-1', paidAmount: 800_000, debtAmount: 150_000, revision })],
+    })
+    expect(lines.find(line => line.role === 'cargo')).toMatchObject({ amount: 950_000, revision })
+    expect(lines.some(line => line.id === 'correccion')).toBe(false)
+    expect(lines.some(line => line.id === 'deuda')).toBe(false)
+    expect(providerNotebookMatchesLedger([debt, fix], lines)).toBe(true)
+  })
+
+  it('una visita anulada se sigue viendo en $0 y el saldo cierra', () => {
+    const debt = event({ id: 'deuda', type: 'debt', amount: 200_000, storeId: 'sm', expenseId: 'exp-1' })
+    const voidEvent = event({
+      id: 'anulacion', type: 'payment', amount: 200_000, storeId: 'sm', expenseId: 'exp-1',
+      correctsIntakeId: 'visita-1', createdAt: '2026-11-27T15:00:00.000Z',
+    })
+    const lines = weaveProviderVisits({
+      events: [debt, voidEvent],
+      visits: [visit({ id: 'visita-1', paidAmount: 0, debtAmount: 0, revision: { ...revision, voided: true } })],
+    })
+    expect(lines.find(line => line.role === 'cargo')).toMatchObject({ amount: 0, revision: { voided: true } })
+    expect(lines.some(line => line.role === 'abono')).toBe(false)
+    expect(lines.some(line => line.id === 'deuda' || line.id === 'anulacion')).toBe(false)
+    expect(providerNotebookMatchesLedger([debt, voidEvent], lines)).toBe(true)
+  })
+
+  it('el pago de deuda vieja del mismo gasto sigue a la vista', () => {
+    const debt = event({ id: 'deuda', type: 'debt', amount: 200_000, storeId: 'sm', expenseId: 'exp-1' })
+    const oldPayment = event({ id: 'pago-viejo', type: 'payment', amount: 50_000, storeId: 'sm', expenseId: 'exp-1' })
+    const fix = event({
+      id: 'correccion', type: 'payment', amount: 50_000, storeId: 'sm', expenseId: 'exp-1', correctsIntakeId: 'visita-1',
+    })
+    const lines = weaveProviderVisits({
+      events: [debt, oldPayment, fix],
+      visits: [visit({ id: 'visita-1', paidAmount: 800_000, debtAmount: 150_000, revision })],
+    })
+    expect(lines.find(line => line.id === 'pago-viejo')).toMatchObject({ amount: 50_000, role: 'abono' })
+    expect(providerNotebookMatchesLedger([debt, oldPayment, fix], lines)).toBe(true)
   })
 })

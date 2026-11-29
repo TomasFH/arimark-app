@@ -4,7 +4,7 @@
  * Todo pasa por este contrato.
  */
 
-import type { BillLine, CashDiscountBlock, CashHandoverAudit, ChickenVisit, CustomerHistoryPage, MediaResVisit, MerchIntakeLineSnapshot, MerchIntakePaymentKind, MerchIntakeTemplate, MerchIntakeUnit, MerchVisitFormLine, MerchVisitLineDraft, MerchWeekBook, PeriodFiadoAccount, ProviderIntakeKind, StoreHoursBlock, SummaryExpenseInput, SummaryFiadoSlice, SummaryPurchaseIntake, SummaryShiftCard } from '@carniceria/shared'
+import type { BillLine, CashDiscountBlock, CashHandoverAudit, ChickenVisit, CustomerHistoryPage, MediaResVisit, MerchIntakeLineSnapshot, MerchIntakePaymentKind, MerchIntakeTemplate, MerchIntakeUnit, MerchVisitFormLine, MerchVisitLineDraft, MerchVisitRevision, MerchWeekBook, PeriodFiadoAccount, ProviderIntakeKind, StoreHoursBlock, SummaryExpenseInput, SummaryFiadoSlice, SummaryPurchaseIntake, SummaryShiftCard } from '@carniceria/shared'
 
 export type { BillLine, CashDiscountBlock, CashHandoverAudit, MerchIntakeLineSnapshot, MerchIntakePaymentKind, MerchIntakeTemplate, MerchIntakeUnit, MerchVisitFormLine, MerchVisitLineDraft, MerchWeekBook, ProviderIntakeKind }
 
@@ -269,7 +269,13 @@ export interface ExpenseRow {
    * Al editar, su deuda y lo ya pagado de la mercadería no se renegocian:
    * lo entregado de más paga deuda anterior.
    */
-  visit?: { paidAmount: number; debtAmount: number }
+  visit?: {
+    intakeId: string
+    paidAmount: number
+    debtAmount: number
+    /** Anulada: sin mercadería y en $0. */
+    voided: boolean
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -1018,7 +1024,12 @@ export interface ProviderDebtEventRow {
   /** Local donde quedó la deuda, cuando la mercadería entró en otro. */
   remainderStoreId?: string | null
   remainderStoreName?: string | null
+  /** En el cargo de una visita corregida o anulada. */
+  revision?: MerchVisitRevisionInfo | null
 }
+
+/** Última corrección de una visita. Es la misma forma que usa el libro semanal. */
+export type MerchVisitRevisionInfo = MerchVisitRevision
 
 /** Saldo ya plegado de un local, más los movimientos que siguen abiertos. */
 export interface ProviderAccountHistory {
@@ -1442,6 +1453,12 @@ export interface MerchandiseIntakeRow {
   updatedByName: string | null
   updatedAt: string | null
   canEdit: boolean
+  providerId: string | null
+  paymentChannel: 'cash' | 'digital'
+  /** Se puede corregir o anular: su turno es el que está abierto. */
+  canCorrect: boolean
+  /** Última corrección o anulación. Null si nunca se corrigió. */
+  revision: MerchVisitRevisionInfo | null
 }
 
 export interface HistoryValeRow {
@@ -2021,6 +2038,20 @@ export interface HwApi {
     lines: MerchVisitFormLine[]
   }) => Promise<IpcResult<{ id: string }>>
   discardMerchVisitDraft: () => Promise<IpcResult<{ id: string | null }>>
+  /** Corrige o anula una visita confirmada del turno abierto. */
+  correctMerchVisit: (payload: {
+    intakeId: string
+    reason: string
+    void: boolean
+    lines: MerchVisitLineDraft[]
+    paidAmount: number
+  }) => Promise<IpcResult<{
+    intakeId: string
+    paidAmount: number
+    debtAmount: number
+    cashDelta: number
+    debtDelta: number
+  }>>
   confirmMerchVisit: (payload: {
     lines: MerchVisitLineDraft[]
     notes?: string

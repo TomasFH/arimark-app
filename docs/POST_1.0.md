@@ -52,3 +52,7 @@ No la ve la cajera. Hace más fácil que un error nuevo pase sin aviso. En orden
 ## Fiados entre locales (pasado de la tanda B2, 2026-11-29)
 
 - **Ver los fiados de los dos locales y cobrar en uno la deuda del otro.** Es posible, pero muy raro. El diseño está en `PLAN.md`, «Plan de la tanda B2», pasos 3 y 4: la cajera elige la cuenta, la plata entra en su caja, la deuda baja en el local del cliente y el Resumen suma el cobro donde entró la plata. La columna `debt_events.cash_store_id` ya existe (migración `0066`) y queda vacía hasta entonces. Hasta ese momento, un cobro guarda el local de la cuenta y el turno de la caja, como hoy.
+
+## Visitas corregidas en el celu (2026-11-29)
+
+- **El celu no muestra la marca «Corregida» o «Anulada».** La PC guarda en la visita quién la corrigió, el motivo y cuánto era antes (`revisedByName`, `revisionReason`, `originalJson`, `voided`). El celu ya lee los totales corregidos, y una anulada le llega sin renglones y en $0, pero sin la marca. Agregarla cuando se trabaje el celu.

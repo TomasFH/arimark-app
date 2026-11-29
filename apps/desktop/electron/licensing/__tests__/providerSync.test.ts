@@ -399,6 +399,36 @@ describe('providerSync', () => {
       expect(events[0]?.createdAt).toBe(now)
     })
 
+    it('la corrección de una visita viaja con la visita que corrige, en las dos direcciones', async () => {
+      const pid = providerIdFromName('oso fix')
+      const now = new Date().toISOString()
+      db.insert(providers).values({ id: pid, name: 'Oso Fix', nameKey: 'oso fix', createdAt: now, syncedAt: now }).run()
+      db.insert(providerDebtEvents).values({
+        id: 'evt-fix', storeId: 'store-001', providerId: pid, provider: 'Oso Fix', type: 'payment',
+        amount: 50_000, shiftId: 'shift-001', createdAt: now, createdBy: 'user-001',
+        notes: 'Corrección de la visita: peso', correctsIntakeId: 'visita-1', syncedAt: null,
+      }).run()
+
+      await pushUnsyncedDebtEvents(LICENSE)
+      expect(mockSetDoc).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ id: 'evt-fix', correctsIntakeId: 'visita-1' }),
+        { merge: true },
+      )
+
+      applyRemoteProviderDebtEvent({
+        id: 'evt-remote-fix', providerId: pid, provider: 'Oso Fix', storeId: 'store-001',
+        type: 'debt', amount: 10_000, correctsIntakeId: 'visita-2', createdAt: now,
+      }, 'evt-remote-fix')
+      applyRemoteProviderDebtEvent({
+        id: 'evt-remote-plain', providerId: pid, provider: 'Oso Fix', storeId: 'store-001',
+        type: 'debt', amount: 10_000, createdAt: now,
+      }, 'evt-remote-plain')
+      const rows = db.select().from(providerDebtEvents).all()
+      expect(rows.find(row => row.id === 'evt-remote-fix')?.correctsIntakeId).toBe('visita-2')
+      expect(rows.find(row => row.id === 'evt-remote-plain')?.correctsIntakeId).toBeNull()
+    })
+
     it('guarda el expenseId del pago aunque el gasto no esté en esta PC', () => {
       const pid = providerIdFromName('oso remoto')
       const now = new Date().toISOString()

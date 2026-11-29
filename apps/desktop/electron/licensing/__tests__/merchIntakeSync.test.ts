@@ -255,3 +255,81 @@ describe('merchIntakeSync', () => {
     })
   })
 })
+
+describe('merchIntakeSync — visitas corregidas o anuladas', () => {
+  let db: Awaited<ReturnType<typeof createInMemoryDb>>['db']
+
+  beforeEach(async () => {
+    vi.clearAllMocks()
+    vi.mocked(isFirebaseAvailable).mockReturnValue(true)
+    const instance = await createInMemoryDb()
+    db = instance.db
+    const now = new Date().toISOString()
+    db.insert(stores).values({ id: 'store-001', name: 'Local A', createdAt: now }).run()
+    db.insert(users).values({
+      id: 'user-001', name: 'Cajera Test', storeId: 'store-001', role: 'cashier', active: true, createdAt: now,
+    }).run()
+    db.insert(shifts).values({
+      id: 'shift-001', storeId: 'store-001', userId: 'user-001',
+      shiftType: 'morning', startedAt: now, openingCash: 0, source: 'desktop',
+    }).run()
+    vi.mocked(getDb).mockReturnValue(db as unknown as ReturnType<typeof getDb>)
+  })
+
+  it('sube la corrección con la versión original, quién y el motivo', async () => {
+    insertIntake(db, { id: 'merch-fix', syncedAt: null })
+    db.update(merchandiseIntakes).set({
+      originalJson: '{"total":1000000}',
+      revisedAt: '2026-11-29T15:00:00.000Z',
+      revisedBy: 'user-001',
+      revisedByName: 'Ana',
+      revisionReason: 'Se cargó mal el peso',
+    }).where(eq(merchandiseIntakes.id, 'merch-fix')).run()
+
+    await pushUnsyncedMerchandiseIntakes(TENANT)
+
+    expect(mockSetDoc).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        id: 'merch-fix',
+        originalJson: '{"total":1000000}',
+        revisedByName: 'Ana',
+        revisionReason: 'Se cargó mal el peso',
+        voided: false,
+      }),
+      { merge: true },
+    )
+  })
+
+  it('baja una visita anulada aunque no tenga renglones, y deja las que no tienen renglones sin motivo', async () => {
+    const createdAt = new Date().toISOString()
+    vi.mocked(getDocs).mockResolvedValueOnce({
+      docs: [
+        {
+          id: 'merch-voided',
+          data: () => ({
+            id: 'merch-voided', storeId: 'store-001', shiftId: 'shift-001', lines: [],
+            paymentKind: 'none', paidAmount: 0, debtAmount: 0, createdBy: 'user-001', createdAt,
+            voided: true, revisedAt: createdAt, revisedByName: 'Ana', revisionReason: 'Se cargó dos veces',
+            originalJson: '{"total":50000}',
+          }),
+        },
+        {
+          id: 'merch-broken',
+          data: () => ({
+            id: 'merch-broken', storeId: 'store-001', shiftId: 'shift-001', lines: [],
+            paymentKind: 'none', createdBy: 'user-001', createdAt,
+          }),
+        },
+      ],
+    } as never)
+
+    await pullMerchandiseIntakesForStoreWeek(TENANT, 'store-001', '2020-01-01T00:00:00.000Z', '2100-01-01T00:00:00.000Z')
+
+    const rows = db.select().from(merchandiseIntakes).all()
+    expect(rows.find(row => row.id === 'merch-voided')).toMatchObject({
+      voided: true, revisedByName: 'Ana', revisionReason: 'Se cargó dos veces', paidAmount: 0,
+    })
+    expect(rows.some(row => row.id === 'merch-broken')).toBe(false)
+  })
+})

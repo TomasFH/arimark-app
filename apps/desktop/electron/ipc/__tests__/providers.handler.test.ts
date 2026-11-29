@@ -648,6 +648,7 @@ describe('providers.handler', () => {
               createdBy: 'admin-001',
               expenseId: null,
               notes: 'Ajuste de admin (Admin Prueba): dejó el saldo en $ 0',
+              correctsIntakeId: null,
             }],
           }
         }

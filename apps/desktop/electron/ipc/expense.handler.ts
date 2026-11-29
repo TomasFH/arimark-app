@@ -630,6 +630,7 @@ export function registerExpenseHandlers(): void {
             expenseId: providerDebtEvents.expenseId,
             type: providerDebtEvents.type,
             amount: providerDebtEvents.amount,
+            correctsIntakeId: providerDebtEvents.correctsIntakeId,
           })
           .from(providerDebtEvents)
           .where(sql`${providerDebtEvents.expenseId} IN ${expenseIds}`)
@@ -640,6 +641,8 @@ export function registerExpenseHandlers(): void {
       const debtByExpense = new Map<string, { newDebt: number; paysOld: number }>()
       for (const ev of debtEvents) {
         if (!ev.expenseId) continue
+        // La corrección de una visita no es deuda vieja: la visita ya trae su deuda nueva.
+        if (ev.correctsIntakeId) continue
         const cur = debtByExpense.get(ev.expenseId) ?? { newDebt: 0, paysOld: 0 }
         if (ev.type === 'debt') cur.newDebt += Number(ev.amount)
         if (ev.type === 'payment') cur.paysOld += Number(ev.amount)
@@ -648,9 +651,11 @@ export function registerExpenseHandlers(): void {
 
       const visits = expenseIds.length > 0
         ? db.select({
+            id: merchandiseIntakes.id,
             expenseId: merchandiseIntakes.expenseId,
             paidAmount: merchandiseIntakes.paidAmount,
             debtAmount: merchandiseIntakes.debtAmount,
+            voided: merchandiseIntakes.voided,
           }).from(merchandiseIntakes).where(and(
             sql`${merchandiseIntakes.expenseId} IN ${expenseIds}`,
             eq(merchandiseIntakes.status, 'confirmed'),
@@ -658,7 +663,12 @@ export function registerExpenseHandlers(): void {
         : []
       const visitByExpense = new Map(
         visits.flatMap(v => v.expenseId
-          ? [[v.expenseId, { paidAmount: v.paidAmount, debtAmount: v.debtAmount }] as const]
+          ? [[v.expenseId, {
+            intakeId: v.id,
+            paidAmount: v.paidAmount,
+            debtAmount: v.debtAmount,
+            voided: v.voided,
+          }] as const]
           : []),
       )
 
@@ -666,18 +676,21 @@ export function registerExpenseHandlers(): void {
         ok: true,
         data: rows.map(r => {
           const debt = debtByExpense.get(r.id)
+          const visit = visitByExpense.get(r.id)
+          // Una visita corregida trae su deuda nueva ya corregida.
+          const newDebt = visit ? visit.debtAmount : debt?.newDebt
           return {
             id: r.id,
             concept: r.concept ?? undefined,
             provider: r.providerId ? (providerMap.get(r.providerId) ?? r.providerId) : undefined,
             providerId: r.providerId ?? undefined,
             amount: r.amount,
-            newDebtAmount: debt?.newDebt && debt.newDebt > 0 ? debt.newDebt : undefined,
+            newDebtAmount: newDebt && newDebt > 0 ? newDebt : undefined,
             paysOldDebt: debt?.paysOld && debt.paysOld > 0 ? debt.paysOld : undefined,
             notes: r.notes ?? undefined,
             createdAt: r.createdAt,
             createdBy: userMap.get(r.createdBy) ?? r.createdBy,
-            visit: visitByExpense.get(r.id),
+            visit,
           }
         }),
       }

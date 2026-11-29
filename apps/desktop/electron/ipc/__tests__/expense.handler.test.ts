@@ -413,7 +413,7 @@ describe('expense.handler', () => {
         data: Array<{ visit?: { paidAmount: number; debtAmount: number } }>
       }
       expect(listed.ok).toBe(true)
-      expect(listed.data[0]?.visit).toEqual({ paidAmount: 0, debtAmount: 1_563_693 })
+      expect(listed.data[0]?.visit).toMatchObject({ paidAmount: 0, debtAmount: 1_563_693, voided: false })
 
       const update = getHandler('ipc:update-expense')
       const result = update(null, {

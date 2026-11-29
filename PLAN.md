@@ -1375,7 +1375,7 @@ Solo PC. El celu queda afuera: lo que escribe sigue igual y los campos nuevos le
 
 Meta: la 1.0 antes del domingo 6/12. Todo esto va en la 1.0. El orden es por riesgo de errores de plata, no por tamaño.
 
-1. B2 paso 6: corregir o anular una visita con el turno abierto.
+1. ~~B2 paso 6: corregir o anular una visita con el turno abierto.~~ Hecho el 29/11, migración `0068`. Decidido ese día: en Proveedores la visita queda en un solo renglón con el total nuevo, marcada «Corregida» (quién, cuándo, motivo y cuánto era antes). La corrección es un evento nuevo de deuda con `correctsIntakeId`, que Proveedores muestra dentro de la visita. Anular es corregir a cero: la visita queda sin renglones, en $0 y marcada «Anulada», sin un estado nuevo que cada pantalla tenga que saltear. Se corrige desde Gastos, con el turno de la visita abierto.
 2. B3: corregir un turno cerrado (venta, gasto, cierre). La cajera y el admin pueden. El cierre original queda guardado tal cual, y la corrección es una versión nueva con motivo, quién y cuándo. El admin ve cómo cerró la caja y cómo quedó.
 3. B3: «a cuenta de proveedor» como forma de pago. Hoy, si el Oso baja $1.000.000, la cajera paga $800.000 y el resto se compensa con mercadería que se lleva el proveedor, la cuenta no cierra sin un ajuste del admin: la cajera no puede tocar la deuda del proveedor. Con esta forma de pago, la venta baja la deuda y el cierre lo muestra en una línea aparte.
 4. B2 paso 5: «No se vende» recuerda la compra.

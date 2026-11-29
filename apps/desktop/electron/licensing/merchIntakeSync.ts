@@ -68,6 +68,12 @@ export async function pushUnsyncedMerchandiseIntakes(tenantId: string): Promise<
         createdAt: row.createdAt,
         updatedBy: row.updatedBy ?? null,
         updatedAt: row.updatedAt ?? null,
+        originalJson: row.originalJson ?? null,
+        revisedAt: row.revisedAt ?? null,
+        revisedBy: row.revisedBy ?? null,
+        revisedByName: row.revisedByName ?? null,
+        revisionReason: row.revisionReason ?? null,
+        voided: row.voided,
         lines: lines.map(merchLineToFirestore),
         deleted: false,
       }, { merge: true })
@@ -125,7 +131,9 @@ export async function pullMerchandiseIntakesForStoreWeek(
       unit: data['unit'],
       quantity: data['quantity'],
     })
-    if (lines.length === 0) continue
+    // Una visita anulada queda sin renglones. Cualquier otra sin renglones está rota.
+    const voided = data['voided'] === true
+    if (lines.length === 0 && !voided) continue
 
     const existing = db.select({
       id: merchandiseIntakes.id,
@@ -142,6 +150,7 @@ export async function pullMerchandiseIntakesForStoreWeek(
     const expenseId = typeof data['expenseId'] === 'string' ? data['expenseId'] : null
     const updatedBy = typeof data['updatedBy'] === 'string' ? data['updatedBy'] : null
     const updatedAt = typeof data['updatedAt'] === 'string' ? data['updatedAt'] : null
+    const text = (key: string): string | null => (typeof data[key] === 'string' ? data[key] as string : null)
     const header = {
       storeId,
       shiftId,
@@ -157,6 +166,12 @@ export async function pullMerchandiseIntakesForStoreWeek(
       createdAt,
       updatedBy,
       updatedAt,
+      originalJson: text('originalJson'),
+      revisedAt: text('revisedAt'),
+      revisedBy: text('revisedBy'),
+      revisedByName: text('revisedByName'),
+      revisionReason: text('revisionReason'),
+      voided,
       syncedAt: now,
     }
 
@@ -177,6 +192,12 @@ export async function pullMerchandiseIntakesForStoreWeek(
           status: header.status,
           updatedBy: header.updatedBy,
           updatedAt: header.updatedAt,
+          originalJson: header.originalJson,
+          revisedAt: header.revisedAt,
+          revisedBy: header.revisedBy,
+          revisedByName: header.revisedByName,
+          revisionReason: header.revisionReason,
+          voided: header.voided,
           syncedAt: header.syncedAt,
         },
       }).run()

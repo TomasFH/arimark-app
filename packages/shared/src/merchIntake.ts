@@ -627,6 +627,19 @@ export interface MerchWeekIntakeInput {
   cashOut: number
   oldDebtSettled: number
   lines: MerchIntakeLineSnapshot[]
+  /** Última corrección o anulación. Ausente o null si nunca se corrigió. */
+  revision?: MerchVisitRevision | null
+}
+
+/** Última corrección de una visita: quién, cuándo, por qué y cuánto era. */
+export interface MerchVisitRevision {
+  reason: string | null
+  byName: string | null
+  at: string
+  /** Anulada: sin renglones y en $0. */
+  voided: boolean
+  /** Total al confirmarla, antes de la primera corrección. */
+  originalTotal: number | null
 }
 
 export interface MerchWeekRubroTotal {
@@ -655,6 +668,7 @@ export interface MerchWeekDelivery {
   oldDebtSettled: number
   cashOut: number
   debt: number
+  revision: MerchVisitRevision | null
 }
 
 export interface MerchWeekProviderBlock {
@@ -818,6 +832,7 @@ export function buildMerchWeekBook(rows: MerchWeekIntakeInput[]): MerchWeekBook 
       oldDebtSettled: pesos(row.oldDebtSettled),
       cashOut: money.cashOut,
       debt: money.debt,
+      revision: row.revision ?? null,
     }
     const block = providers.get(key)
     if (!block) {

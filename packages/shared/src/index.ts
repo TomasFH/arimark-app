@@ -107,6 +107,7 @@ export type {
   MerchLineDraftInput,
   MerchLineFacts,
   MerchWeekBook,
+  MerchVisitRevision,
   MerchWeekDelivery,
   MerchWeekIntakeInput,
   MerchWeekProviderBlock,
@@ -565,3 +566,10 @@ export type {
   TsRank,
 } from './debtCheckpoint'
 export { DEBT_CANCEL_REASON_MAX, DEBT_CANCEL_REASON_MIN, isDebtCancelReasonValid } from './debtCancel'
+export {
+  computeMerchVisitCorrection,
+  merchSnapshotToFormLine,
+  MERCH_VISIT_REVISION_REASON_MAX,
+  MERCH_VISIT_REVISION_REASON_MIN,
+} from './merchVisitCorrection'
+export type { MerchVisitCorrectionInput, MerchVisitCorrectionResult } from './merchVisitCorrection'

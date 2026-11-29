@@ -1004,6 +1004,18 @@ function visitConcept(names: string[]): string {
   return labels.join(', ')
 }
 
+/** Total de la visita al confirmarla, guardado antes de la primera corrección. */
+function originalVisitTotal(raw: string | null): number | null {
+  if (!raw) return null
+  try {
+    const parsed = JSON.parse(raw) as { total?: unknown }
+    return typeof parsed.total === 'number' && Number.isFinite(parsed.total) ? parsed.total : null
+  } catch (err) {
+    log.warn('[providers] originalJson de una visita ilegible', err)
+    return null
+  }
+}
+
 function loadConfirmedVisits(db: ReturnType<typeof getDb>, providerId: string) {
   const rows = db.select({
     id: merchandiseIntakes.id,
@@ -1013,6 +1025,11 @@ function loadConfirmedVisits(db: ReturnType<typeof getDb>, providerId: string) {
     paidAmount: merchandiseIntakes.paidAmount,
     debtAmount: merchandiseIntakes.debtAmount,
     expenseId: merchandiseIntakes.expenseId,
+    originalJson: merchandiseIntakes.originalJson,
+    revisedAt: merchandiseIntakes.revisedAt,
+    revisedByName: merchandiseIntakes.revisedByName,
+    revisionReason: merchandiseIntakes.revisionReason,
+    voided: merchandiseIntakes.voided,
   }).from(merchandiseIntakes).where(and(
     eq(merchandiseIntakes.providerId, providerId),
     eq(merchandiseIntakes.status, 'confirmed'),
@@ -1043,6 +1060,15 @@ function loadConfirmedVisits(db: ReturnType<typeof getDb>, providerId: string) {
     debtAmount: row.debtAmount,
     expenseId: row.expenseId ?? null,
     concept: visitConcept(lineNames.get(row.id) ?? []),
+    revision: row.revisedAt
+      ? {
+        reason: row.revisionReason ?? null,
+        byName: row.revisedByName ?? null,
+        at: row.revisedAt,
+        voided: row.voided,
+        originalTotal: originalVisitTotal(row.originalJson),
+      }
+      : null,
   }))
 }
 
@@ -1070,6 +1096,7 @@ function notebookToRows(
     remainderStoreName: line.remainderStoreId
       ? (storeNameMap.get(line.remainderStoreId) ?? line.remainderStoreId)
       : null,
+    revision: line.revision ?? null,
   }))
 }
 
@@ -1101,6 +1128,7 @@ async function getProviderDebtHistoryFromFirestore(providerId: string): Promise<
     createdBy: providerDebtEvents.createdBy,
     expenseId: providerDebtEvents.expenseId,
     notes: providerDebtEvents.notes,
+    correctsIntakeId: providerDebtEvents.correctsIntakeId,
   }).from(providerDebtEvents).where(and(
     eq(providerDebtEvents.providerId, providerId),
     isNull(providerDebtEvents.syncedAt),
@@ -1117,6 +1145,7 @@ async function getProviderDebtHistoryFromFirestore(providerId: string): Promise<
       createdBy: event.createdBy,
       expenseId: event.expenseId ?? null,
       notes: event.notes ?? null,
+      correctsIntakeId: event.correctsIntakeId ?? null,
     })),
   })
 
@@ -1162,6 +1191,7 @@ function getProviderDebtHistoryLocal(providerId: string): IpcResult<ProviderAcco
     createdBy: providerDebtEvents.createdBy,
     expenseId: providerDebtEvents.expenseId,
     notes: providerDebtEvents.notes,
+    correctsIntakeId: providerDebtEvents.correctsIntakeId,
   })
     .from(providerDebtEvents)
     .where(eq(providerDebtEvents.providerId, providerId))
@@ -1176,6 +1206,7 @@ function getProviderDebtHistoryLocal(providerId: string): IpcResult<ProviderAcco
     createdBy: evt.createdBy,
     expenseId: evt.expenseId ?? null,
     notes: evt.notes ?? null,
+    correctsIntakeId: evt.correctsIntakeId ?? null,
   }))
   const lines = weaveProviderVisits({
     events: accountEvents,

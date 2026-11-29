@@ -87,7 +87,7 @@ describe('ExpenseListModal — aviso al efectivo en caja', () => {
       newDebtAmount: 1_563_693,
       createdAt: '2026-11-26T11:20:49.286Z',
       createdBy: 'Ana',
-      visit: { paidAmount: 0, debtAmount: 1_563_693 },
+      visit: { intakeId: 'visita-guido', paidAmount: 0, debtAmount: 1_563_693, voided: false },
     }
     installHw({
       getShiftExpenses: vi.fn().mockResolvedValue({ ok: true, data: [visitExpense] }),

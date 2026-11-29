@@ -694,6 +694,11 @@ export const providerDebtEvents = sqliteTable(
      * En Firestore se sincroniza como `description` para coincidir con móvil.
      */
     notes: text('notes'),
+    /**
+     * Visita que corrige este evento. Null en todos los demás. Proveedores no
+     * lo muestra aparte: queda dentro de la visita corregida.
+     */
+    correctsIntakeId: text('corrects_intake_id'),
     /** null = pendiente de push a Firestore; ISO string = ya sincronizado. */
     syncedAt: text('synced_at'),
   },
@@ -980,6 +985,19 @@ export const merchandiseIntakes = sqliteTable(
     clientRequestId: text('client_request_id'),
     /** cash mueve la caja. digital baja la deuda y no mueve la caja. */
     paymentChannel: text('payment_channel', { enum: ['cash', 'digital'] }).notNull().default('cash'),
+    /**
+     * Cómo era la visita al confirmarla, antes de la primera corrección (JSON:
+     * renglones, pagado, deuda y total). Null si nunca se corrigió.
+     */
+    originalJson: text('original_json'),
+    /** Última corrección o anulación. Null si nunca se corrigió. */
+    revisedAt: text('revised_at'),
+    revisedBy: text('revised_by'),
+    /** Nombre guardado en el momento: otra PC no puede leer el perfil de esa cajera. */
+    revisedByName: text('revised_by_name'),
+    revisionReason: text('revision_reason'),
+    /** Anulada: sin renglones y en $0. Se sigue mostrando, marcada. */
+    voided: integer('voided', { mode: 'boolean' }).notNull().default(false),
   },
   table => [
     index('idx_merch_intake_shift').on(table.shiftId, table.createdAt),

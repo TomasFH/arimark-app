@@ -1071,4 +1071,55 @@ describe('migrations', () => {
       .toEqual(['user-1', 'CAJA/win32/x64', null])
     original.close()
   })
+
+  it('agrega la corrección de visitas sin tocar las viejas (migración 0068)', async () => {
+    const journal = JSON.parse(fs.readFileSync(
+      path.resolve(__dirname, '../../../drizzle/meta/_journal.json'),
+      'utf8',
+    )) as { entries: { tag: string; when: number }[] }
+    const previous = journal.entries.find(entry => entry.tag === '0067_debt_event_author')
+    const current = journal.entries.find(entry => entry.tag === '0068_merch_visit_revision')
+    expect(current?.when).toBeGreaterThan(previous!.when)
+
+    const { sqlite } = await createInMemoryDb()
+    const intakeCols = sqlite.prepare('PRAGMA table_info(merchandise_intakes)').all() as {
+      name: string; type: string; notnull: number; dflt_value: string | null
+    }[]
+    for (const name of ['original_json', 'revised_at', 'revised_by', 'revised_by_name', 'revision_reason']) {
+      const col = intakeCols.find(c => c.name === name)
+      expect(col?.type.toLowerCase(), name).toBe('text')
+      expect(col, name).toMatchObject({ notnull: 0, dflt_value: null })
+    }
+    const voided = intakeCols.find(col => col.name === 'voided')
+    expect(voided?.type.toLowerCase()).toBe('integer')
+    expect(voided).toMatchObject({ notnull: 1, dflt_value: '0' })
+    const debtCols = sqlite.prepare('PRAGMA table_info(provider_debt_events)').all() as { name: string; notnull: number }[]
+    expect(debtCols.find(col => col.name === 'corrects_intake_id')).toMatchObject({ notnull: 0 })
+
+    const folder = path.resolve(__dirname, '../../../drizzle')
+    const initSqlJs = (await import('sql.js')).default
+    const sqlJsDir = path.dirname(require.resolve('sql.js'))
+    const SQL = await initSqlJs({ locateFile: (file: string) => path.resolve(sqlJsDir, file) })
+    const original = new SQL.Database()
+    for (const entry of journal.entries) {
+      if (entry.tag === '0068_merch_visit_revision') break
+      const text = fs.readFileSync(path.join(folder, `${entry.tag}.sql`), 'utf8')
+      for (const statement of text.split('--> statement-breakpoint')) {
+        const trimmed = statement.trim()
+        if (trimmed) original.run(trimmed)
+      }
+    }
+    original.run('PRAGMA foreign_keys = OFF')
+    original.run(`INSERT INTO merchandise_intakes (
+      id, store_id, shift_id, payment_kind, paid_amount, debt_amount, created_by, created_at
+    ) VALUES ('visita-vieja', 'store-1', 'shift-1', 'paid_now', 800000, 200000, 'user-1', '2026-11-20T12:00:00.000Z')`)
+    const migrationSql = fs.readFileSync(path.join(folder, '0068_merch_visit_revision.sql'), 'utf8')
+    for (const statement of migrationSql.split('--> statement-breakpoint')) {
+      const trimmed = statement.trim()
+      if (trimmed) original.run(trimmed)
+    }
+    expect(original.exec(`SELECT paid_amount, debt_amount, voided, revised_at, original_json FROM merchandise_intakes WHERE id = 'visita-vieja'`)[0]?.values[0])
+      .toEqual([800000, 200000, 0, null, null])
+    original.close()
+  })
 })

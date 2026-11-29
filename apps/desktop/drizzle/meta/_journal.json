@@ -477,6 +477,13 @@
       "when": 1795985731973,
       "tag": "0067_debt_event_author",
       "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "6",
+      "when": 1795987867922,
+      "tag": "0068_merch_visit_revision",
+      "breakpoints": true
     }
   ]
 }

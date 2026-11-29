@@ -1,0 +1,267 @@
+/**
+ * Corregir o anular una visita de proveedor ya confirmada, con su turno abierto.
+ *
+ * - La visita guarda cómo era antes de la primera corrección (`originalJson`).
+ * - La deuda no se reescribe: la diferencia es un evento nuevo con
+ *   `correctsIntakeId`. Proveedores lo muestra dentro de la visita corregida.
+ * - El efectivo del gasto cambia solo por lo pagado de esa mercadería.
+ *   El pago de deuda vieja del mismo gasto no se toca.
+ * - Anular es corregir a cero: sin renglones, sin pago y sin deuda.
+ */
+import { ipcMain } from 'electron'
+import { z } from 'zod'
+import { v4 as uuidv4 } from 'uuid'
+import log from 'electron-log'
+import { and, eq, isNull } from 'drizzle-orm'
+import {
+  MERCH_INTAKE_MAX_LINES,
+  MERCH_VISIT_REVISION_REASON_MAX,
+  MERCH_VISIT_REVISION_REASON_MIN,
+  computeMerchVisitCorrection,
+  isMerchIntakeExpenseConcept,
+  lineEntersVisitTotal,
+  merchIntakeExpenseConcept,
+  merchVisitTotal,
+  resolveMerchVisitLines,
+  type MerchVisitLineDraft,
+} from '@carniceria/shared'
+import { IPC } from './channels'
+import { getDb } from '../db/client'
+import { expenses, merchandiseIntakeLines, merchandiseIntakes, providerDebtEvents, providers } from '../db/schema'
+import { getActiveSession } from '../activeSession'
+import { getBusinessConfig } from '../businessConfig'
+import { sessionAuthorName } from '../lib/sessionAuthor'
+import { merchDbLineToSnapshot, replaceIntakeLines } from '../licensing/merchIntakeDb'
+import { applyPurchasePrices } from '../licensing/merchPurchasePriceSync'
+import { attachVisitProducts, purchaseMemoryLines, schedulePushes, visitLineDraftSchema } from './merchIntake.handler'
+import type { IpcResult } from '../../src/types/hw-api'
+
+const correctSchema = z.object({
+  intakeId: z.string().min(1).max(64),
+  reason: z.string().trim().min(MERCH_VISIT_REVISION_REASON_MIN).max(MERCH_VISIT_REVISION_REASON_MAX),
+  /** true = anular: los renglones y lo pagado se ignoran y la visita queda en cero. */
+  void: z.boolean(),
+  lines: z.array(visitLineDraftSchema).max(MERCH_INTAKE_MAX_LINES),
+  /** Lo pagado de esta mercadería después de corregir. */
+  paidAmount: z.number().int().min(0),
+}).refine(data => data.void || data.lines.length > 0, {
+  message: 'Agregá al menos un producto.',
+  path: ['lines'],
+})
+
+export interface MerchVisitCorrectionData {
+  intakeId: string
+  paidAmount: number
+  debtAmount: number
+  /** Cuánto cambió el efectivo del gasto. */
+  cashDelta: number
+  /** Cuánto cambió la deuda con el proveedor. */
+  debtDelta: number
+}
+
+function paymentKindFor(paid: number, debt: number): 'paid_now' | 'on_account' | 'none' {
+  if (paid > 0) return 'paid_now'
+  return debt > 0 ? 'on_account' : 'none'
+}
+
+export function registerMerchVisitCorrectionHandlers(): void {
+  ipcMain.handle(IPC.CORRECT_MERCH_VISIT, (_event, payload: unknown): IpcResult<MerchVisitCorrectionData> => {
+    const parsed = correctSchema.safeParse(payload)
+    if (!parsed.success) {
+      log.error('[ipc:correct-merch-visit] Payload inválido', parsed.error)
+      const missingReason = parsed.error.issues.some(issue => issue.path[0] === 'reason')
+      return missingReason
+        ? { ok: false, error: 'Escribí por qué se corrige la visita.', code: 'REASON_REQUIRED' }
+        : { ok: false, error: 'Datos de la corrección inválidos.', code: 'INVALID_PAYLOAD' }
+    }
+    const session = getActiveSession()
+    if (!session) return { ok: false, error: 'No hay sesión activa.', code: 'NO_SESSION' }
+    if (!session.shiftId) return { ok: false, error: 'No hay turno activo.', code: 'NO_SHIFT' }
+
+    const { intakeId, reason } = parsed.data
+    const voiding = parsed.data.void
+    const now = new Date().toISOString()
+
+    try {
+      const db = getDb()
+      const intake = db.select().from(merchandiseIntakes).where(and(
+        eq(merchandiseIntakes.id, intakeId),
+        eq(merchandiseIntakes.status, 'confirmed'),
+      )).get()
+      if (!intake) return { ok: false, error: 'Visita no encontrada.', code: 'NOT_FOUND' }
+      if (intake.shiftId !== session.shiftId) {
+        return {
+          ok: false,
+          error: 'Solo se corrige con el turno de esa visita abierto.',
+          code: 'SHIFT_NOT_OPEN',
+        }
+      }
+      if (intake.voided) return { ok: false, error: 'Esta visita ya está anulada.', code: 'ALREADY_VOIDED' }
+
+      const currentLines = db.select().from(merchandiseIntakeLines)
+        .where(eq(merchandiseIntakeLines.intakeId, intakeId))
+        .all()
+        .map(merchDbLineToSnapshot)
+        .sort((a, b) => a.sortOrder - b.sortOrder)
+
+      let lines: ReturnType<typeof merchDbLineToSnapshot>[] = []
+      if (!voiding) {
+        const computed = resolveMerchVisitLines(parsed.data.lines as MerchVisitLineDraft[])
+        if (!computed.ok) return { ok: false, error: computed.error, code: 'INVALID_LINE' }
+        if (computed.lines.some(l => lineEntersVisitTotal(l) && l.unitCost <= 0)) {
+          return { ok: false, error: 'Cada producto que se paga necesita el precio de compra.', code: 'INVALID_LINE' }
+        }
+        lines = computed.lines.map(line => ({ ...line, id: uuidv4() }))
+      }
+
+      const correction = computeMerchVisitCorrection({
+        before: {
+          paidAmount: intake.paidAmount,
+          debtAmount: intake.debtAmount,
+          paymentChannel: intake.paymentChannel,
+        },
+        newTotal: voiding ? 0 : merchVisitTotal(lines),
+        newPaid: voiding ? 0 : parsed.data.paidAmount,
+      })
+      if (!correction.ok) return { ok: false, error: correction.error, code: 'INVALID_AMOUNT' }
+
+      const movesMoney = correction.paidAmount > 0 || correction.debtAmount > 0
+      if (!intake.expenseId && movesMoney && !intake.providerId) {
+        return { ok: false, error: 'La visita no tiene proveedor.', code: 'NO_PROVIDER' }
+      }
+      const provider = intake.providerId
+        ? db.select({ id: providers.id, name: providers.name }).from(providers)
+          .where(eq(providers.id, intake.providerId)).get()
+        : undefined
+      const providerName = provider?.name ?? intake.providerName ?? intake.providerId ?? ''
+
+      const originalJson = intake.originalJson ?? JSON.stringify({
+        lines: currentLines,
+        paidAmount: intake.paidAmount,
+        debtAmount: intake.debtAmount,
+        total: merchVisitTotal(currentLines),
+        createdBy: intake.createdBy,
+        createdAt: intake.createdAt,
+      })
+      const authorName = sessionAuthorName(db, session)
+      const label = voiding ? 'Visita anulada' : 'Corrección de la visita'
+      const debtNote = `${label}: ${reason}`.slice(0, 500)
+
+      // La deuda de la visita queda en el local donde se anotó al confirmarla.
+      const visitDebt = intake.expenseId
+        ? db.select({ storeId: providerDebtEvents.storeId }).from(providerDebtEvents).where(and(
+          eq(providerDebtEvents.expenseId, intake.expenseId),
+          eq(providerDebtEvents.type, 'debt'),
+          isNull(providerDebtEvents.correctsIntakeId),
+        )).get()
+        : undefined
+      const debtStoreId = visitDebt?.storeId ?? intake.storeId
+
+      let expenseId = intake.expenseId
+      db.transaction(tx => {
+        if (!voiding) attachVisitProducts(tx, lines, session.userId, now)
+        replaceIntakeLines(tx, intakeId, lines)
+
+        if (expenseId) {
+          const expense = tx.select({ amount: expenses.amount, concept: expenses.concept })
+            .from(expenses).where(eq(expenses.id, expenseId)).get()
+          if (expense) {
+            const concept = !voiding && isMerchIntakeExpenseConcept(expense.concept)
+              ? merchIntakeExpenseConcept(lines.map(l => l.rubroName))
+              : expense.concept
+            tx.update(expenses).set({
+              amount: Math.max(0, expense.amount + correction.cashDelta),
+              concept,
+              syncedAt: null,
+            }).where(eq(expenses.id, expenseId)).run()
+          }
+        } else if (movesMoney) {
+          expenseId = uuidv4()
+          tx.insert(expenses).values({
+            id: expenseId,
+            storeId: intake.storeId,
+            shiftId: session.shiftId!,
+            kind: 'expense',
+            concept: merchIntakeExpenseConcept(lines.map(l => l.rubroName)),
+            providerId: intake.providerId,
+            amount: intake.paymentChannel === 'digital' ? 0 : correction.paidAmount,
+            notes: null,
+            createdAt: now,
+            createdBy: session.userId,
+            syncedAt: null,
+          }).run()
+        }
+
+        if (correction.debtDelta !== 0 && intake.providerId) {
+          tx.insert(providerDebtEvents).values({
+            id: uuidv4(),
+            storeId: debtStoreId,
+            providerId: intake.providerId,
+            provider: providerName,
+            type: correction.debtDelta > 0 ? 'debt' : 'payment',
+            amount: Math.abs(correction.debtDelta),
+            expenseId,
+            shiftId: session.shiftId!,
+            createdAt: now,
+            createdBy: session.userId,
+            notes: debtNote,
+            correctsIntakeId: intakeId,
+            syncedAt: null,
+          }).run()
+        }
+
+        tx.update(merchandiseIntakes).set({
+          paidAmount: correction.paidAmount,
+          debtAmount: correction.debtAmount,
+          paymentKind: paymentKindFor(correction.paidAmount, correction.debtAmount),
+          expenseId,
+          originalJson,
+          revisedAt: now,
+          revisedBy: session.userId,
+          revisedByName: authorName,
+          revisionReason: reason,
+          voided: voiding,
+          updatedBy: session.userId,
+          updatedAt: now,
+          syncedAt: null,
+        }).where(eq(merchandiseIntakes.id, intakeId)).run()
+
+        if (!voiding && intake.providerId) {
+          applyPurchasePrices(tx, {
+            providerId: intake.providerId,
+            lines: purchaseMemoryLines(lines),
+            acceptPriceUpdates: true,
+            now,
+          })
+        }
+      })
+
+      schedulePushes({
+        tenantId: getBusinessConfig().tenant_id,
+        hasProvider: correction.debtDelta !== 0,
+        hasExpense: expenseId != null,
+        hasPrices: !voiding,
+      })
+      log.info('[ipc:correct-merch-visit] Visita corregida', {
+        intakeId,
+        voided: voiding,
+        cashDelta: correction.cashDelta,
+        debtDelta: correction.debtDelta,
+        by: session.userId,
+      })
+      return {
+        ok: true,
+        data: {
+          intakeId,
+          paidAmount: correction.paidAmount,
+          debtAmount: correction.debtAmount,
+          cashDelta: correction.cashDelta,
+          debtDelta: correction.debtDelta,
+        },
+      }
+    } catch (err) {
+      log.error('[ipc:correct-merch-visit] Error inesperado', err)
+      return { ok: false, error: 'No se pudo corregir la visita.' }
+    }
+  })
+}

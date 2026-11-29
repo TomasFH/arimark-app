@@ -1,0 +1,102 @@
+import { describe, expect, it } from 'vitest'
+import {
+  computeMerchVisitCorrection,
+  merchSnapshotToFormLine,
+} from '../merchVisitCorrection'
+import {
+  merchFormLineToDraft,
+  resolveMerchVisitLine,
+  type MerchVisitLineDraft,
+} from '../merchVisit'
+import type { MerchIntakeLineSnapshot } from '../merchIntake'
+
+function snapshot(draft: MerchVisitLineDraft): MerchIntakeLineSnapshot {
+  const resolved = resolveMerchVisitLine(draft, { id: 'l1', sortOrder: 0 })
+  if (!resolved.ok) throw new Error(resolved.error)
+  return resolved.line
+}
+
+function roundTrip(line: MerchIntakeLineSnapshot): MerchIntakeLineSnapshot {
+  const draft = merchFormLineToDraft(merchSnapshotToFormLine(line))
+  if ('error' in draft) throw new Error(draft.error)
+  return snapshot(draft)
+}
+
+const base: MerchVisitLineDraft = {
+  productId: null,
+  name: 'Producto',
+  catalogUnit: null,
+  purchasePackLabel: null,
+  purchasePackContents: null,
+  kg: null,
+  packCount: null,
+  count: null,
+  weightsKg: [],
+  unitCost: 0,
+}
+
+const cases: Array<[string, MerchVisitLineDraft]> = [
+  ['por kilo', { ...base, name: 'Vacío', productId: 'p-1', catalogUnit: 'kg', kg: 12.345, unitCost: 8500.5 }],
+  ['por unidad', { ...base, name: 'Chorizo', catalogUnit: 'unit', count: 40, unitCost: 1200 }],
+  ['cajón con unidades', { ...base, name: 'Huevos', catalogUnit: 'unit', purchasePackLabel: 'Maple', purchasePackContents: 30, packCount: 3, unitCost: 4500 }],
+  ['pollo, un kilo por cajón', { ...base, name: 'Pollo', costUnit: 'pack', weighMode: 'each', packCount: 2, weightsKg: [18.2, 19.4], unitCost: 52000 }],
+  ['pollo, peso total', { ...base, name: 'Pollo', costUnit: 'pack', weighMode: 'total', packCount: 3, weightsKg: [55.6], unitCost: 51000 }],
+  ['piezas con precio por kilo', { ...base, name: 'Cerdo', weightsKg: [40.5, 38], unitCost: 3000, moneyRole: 'payable' }],
+  ['media res con entrega pagada', { ...base, name: 'Media res', weightsKg: [110, 112], deliveryPaid: 950000 }],
+  ['delantero sin precio', { ...base, name: 'Delantero', weightsKg: [60] }],
+  ['no se vende', { ...base, name: 'Pan rallado', catalogUnit: 'kg', kg: 5, unitCost: 1500, notForSale: true }],
+]
+
+describe('merchSnapshotToFormLine', () => {
+  it.each(cases)('%s: vuelve a dar el mismo renglón', (_label, draft) => {
+    const original = snapshot(draft)
+    const again = roundTrip(original)
+    expect(again).toMatchObject({
+      template: original.template,
+      costTotal: original.costTotal,
+      count: original.count,
+      netKg: original.netKg,
+      weightsKg: original.weightsKg,
+      costUnit: original.costUnit,
+      unitCost: original.unitCost,
+      packCount: original.packCount,
+      moneyRole: original.moneyRole,
+      notForSale: original.notForSale,
+      productId: original.productId,
+      rubroName: original.rubroName,
+    })
+  })
+})
+
+describe('computeMerchVisitCorrection', () => {
+  const before = { paidAmount: 800_000, debtAmount: 200_000, paymentChannel: 'cash' as const }
+
+  it('baja el total: la deuda baja y la caja no cambia si lo pagado sigue igual', () => {
+    expect(computeMerchVisitCorrection({ before, newTotal: 950_000, newPaid: 800_000 })).toEqual({
+      ok: true, paidAmount: 800_000, debtAmount: 150_000, debtDelta: -50_000, cashDelta: 0,
+    })
+  })
+
+  it('cambia lo pagado: la caja se mueve por la diferencia', () => {
+    expect(computeMerchVisitCorrection({ before, newTotal: 1_000_000, newPaid: 900_000 })).toEqual({
+      ok: true, paidAmount: 900_000, debtAmount: 100_000, debtDelta: -100_000, cashDelta: 100_000,
+    })
+  })
+
+  it('anular deja todo en cero y devuelve lo pagado', () => {
+    expect(computeMerchVisitCorrection({ before, newTotal: 0, newPaid: 0 })).toEqual({
+      ok: true, paidAmount: 0, debtAmount: 0, debtDelta: -200_000, cashDelta: -800_000,
+    })
+  })
+
+  it('pagado por digital no mueve la caja', () => {
+    const result = computeMerchVisitCorrection({
+      before: { ...before, paymentChannel: 'digital' }, newTotal: 1_000_000, newPaid: 1_000_000,
+    })
+    expect(result).toMatchObject({ ok: true, cashDelta: 0, debtDelta: -200_000 })
+  })
+
+  it('no deja pagar más que el total', () => {
+    expect(computeMerchVisitCorrection({ before, newTotal: 500_000, newPaid: 600_000 }).ok).toBe(false)
+  })
+})

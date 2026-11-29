@@ -1,0 +1,233 @@
+/**
+ * Corregir o anular una visita de proveedor ya confirmada, con su turno abierto.
+ *
+ * Corregir: se editan los renglones y lo pagado de esa mercadería.
+ * Anular: la visita queda en $0, marcada, y vuelve lo pagado a la caja.
+ * En los dos casos se pide un motivo y se muestra antes y después.
+ */
+import { useEffect, useMemo, useState } from 'react'
+import {
+  MERCH_VISIT_REVISION_REASON_MAX,
+  MERCH_VISIT_REVISION_REASON_MIN,
+  computeMerchVisitCorrection,
+  merchSnapshotToFormLine,
+  merchVisitTotal,
+  visitLinesFromForm,
+  type MerchVisitFormLine,
+} from '@carniceria/shared'
+import NumericInput from '../components/NumericInput'
+import { Button, Modal } from '../components/ui'
+import { formatARS } from '../lib/datetime'
+import { formatNumericInputValue, parseNumericInput } from '../lib/numericInput'
+import { usePurchaseMemory, useVisitCatalog } from '../lib/useVisitCatalog'
+import type { MerchandiseIntakeRow } from '../types/hw-api'
+import ProviderVisitMerchBlock from './ProviderVisitMerchBlock'
+
+export type MerchVisitCorrectionMode = 'correct' | 'void'
+
+interface Props {
+  intakeId: string
+  mode: MerchVisitCorrectionMode
+  onClose: () => void
+  /** Se llama después de guardar, para refrescar la caja y la lista. */
+  onDone: () => void
+}
+
+/** Una visita del turno abierto puede haber quedado en la semana anterior (turno que cruza el lunes). */
+async function findVisit(intakeId: string): Promise<MerchandiseIntakeRow | null> {
+  for (const weekOffset of [0, -1]) {
+    const r = await window.hw.listShiftMerch({ weekOffset })
+    if (!r.ok) continue
+    const row = r.data.find(visit => visit.id === intakeId)
+    if (row) return row
+  }
+  return null
+}
+
+function cashLabel(delta: number): string {
+  if (delta > 0) return `Salen ${formatARS(delta)} más de la caja`
+  if (delta < 0) return `Vuelven ${formatARS(-delta)} a la caja`
+  return 'La caja no cambia'
+}
+
+export default function MerchVisitCorrectionModal({ intakeId, mode, onClose, onDone }: Props) {
+  const voiding = mode === 'void'
+  const [visit, setVisit] = useState<MerchandiseIntakeRow | null>(null)
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const [storeId, setStoreId] = useState('')
+  const [lines, setLines] = useState<MerchVisitFormLine[]>([])
+  const [paidRaw, setPaidRaw] = useState('')
+  const [reason, setReason] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const catalog = useVisitCatalog(storeId)
+  const memory = usePurchaseMemory(visit?.providerId ?? null)
+
+  useEffect(() => {
+    let alive = true
+    void window.hw.getUserOpenShift().then(r => {
+      if (alive && r.ok && r.data) setStoreId(r.data.storeId)
+    })
+    void findVisit(intakeId).then(row => {
+      if (!alive) return
+      if (!row) {
+        setLoadError('No se encontró la visita.')
+        return
+      }
+      if (!row.canCorrect) {
+        setLoadError('Esta visita ya no se puede corregir: su turno no es el que está abierto.')
+        return
+      }
+      setVisit(row)
+      setLines(row.lines.map(merchSnapshotToFormLine))
+      setPaidRaw(formatNumericInputValue(String(row.paidAmount)))
+    })
+    return () => { alive = false }
+  }, [intakeId])
+
+  const beforeTotal = visit ? merchVisitTotal(visit.lines) : 0
+  const resolved = useMemo(() => (voiding ? null : visitLinesFromForm(lines)), [voiding, lines])
+  const newTotal = voiding ? 0 : (resolved?.ok ? resolved.total : null)
+  const newPaid = voiding ? 0 : parseNumericInput(paidRaw)
+  const correction = visit && newTotal != null && newPaid != null
+    ? computeMerchVisitCorrection({
+      before: { paidAmount: visit.paidAmount, debtAmount: visit.debtAmount, paymentChannel: visit.paymentChannel },
+      newTotal,
+      newPaid,
+    })
+    : null
+  const reasonOk = reason.trim().length >= MERCH_VISIT_REVISION_REASON_MIN
+  const formError = !voiding && resolved && !resolved.ok ? resolved.error : null
+  const amountError = correction && !correction.ok ? correction.error : null
+  const canSave = !!visit && !!correction?.ok && reasonOk && !saving
+
+  async function save() {
+    if (!visit || !canSave) return
+    setSaving(true)
+    setError(null)
+    const r = await window.hw.correctMerchVisit({
+      intakeId: visit.id,
+      reason: reason.trim(),
+      void: voiding,
+      lines: !voiding && resolved?.ok ? resolved.drafts : [],
+      paidAmount: voiding ? 0 : (newPaid ?? 0),
+    })
+    setSaving(false)
+    if (!r.ok) {
+      setError(r.error ?? 'No se pudo guardar.')
+      return
+    }
+    onDone()
+  }
+
+  const title = voiding ? 'Anular visita' : 'Corregir visita'
+  const providerName = visit?.providerName ?? 'Proveedor'
+
+  return (
+    <Modal
+      open
+      onClose={saving ? () => {} : onClose}
+      closeOnOverlay={!saving}
+      size={voiding ? 'md' : 'xl'}
+      title={title}
+      footer={
+        <>
+          <Button variant="secondary" className="mr-auto" onClick={onClose} disabled={saving}>
+            Volver
+          </Button>
+          <Button
+            variant={voiding ? 'danger' : 'primary'}
+            loading={saving}
+            disabled={!canSave}
+            onClick={() => void save()}
+          >
+            {voiding ? 'Anular visita' : 'Guardar corrección'}
+          </Button>
+        </>
+      }
+    >
+      {loadError && <p className="text-sm text-danger">{loadError}</p>}
+      {!loadError && !visit && <p className="text-sm text-muted">Cargando la visita…</p>}
+      {visit && (
+        <div className="space-y-4">
+          <p className="min-w-0 truncate text-sm text-ink" title={providerName}>
+            {providerName}
+          </p>
+
+          {voiding ? (
+            <p className="text-sm text-muted">
+              La visita queda en $0 y se sigue viendo, marcada como anulada. Se guarda cómo era.
+            </p>
+          ) : (
+            <>
+              <ProviderVisitMerchBlock
+                products={catalog}
+                memory={memory}
+                lines={lines}
+                onChange={setLines}
+                invalid={!!formError}
+              />
+              <div>
+                <label htmlFor="correction-paid" className="mb-1 block text-xs text-muted">
+                  Pagado de esta mercadería
+                </label>
+                <NumericInput
+                  id="correction-paid"
+                  value={paidRaw}
+                  onChange={setPaidRaw}
+                  className="w-full rounded-lg border border-line bg-input px-3 py-2 text-sm text-ink focus:border-line-accent focus:outline-none"
+                />
+                {visit.paymentChannel === 'digital' && (
+                  <p className="mt-1 text-[11px] text-subtle">Se pagó por digital: lo pagado no mueve la caja.</p>
+                )}
+              </div>
+            </>
+          )}
+
+          <div className="space-y-1 rounded-xl border border-line bg-raised px-3 py-2 text-sm">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-muted">Total de la visita</span>
+              <span className="tabular-nums text-ink">
+                {formatARS(beforeTotal)} → {newTotal != null ? formatARS(newTotal) : '—'}
+              </span>
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-muted">Quedó debiendo</span>
+              <span className="tabular-nums text-ink">
+                {formatARS(visit.debtAmount)} → {correction?.ok ? formatARS(correction.debtAmount) : '—'}
+              </span>
+            </div>
+            <p className="text-xs text-muted">
+              {correction?.ok ? cashLabel(correction.cashDelta) : ' '}
+            </p>
+            <p className="text-[11px] text-subtle">Un pago de deuda anterior hecho en la misma visita no cambia.</p>
+          </div>
+
+          <div>
+            <label htmlFor="correction-reason" className="mb-1 block text-xs text-muted">Motivo</label>
+            <input
+              id="correction-reason"
+              type="text"
+              value={reason}
+              onChange={e => setReason(e.target.value)}
+              maxLength={MERCH_VISIT_REVISION_REASON_MAX}
+              disabled={saving}
+              placeholder={voiding ? 'ej. se cargó dos veces' : 'ej. se cargó mal el peso'}
+              className="w-full rounded-lg border border-line bg-input px-3 py-2 text-sm text-ink placeholder:text-muted focus:border-line-accent focus:outline-none"
+            />
+            {!reasonOk && (
+              <p className="mt-1 text-[11px] text-subtle">Escribí el motivo para poder guardar.</p>
+            )}
+          </div>
+
+          {(formError || amountError || error) && (
+            <p className="rounded border border-danger/40 bg-danger/10 px-3 py-2 text-xs text-danger">
+              {error ?? amountError ?? formError}
+            </p>
+          )}
+        </div>
+      )}
+    </Modal>
+  )
+}

@@ -21,6 +21,18 @@ export interface ProviderAccountEvent {
   createdBy: string
   expenseId: string | null
   notes: string | null
+  /** Visita que corrige. Queda dentro de esa visita, no como renglón propio. */
+  correctsIntakeId: string | null
+}
+
+/** Última corrección de una visita, para mostrarla marcada. */
+export interface ProviderVisitRevision {
+  reason: string | null
+  byName: string | null
+  at: string
+  voided: boolean
+  /** Total al confirmarla, antes de la primera corrección. */
+  originalTotal: number | null
 }
 
 /** Visita confirmada. El cargo es la mercadería; el abono, lo pagado en el momento. */
@@ -33,6 +45,7 @@ export interface ProviderAccountVisit {
   debtAmount: number
   expenseId: string | null
   concept: string
+  revision: ProviderVisitRevision | null
 }
 
 export interface ProviderNotebookLine extends ProviderAccountEvent {
@@ -44,6 +57,8 @@ export interface ProviderNotebookLine extends ProviderAccountEvent {
   concept: string | null
   /** La deuda de esta visita se anotó en otro local. */
   remainderStoreId: string | null
+  /** En el cargo de una visita corregida o anulada. */
+  revision?: ProviderVisitRevision | null
 }
 
 export function mergeProviderAccountTails(input: {
@@ -108,15 +123,24 @@ export function weaveProviderVisits(input: {
   const skipped = new Set<string>()
   const visitOfDebt = new Map<string, ProviderAccountVisit>()
   const synthetic: ProviderNotebookLine[] = []
+  const visitIds = new Set(input.visits.map(visit => visit.id))
+
+  // Una corrección queda dentro de su visita: el cargo ya muestra el total nuevo.
+  for (const event of input.events) {
+    if (event.correctsIntakeId && visitIds.has(event.correctsIntakeId)) skipped.add(event.id)
+  }
 
   for (const visit of input.visits) {
     const merchandise = visit.paidAmount + visit.debtAmount
-    if (merchandise <= 0) continue
+    if (merchandise <= 0 && !visit.revision) continue
     if (createdAtInsideCheckpoint(visit.createdAt, checkpointOf.get(visit.storeId) ?? null)) continue
 
     const debt = visit.expenseId
       ? input.events.find(event =>
-        event.type === 'debt' && event.expenseId === visit.expenseId && !skipped.has(event.id),
+        event.type === 'debt'
+        && event.expenseId === visit.expenseId
+        && !event.correctsIntakeId
+        && !skipped.has(event.id),
       )
       : undefined
     const debtElsewhere = debt != null && debt.storeId !== visit.storeId && visit.debtAmount > 0
@@ -130,12 +154,14 @@ export function weaveProviderVisits(input: {
       createdBy: visit.createdBy,
       expenseId: visit.expenseId,
       notes: null,
+      correctsIntakeId: null,
       role: 'cargo',
       sequence: 0,
       intakeId: visit.id,
       intakeCreatedAt: visit.createdAt,
       concept: visit.concept,
       remainderStoreId: null,
+      revision: visit.revision,
     })
     if (visit.paidAmount > 0) {
       synthetic.push({
@@ -147,6 +173,7 @@ export function weaveProviderVisits(input: {
         createdBy: visit.createdBy,
         expenseId: visit.expenseId,
         notes: null,
+        correctsIntakeId: null,
         role: 'abono',
         sequence: 1,
         intakeId: null,
@@ -167,6 +194,7 @@ export function weaveProviderVisits(input: {
         createdBy: visit.createdBy,
         expenseId: visit.expenseId,
         notes: null,
+        correctsIntakeId: null,
         role: 'debt-moved',
         sequence: 2,
         intakeId: null,

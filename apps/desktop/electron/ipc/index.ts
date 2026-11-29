@@ -11,6 +11,7 @@ import { registerExpenseHandlers } from './expense.handler'
 import { registerCashDiscountHandlers } from './cashDiscount.handler'
 import { registerCeboHandlers } from './cebo.handler'
 import { registerMerchIntakeHandlers } from './merchIntake.handler'
+import { registerMerchVisitCorrectionHandlers } from './merchVisitCorrection.handler'
 import { registerStoreTransferHandlers } from './storeTransfer.handler'
 import { registerKretzPluHandlers } from './kretzPlu.handler'
 import { registerKretzSyncHandler } from './kretzSync.handler'
@@ -50,6 +51,7 @@ export function registerAllHandlers(manager: HardwareManager): void {
   registerCashDiscountHandlers()
   registerCeboHandlers()
   registerMerchIntakeHandlers()
+  registerMerchVisitCorrectionHandlers()
   registerStoreTransferHandlers()
   registerKretzPluHandlers(manager)
   registerKretzSyncHandler(manager)

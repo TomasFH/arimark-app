@@ -1,0 +1,268 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { and, eq, isNotNull } from 'drizzle-orm'
+import { createInMemoryDb } from '../../db/__tests__/helpers/inMemoryDb'
+import {
+  stores,
+  users,
+  shifts,
+  merchandiseIntakes,
+  merchandiseIntakeLines,
+  expenses,
+  providerDebtEvents,
+} from '../../db/schema'
+
+vi.mock('electron', () => ({
+  ipcMain: { handle: vi.fn() },
+}))
+
+vi.mock('electron-log', () => ({
+  default: { error: vi.fn(), info: vi.fn(), warn: vi.fn(), debug: vi.fn() },
+}))
+
+vi.mock('../../db/client', () => ({
+  getDb: vi.fn(),
+}))
+
+vi.mock('../../activeSession', () => ({
+  getActiveSession: vi.fn(),
+}))
+
+vi.mock('../../businessConfig', () => ({
+  getBusinessConfig: vi.fn(() => ({ tenant_id: 'test-license' })),
+}))
+
+vi.mock('../../licensing/firebase', () => ({
+  isFirebaseAvailable: vi.fn(() => false),
+  getFirebaseApp: vi.fn(),
+}))
+
+vi.mock('../../licensing/merchIntakeSync', () => ({
+  pushUnsyncedMerchandiseIntakes: vi.fn().mockResolvedValue(undefined),
+  pullMerchandiseIntakesForStoreWeek: vi.fn().mockResolvedValue(0),
+}))
+
+vi.mock('../../licensing/merchRubroSync', () => ({
+  pushUnsyncedMerchandiseIntakeRubros: vi.fn().mockResolvedValue(undefined),
+}))
+
+vi.mock('../../licensing/expenseSync', () => ({
+  pushUnsyncedExpenses: vi.fn().mockResolvedValue(undefined),
+  markExpensesDeletedInFirestore: vi.fn().mockResolvedValue(undefined),
+}))
+
+vi.mock('../../licensing/providerSync', () => ({
+  pushUnsyncedProviders: vi.fn().mockResolvedValue(undefined),
+  pushUnsyncedDebtEvents: vi.fn().mockResolvedValue(undefined),
+  markDebtEventsDeletedInFirestore: vi.fn().mockResolvedValue(undefined),
+}))
+
+vi.mock('../../licensing/debtBalanceLive', () => ({
+  getLiveDebtBalance: vi.fn(() => null),
+}))
+
+vi.mock('../../licensing/merchPurchasePriceSync', async () => {
+  const actual = await vi.importActual<typeof import('../../licensing/merchPurchasePriceSync')>(
+    '../../licensing/merchPurchasePriceSync',
+  )
+  return {
+    applyPurchasePrices: actual.applyPurchasePrices,
+    localPurchasePrices: actual.localPurchasePrices,
+    pullProviderPurchasePrices: vi.fn().mockResolvedValue(undefined),
+    pushUnsyncedProviderPurchasePrices: vi.fn().mockResolvedValue(undefined),
+  }
+})
+
+import { ipcMain } from 'electron'
+import { getDb } from '../../db/client'
+import { getActiveSession } from '../../activeSession'
+import { registerMerchIntakeHandlers } from '../merchIntake.handler'
+import { registerMerchVisitCorrectionHandlers } from '../merchVisitCorrection.handler'
+import { registerExpenseHandlers } from '../expense.handler'
+
+type HandlerFn = (_event: unknown, payload?: unknown) => unknown
+
+function getHandler(channel: string): HandlerFn {
+  const calls = vi.mocked(ipcMain.handle).mock.calls.filter(c => c[0] === channel)
+  const call = calls[calls.length - 1]
+  if (!call) throw new Error(`Handler no registrado: ${channel}`)
+  return call[1] as HandlerFn
+}
+
+const SESSION = { userId: 'user-001', storeId: 'store-001', role: 'cashier' as const, shiftId: 'shift-001', displayName: 'Ana' }
+
+/** 100 kg de vacío a $10.000 = $1.000.000. */
+function vacio(kg: number, unitCost = 10_000) {
+  return {
+    productId: null,
+    name: 'Vacío',
+    catalogUnit: 'kg' as const,
+    purchasePackLabel: null,
+    purchasePackContents: null,
+    kg,
+    packCount: null,
+    count: null,
+    weightsKg: [] as number[],
+    unitCost,
+  }
+}
+
+type Ok<T> = { ok: true; data: T }
+type Fail = { ok: false; code: string; error: string }
+
+describe('corregir o anular una visita (ipc:correct-merch-visit)', () => {
+  let db: Awaited<ReturnType<typeof createInMemoryDb>>['db']
+  let intakeId: string
+  let expenseId: string
+
+  /** El Oso baja $1.000.000; se pagan $800.000 y $50.000 de deuda vieja, en efectivo. */
+  function confirmOsoVisit() {
+    const result = getHandler('ipc:confirm-merch-visit')(null, {
+      lines: [vacio(100)],
+      provider: 'Oso',
+      amount: 800_000,
+      newDebtAmount: 200_000,
+      paysOldDebt: 50_000,
+      acceptPriceUpdates: true,
+      visitKind: 'catalog',
+    }) as Ok<{ id: string; expenseId: string }>
+    expect(result.ok).toBe(true)
+    intakeId = result.data.id
+    expenseId = result.data.expenseId
+  }
+
+  function correct(payload: Record<string, unknown>) {
+    return getHandler('ipc:correct-merch-visit')(null, {
+      intakeId, reason: 'Se cargó mal el peso', void: false, lines: [vacio(95)], paidAmount: 800_000, ...payload,
+    }) as Ok<{ cashDelta: number; debtDelta: number; debtAmount: number }> | Fail
+  }
+
+  function providerBalance(): number {
+    return db.select().from(providerDebtEvents).all()
+      .reduce((sum, ev) => sum + (ev.type === 'debt' ? ev.amount : -ev.amount), 0)
+  }
+
+  beforeEach(async () => {
+    vi.clearAllMocks()
+    const instance = await createInMemoryDb()
+    db = instance.db
+    const now = new Date().toISOString()
+    db.insert(stores).values({ id: 'store-001', name: 'Local 1', createdAt: now }).run()
+    db.insert(users).values({
+      id: 'user-001', name: 'Ana', storeId: 'store-001', role: 'cashier', active: true, createdAt: now,
+    }).run()
+    db.insert(shifts).values({
+      id: 'shift-001', storeId: 'store-001', userId: 'user-001',
+      shiftType: 'morning', startedAt: now, openingCash: 0, source: 'desktop',
+    }).run()
+    vi.mocked(getDb).mockReturnValue(db as unknown as ReturnType<typeof getDb>)
+    vi.mocked(getActiveSession).mockReturnValue(SESSION as ReturnType<typeof getActiveSession>)
+    registerMerchIntakeHandlers()
+    registerMerchVisitCorrectionHandlers()
+    registerExpenseHandlers()
+    confirmOsoVisit()
+  })
+
+  it('baja el total: la visita queda corregida, la deuda baja con un evento nuevo y la caja no cambia', () => {
+    const balanceBefore = providerBalance()
+    const result = correct({}) as Ok<{ cashDelta: number; debtDelta: number; debtAmount: number }>
+    expect(result.ok).toBe(true)
+    expect(result.data).toMatchObject({ cashDelta: 0, debtDelta: -50_000, debtAmount: 150_000 })
+
+    const intake = db.select().from(merchandiseIntakes).where(eq(merchandiseIntakes.id, intakeId)).get()!
+    expect(intake).toMatchObject({
+      paidAmount: 800_000, debtAmount: 150_000, revisionReason: 'Se cargó mal el peso',
+      revisedByName: 'Ana', voided: false, syncedAt: null,
+    })
+    expect(JSON.parse(intake.originalJson!)).toMatchObject({ total: 1_000_000, paidAmount: 800_000, debtAmount: 200_000 })
+    const lines = db.select().from(merchandiseIntakeLines).where(eq(merchandiseIntakeLines.intakeId, intakeId)).all()
+    expect(lines.map(line => line.costTotal)).toEqual([950_000])
+
+    // El gasto sigue: $800.000 de la visita y $50.000 de deuda vieja.
+    expect(db.select().from(expenses).where(eq(expenses.id, expenseId)).get()?.amount).toBe(850_000)
+    // La deuda original no se toca: la diferencia es otro evento.
+    const correction = db.select().from(providerDebtEvents)
+      .where(isNotNull(providerDebtEvents.correctsIntakeId)).all()
+    expect(correction).toHaveLength(1)
+    expect(correction[0]).toMatchObject({ type: 'payment', amount: 50_000, correctsIntakeId: intakeId, expenseId })
+    expect(correction[0]!.notes).toContain('Se cargó mal el peso')
+    expect(providerBalance()).toBe(balanceBefore - 50_000)
+  })
+
+  it('cambiar lo pagado mueve la caja solo por la diferencia', () => {
+    const result = correct({ lines: [vacio(100)], paidAmount: 900_000 }) as Ok<{ cashDelta: number; debtDelta: number }>
+    expect(result.ok).toBe(true)
+    expect(result.data).toMatchObject({ cashDelta: 100_000, debtDelta: -100_000 })
+    expect(db.select().from(expenses).where(eq(expenses.id, expenseId)).get()?.amount).toBe(950_000)
+  })
+
+  it('una segunda corrección guarda la versión original, no la intermedia', () => {
+    expect(correct({}).ok).toBe(true)
+    expect(correct({ lines: [vacio(90)], reason: 'Otra vez mal' }).ok).toBe(true)
+    const intake = db.select().from(merchandiseIntakes).where(eq(merchandiseIntakes.id, intakeId)).get()!
+    expect(JSON.parse(intake.originalJson!).total).toBe(1_000_000)
+    expect(intake.revisionReason).toBe('Otra vez mal')
+    expect(intake.debtAmount).toBe(100_000)
+  })
+
+  it('anular deja la visita en cero, devuelve lo pagado y saca la deuda de esa visita', () => {
+    const balanceBefore = providerBalance()
+    const result = correct({ void: true, lines: [], paidAmount: 0, reason: 'Se cargó dos veces' }) as Ok<{
+      cashDelta: number; debtDelta: number
+    }>
+    expect(result.ok).toBe(true)
+    expect(result.data).toMatchObject({ cashDelta: -800_000, debtDelta: -200_000 })
+    const intake = db.select().from(merchandiseIntakes).where(eq(merchandiseIntakes.id, intakeId)).get()!
+    expect(intake).toMatchObject({ voided: true, paidAmount: 0, debtAmount: 0, status: 'confirmed' })
+    expect(db.select().from(merchandiseIntakeLines).where(eq(merchandiseIntakeLines.intakeId, intakeId)).all()).toHaveLength(0)
+    // Queda el pago de deuda vieja.
+    expect(db.select().from(expenses).where(eq(expenses.id, expenseId)).get()?.amount).toBe(50_000)
+    expect(providerBalance()).toBe(balanceBefore - 200_000)
+
+    const again = correct({ void: true, lines: [], paidAmount: 0 }) as Fail
+    expect(again).toMatchObject({ ok: false, code: 'ALREADY_VOIDED' })
+  })
+
+  it('la lista de gastos muestra la deuda corregida y no la toma como deuda vieja', async () => {
+    expect(correct({}).ok).toBe(true)
+    const list = await getHandler('ipc:get-shift-expenses')(null) as Ok<Array<{
+      id: string; amount: number; newDebtAmount?: number; paysOldDebt?: number; visit?: { intakeId: string; voided: boolean }
+    }>>
+    expect(list.ok).toBe(true)
+    expect(list.data.find(row => row.id === expenseId)).toMatchObject({
+      amount: 850_000,
+      newDebtAmount: 150_000,
+      paysOldDebt: 50_000,
+      visit: { intakeId, voided: false },
+    })
+  })
+
+  it('pide motivo', () => {
+    for (const reason of ['', '  a ']) {
+      expect(correct({ reason })).toMatchObject({ ok: false, code: 'REASON_REQUIRED' })
+    }
+    expect(db.select().from(providerDebtEvents).where(isNotNull(providerDebtEvents.correctsIntakeId)).all()).toHaveLength(0)
+  })
+
+  it('rechaza un payload malformado', () => {
+    const result = getHandler('ipc:correct-merch-visit')(null, { intakeId, reason: 'motivo', void: false, lines: [], paidAmount: 0 })
+    expect(result).toMatchObject({ ok: false, code: 'INVALID_PAYLOAD' })
+  })
+
+  it('no deja pagar más que el total', () => {
+    expect(correct({ paidAmount: 2_000_000 })).toMatchObject({ ok: false, code: 'INVALID_AMOUNT' })
+  })
+
+  it('con otro turno abierto no se corrige', () => {
+    vi.mocked(getActiveSession).mockReturnValue({ ...SESSION, shiftId: 'shift-otro' } as ReturnType<typeof getActiveSession>)
+    expect(correct({})).toMatchObject({ ok: false, code: 'SHIFT_NOT_OPEN' })
+    const unchanged = db.select().from(merchandiseIntakes).where(and(
+      eq(merchandiseIntakes.id, intakeId),
+      eq(merchandiseIntakes.debtAmount, 200_000),
+    )).get()
+    expect(unchanged).toBeDefined()
+  })
+
+  it('una visita que no existe', () => {
+    expect(correct({ intakeId: 'no-existe' })).toMatchObject({ ok: false, code: 'NOT_FOUND' })
+  })
+})
