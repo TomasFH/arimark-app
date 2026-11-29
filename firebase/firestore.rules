@@ -115,7 +115,8 @@ service cloud.firestore {
         'soldHoursJson',
         'moneySnapshottedAt',
         'providerExpenseTotal',
-        'sobreAparteTotal'
+        'sobreAparteTotal',
+        'providerAccountTotal'
       ];
     }
 

@@ -21,11 +21,18 @@ function drawerClauses(sale: ShiftSaleRow): string[] {
   if (sale.cashAmount > 0) {
     clauses.push(`Los ${formatARS(sale.cashAmount)} de efectivo dejan de contar en la caja`)
   }
-  if (sale.digitalAmount > 0) {
-    const methods = [...new Set(sale.paymentMethods.filter(method => method !== 'cash'))]
-      .map(method => METHOD_NAME[method])
+  const providerAmount = sale.payments
+    .filter(pay => pay.method === 'provider')
+    .reduce((sum, pay) => sum + pay.amount, 0)
+  if (providerAmount > 0) {
+    clauses.push(`Los ${formatARS(providerAmount)} a cuenta de proveedor vuelven a su deuda`)
+  }
+  const digitalAmount = sale.digitalAmount - providerAmount
+  if (digitalAmount > 0) {
+    const methods = [...new Set(sale.paymentMethods.filter(method => method !== 'cash' && method !== 'provider'))]
+      .map(method => METHOD_NAME[method as keyof typeof METHOD_NAME])
     const which = methods.length > 0 ? ` de ${joinEs(methods)}` : ''
-    clauses.push(`Los ${formatARS(sale.digitalAmount)}${which} no estaban en la caja`)
+    clauses.push(`Los ${formatARS(digitalAmount)}${which} no estaban en la caja`)
   }
   return clauses
 }

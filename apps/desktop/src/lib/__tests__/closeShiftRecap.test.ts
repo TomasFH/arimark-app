@@ -32,6 +32,13 @@ function base(over: Partial<CloseRecapInput> = {}): CloseRecapInput {
 }
 
 describe('buildCloseShiftRecapLines', () => {
+  it('muestra lo vendido a cuenta de proveedor en su línea, solo si hubo', () => {
+    expect(buildCloseShiftRecapLines(base()).some(l => l.label === 'A cuenta de proveedor')).toBe(false)
+    const lines = buildCloseShiftRecapLines(base({ totalProviderAccountSales: 200_000 }))
+    expect(lines.find(l => l.label === 'A cuenta de proveedor')?.value).toBe(formatRecapMoney(200_000))
+    expect(lines.find(l => l.label === 'Efectivo esperado')?.value).toBe(formatRecapMoney(15000))
+  })
+
   it('siempre incluye turno, ventas, total y efectivo esperado', () => {
     const lines = buildCloseShiftRecapLines(base())
     expect(lines.find(l => l.label === 'Turno')?.value).toBe('Mañana')

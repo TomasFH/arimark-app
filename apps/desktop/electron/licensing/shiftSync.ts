@@ -84,6 +84,7 @@ interface RemoteShiftDoc {
   soldHoursJson?: string | null
   providerExpenseTotal?: number | null
   sobreAparteTotal?: number | null
+  providerAccountTotal?: number | null
 }
 
 export interface ReconcileShiftsFilter {
@@ -189,6 +190,7 @@ const SEALED_MONEY_KEYS = [
   'contributionTotal',
   'walletCashTotal',
   'sobreAparteTotal',
+  'providerAccountTotal',
   'debitTotal',
   'walletTotal',
   'creditTotal',
@@ -211,6 +213,7 @@ function remoteSealedMoney(data: RemoteShiftDoc): Partial<LocalShift> {
     ['contributionTotal', data.contributionTotal],
     ['walletCashTotal', data.walletCashTotal],
     ['sobreAparteTotal', data.sobreAparteTotal],
+    ['providerAccountTotal', data.providerAccountTotal],
     ['debitTotal', data.debitTotal],
     ['walletTotal', data.walletTotal],
     ['creditTotal', data.creditTotal],
@@ -320,6 +323,9 @@ function shiftPushPayload(
       walletCashTotal: amountForPush(row.walletCashTotal, remote?.walletCashTotal),
       sobreAparteTotal: typeof row.sobreAparteTotal === 'number'
         ? row.sobreAparteTotal
+        : undefined,
+      providerAccountTotal: typeof row.providerAccountTotal === 'number'
+        ? row.providerAccountTotal
         : undefined,
       debitTotal: amountForPush(row.debitTotal, remote?.debitTotal),
       walletTotal: amountForPush(row.walletTotal, remote?.walletTotal),
@@ -508,6 +514,7 @@ export async function reconcileStoreShifts(
           contributionTotal: finiteAmount(data.contributionTotal),
           walletCashTotal: finiteAmount(data.walletCashTotal),
           sobreAparteTotal: finiteAmount(data.sobreAparteTotal),
+          providerAccountTotal: finiteAmount(data.providerAccountTotal),
           debitTotal: finiteAmount(data.debitTotal),
           walletTotal: finiteAmount(data.walletTotal),
           creditTotal: finiteAmount(data.creditTotal),

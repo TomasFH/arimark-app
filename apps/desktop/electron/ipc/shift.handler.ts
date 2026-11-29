@@ -431,6 +431,8 @@ export function registerShiftHandlers(): void {
       const totalExpenses = Number(expenseStats?.totalExpenses ?? 0)
       const totalCashInjects = Number(expenseStats?.totalInjects ?? 0)
       const sobreAparteTotal = Number(expenseStats?.sobreAparte ?? 0)
+      // A cuenta de proveedor: bajó una deuda con un proveedor. No entra en la caja.
+      const totalProviderAccountSales = digitalByMethod['provider'] ?? 0
 
       // Señas recibidas en este turno — desglosa por medio de pago parseando depositPayments JSON
       const depositOrders = db
@@ -501,6 +503,7 @@ export function registerShiftHandlers(): void {
           totalExpenses,
           totalCashInjects,
           sobreAparteTotal,
+          totalProviderAccountSales,
           cashInHand,
           debtsCount: debtStats?.debtsCount ?? 0,
           totalDebts: Number(debtStats?.totalDebts ?? 0),

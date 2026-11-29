@@ -1173,4 +1173,29 @@ describe('migrations', () => {
     expect(column?.type.toLowerCase()).toBe('integer')
     expect(column).toMatchObject({ notnull: 1, dflt_value: '0' })
   })
+
+  it('agrega la venta a cuenta de proveedor sin rellenar lo viejo (migración 0072)', async () => {
+    const journal = JSON.parse(fs.readFileSync(
+      path.resolve(__dirname, '../../../drizzle/meta/_journal.json'),
+      'utf8',
+    )) as { entries: { tag: string; when: number }[] }
+    const previous = journal.entries.find(entry => entry.tag === '0071_purchase_price_not_for_sale')
+    const current = journal.entries.find(entry => entry.tag === '0072_provider_account_payment')
+    expect(current?.when).toBeGreaterThan(previous!.when)
+    const { sqlite } = await createInMemoryDb()
+    const columns: Array<[string, string, string]> = [
+      ['sale_payments', 'provider_id', 'text'],
+      ['provider_debt_events', 'sale_id', 'text'],
+      ['shifts', 'provider_account_total', 'real'],
+      ['summary_shift_cache', 'provider_account_total', 'real'],
+    ]
+    for (const [table, name, type] of columns) {
+      const cols = sqlite.prepare(`PRAGMA table_info(${table})`).all() as {
+        name: string; type: string; notnull: number; dflt_value: string | null
+      }[]
+      const column = cols.find(col => col.name === name)
+      expect(column?.type.toLowerCase(), `${table}.${name}`).toBe(type)
+      expect(column, `${table}.${name}`).toMatchObject({ notnull: 0, dflt_value: null })
+    }
+  })
 })

@@ -128,6 +128,7 @@ function saveOriginMoney(
   at: string,
   providerExpenseTotal: number | null,
   sobreAparteTotal: number | null = null,
+  providerAccountTotal: number | null = null,
 ): void {
   const splitSame = row.debitTotal != null
     && row.walletTotal != null
@@ -147,6 +148,7 @@ function saveOriginMoney(
     ...(hoursJson ? { soldHoursJson: hoursJson } : {}),
     ...(typeof providerExpenseTotal === 'number' ? { providerExpenseTotal } : {}),
     ...(typeof sobreAparteTotal === 'number' ? { sobreAparteTotal } : {}),
+    ...(typeof providerAccountTotal === 'number' ? { providerAccountTotal } : {}),
     moneySnapshottedAt: at,
     syncedAt: null,
   }).where(eq(shifts.id, row.id)).run()
@@ -160,11 +162,13 @@ function cacheFilledMoney(
   hoursJson: string | null,
   at: string,
   sobreAparteTotal: number | null = null,
+  providerAccountTotal: number | null = null,
 ): void {
   if (row.openedLocally || row.moneySnapshottedAt) return
   db.update(shifts).set({
     ...parts,
     ...(typeof sobreAparteTotal === 'number' ? { sobreAparteTotal } : {}),
+    ...(typeof providerAccountTotal === 'number' ? { providerAccountTotal } : {}),
     debitTotal: split.debit,
     walletTotal: split.wallet,
     creditTotal: split.credit,
@@ -193,6 +197,7 @@ function cardFrom(
   soldHours: SoldHourBucket[] | null,
   providerExpenseTotal: number | null,
   sobreAparteTotal: number | null = null,
+  providerAccountTotal: number | null = null,
 ): SummaryShiftCard {
   return {
     id,
@@ -216,6 +221,7 @@ function cardFrom(
     soldHours,
     providerExpenseTotal,
     sobreAparteTotal,
+    providerAccountTotal,
   }
 }
 
@@ -232,13 +238,15 @@ function moneyPartsOnly(
     soldHoursJson?: string | null
     providerExpenseTotal?: number | null
     sobreAparteTotal?: number
+    providerAccountTotal?: number
   },
 ): ShiftMoneyParts {
-  const { paymentSplit, soldHoursJson, providerExpenseTotal, sobreAparteTotal, ...parts } = computed
+  const { paymentSplit, soldHoursJson, providerExpenseTotal, sobreAparteTotal, providerAccountTotal, ...parts } = computed
   void paymentSplit
   void soldHoursJson
   void providerExpenseTotal
   void sobreAparteTotal
+  void providerAccountTotal
   return parts
 }
 
@@ -296,7 +304,7 @@ async function loadShifts(
     if (action === 'backfill') backfillIds.push(id)
   }
 
-  let remoteMoney = new Map<string, ShiftMoneyParts & { paymentSplit: PaymentSplit; soldHoursJson: string | null; sobreAparteTotal?: number }>()
+  let remoteMoney = new Map<string, ShiftMoneyParts & { paymentSplit: PaymentSplit; soldHoursJson: string | null; sobreAparteTotal?: number; providerAccountTotal?: number }>()
   const needRemote = [...liveIds, ...backfillIds]
   const startedAtById: Record<string, string> = {}
   for (const id of needRemote) {
@@ -342,7 +350,7 @@ async function loadShifts(
       const parts = moneyPartsOnly(computed)
       saveOriginMoney(
         db, local, parts, computed.paymentSplit, computed.soldHoursJson, at, computed.providerExpenseTotal,
-        computed.sobreAparteTotal,
+        computed.sobreAparteTotal, computed.providerAccountTotal,
       )
       if (cloud && typeof computed.providerExpenseTotal === 'number') {
         cloud.providerExpenseTotal = computed.providerExpenseTotal
@@ -359,6 +367,7 @@ async function loadShifts(
         parts, computed.paymentSplit, at, false, hoursFrom(computed.soldHoursJson),
         computed.providerExpenseTotal,
         computed.sobreAparteTotal,
+        computed.providerAccountTotal,
       ))
       continue
     }
@@ -371,6 +380,7 @@ async function loadShifts(
         parts, computed.paymentSplit, null, true, null,
         computed.providerExpenseTotal,
         computed.sobreAparteTotal,
+        computed.providerAccountTotal,
       ))
       continue
     }
@@ -394,6 +404,7 @@ async function loadShifts(
         null,
         knownProvider(local?.providerExpenseTotal, cloud?.providerExpenseTotal),
         remote?.sobreAparteTotal ?? knownProvider(local?.sobreAparteTotal, cloud?.sobreAparteTotal),
+        remote?.providerAccountTotal ?? knownProvider(local?.providerAccountTotal, cloud?.providerAccountTotal),
       ))
       continue
     }
@@ -409,12 +420,18 @@ async function loadShifts(
             log.warn('[summary] No se pudo guardar la plata del turno', { id, err })
           }
         }
-        if (local) cacheFilledMoney(db, local, parts, remote.paymentSplit, remote.soldHoursJson, at, remote.sobreAparteTotal)
+        if (local) {
+          cacheFilledMoney(
+            db, local, parts, remote.paymentSplit, remote.soldHoursJson, at,
+            remote.sobreAparteTotal, remote.providerAccountTotal,
+          )
+        }
         cards.push(cardFrom(
           id, cashierName, shiftType, startedAt, closedAt, openingCash, cashLeft, withdrawn,
           parts, remote.paymentSplit ?? null, at, false, hoursFrom(remote.soldHoursJson),
           knownProvider(local?.providerExpenseTotal, cloud?.providerExpenseTotal),
           remote.sobreAparteTotal,
+          remote.providerAccountTotal,
         ))
       } else {
         cards.push(cardFrom(
@@ -422,6 +439,7 @@ async function loadShifts(
           null, null, null, false, null,
           knownProvider(local?.providerExpenseTotal, cloud?.providerExpenseTotal),
           knownProvider(local?.sobreAparteTotal, cloud?.sobreAparteTotal),
+          knownProvider(local?.providerAccountTotal, cloud?.providerAccountTotal),
         ))
       }
       continue
@@ -446,6 +464,7 @@ async function loadShifts(
       hoursFrom(local?.soldHoursJson) ?? hoursFrom(cloud?.soldHoursJson),
       knownProvider(local?.providerExpenseTotal, cloud?.providerExpenseTotal),
       knownProvider(local?.sobreAparteTotal, cloud?.sobreAparteTotal),
+      knownProvider(local?.providerAccountTotal, cloud?.providerAccountTotal),
     ))
   }
 
@@ -527,6 +546,9 @@ function applyResolved(shifts: RemoteSummaryShift[], cards: SummaryShiftCard[]):
         : {}),
       ...(typeof card.sobreAparteTotal === 'number'
         ? { sobreAparteTotal: card.sobreAparteTotal }
+        : {}),
+      ...(typeof card.providerAccountTotal === 'number'
+        ? { providerAccountTotal: card.providerAccountTotal }
         : {}),
     }
   })

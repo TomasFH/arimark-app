@@ -130,7 +130,7 @@ describe('fiado nuevo y aportes', () => {
       }),
     ])
     const shown = summaryShownAmounts(view)
-    expect(Object.keys(shown)).toEqual(['vendio', 'efectivo', 'tarjeta', 'gastos', 'digital', 'sobre'])
+    expect(Object.keys(shown)).toEqual(['vendio', 'efectivo', 'tarjeta', 'gastos', 'digital', 'sobre', 'proveedor'])
     expect(JSON.stringify(shown)).not.toMatch(/Aportes/)
     expect(shown.digital).toBe(0)
     const row = view.boxes[0]

@@ -177,6 +177,8 @@ export interface ShiftSummary {
   totalCashInjects: number
   /** Sobre aparte. No entra en la caja ni en el conteo. 0 si no hubo. */
   sobreAparteTotal?: number
+  /** Ventas cobradas a cuenta de proveedor. No entran en la caja. 0 si no hubo. */
+  totalProviderAccountSales?: number
   /**
    * Efectivo estimado en caja = apertura + ventas en efectivo + señas en efectivo
    * + cobranzas de fiado en efectivo + aportes − gastos en efectivo.
@@ -463,11 +465,16 @@ export interface SaleItemPayload {
 }
 
 export interface SalePaymentPayload {
-  paymentMethod: 'cash' | 'debit' | 'wallet' | 'credit'
+  paymentMethod: SalePaymentMethod
   amount: number
   /** Solo crédito: cantidad de cuotas. 1 = contado. Null/undefined para otros métodos. */
   installments?: number
+  /** Solo `provider`: el proveedor cuya deuda baja con esta venta. */
+  providerId?: string
 }
+
+/** Cómo se cobró una venta. `provider` = a cuenta de proveedor: baja lo que se le debe. */
+export type SalePaymentMethod = 'cash' | 'debit' | 'wallet' | 'credit' | 'provider'
 
 export interface CreateSalePayload {
   items: SaleItemPayload[]
@@ -523,9 +530,9 @@ export interface ShiftSaleRow {
   /** Parte del total cobrada con medios digitales (débito/wallet/crédito). */
   digitalAmount: number
   /** Medios de pago usados en la venta (para el badge). */
-  paymentMethods: Array<'cash' | 'debit' | 'wallet' | 'credit'>
+  paymentMethods: Array<SalePaymentMethod>
   /** Monto de cada medio. Una venta fiado sin cobro queda vacía. */
-  payments: Array<{ method: 'cash' | 'debit' | 'wallet' | 'credit'; amount: number }>
+  payments: Array<{ method: SalePaymentMethod; amount: number }>
   /** La venta quedó como fiado, aunque haya un pago parcial. */
   isDebt: boolean
   /** Cliente del fiado. Null en una venta común. */
@@ -1370,9 +1377,9 @@ export interface HistorySaleRow {
   status: 'confirmed' | 'cancelled'
   cashAmount: number
   digitalAmount: number
-  paymentMethods: Array<'cash' | 'debit' | 'wallet' | 'credit'>
+  paymentMethods: Array<SalePaymentMethod>
   /** Monto cobrado por medio. Vacío en turnos viejos que solo traían la lista de medios. */
-  payments?: Array<{ method: 'cash' | 'debit' | 'wallet' | 'credit'; amount: number }>
+  payments?: Array<{ method: SalePaymentMethod; amount: number }>
   /** Pesos descontados sobre el precio de lista. 0 si no hubo descuento. */
   discountAmount?: number
   manualEntry: boolean
@@ -1510,6 +1517,8 @@ export interface HistoryShiftDetail {
      * 0 es un dato. Ausente en detalles viejos en caché.
      */
     sobreAparteTotal?: number | null
+    /** Ventas a cuenta de proveedor selladas. Null = la ficha no lo tiene. */
+    providerAccountTotal?: number | null
     notes: string | null
     source?: 'desktop' | 'mobile'
   }

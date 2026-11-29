@@ -124,6 +124,8 @@ export function applyRemoteProviderDebtEvent(data: {
   correctsIntakeId?: string | null
   /** La corrección es del pago de deuda anterior. Ausente: no. */
   correctsOldDebt?: boolean
+  /** Venta cobrada a cuenta de este proveedor. */
+  saleId?: string | null
 }, docId: string): void {
   if (data.deleted === true) {
     const id = data.id || docId
@@ -194,6 +196,7 @@ export function applyRemoteProviderDebtEvent(data: {
     notes,
     correctsIntakeId,
     correctsOldDebt: data.correctsOldDebt === true,
+    saleId: typeof data.saleId === 'string' && data.saleId ? data.saleId : null,
     syncedAt: now,
   })
     .onConflictDoUpdate({
@@ -303,6 +306,7 @@ export async function pushUnsyncedDebtEvents(licenseKey: string): Promise<void> 
         notes: evt.notes ?? null,
         correctsIntakeId: evt.correctsIntakeId ?? null,
         correctsOldDebt: evt.correctsOldDebt,
+        saleId: evt.saleId ?? null,
         ...debtEventServerTimestampFields(),
       }, { merge: true })
 

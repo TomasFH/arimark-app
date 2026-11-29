@@ -5,7 +5,7 @@ import log from 'electron-log'
 import { eq, and, desc, inArray, ne } from 'drizzle-orm'
 import { IPC } from './channels'
 import { getDb } from '../db/client'
-import { sales, saleItems, salePayments, orders, products, stores, shifts, debtEvents, customers } from '../db/schema'
+import { sales, saleItems, salePayments, orders, products, stores, shifts, debtEvents, customers, providers, providerDebtEvents } from '../db/schema'
 import { getActiveSession } from '../activeSession'
 import { getDeviceHint } from '../lib/deviceHint'
 import { sessionAuthorName } from '../lib/sessionAuthor'
@@ -13,6 +13,7 @@ import { getBusinessConfig } from '../businessConfig'
 import { pushUnsyncedSales } from '../licensing/saleSync'
 import { pushUnsyncedCustomerDebtOps } from '../licensing/customerDebtSync'
 import { pushUnsyncedOrders } from '../licensing/orderSync'
+import { pushUnsyncedDebtEvents } from '../licensing/providerSync'
 import { notifySaleOccurred } from './inactivityDaemon'
 import { digitalAmountFromDeposit } from '../lib/depositPayments'
 import {
@@ -38,10 +39,19 @@ const saleItemSchema = z.object({
 })
 
 const salePaymentSchema = z.object({
-  paymentMethod: z.enum(['cash', 'debit', 'wallet', 'credit']),
+  paymentMethod: z.enum(['cash', 'debit', 'wallet', 'credit', 'provider']),
   amount: z.number().positive(),
   installments: z.number().int().positive().optional(),
+  /** Solo `provider`: el proveedor cuya deuda baja con esta venta. */
+  providerId: z.string().min(1).max(128).optional(),
+}).refine(p => p.paymentMethod !== 'provider' || !!p.providerId, {
+  message: 'Elegí el proveedor.',
+  path: ['providerId'],
 })
+
+/** Nota del movimiento de deuda de una venta a cuenta de proveedor. */
+const PROVIDER_ACCOUNT_NOTE = 'Venta a cuenta de proveedor'
+const PROVIDER_ACCOUNT_VOID_NOTE = 'Venta a cuenta anulada en la caja: vuelve la deuda'
 
 const createSaleSchema = z
   .object({
@@ -120,6 +130,19 @@ export function registerSaleHandlers(): void {
     const itemTotal = Math.round(items.reduce((sum, i) => sum + i.subtotal, 0) * 100) / 100
     const depositAmount = Math.round(depositCredit ?? 0)
     const db = getDb()
+
+    // A cuenta de proveedor: una sola forma de pago por venta, sin fiado.
+    const providerPayments = payments.filter(p => p.paymentMethod === 'provider')
+    let accountProvider: { id: string; name: string } | null = null
+    if (providerPayments.length > 0) {
+      if (providerPayments.length > 1 || isDebt) {
+        return { ok: false, error: 'A cuenta de proveedor va solo, sin fiado ni otro proveedor.', code: 'INVALID_PAYLOAD' }
+      }
+      const found = db.select({ id: providers.id, name: providers.name }).from(providers)
+        .where(eq(providers.id, providerPayments[0]!.providerId!)).get()
+      if (!found) return { ok: false, error: 'Proveedor no encontrado.', code: 'PROVIDER_NOT_FOUND' }
+      accountProvider = found
+    }
 
     try {
       const ids = [...new Set(items.map(item => item.productId))]
@@ -302,10 +325,28 @@ export function registerSaleHandlers(): void {
               paymentMethod: payment.paymentMethod,
               amount: payment.amount,
               installments: payment.installments ?? null,
+              providerId: payment.paymentMethod === 'provider' ? payment.providerId ?? null : null,
               createdAt: confirmAt,
               createdBy: session.userId,
             })
             .run()
+          // La mercadería que se lleva el proveedor baja lo que se le debe en este local.
+          if (payment.paymentMethod === 'provider' && accountProvider) {
+            tx.insert(providerDebtEvents).values({
+              id: uuidv4(),
+              storeId: session.storeId,
+              providerId: accountProvider.id,
+              provider: accountProvider.name,
+              type: 'payment',
+              amount: payment.amount,
+              saleId,
+              shiftId: session.shiftId!,
+              createdAt: confirmAt,
+              createdBy: session.userId,
+              notes: PROVIDER_ACCOUNT_NOTE,
+              syncedAt: null,
+            }).run()
+          }
         }
 
         // Si hay un pedido asociado, marcarlo como entregado en la misma transacción
@@ -328,6 +369,11 @@ export function registerSaleHandlers(): void {
     }
 
     log.info('[ipc:create-sale] Venta confirmada', { saleId, total, payments: payments.length, orderId })
+    if (accountProvider) {
+      pushUnsyncedDebtEvents(getBusinessConfig().tenant_id).catch(err =>
+        log.warn('[ipc:create-sale] pushUnsyncedDebtEvents falló', err),
+      )
+    }
     notifySaleOccurred()
 
     // Push a Firestore (outbox: syncedAt=null). Fire-and-forget.
@@ -531,8 +577,30 @@ export function registerSaleHandlers(): void {
         }
       }
 
+      // Venta a cuenta de proveedor: al anularla vuelve esa deuda, con un movimiento nuevo.
+      const accountEvents = db.select().from(providerDebtEvents)
+        .where(eq(providerDebtEvents.saleId, sale.id)).all()
+      const accountPayment = accountEvents.find(ev => ev.type === 'payment')
+      const accountReverted = accountEvents.some(ev => ev.type === 'debt')
+
       db.transaction(() => {
         db.update(sales).set({ status: 'cancelled' }).where(eq(sales.id, sale.id)).run()
+        if (accountPayment && !accountReverted) {
+          db.insert(providerDebtEvents).values({
+            id: uuidv4(),
+            storeId: accountPayment.storeId,
+            providerId: accountPayment.providerId,
+            provider: accountPayment.provider,
+            type: 'debt',
+            amount: accountPayment.amount,
+            saleId: sale.id,
+            shiftId: session.shiftId,
+            createdAt: new Date().toISOString(),
+            createdBy: session.userId,
+            notes: PROVIDER_ACCOUNT_VOID_NOTE,
+            syncedAt: null,
+          }).run()
+        }
         if (!createdDebt) return
         const already = db.select({ id: debtEvents.id }).from(debtEvents).where(and(
           eq(debtEvents.saleId, sale.id),
@@ -558,6 +626,11 @@ export function registerSaleHandlers(): void {
       })
 
       if (createdDebt) scheduleCustomerDebtPush()
+      if (accountPayment && !accountReverted) {
+        pushUnsyncedDebtEvents(getBusinessConfig().tenant_id).catch(err =>
+          log.warn('[ipc:cancel-sale] pushUnsyncedDebtEvents falló', err),
+        )
+      }
       log.info('[ipc:cancel-sale] Venta cancelada', { saleId: parsed.data, isDebt: sale.isDebt })
       return { ok: true, data: undefined }
     } catch (err) {

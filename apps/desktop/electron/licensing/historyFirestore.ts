@@ -67,6 +67,7 @@ interface FsShift {
   walletCashTotal?: number | null
   moneySnapshottedAt?: string | null
   sobreAparteTotal?: number | null
+  providerAccountTotal?: number | null
 }
 
 interface FsSaleItem {
@@ -331,6 +332,7 @@ export function mergeHistoryShiftDetails(
   const shift = {
     ...chosen,
     sobreAparteTotal: chosen.sobreAparteTotal ?? local.shift.sobreAparteTotal ?? remote.shift.sobreAparteTotal ?? null,
+    providerAccountTotal: chosen.providerAccountTotal ?? local.shift.providerAccountTotal ?? remote.shift.providerAccountTotal ?? null,
   }
 
   const confirmed = sales.filter(s => s.status === 'confirmed')
@@ -641,6 +643,7 @@ export async function fetchHistoryShiftDetailFromFirestore(
         deliveredAmount: shift.deliveredAmount,
         deliveredTo: shift.deliveredTo,
         sobreAparteTotal: sobreAparteShown(shift.sobreAparteTotal, historyExpenses),
+        providerAccountTotal: shift.providerAccountTotal ?? null,
         notes: shift.notes,
         source: shift.source === 'mobile' ? 'mobile' : 'desktop',
       },

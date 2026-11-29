@@ -947,6 +947,9 @@ function drawerFacts(summary: HistoryShiftDetail['summary'], shift: HistoryShift
     label: 'Sobre aparte',
     value: shift.sobreAparteTotal == null ? 'sin dato' : formatARS(shift.sobreAparteTotal),
   })
+  if ((shift.providerAccountTotal ?? 0) > 0) {
+    items.push({ label: 'A cuenta de proveedor', value: formatARS(shift.providerAccountTotal ?? 0) })
+  }
   if (summary.cashDeposits > 0) items.push({ label: 'Señas en efectivo', value: formatARS(summary.cashDeposits) })
   if (summary.digitalDeposits > 0) items.push({ label: 'Señas digitales', value: formatARS(summary.digitalDeposits) })
   items.push({ label: 'Efectivo esperado', value: formatARS(summary.cashInHand) })

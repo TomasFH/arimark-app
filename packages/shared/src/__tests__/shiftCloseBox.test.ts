@@ -121,6 +121,21 @@ describe('tallyShiftMoney', () => {
     expect(money.walletCashTotal).toBe(40)
     expect(money.sobreAparteTotal).toBe(80)
   })
+
+  it('a cuenta de proveedor vende pero no entra en efectivo ni en tarjeta', () => {
+    const money = tallyShiftMoney({
+      sales: [
+        { status: 'confirmed', total: 200_000, payments: [{ method: 'provider', amount: 200_000 }] },
+        { status: 'confirmed', total: 1000, payments: [{ method: 'debit', amount: 1000 }] },
+      ],
+      debtEvents: [],
+      movements: [],
+    })
+    expect(money.soldTotal).toBe(201_000)
+    expect(money.cashTotal).toBe(0)
+    expect(money.cardWalletTotal).toBe(1000)
+    expect(money.providerAccountTotal).toBe(200_000)
+  })
 })
 
 function card(partial: Partial<SummaryShiftCard> & Pick<SummaryShiftCard, 'id'>): SummaryShiftCard {
@@ -187,8 +202,11 @@ describe('summaryMoneyView', () => {
       'Gastos',
     ])
     expect(view.lines.every(line => line.amount === 0)).toBe(true)
-    expect(view.separate.map(line => line.label)).toEqual(['Aportes', 'Efectivo por digital', 'Sobre aparte'])
+    expect(view.separate.map(line => line.label)).toEqual([
+      'Aportes', 'Efectivo por digital', 'Sobre aparte', 'A cuenta de proveedor',
+    ])
     expect(view.separate.find(line => line.label === 'Sobre aparte')?.amount).toBe(0)
+    expect(view.separate.find(line => line.label === 'A cuenta de proveedor')?.amount).toBe(0)
     expect(view.pendingCount).toBe(0)
   })
 
@@ -205,6 +223,7 @@ describe('summaryMoneyView', () => {
       moneySnapshottedAt: '2026-10-26T20:00:00.000Z',
     })])
     expect(view.separate.find(line => line.label === 'Sobre aparte')?.amount).toBeNull()
+    expect(view.separate.find(line => line.label === 'A cuenta de proveedor')?.amount).toBeNull()
   })
 
   it('si la ficha no llegó no suma cero', () => {

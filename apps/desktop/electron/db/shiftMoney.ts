@@ -25,6 +25,8 @@ export interface ShiftMoneySnapshot {
   walletCashTotal: number
   /** Sobre aparte. No entra en la caja. 0 es un dato de este cálculo. */
   sobreAparteTotal: number
+  /** Ventas a cuenta de proveedor. No es efectivo ni tarjeta. 0 es un dato de este cálculo. */
+  providerAccountTotal: number
   debitTotal: number
   walletTotal: number
   creditTotal: number
@@ -81,10 +83,12 @@ export function computeShiftMoney(
 
   let cashSales = 0
   let cardSales = 0
+  let providerAccountTotal = 0
   const paymentSplit = { debit: 0, wallet: 0, credit: 0 }
   for (const row of paymentRows) {
     const amount = Number(row.amount ?? 0)
     if (row.method === 'cash') cashSales += amount
+    else if (row.method === 'provider') providerAccountTotal += amount
     else if (addCardMethod(paymentSplit, row.method, amount)) cardSales += amount
   }
 
@@ -179,6 +183,7 @@ export function computeShiftMoney(
     contributionTotal,
     walletCashTotal,
     sobreAparteTotal,
+    providerAccountTotal,
     paymentSplit,
     soldHoursJson: hoursJson,
     providerExpenseTotal,

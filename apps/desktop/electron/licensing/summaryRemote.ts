@@ -47,6 +47,8 @@ export interface RemoteSummaryShift {
   providerExpenseTotal: number | null
   /** Ausente o null = la ficha no trajo el sobre. 0 es un dato. */
   sobreAparteTotal?: number | null
+  /** Ausente o null = la ficha no trajo las ventas a cuenta de proveedor. 0 es un dato. */
+  providerAccountTotal?: number | null
 }
 
 function sealedHoursField(value: unknown): string | null {
@@ -128,6 +130,7 @@ export async function fetchRemoteSummaryShifts(
       soldHoursJson: sealedHoursField(data['soldHoursJson']),
       providerExpenseTotal: finiteAmount(data['providerExpenseTotal']),
       sobreAparteTotal: finiteAmount(data['sobreAparteTotal']),
+      providerAccountTotal: finiteAmount(data['providerAccountTotal']),
     })
   }
   return shifts
@@ -174,8 +177,8 @@ function readSale(data: Record<string, unknown>, id: string): SaleDoc | null {
 export async function fetchRemoteShiftMoney(
   shiftIds: string[],
   startedAtById: Readonly<Record<string, string>> = {},
-): Promise<Map<string, ShiftMoneyParts & { paymentSplit: PaymentSplit; soldHoursJson: string | null; sobreAparteTotal?: number }>> {
-  const result = new Map<string, ShiftMoneyParts & { paymentSplit: PaymentSplit; soldHoursJson: string | null; sobreAparteTotal?: number }>()
+): Promise<Map<string, ShiftMoneyParts & { paymentSplit: PaymentSplit; soldHoursJson: string | null; sobreAparteTotal?: number; providerAccountTotal?: number }>> {
+  const result = new Map<string, ShiftMoneyParts & { paymentSplit: PaymentSplit; soldHoursJson: string | null; sobreAparteTotal?: number; providerAccountTotal?: number }>()
   if (shiftIds.length === 0) return result
   const tenant = getBusinessConfig().tenant_id
   const firestore = getFirestore(getFirebaseApp())
@@ -355,6 +358,7 @@ export async function writeRemoteShiftMoney(
     soldHoursJson?: string | null
     providerExpenseTotal?: number | null
     sobreAparteTotal?: number
+    providerAccountTotal?: number
   },
   at: string,
 ): Promise<void> {
@@ -382,6 +386,7 @@ export async function writeRemoteShiftMoney(
     ...(hoursJson ? { soldHoursJson: hoursJson } : {}),
     ...(typeof parts.providerExpenseTotal === 'number' ? { providerExpenseTotal: parts.providerExpenseTotal } : {}),
     ...(typeof parts.sobreAparteTotal === 'number' ? { sobreAparteTotal: parts.sobreAparteTotal } : {}),
+    ...(typeof parts.providerAccountTotal === 'number' ? { providerAccountTotal: parts.providerAccountTotal } : {}),
     moneySnapshottedAt: at,
   }, { merge: true })
 }

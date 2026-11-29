@@ -505,6 +505,13 @@
       "when": 1795995304611,
       "tag": "0071_purchase_price_not_for_sale",
       "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "6",
+      "when": 1795995903466,
+      "tag": "0072_provider_account_payment",
+      "breakpoints": true
     }
   ]
 }

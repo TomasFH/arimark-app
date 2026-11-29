@@ -340,6 +340,11 @@ export const shifts = sqliteTable(
      * Null = la ficha no lo tiene. 0 es un dato.
      */
     sobreAparteTotal: real('sobre_aparte_total'),
+    /**
+     * Ventas cobradas «a cuenta de proveedor»: bajaron la deuda con un proveedor.
+     * No es efectivo ni tarjeta. Null = la ficha no lo tiene. 0 es un dato.
+     */
+    providerAccountTotal: real('provider_account_total'),
   },
   table => [index('idx_shifts_store').on(table.storeId, table.startedAt)]
 )
@@ -416,10 +421,12 @@ export const salePayments = sqliteTable(
       .notNull()
       .references(() => sales.id),
     paymentMethod: text('payment_method', {
-      enum: ['cash', 'debit', 'wallet', 'credit'],
+      enum: ['cash', 'debit', 'wallet', 'credit', 'provider'],
     }).notNull(),
     amount: real('amount').notNull(),
     installments: integer('installments'),
+    /** Solo en `provider`: el proveedor cuya deuda bajó con esta venta. */
+    providerId: text('provider_id'),
     createdAt: text('created_at').notNull(),
     createdBy: text('created_by')
       .notNull()
@@ -704,6 +711,8 @@ export const providerDebtEvents = sqliteTable(
      * visita, no de la mercadería. Proveedores la muestra como renglón propio.
      */
     correctsOldDebt: integer('corrects_old_debt', { mode: 'boolean' }).notNull().default(false),
+    /** Venta cobrada a cuenta de este proveedor. Sin FK: la venta puede no estar en otra PC. */
+    saleId: text('sale_id'),
     /** null = pendiente de push a Firestore; ISO string = ya sincronizado. */
     syncedAt: text('synced_at'),
   },
@@ -1125,6 +1134,11 @@ export const summaryShiftCache = sqliteTable(
     providerExpenseTotal: real('provider_expense_total'),
     /** Copia del sobre. Null = la ficha no lo tenía. 0 es un dato. */
     sobreAparteTotal: real('sobre_aparte_total'),
+    /**
+     * Ventas cobradas «a cuenta de proveedor»: bajaron la deuda con un proveedor.
+     * No es efectivo ni tarjeta. Null = la ficha no lo tiene. 0 es un dato.
+     */
+    providerAccountTotal: real('provider_account_total'),
   },
   table => [
     index('idx_summary_shift_cache_store').on(table.storeId, table.startedAt),

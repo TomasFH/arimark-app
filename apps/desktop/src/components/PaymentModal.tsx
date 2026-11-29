@@ -53,6 +53,8 @@ interface Props {
   ) => void
   /** Llamado cuando la cajera elige cobro diferido (fiado). */
   onFiado?: () => void
+  /** Cobra la venta entera a cuenta de un proveedor: baja lo que se le debe. */
+  onProviderAccount?: () => void
   onClose: () => void
   /** Medio ya elegido al abrir (F1–F3 y F9 desde la venta). No confirma solo. */
   initialMethod?: PaymentMethod
@@ -119,6 +121,7 @@ export default function PaymentModal({
   onRemoveBag,
   onConfirm,
   onFiado,
+  onProviderAccount,
   onClose,
   initialMethod,
   initialSplit = false,
@@ -439,6 +442,15 @@ export default function PaymentModal({
       return (
         <>
           <Button variant="secondary" className="mr-auto" onClick={onClose}>Cerrar</Button>
+          {onProviderAccount && (
+            <Button
+              variant="ghost"
+              onClick={onProviderAccount}
+              title="El proveedor se lleva la mercadería y baja lo que se le debe"
+            >
+              A cuenta de proveedor
+            </Button>
+          )}
           {onFiado && (
             <Button variant="ghost" onClick={onFiado} title="El cliente se lleva la mercadería y paga después">
               Fiado

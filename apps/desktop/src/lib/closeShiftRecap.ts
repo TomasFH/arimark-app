@@ -48,6 +48,8 @@ export interface CloseRecapInput {
   cashInHand: number
   /** Sobre aparte. No entra en el efectivo esperado. */
   sobreAparteTotal?: number
+  /** Ventas a cuenta de proveedor. No entran en el efectivo esperado. */
+  totalProviderAccountSales?: number
   deliveredAmount: number
   deliveredTo: string
   countedRegister: number
@@ -81,6 +83,9 @@ export function buildCloseShiftRecapLines(input: CloseRecapInput): CloseRecapLin
     if (input.totalCreditSales > 0) {
       lines.push({ label: methodLabel('Crédito', input.creditSaleCount), value: formatRecapMoney(input.totalCreditSales), indent: true })
     }
+  }
+  if ((input.totalProviderAccountSales ?? 0) > 0) {
+    lines.push({ label: 'A cuenta de proveedor', value: formatRecapMoney(input.totalProviderAccountSales ?? 0) })
   }
   if (input.totalExpenses > 0) {
     lines.push({ label: 'Gastos', value: formatRecapMoney(input.totalExpenses) })

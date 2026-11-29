@@ -137,6 +137,7 @@ describe('reglas por rol', () => {
     await assertFails(updateDoc(shift(cashier, 'sealed'), { soldTotal: 1 }))
     await assertFails(updateDoc(shift(cashier, 'sealed'), { providerExpenseTotal: 99 }))
     await assertFails(updateDoc(shift(cashier, 'sealed'), { sobreAparteTotal: 1 }))
+    await assertFails(updateDoc(shift(cashier, 'sealed'), { providerAccountTotal: 1 }))
   })
 
   it('un reenvío con los mismos valores de plata no se rechaza', async () => {
@@ -172,6 +173,7 @@ describe('reglas por rol', () => {
     const admin = db('admin-a')
     await assertFails(updateDoc(shift(admin, 'sealed'), { soldTotal: 50 }))
     await assertFails(updateDoc(shift(admin, 'sealed'), { sobreAparteTotal: 0 }))
+    await assertFails(updateDoc(shift(admin, 'sealed'), { providerAccountTotal: 0 }))
     await assertSucceeds(updateDoc(shift(admin, 'sealed'), { cashLeft: 0, deliveredAmount: 1200 }))
     await assertSucceeds(getDocs(collection(admin, 'licenses', TENANT, 'salaryPayments')))
     await assertSucceeds(setDoc(doc(admin, 'licenses', TENANT, 'salaryPayments', 'pay-admin'), {

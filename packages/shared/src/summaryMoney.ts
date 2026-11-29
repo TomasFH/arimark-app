@@ -46,6 +46,11 @@ export interface SummaryShiftCard {
    * Ausente o null = la ficha no lo tiene. 0 es un dato.
    */
   sobreAparteTotal?: number | null
+  /**
+   * Ventas a cuenta de proveedor. No es efectivo ni tarjeta.
+   * Ausente o null = la ficha no lo tiene. 0 es un dato.
+   */
+  providerAccountTotal?: number | null
   /** Null = la plata de ese turno todavía no llegó. */
   moneySnapshottedAt: string | null
   /** Turno abierto sumado para esta pantalla, sin sellar la ficha. */
@@ -155,17 +160,19 @@ export function tallyShiftMoney(input: {
   deposits?: TallyDeposit[]
   debtEvents: TallyDebtEvent[]
   movements: TallyMovement[]
-}): ShiftMoneyParts & { paymentSplit: PaymentSplit; sobreAparteTotal: number } {
+}): ShiftMoneyParts & { paymentSplit: PaymentSplit; sobreAparteTotal: number; providerAccountTotal: number } {
   const paymentSplit = emptyPaymentSplit()
   let soldTotal = 0
   let cashSales = 0
   let cardSales = 0
+  let providerAccountTotal = 0
   for (const sale of input.sales) {
     if (sale.status !== 'confirmed') continue
     soldTotal += Number(sale.total) || 0
     for (const payment of sale.payments) {
       const amount = Number(payment.amount) || 0
       if (payment.method === 'cash') cashSales += amount
+      else if (payment.method === 'provider') providerAccountTotal += amount
       else if (addToSplit(paymentSplit, payment.method, amount)) cardSales += amount
     }
   }
@@ -216,6 +223,7 @@ export function tallyShiftMoney(input: {
     cardWalletTotal: cardSales + cardDeposits + cardDebt,
     debtTotal,
     sobreAparteTotal,
+    providerAccountTotal,
     expenseTotal,
     contributionTotal,
     walletCashTotal,
@@ -323,6 +331,8 @@ export function summaryMoneyView(cards: SummaryShiftCard[]): SummaryMoneyView {
   let pendingCount = 0
   let sobreSum = 0
   let sobreMissing = false
+  let providerSum = 0
+  let providerMissing = false
   const boxes: SummaryBoxRow[] = []
 
   for (const card of cards) {
@@ -339,6 +349,11 @@ export function summaryMoneyView(cards: SummaryShiftCard[]): SummaryMoneyView {
         sobreSum += card.sobreAparteTotal
       } else {
         sobreMissing = true
+      }
+      if (typeof card.providerAccountTotal === 'number' && Number.isFinite(card.providerAccountTotal)) {
+        providerSum += card.providerAccountTotal
+      } else {
+        providerMissing = true
       }
     } else {
       pendingCount += 1
@@ -390,6 +405,10 @@ export function summaryMoneyView(cards: SummaryShiftCard[]): SummaryMoneyView {
         label: 'Sobre aparte',
         amount: cards.length === 0 ? 0 : arrived === 0 || sobreMissing ? null : sobreSum,
       },
+      {
+        label: 'A cuenta de proveedor',
+        amount: cards.length === 0 ? 0 : arrived === 0 || providerMissing ? null : providerSum,
+      },
     ],
     pendingCount,
     boxes,
@@ -438,6 +457,7 @@ export function summaryShownAmounts(view: SummaryMoneyView): {
   gastos: number | null
   digital: number | null
   sobre: number | null
+  proveedor: number | null
 } {
   return {
     vendio: view.lines[0]?.amount ?? null,
@@ -446,6 +466,7 @@ export function summaryShownAmounts(view: SummaryMoneyView): {
     gastos: view.lines[3]?.amount ?? null,
     digital: view.separate[1]?.amount ?? null,
     sobre: view.separate[2]?.amount ?? null,
+    proveedor: view.separate[3]?.amount ?? null,
   }
 }
 

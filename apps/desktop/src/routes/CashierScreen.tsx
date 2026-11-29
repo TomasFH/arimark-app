@@ -21,6 +21,7 @@ import OrderFormModal from '../components/OrderFormModal'
 import { seedOrderCreateDraft } from '../lib/orderCreateDraft'
 import { clearOrderChargeDraft } from '../lib/orderChargeDraft'
 import DebtModal from '../components/DebtModal'
+import ProviderAccountModal from '../components/ProviderAccountModal'
 import ChangePasswordModal from '../components/ChangePasswordModal'
 import { BrandMark, Button, ListRow, Modal, ScreenHeader, cx } from '../components/ui'
 import type { SaleItemDraft, SalePaymentPayload, ShiftInfo, SessionInfo, ProductRow, SpecialCustomerRow } from '../types/hw-api'
@@ -554,6 +555,7 @@ export default function CashierScreen({
   const [showExpenseListModal, setShowExpenseListModal] = useState(false)
   const [showSalesModal, setShowSalesModal] = useState(false)
   const [showDebtModal, setShowDebtModal] = useState(false)
+  const [showProviderAccount, setShowProviderAccount] = useState(false)
   const [showChangePassword, setShowChangePassword] = useState(false)
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false)
   const [showShortcuts, setShowShortcuts] = useState(false)
@@ -935,6 +937,17 @@ export default function CashierScreen({
     setPaymentInitialMethod(method === 'split' ? undefined : method)
     setPaymentInitialSplit(method === 'split')
     setShowPaymentModal(true)
+  }
+
+  const handleOpenProviderAccount = useCallback(() => {
+    setShowPaymentModal(false)
+    setShowProviderAccount(true)
+  }, [])
+
+  /** La venta entera, a cuenta del proveedor elegido. */
+  async function handleConfirmProviderAccount(providerId: string) {
+    setShowProviderAccount(false)
+    await handleConfirmSale([{ paymentMethod: 'provider', amount: cartTotal, providerId }])
   }
 
   const handleOpenFiado = useCallback(() => {
@@ -1696,11 +1709,21 @@ export default function CashierScreen({
           onRemoveBag={removeBag}
           onConfirm={handleConfirmSale}
           onFiado={activeOrder ? undefined : handleOpenFiado}
+          onProviderAccount={activeOrder ? undefined : handleOpenProviderAccount}
           onClose={() => {
             setShowPaymentModal(false)
             setPaymentInitialMethod(undefined)
             setPaymentInitialSplit(false)
           }}
+        />
+      )}
+
+      {showProviderAccount && cart.length > 0 && (
+        <ProviderAccountModal
+          total={cartTotal}
+          loading={loading}
+          onConfirm={providerId => void handleConfirmProviderAccount(providerId)}
+          onClose={() => setShowProviderAccount(false)}
         />
       )}
 

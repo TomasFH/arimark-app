@@ -147,6 +147,7 @@ function bindPair(
           notes: data['notes'] as string | null | undefined,
           correctsIntakeId: data['correctsIntakeId'] as string | null | undefined,
           correctsOldDebt: data['correctsOldDebt'] === true,
+          saleId: (data['saleId'] as string | null | undefined) ?? null,
         }, d.id)
       } else {
         applyRemoteCustomerDebtEvent({

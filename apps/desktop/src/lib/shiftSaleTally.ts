@@ -1,11 +1,11 @@
-import type { PaymentMethod } from './paymentMethod'
+import type { SaleMethod } from './paymentMethod'
 
 const DIGITAL_METHODS = ['debit', 'wallet', 'credit'] as const
 
 export interface SalePaySlice {
   status: string
   total: number
-  payments: Array<{ method: PaymentMethod; amount: number }>
+  payments: Array<{ method: SaleMethod; amount: number }>
 }
 
 export interface MethodTally {
@@ -48,7 +48,8 @@ export function tallyShiftCollections(sales: SalePaySlice[]): ShiftCollectionTal
     if (DIGITAL_METHODS.some(method => methods.has(method))) tally.digitalSales += 1
     for (const pay of sale.payments) {
       if (pay.method === 'cash') tally.cashAmount += pay.amount
-      else tally.byMethod[pay.method].amount += pay.amount
+      // A cuenta de proveedor no es plata: no entra en efectivo ni en digital.
+      else if (pay.method !== 'provider') tally.byMethod[pay.method].amount += pay.amount
     }
     for (const method of DIGITAL_METHODS) {
       if (methods.has(method)) tally.byMethod[method].sales += 1

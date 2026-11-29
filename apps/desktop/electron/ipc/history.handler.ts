@@ -546,6 +546,7 @@ export function registerHistoryHandlers(): void {
           deliveredAmount: shift.deliveredAmount,
           deliveredTo: shift.deliveredTo,
           sobreAparteTotal: sobreAparteShown(shift.sobreAparteTotal, historyExpenses),
+          providerAccountTotal: shift.providerAccountTotal ?? null,
           notes: shift.notes,
           source: shift.source === 'mobile' ? 'mobile' : 'desktop',
         },

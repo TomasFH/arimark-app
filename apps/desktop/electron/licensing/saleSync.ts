@@ -62,6 +62,7 @@ export async function pushUnsyncedSales(tenantId: string): Promise<void> {
           paymentMethod: salePayments.paymentMethod,
           amount: salePayments.amount,
           installments: salePayments.installments,
+          providerId: salePayments.providerId,
           createdAt: salePayments.createdAt,
           createdBy: salePayments.createdBy,
         })
@@ -101,6 +102,7 @@ export async function pushUnsyncedSales(tenantId: string): Promise<void> {
           paymentMethod: p.paymentMethod,
           amount: p.amount,
           installments: p.installments ?? null,
+          providerId: p.providerId ?? null,
           createdAt: p.createdAt,
           createdBy: p.createdBy,
         })),

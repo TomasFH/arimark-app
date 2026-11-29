@@ -277,6 +277,7 @@ export default function CloseShiftScreen({ onConfirmed, onCancel }: Props) {
         totalDigitalDeposits: summary.totalDigitalDeposits,
         cashInHand: summary.cashInHand,
         sobreAparteTotal: summary.sobreAparteTotal ?? 0,
+        totalProviderAccountSales: summary.totalProviderAccountSales ?? 0,
         deliveredAmount: closedSummary.deliveredAmount,
         deliveredTo: closedSummary.deliveredTo,
         countedRegister: closedSummary.countedRegister,
@@ -351,6 +352,9 @@ export default function CloseShiftScreen({ onConfirmed, onCancel }: Props) {
                 )}
                 {summary.totalCashInjects > 0 && (
                   <Stat label="Ingresos" value={fmt(summary.totalCashInjects)} />
+                )}
+                {(summary.totalProviderAccountSales ?? 0) > 0 && (
+                  <Stat label="A cuenta de proveedor" value={fmt(summary.totalProviderAccountSales ?? 0)} />
                 )}
                 {(summary.sobreAparteTotal ?? 0) > 0 && (
                   <Stat label="Sobre aparte" value={fmt(summary.sobreAparteTotal ?? 0)} />
