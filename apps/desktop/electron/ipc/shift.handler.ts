@@ -2,7 +2,7 @@ import { ipcMain, net } from 'electron'
 import { z } from 'zod'
 import { v4 as uuidv4 } from 'uuid'
 import log from 'electron-log'
-import { eq, and, isNull, desc, count, sum, sql } from 'drizzle-orm'
+import { eq, and, isNull, desc, count, sum, sql, ne } from 'drizzle-orm'
 import { billLinesTotal, compactBillLines, isEmptyBillCount, parseBillLines } from '@carniceria/shared'
 import { IPC } from './channels'
 import { getDb } from '../db/client'
@@ -471,6 +471,7 @@ export function registerShiftHandlers(): void {
         .innerJoin(sales, eq(debtEvents.saleId, sales.id))
         .where(and(
           eq(sales.shiftId, session.shiftId),
+          ne(sales.status, 'cancelled'),
           eq(debtEvents.eventType, 'created'),
         ))
         .all()

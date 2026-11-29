@@ -5,7 +5,7 @@
  * (openedLocally falso), aunque tenga una seña o una venta, no se calcula:
  * un cero o un parcial pisaría la ficha ya cerrada en la otra PC.
  */
-import { and, eq } from 'drizzle-orm'
+import { and, eq, ne } from 'drizzle-orm'
 import log from 'electron-log'
 import { getDb } from './client'
 import { debtEvents, expenses, orders, sales, salePayments, shifts } from './schema'
@@ -122,7 +122,11 @@ export function computeShiftMoney(
     .select({ amount: debtEvents.amount })
     .from(debtEvents)
     .innerJoin(sales, eq(debtEvents.saleId, sales.id))
-    .where(and(eq(sales.shiftId, shiftId), eq(debtEvents.eventType, 'created')))
+    .where(and(
+      eq(sales.shiftId, shiftId),
+      ne(sales.status, 'cancelled'),
+      eq(debtEvents.eventType, 'created'),
+    ))
     .all()
   const debtTotal = createdDebts.reduce((acc, row) => acc + Number(row.amount ?? 0), 0)
 

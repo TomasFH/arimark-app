@@ -5,10 +5,11 @@ import log from 'electron-log'
 import { eq, and, desc, inArray, ne } from 'drizzle-orm'
 import { IPC } from './channels'
 import { getDb } from '../db/client'
-import { sales, saleItems, salePayments, orders, products, stores, shifts } from '../db/schema'
+import { sales, saleItems, salePayments, orders, products, stores, shifts, debtEvents } from '../db/schema'
 import { getActiveSession } from '../activeSession'
 import { getBusinessConfig } from '../businessConfig'
 import { pushUnsyncedSales } from '../licensing/saleSync'
+import { pushUnsyncedCustomerDebtOps } from '../licensing/customerDebtSync'
 import { pushUnsyncedOrders } from '../licensing/orderSync'
 import { notifySaleOccurred } from './inactivityDaemon'
 import { digitalAmountFromDeposit } from '../lib/depositPayments'
@@ -473,7 +474,13 @@ export function registerSaleHandlers(): void {
     try {
       const db = getDb()
       const sale = db
-        .select({ id: sales.id, status: sales.status, shiftId: sales.shiftId })
+        .select({
+          id: sales.id,
+          status: sales.status,
+          shiftId: sales.shiftId,
+          isDebt: sales.isDebt,
+          total: sales.total,
+        })
         .from(sales)
         .where(eq(sales.id, parsed.data))
         .get()
@@ -491,8 +498,47 @@ export function registerSaleHandlers(): void {
         return { ok: false, error: 'Solo se pueden cancelar ventas confirmadas.', code: 'INVALID_STATUS' }
       }
 
-      db.update(sales).set({ status: 'cancelled' }).where(eq(sales.id, parsed.data)).run()
-      log.info('[ipc:cancel-sale] Venta cancelada', { saleId: parsed.data })
+      const createdDebt = sale.isDebt
+        ? db.select().from(debtEvents).where(and(
+          eq(debtEvents.saleId, sale.id),
+          eq(debtEvents.eventType, 'created'),
+        )).get()
+        : undefined
+
+      if (sale.isDebt && fiadoHasPayment(db, sale.id, Number(sale.total), createdDebt?.amount ?? null)) {
+        return {
+          ok: false,
+          error: 'Este fiado ya tuvo un pago. No se puede anular: hay que cobrar el resto.',
+          code: 'DEBT_HAS_PAYMENT',
+        }
+      }
+
+      db.transaction(() => {
+        db.update(sales).set({ status: 'cancelled' }).where(eq(sales.id, sale.id)).run()
+        if (!createdDebt) return
+        const already = db.select({ id: debtEvents.id }).from(debtEvents).where(and(
+          eq(debtEvents.saleId, sale.id),
+          eq(debtEvents.eventType, 'cancelled'),
+        )).get()
+        if (already) return
+        db.insert(debtEvents).values({
+          id: uuidv4(),
+          customerId: createdDebt.customerId,
+          saleId: sale.id,
+          storeId: createdDebt.storeId,
+          eventType: 'cancelled',
+          amount: -Number(createdDebt.amount),
+          dueDate: null,
+          notes: 'Anulada en la caja',
+          shiftId: session.shiftId,
+          createdAt: new Date().toISOString(),
+          createdBy: session.userId,
+          syncedAt: null,
+        }).run()
+      })
+
+      if (createdDebt) scheduleCustomerDebtPush()
+      log.info('[ipc:cancel-sale] Venta cancelada', { saleId: parsed.data, isDebt: sale.isDebt })
       return { ok: true, data: undefined }
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err)
@@ -505,6 +551,46 @@ export function registerSaleHandlers(): void {
 // ---------------------------------------------------------------------------
 // Transacción compensatoria — descarta la venta si falla la confirmación local
 // ---------------------------------------------------------------------------
+
+const PAYMENT_EVENT = ['partial_payment', 'paid'] as const
+
+/** Un fiado con plata ya cobrada, en el ticket o después, no se anula. */
+function fiadoHasPayment(
+  db: ReturnType<typeof getDb>,
+  saleId: string,
+  saleTotal: number,
+  createdAmount: number | null,
+): boolean {
+  const onTicket = db
+    .select({ amount: salePayments.amount })
+    .from(salePayments)
+    .where(eq(salePayments.saleId, saleId))
+    .all()
+  if (onTicket.some(row => Number(row.amount) > 0)) return true
+
+  const later = db
+    .select({ id: debtEvents.id })
+    .from(debtEvents)
+    .where(and(
+      eq(debtEvents.saleId, saleId),
+      inArray(debtEvents.eventType, [...PAYMENT_EVENT]),
+    ))
+    .get()
+  if (later) return true
+
+  return createdAmount != null && saleTotal - createdAmount > 0.01
+}
+
+function scheduleCustomerDebtPush(): void {
+  try {
+    const { tenant_id } = getBusinessConfig()
+    pushUnsyncedCustomerDebtOps(tenant_id).catch(err =>
+      log.warn('[ipc:cancel-sale] push de deuda falló (no bloqueante)', err),
+    )
+  } catch (err) {
+    log.warn('[ipc:cancel-sale] push de deuda omitido', err)
+  }
+}
 
 function _discardSale(
   db: ReturnType<typeof getDb>,

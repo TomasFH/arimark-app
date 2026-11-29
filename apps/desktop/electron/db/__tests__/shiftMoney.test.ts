@@ -139,6 +139,50 @@ describe('computeShiftMoney desglose', () => {
     expect(money.soldTotal).toBe(5000)
   })
 
+  it('un fiado anulado no queda en lo que se fió', async () => {
+    const { db } = await createInMemoryDb()
+    const now = '2026-10-20T12:00:00.000Z'
+    db.insert(stores).values({ id: 'store-1', name: 'Centro', address: 'Calle 1', createdAt: now }).run()
+    db.insert(users).values({ id: 'user-1', storeId: 'store-1', name: 'Ana', active: true, createdAt: now }).run()
+    db.insert(customers).values({
+      id: 'cust-1', storeId: 'store-1', name: 'Cliente', createdAt: now, createdBy: 'user-1',
+    }).run()
+    db.insert(shifts).values({
+      id: 'shift-1', storeId: 'store-1', userId: 'user-1',
+      shiftType: 'morning', startedAt: now, openingCash: 0,
+    }).run()
+    db.insert(sales).values([
+      {
+        id: 'sale-viva', storeId: 'store-1', shiftId: 'shift-1', customerId: 'cust-1',
+        total: 4000, isDebt: true, status: 'confirmed', manualEntry: false,
+        createdAt: now, createdBy: 'user-1',
+      },
+      {
+        id: 'sale-anulada', storeId: 'store-1', shiftId: 'shift-1', customerId: 'cust-1',
+        total: 9000, isDebt: true, status: 'cancelled', manualEntry: false,
+        createdAt: now, createdBy: 'user-1',
+      },
+    ]).run()
+    db.insert(debtEvents).values([
+      {
+        id: 'debt-viva', customerId: 'cust-1', saleId: 'sale-viva', storeId: 'store-1',
+        eventType: 'created', amount: 4000, shiftId: 'shift-1', createdAt: now, createdBy: 'user-1',
+      },
+      {
+        id: 'debt-anulada', customerId: 'cust-1', saleId: 'sale-anulada', storeId: 'store-1',
+        eventType: 'created', amount: 9000, shiftId: 'shift-1', createdAt: now, createdBy: 'user-1',
+      },
+      {
+        id: 'debt-vuelta', customerId: 'cust-1', saleId: 'sale-anulada', storeId: 'store-1',
+        eventType: 'cancelled', amount: -9000, shiftId: 'shift-1', createdAt: now, createdBy: 'user-1',
+      },
+    ]).run()
+
+    const money = computeShiftMoney(db as never, 'shift-1')
+    expect(money.debtTotal).toBe(4000)
+    expect(money.soldTotal).toBe(4000)
+  })
+
   it('sin ventas guarda 24 ceros y sin libro no inventa el dato', async () => {
     const { db } = await createInMemoryDb()
     const now = '2026-10-20T12:00:00.000Z'

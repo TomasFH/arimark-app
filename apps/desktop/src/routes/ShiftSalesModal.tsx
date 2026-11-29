@@ -73,6 +73,7 @@ export default function ShiftSalesModal({ onClose, onCancelled }: Props) {
   const allCount = sales?.length ?? 0
   const cancelledCount = (sales ?? []).filter(s => s.status === 'cancelled').length
   const saleToCancel = confirmCancel ? (sales ?? []).find(s => s.id === confirmCancel) ?? null : null
+  const fiadoConPago = Boolean(saleToCancel?.isDebt && saleToCancel.payments.length > 0)
 
   return (
     <>
@@ -326,19 +327,29 @@ export default function ShiftSalesModal({ onClose, onCancelled }: Props) {
       closeOnOverlay={!cancelling}
       closeOnEscape={!cancelling}
       size="sm"
-      title="¿Seguro que querés anular esta venta?"
+      title={fiadoConPago ? 'Este fiado no se puede anular' : '¿Seguro que querés anular esta venta?'}
       footer={
         <>
           <Button variant="secondary" className="mr-auto" disabled={cancelling} onClick={() => { setConfirmCancel(null); setCancelError(null) }}>
-            Cancelar
+            {fiadoConPago ? 'Cerrar' : 'Cancelar'}
           </Button>
-          <Button variant="danger" loading={cancelling} onClick={() => { if (confirmCancel) void handleCancelSale(confirmCancel) }}>
-            Anular
-          </Button>
+          {!fiadoConPago && (
+            <Button variant="danger" loading={cancelling} onClick={() => { if (confirmCancel) void handleCancelSale(confirmCancel) }}>
+              Anular
+            </Button>
+          )}
         </>
       }
     >
-      {saleToCancel ? (
+      {fiadoConPago ? (
+        <p className="text-sm text-ink">
+          Este fiado ya tuvo un pago. No se puede anular: hay que cobrar el resto.
+        </p>
+      ) : saleToCancel?.isDebt ? (
+        <p className="text-sm text-muted">
+          Se anula el fiado de {formatARS(saleToCancel.total)} de las {formatTime(saleToCancel.createdAt)}. La deuda vuelve entera.
+        </p>
+      ) : saleToCancel ? (
         <p className="text-sm text-muted">
           Se va a anular la venta de {formatARS(saleToCancel.total)} de las {formatTime(saleToCancel.createdAt)}. El efectivo vuelve a caja.
         </p>

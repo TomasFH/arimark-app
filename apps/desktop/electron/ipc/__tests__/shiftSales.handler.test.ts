@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { v4 as uuidv4 } from 'uuid'
 import { eq } from 'drizzle-orm'
 import { createInMemoryDb } from '../../db/__tests__/helpers/inMemoryDb'
-import { stores, users, shifts, products, sales, saleItems, salePayments } from '../../db/schema'
+import { stores, users, shifts, products, sales, saleItems, salePayments, customers, debtEvents } from '../../db/schema'
 
 vi.mock('electron', () => ({
   ipcMain: { handle: vi.fn() },
@@ -276,6 +276,90 @@ describe('sale.handler — CANCEL_SALE', () => {
     const result = getHandler('ipc:cancel-sale')(null, uuidv4()) as { ok: boolean; code: string }
     expect(result.ok).toBe(false)
     expect(result.code).toBe('NOT_FOUND')
+  })
+
+  it('anular un fiado sin pagos devuelve la deuda entera', () => {
+    const saleId = uuidv4()
+    db.insert(customers).values({
+      id: 'cust-1', storeId: 'store-001', name: 'María', createdAt: now, createdBy: 'user-001',
+    }).run()
+    db.insert(sales).values({
+      id: saleId, storeId: 'store-001', shiftId: 'shift-001', customerId: 'cust-1',
+      total: 8000, isDebt: true, status: 'confirmed',
+      manualEntry: false, createdAt: now, createdBy: 'user-001',
+    }).run()
+    db.insert(debtEvents).values({
+      id: uuidv4(), customerId: 'cust-1', saleId, storeId: 'store-001',
+      eventType: 'created', amount: 8000, shiftId: 'shift-001',
+      createdAt: now, createdBy: 'user-001',
+    }).run()
+
+    const result = getHandler('ipc:cancel-sale')(null, saleId) as { ok: boolean }
+    expect(result.ok).toBe(true)
+    expect(db.select().from(sales).where(eq(sales.id, saleId)).get()?.status).toBe('cancelled')
+    const events = db.select().from(debtEvents).where(eq(debtEvents.saleId, saleId)).all()
+    expect(events).toHaveLength(2)
+    expect(events.find(row => row.eventType === 'cancelled')).toMatchObject({
+      amount: -8000,
+      notes: 'Anulada en la caja',
+      createdBy: 'user-001',
+    })
+  })
+
+  it('un fiado con pago en el ticket no se anula', () => {
+    const saleId = uuidv4()
+    db.insert(customers).values({
+      id: 'cust-1', storeId: 'store-001', name: 'María', createdAt: now, createdBy: 'user-001',
+    }).run()
+    db.insert(sales).values({
+      id: saleId, storeId: 'store-001', shiftId: 'shift-001', customerId: 'cust-1',
+      total: 8000, isDebt: true, status: 'confirmed',
+      manualEntry: false, createdAt: now, createdBy: 'user-001',
+    }).run()
+    db.insert(salePayments).values({
+      id: uuidv4(), saleId, paymentMethod: 'cash', amount: 2000,
+      createdAt: now, createdBy: 'user-001',
+    }).run()
+    db.insert(debtEvents).values({
+      id: uuidv4(), customerId: 'cust-1', saleId, storeId: 'store-001',
+      eventType: 'created', amount: 6000, shiftId: 'shift-001',
+      createdAt: now, createdBy: 'user-001',
+    }).run()
+
+    const result = getHandler('ipc:cancel-sale')(null, saleId) as { ok: boolean; code: string }
+    expect(result.ok).toBe(false)
+    expect(result.code).toBe('DEBT_HAS_PAYMENT')
+    expect(db.select().from(sales).where(eq(sales.id, saleId)).get()?.status).toBe('confirmed')
+    expect(db.select().from(debtEvents).where(eq(debtEvents.saleId, saleId)).all()).toHaveLength(1)
+  })
+
+  it('un cobro posterior del fiado también bloquea la anulación', () => {
+    const saleId = uuidv4()
+    db.insert(customers).values({
+      id: 'cust-1', storeId: 'store-001', name: 'María', createdAt: now, createdBy: 'user-001',
+    }).run()
+    db.insert(sales).values({
+      id: saleId, storeId: 'store-001', shiftId: 'shift-001', customerId: 'cust-1',
+      total: 8000, isDebt: true, status: 'confirmed',
+      manualEntry: false, createdAt: now, createdBy: 'user-001',
+    }).run()
+    db.insert(debtEvents).values([
+      {
+        id: uuidv4(), customerId: 'cust-1', saleId, storeId: 'store-001',
+        eventType: 'created', amount: 8000, shiftId: 'shift-001',
+        createdAt: now, createdBy: 'user-001',
+      },
+      {
+        id: uuidv4(), customerId: 'cust-1', saleId, storeId: 'store-001',
+        eventType: 'partial_payment', amount: -3000, paymentMethod: 'cash',
+        shiftId: 'shift-001', createdAt: now, createdBy: 'user-001',
+      },
+    ]).run()
+
+    const result = getHandler('ipc:cancel-sale')(null, saleId) as { ok: boolean; code: string }
+    expect(result.ok).toBe(false)
+    expect(result.code).toBe('DEBT_HAS_PAYMENT')
+    expect(db.select().from(sales).where(eq(sales.id, saleId)).get()?.status).toBe('confirmed')
   })
 
   it('rechaza si no hay sesión', () => {
