@@ -30,7 +30,23 @@ function debt(): CustomerDebtSummary {
       paymentMethod: null,
       createdAt: '2026-11-29T15:00:00.000Z',
       createdBy: 'user-001',
+      createdByName: 'Ana',
       deviceHint: 'CAJA-LOCAL-A/win32/x64',
+    }, {
+      id: 'evt-0',
+      customerId: CUSTOMER_ID,
+      customerName: 'Cliente Fiado',
+      saleId: null,
+      storeId: 'store-001',
+      eventType: 'created',
+      amount: 0,
+      dueDate: null,
+      notes: null,
+      paymentMethod: null,
+      createdAt: '2026-11-28T15:00:00.000Z',
+      createdBy: 'uid-desconocido',
+      createdByName: null,
+      deviceHint: null,
     }],
   }
 }
@@ -77,10 +93,12 @@ describe('DebtsScreen — cancelar una deuda', () => {
     }))
   })
 
-  it('muestra desde qué PC se hizo cada movimiento', async () => {
+  it('muestra quién hizo cada movimiento y no la PC', async () => {
     const user = userEvent.setup()
     render(<DebtsScreen />)
     await user.click(await screen.findByText('Cliente Fiado'))
-    expect(await screen.findByText(/CAJA-LOCAL-A/)).toBeInTheDocument()
+    expect(await screen.findByText(/· Ana$/)).toBeInTheDocument()
+    expect(screen.getByText(/· Usuario desconocido$/)).toBeInTheDocument()
+    expect(screen.queryByText(/CAJA-LOCAL-A/)).not.toBeInTheDocument()
   })
 })

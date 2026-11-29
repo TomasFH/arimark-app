@@ -8,6 +8,7 @@ import { getDb } from '../db/client'
 import { sales, saleItems, salePayments, orders, products, stores, shifts, debtEvents, customers } from '../db/schema'
 import { getActiveSession } from '../activeSession'
 import { getDeviceHint } from '../lib/deviceHint'
+import { sessionAuthorName } from '../lib/sessionAuthor'
 import { getBusinessConfig } from '../businessConfig'
 import { pushUnsyncedSales } from '../licensing/saleSync'
 import { pushUnsyncedCustomerDebtOps } from '../licensing/customerDebtSync'
@@ -549,6 +550,7 @@ export function registerSaleHandlers(): void {
           notes: 'Anulada en la caja',
           shiftId: session.shiftId,
           deviceHint: getDeviceHint(),
+          createdByName: sessionAuthorName(db, session),
           createdAt: new Date().toISOString(),
           createdBy: session.userId,
           syncedAt: null,

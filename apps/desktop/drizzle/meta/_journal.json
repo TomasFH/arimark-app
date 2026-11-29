@@ -470,6 +470,13 @@
       "when": 1795979361734,
       "tag": "0066_debt_event_device",
       "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "6",
+      "when": 1795985731973,
+      "tag": "0067_debt_event_author",
+      "breakpoints": true
     }
   ]
 }

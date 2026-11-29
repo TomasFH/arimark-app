@@ -1030,4 +1030,45 @@ describe('migrations', () => {
       .toEqual([-5000, 'Deuda cancelada por administrador.', null, null])
     original.close()
   })
+
+  it('agrega el nombre de quien hizo el movimiento, vacío en los viejos (migración 0067)', async () => {
+    const journal = JSON.parse(fs.readFileSync(
+      path.resolve(__dirname, '../../../drizzle/meta/_journal.json'),
+      'utf8',
+    )) as { entries: { tag: string; when: number }[] }
+    const previous = journal.entries.find(entry => entry.tag === '0066_debt_event_device')
+    const current = journal.entries.find(entry => entry.tag === '0067_debt_event_author')
+    expect(current?.when).toBeGreaterThan(previous!.when)
+
+    const folder = path.resolve(__dirname, '../../../drizzle')
+    const migrationSql = fs.readFileSync(path.join(folder, '0067_debt_event_author.sql'), 'utf8')
+    expect(migrationSql).toContain('ALTER TABLE `debt_events` ADD `created_by_name` text;')
+    expect(migrationSql.toLowerCase()).not.toContain('default')
+
+    const initSqlJs = (await import('sql.js')).default
+    const sqlJsDir = path.dirname(require.resolve('sql.js'))
+    const SQL = await initSqlJs({
+      locateFile: (file: string) => path.resolve(sqlJsDir, file),
+    })
+    const original = new SQL.Database()
+    for (const entry of journal.entries) {
+      if (entry.tag === '0067_debt_event_author') break
+      const text = fs.readFileSync(path.join(folder, `${entry.tag}.sql`), 'utf8')
+      for (const statement of text.split('--> statement-breakpoint')) {
+        const trimmed = statement.trim()
+        if (trimmed) original.run(trimmed)
+      }
+    }
+    original.run('PRAGMA foreign_keys = OFF')
+    original.run(`INSERT INTO debt_events (
+      id, customer_id, store_id, event_type, amount, created_at, created_by, device_hint
+    ) VALUES (
+      'cobro-0066', 'cliente-1', 'store-1', 'partial_payment', -2000,
+      '2026-11-29T15:00:00.000Z', 'user-1', 'CAJA/win32/x64'
+    )`)
+    original.run(migrationSql.trim())
+    expect(original.exec(`SELECT created_by, device_hint, created_by_name FROM debt_events WHERE id = 'cobro-0066'`)[0]?.values[0])
+      .toEqual(['user-1', 'CAJA/win32/x64', null])
+    original.close()
+  })
 })

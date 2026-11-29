@@ -31,6 +31,8 @@ export interface CustomerLedgerEvent {
   createdBy: string
   /** PC que escribió el evento. Null si no hay dato. */
   deviceHint: string | null
+  /** Nombre guardado de quien lo hizo. Null si el evento no lo trae. */
+  createdByName: string | null
 }
 
 export interface CustomerRemoteSlice {
@@ -87,6 +89,7 @@ function syntheticFromTail(
     paymentMethod: null,
     createdBy: '',
     deviceHint: null,
+    createdByName: null,
   }
 }
 

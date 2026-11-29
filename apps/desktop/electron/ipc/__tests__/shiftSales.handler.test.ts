@@ -348,6 +348,7 @@ describe('sale.handler — CANCEL_SALE', () => {
       createdBy: 'user-001',
     })
     expect(events.find(row => row.eventType === 'cancelled')?.deviceHint).toMatch(/.+\/.+\/.+/)
+    expect(events.find(row => row.eventType === 'cancelled')?.createdByName).not.toMatch(/^Usuario /)
   })
 
   it('un fiado con seña en el ticket anula la venta y devuelve solo la deuda', () => {

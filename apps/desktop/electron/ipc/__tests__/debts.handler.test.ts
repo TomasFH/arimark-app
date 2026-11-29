@@ -125,6 +125,7 @@ describe('debts.handler', () => {
       const row = db.select().from(debtEvents).all()[0]
       expect(row?.shiftId).toBe('shift-001')
       expect(row?.deviceHint).toBe('CAJA-TEST/win32/x64')
+      expect(row?.createdByName).toBe('Cajera Test')
     })
 
     it('crea deuda con cliente nuevo inline', () => {
@@ -670,6 +671,19 @@ describe('debts.handler', () => {
       expect(row?.paymentMethod).toBe('cash')
       expect(row?.shiftId).toBe('shift-001')
       expect(row?.deviceHint).toBe('CAJA-TEST/win32/x64')
+      expect(row?.createdByName).toBe('Cajera Test')
+    })
+
+    it('guarda el nombre que trae la sesión antes que el de la PC', async () => {
+      vi.mocked(getActiveSession).mockReturnValue({
+        ...SESSION, displayName: 'Ana de San Martín',
+      } as unknown as ReturnType<typeof getActiveSession>)
+      const handler = getHandler('ipc:add-debt-payment')
+      const result = await handler(null, { customerId: CUST_PAY_ID, amount: 5000, paymentMethod: 'cash' }) as {
+        ok: boolean; data: { createdByName: string | null }
+      }
+      expect(result.ok).toBe(true)
+      expect(result.data.createdByName).toBe('Ana de San Martín')
     })
 
     it('cajera sin turno no puede cobrar en efectivo', async () => {
@@ -686,6 +700,38 @@ describe('debts.handler', () => {
   // ---------------------------------------------------------------------------
   // GET_CUSTOMER_BALANCE
   // ---------------------------------------------------------------------------
+
+  describe('quién hizo cada movimiento', () => {
+    it('un movimiento viejo sin nombre usa el que conoce la PC, y si no lo conoce queda en null', async () => {
+      const now = new Date().toISOString()
+      db.insert(users).values([
+        { id: 'user-remota', name: 'Usuario 1a2b3c4d', storeId: 'store-001', role: 'cashier', active: true, createdAt: now },
+      ]).run()
+      db.insert(customers).values({
+        id: CUST_LEDGER_ID, storeId: 'store-001', name: 'Cliente viejo',
+        active: true, createdAt: now, createdBy: 'user-001',
+      }).run()
+      db.insert(debtEvents).values([
+        { id: 'de-a-1', customerId: CUST_LEDGER_ID, storeId: 'store-001', eventType: 'created', amount: 10000, createdAt: now, createdBy: 'user-001' },
+        { id: 'de-a-2', customerId: CUST_LEDGER_ID, storeId: 'store-001', eventType: 'partial_payment', amount: -1000, createdAt: now, createdBy: 'user-remota' },
+        { id: 'de-a-3', customerId: CUST_LEDGER_ID, storeId: 'store-001', eventType: 'partial_payment', amount: -1000, createdAt: now, createdBy: 'user-remota', createdByName: 'Beto' },
+      ]).run()
+
+      const result = await getHandler('ipc:get-customer-balance')(null, { customerId: CUST_LEDGER_ID }) as {
+        ok: boolean; data: { events: Array<{ id: string; createdByName: string | null }> }
+      }
+      expect(result.ok).toBe(true)
+      const byId = new Map(result.data.events.map(event => [event.id, event.createdByName]))
+      expect(byId.get('de-a-1')).toBe('Cajera Test')
+      expect(byId.get('de-a-2')).toBeNull()
+      expect(byId.get('de-a-3')).toBe('Beto')
+
+      const list = await getHandler('ipc:get-debts')(null, {}) as {
+        ok: boolean; data: Array<{ events: Array<{ id: string; createdByName: string | null }> }>
+      }
+      expect(list.data[0]?.events.find(event => event.id === 'de-a-1')?.createdByName).toBe('Cajera Test')
+    })
+  })
 
   describe('GET_CUSTOMER_BALANCE (ipc:get-customer-balance)', () => {
     it('retorna saldo y ledger completo', async () => {
@@ -743,6 +789,7 @@ describe('debts.handler', () => {
       expect(cancel?.notes).toBe('Venta anulada')
       expect(cancel?.deviceHint).toBe('CAJA-TEST/win32/x64')
       expect(cancel?.createdBy).toBe('user-001')
+      expect(cancel?.createdByName).toBe('Cajera Test')
     })
 
     it('rechaza cancelar sin motivo y no escribe nada', async () => {

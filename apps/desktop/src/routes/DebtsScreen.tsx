@@ -11,7 +11,6 @@ import {
   civilDayFromStoredDue,
   customerDueState,
   DEBT_CANCEL_REASON_MAX,
-  deviceNameFromHint,
   dueRelativeLabel,
   isDebtCancelReasonValid,
 } from '@carniceria/shared'
@@ -22,6 +21,9 @@ import type { CustomerDebtSummary, DebtEventRow, StoreRow } from '../types/hw-ap
 import NumericInput from '../components/NumericInput'
 import { parseNumericInput, formatIntegerWithDots } from '../lib/numericInput'
 import HistoryStoreSelect from '../components/HistoryStoreSelect'
+
+/** Un movimiento viejo de una cajera que esta PC no conoce. */
+const UNKNOWN_AUTHOR = 'Usuario desconocido'
 
 const PAYMENT_METHOD_LABELS: Record<NonNullable<DebtEventRow['paymentMethod']>, string> = {
   cash: 'Efectivo',
@@ -81,9 +83,9 @@ function DebtLedger({
                 · vence {dueRelativeLabel(civilDayFromStoredDue(e.dueDate)!, now)}
               </span>
             )}
-            <span className="block truncate text-subtle text-[10px]" title={e.deviceHint ?? undefined}>
+            <span className="block truncate text-subtle text-[10px]" title={e.createdByName ?? UNKNOWN_AUTHOR}>
               {new Date(e.createdAt).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' })}
-              {deviceNameFromHint(e.deviceHint) && ` · ${deviceNameFromHint(e.deviceHint)}`}
+              {` · ${e.createdByName ?? UNKNOWN_AUTHOR}`}
             </span>
           </div>
           <span className={`shrink-0 font-semibold font-mono ${e.amount > 0 ? 'text-danger' : 'text-success'}`}>

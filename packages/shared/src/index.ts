@@ -564,5 +564,4 @@ export type {
   FoldCheckpointResult,
   TsRank,
 } from './debtCheckpoint'
-export { deviceNameFromHint } from './deviceName'
 export { DEBT_CANCEL_REASON_MAX, DEBT_CANCEL_REASON_MIN, isDebtCancelReasonValid } from './debtCancel'

@@ -210,7 +210,7 @@ describe('ops sync (orders / debts / special customers)', () => {
     db.insert(debtEvents).values([
       {
         id: 'debt-pc', customerId: 'cust-pc', storeId: 'store-001', eventType: 'cancelled',
-        amount: -5000, notes: 'Error de carga', deviceHint: 'CAJA-1/win32/x64',
+        amount: -5000, notes: 'Error de carga', deviceHint: 'CAJA-1/win32/x64', createdByName: 'Ana',
         createdAt: now, createdBy: 'user-001', syncedAt: null,
       },
       {
@@ -225,9 +225,10 @@ describe('ops sync (orders / debts / special customers)', () => {
       .map(call => call[1] as Record<string, unknown>)
       .filter(data => data['customerId'] === 'cust-pc')
     expect(pushed.find(data => data['id'] === 'debt-pc')).toMatchObject({
-      deviceHint: 'CAJA-1/win32/x64', notes: 'Error de carga',
+      deviceHint: 'CAJA-1/win32/x64', notes: 'Error de carga', createdByName: 'Ana',
     })
     expect(pushed.find(data => data['id'] === 'debt-sin-pc')?.['deviceHint']).toBeNull()
+    expect(pushed.find(data => data['id'] === 'debt-sin-pc')?.['createdByName']).toBeNull()
   })
 
   it('un evento de otra PC baja con su PC; uno del celu sin el campo queda en null', async () => {
@@ -238,7 +239,8 @@ describe('ops sync (orders / debts / special customers)', () => {
     }).run()
     applyRemoteCustomerDebtEvent({
       id: 'evt-pc', customerId: 'cust-remote', storeId: 'store-001', eventType: 'cancelled',
-      amount: -3000, notes: 'Acuerdo', deviceHint: 'CAJA-2/win32/x64', createdAt: now, createdBy: 'user-001',
+      amount: -3000, notes: 'Acuerdo', deviceHint: 'CAJA-2/win32/x64', createdByName: 'Beto',
+      createdAt: now, createdBy: 'user-001',
     }, 'evt-pc')
     applyRemoteCustomerDebtEvent({
       id: 'evt-celu', customerId: 'cust-remote', storeId: 'store-001', eventType: 'created',
@@ -247,7 +249,9 @@ describe('ops sync (orders / debts / special customers)', () => {
 
     const rows = db.select().from(debtEvents).all()
     expect(rows.find(row => row.id === 'evt-pc')?.deviceHint).toBe('CAJA-2/win32/x64')
+    expect(rows.find(row => row.id === 'evt-pc')?.createdByName).toBe('Beto')
     expect(rows.find(row => row.id === 'evt-celu')?.deviceHint).toBeNull()
+    expect(rows.find(row => row.id === 'evt-celu')?.createdByName).toBeNull()
   })
 
   it('backfill de shiftId en fiados viejos y re-push', async () => {

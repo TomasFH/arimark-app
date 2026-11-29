@@ -93,6 +93,7 @@ export async function readCustomerAccountSlice(
       paymentMethod: paymentMethodOf(data.paymentMethod),
       createdBy: textOrNull(data.createdBy) ?? '',
       deviceHint: textOrNull(data.deviceHint),
+      createdByName: textOrNull(data.createdByName),
     })
   }
   return { checkpoint, events, display }

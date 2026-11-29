@@ -470,6 +470,11 @@ export const debtEvents = sqliteTable(
      */
     cashStoreId: text('cash_store_id'),
     createdAt: text('created_at').notNull(),
+    /**
+     * Nombre de quien hizo el movimiento, guardado en el momento. Otra PC no
+     * puede leer el perfil de esa cajera. Null en los anteriores a 0067.
+     */
+    createdByName: text('created_by_name'),
     createdBy: text('created_by')
       .notNull()
       .references(() => users.id),

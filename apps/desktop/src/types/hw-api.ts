@@ -678,7 +678,9 @@ export interface DebtEventRow {
   paymentMethod: 'cash' | 'debit' | 'wallet' | 'credit' | null
   createdAt: string
   createdBy: string
-  /** PC que escribió el evento. Null en los viejos y en los del celu. */
+  /** Quién lo hizo. Null si esta PC no lo sabe (evento viejo de otra cajera). */
+  createdByName: string | null
+  /** PC que escribió el evento. Null en los viejos y en los del celu. No se muestra. */
   deviceHint: string | null
 }
 

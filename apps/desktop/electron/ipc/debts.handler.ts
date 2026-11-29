@@ -9,6 +9,7 @@ import { customers, debtEvents, sales, stores } from '../db/schema'
 import { insertCustomerRecord, type CustomerRow } from './customers.handler'
 import { getActiveSession } from '../activeSession'
 import { getDeviceHint } from '../lib/deviceHint'
+import { knownUserNames, sessionAuthorName } from '../lib/sessionAuthor'
 import { getBusinessConfig } from '../businessConfig'
 import { readCustomerAccountSlice } from '../licensing/customerCheckpointRead'
 import { pushUnsyncedCustomerDebtOps } from '../licensing/customerDebtSync'
@@ -109,6 +110,8 @@ export type DebtEventRow = {
   paymentMethod: 'cash' | 'debit' | 'wallet' | 'credit' | null
   createdAt: string
   createdBy: string
+  /** Quién lo hizo. Null si esta PC no lo sabe (evento viejo de otra cajera). */
+  createdByName: string | null
   /** PC que escribió el evento. Null en los viejos y en los del celu. */
   deviceHint: string | null
 }
@@ -152,7 +155,11 @@ function paymentMethodOf(value: string | null): DebtEventRow['paymentMethod'] {
   return null
 }
 
-function toDebtEventRow(event: CustomerLedgerEvent, customerName: string): DebtEventRow {
+function toDebtEventRow(
+  event: CustomerLedgerEvent,
+  customerName: string,
+  knownNames: ReadonlyMap<string, string>,
+): DebtEventRow {
   return {
     id: event.id,
     customerId: event.customerId,
@@ -166,6 +173,7 @@ function toDebtEventRow(event: CustomerLedgerEvent, customerName: string): DebtE
     paymentMethod: paymentMethodOf(event.paymentMethod),
     createdAt: event.createdAt,
     createdBy: event.createdBy,
+    createdByName: event.createdByName ?? knownNames.get(event.createdBy) ?? null,
     deviceHint: event.deviceHint,
   }
 }
@@ -191,6 +199,7 @@ async function loadCustomerLedgers(storeId: string | null): Promise<CustomerStor
       paymentMethod: debtEvents.paymentMethod,
       createdBy: debtEvents.createdBy,
       deviceHint: debtEvents.deviceHint,
+      createdByName: debtEvents.createdByName,
     })
     .from(debtEvents)
     .where(storeId !== null ? eq(debtEvents.storeId, storeId) : undefined)
@@ -210,6 +219,7 @@ async function loadCustomerLedgers(storeId: string | null): Promise<CustomerStor
     paymentMethod: paymentMethodOf(row.paymentMethod ?? null),
     createdBy: row.createdBy,
     deviceHint: row.deviceHint ?? null,
+    createdByName: row.createdByName ?? null,
   }))
 
   const firebaseOn = isFirebaseAvailable()
@@ -281,6 +291,7 @@ export function registerDebtHandlers(): void {
 
       let customerId = existingCustomerId
       const deviceHint = getDeviceHint()
+      const createdByName = sessionAuthorName(db, session)
 
       const result = db.transaction(() => {
         // Crear cliente inline si no se proporcionó uno existente
@@ -334,6 +345,7 @@ export function registerDebtHandlers(): void {
             notes: notes?.trim() ?? null,
             shiftId: sale.shiftId,
             deviceHint,
+            createdByName,
             createdAt: now,
             createdBy: session.userId,
             syncedAt: null,
@@ -362,6 +374,7 @@ export function registerDebtHandlers(): void {
           paymentMethod: null,
           createdAt: result.now,
           createdBy: session.userId,
+          createdByName,
           deviceHint,
         },
       }
@@ -389,6 +402,7 @@ export function registerDebtHandlers(): void {
       try {
         const db = getDb()
         const deviceHint = getDeviceHint()
+        const createdByName = sessionAuthorName(db, session)
         const targetStoreId = session.role === 'admin' && parsed.data.storeId
           ? parsed.data.storeId
           : session.storeId
@@ -426,6 +440,7 @@ export function registerDebtHandlers(): void {
               paymentMethod: null,
               shiftId: null,
               deviceHint,
+              createdByName,
               createdAt: now,
               createdBy: session.userId,
               syncedAt: null,
@@ -445,6 +460,7 @@ export function registerDebtHandlers(): void {
             paymentMethod: null,
             createdAt: now,
             createdBy: session.userId,
+            createdByName,
             deviceHint,
           }
           return { customer, debtEvent }
@@ -492,6 +508,7 @@ export function registerDebtHandlers(): void {
       const customerMap = new Map(customerRows.map(customer => [customer.id, customer]))
       const storeRows = db.select({ id: stores.id, name: stores.name }).from(stores).all()
       const storeNames = new Map(storeRows.map(store => [store.id, store.name]))
+      const authorNames = knownUserNames(db, open.flatMap(ledger => ledger.events.map(event => event.createdBy)))
 
       const result: CustomerDebtSummary[] = []
       for (const ledger of open) {
@@ -511,7 +528,7 @@ export function registerDebtHandlers(): void {
           balance: ledger.balance,
           openingBalance: ledger.openingBalance,
           lastEventAt,
-          events: ledger.events.map(event => toDebtEventRow(event, customer.name)),
+          events: ledger.events.map(event => toDebtEventRow(event, customer.name, authorNames)),
         })
       }
 
@@ -540,6 +557,7 @@ export function registerDebtHandlers(): void {
 
       const ledgers = (await loadCustomerLedgers(null)).filter(ledger => ledger.customerId === customerId)
       const events = ledgers.flatMap(ledger => ledger.events).sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+      const authorNames = knownUserNames(db, events.map(event => event.createdBy))
       const balance = Math.round(ledgers.reduce((sum, ledger) => sum + ledger.balance, 0) * 100) / 100
       const openingBalance = Math.round(ledgers.reduce((sum, ledger) => sum + ledger.openingBalance, 0) * 100) / 100
       const primary = ledgers.find(ledger => ledger.storeId === session.storeId) ?? ledgers[0]
@@ -559,7 +577,7 @@ export function registerDebtHandlers(): void {
           balance,
           openingBalance,
           lastEventAt: events.length > 0 ? events[events.length - 1]!.createdAt : customer.createdAt,
-          events: events.map(event => toDebtEventRow(event, customer.name)),
+          events: events.map(event => toDebtEventRow(event, customer.name, authorNames)),
         },
       }
     } catch (err) {
@@ -632,6 +650,7 @@ export function registerDebtHandlers(): void {
 
       const now = nowUtc()
       const deviceHint = getDeviceHint()
+      const createdByName = sessionAuthorName(db, session)
       const firstId = uuidv4()
       const remainingAfter = Math.round((globalBalance - amount) * 100) / 100
       const eventType = remainingAfter < 0.01 ? 'paid' : 'partial_payment'
@@ -651,6 +670,7 @@ export function registerDebtHandlers(): void {
               paymentMethod,
               shiftId: session.shiftId ?? null,
               deviceHint,
+              createdByName,
               createdAt: now,
               createdBy: session.userId,
               syncedAt: null,
@@ -678,6 +698,7 @@ export function registerDebtHandlers(): void {
           paymentMethod,
           createdAt: now,
           createdBy: session.userId,
+          createdByName,
           deviceHint,
         },
       }
@@ -724,6 +745,7 @@ export function registerDebtHandlers(): void {
 
       const now = nowUtc()
       const deviceHint = getDeviceHint()
+      const createdByName = sessionAuthorName(db, session)
       db.transaction(() => {
         for (const t of targets) {
           db.insert(debtEvents)
@@ -737,6 +759,7 @@ export function registerDebtHandlers(): void {
               dueDate: null,
               notes: reason,
               deviceHint,
+              createdByName,
               createdAt: now,
               createdBy: session.userId,
               syncedAt: null,
