@@ -214,6 +214,37 @@ describe('sale.handler — GET_SHIFT_SALES', () => {
     expect(result.data[0]!.status).toBe('cancelled')
     expect(result.data[0]!.cashAmount).toBe(4000)
   })
+
+  it('marca el fiado que tuvo un cobro posterior y no la seña del ticket', () => {
+    db.insert(customers).values({
+      id: 'cust-1', storeId: 'store-001', name: 'María', createdAt: now, createdBy: 'user-001',
+    }).run()
+    insertSale({
+      id: 'con-cobro', total: 150000, isDebt: true, customerId: 'cust-1',
+      payments: [{ method: 'cash', amount: 50000 }],
+    })
+    insertSale({
+      id: 'solo-sena', total: 150000, isDebt: true, customerId: 'cust-1',
+      payments: [{ method: 'cash', amount: 50000 }],
+    })
+    db.insert(debtEvents).values([
+      {
+        id: uuidv4(), customerId: 'cust-1', saleId: 'con-cobro', storeId: 'store-001',
+        eventType: 'partial_payment', amount: -20000, paymentMethod: 'cash',
+        shiftId: 'shift-001', createdAt: now, createdBy: 'user-001',
+      },
+      {
+        id: uuidv4(), customerId: 'cust-1', saleId: 'solo-sena', storeId: 'store-001',
+        eventType: 'created', amount: 100000, shiftId: 'shift-001',
+        createdAt: now, createdBy: 'user-001',
+      },
+    ]).run()
+
+    const result = getHandler('ipc:get-shift-sales')(null) as { ok: boolean; data: ShiftSaleRow[] }
+    const byId = new Map(result.data.map(row => [row.id, row]))
+    expect(byId.get('con-cobro')?.hasLaterCollection).toBe(true)
+    expect(byId.get('solo-sena')?.hasLaterCollection).toBe(false)
+  })
 })
 
 describe('sale.handler — CANCEL_SALE', () => {

@@ -518,6 +518,8 @@ export interface ShiftSaleRow {
   isDebt: boolean
   /** Cliente del fiado. Null en una venta común. */
   customerName: string | null
+  /** Hubo un cobro de Fiados después del ticket. La seña del mismo ticket no cuenta. */
+  hasLaterCollection?: boolean
   manualEntry: boolean
   /** True solo si el tilde de excepción estuvo activo. El descuento de la regla no lo marca. */
   discountException?: boolean

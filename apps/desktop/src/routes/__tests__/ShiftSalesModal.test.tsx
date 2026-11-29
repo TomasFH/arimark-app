@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import ShiftSalesModal from '../ShiftSalesModal'
 import type { ShiftSaleRow } from '../../types/hw-api'
 
@@ -105,6 +105,30 @@ describe('ShiftSalesModal — precio de lista y columna digital', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Anular' }))
     expect(await screen.findByText(/se le devuelve la deuda/)).toHaveTextContent('María López')
     expect(screen.getByRole('button', { name: 'Volver' })).toBeInTheDocument()
+  })
+
+  it('si ya hubo un cobro posterior, el cuadro avisa y no deja confirmar', async () => {
+    window.hw = {
+      getShiftSales: vi.fn().mockResolvedValue({
+        ok: true,
+        data: [sale({
+          id: 'fiado-cobrado',
+          total: 150000,
+          isDebt: true,
+          customerName: 'Tomas Deudor',
+          hasLaterCollection: true,
+          cashAmount: 50000,
+          payments: [{ method: 'cash', amount: 50000 }],
+        })],
+      }),
+    } as unknown as typeof window.hw
+
+    render(<ShiftSalesModal onClose={() => {}} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Anular' }))
+    const dialog = await screen.findByRole('dialog', { name: '¿Seguro que querés anular esta venta?' })
+    expect(within(dialog).getByText('Este fiado ya tuvo un pago. No se puede anular: hay que cobrar el resto.')).toBeInTheDocument()
+    expect(within(dialog).queryByRole('button', { name: 'Anular' })).toBeNull()
+    expect(within(dialog).getByRole('button', { name: 'Volver' })).toBeInTheDocument()
   })
 })
 

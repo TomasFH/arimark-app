@@ -333,13 +333,19 @@ export default function ShiftSalesModal({ onClose, onCancelled }: Props) {
           <Button variant="secondary" className="mr-auto" disabled={cancelling} onClick={() => { setConfirmCancel(null); setCancelError(null) }}>
             Volver
           </Button>
-          <Button variant="danger" loading={cancelling} onClick={() => { if (confirmCancel) void handleCancelSale(confirmCancel) }}>
-            Anular
-          </Button>
+          {saleToCancel?.hasLaterCollection ? null : (
+            <Button variant="danger" loading={cancelling} onClick={() => { if (confirmCancel) void handleCancelSale(confirmCancel) }}>
+              Anular
+            </Button>
+          )}
         </>
       }
     >
-      {saleToCancel ? (
+      {saleToCancel?.hasLaterCollection ? (
+        <p className="text-sm text-danger bg-danger/10 border border-danger/30 rounded-lg p-3">
+          Este fiado ya tuvo un pago. No se puede anular: hay que cobrar el resto.
+        </p>
+      ) : saleToCancel ? (
         <p className="text-sm leading-relaxed text-ink break-words">
           {cancelSaleNotice(saleToCancel)}
         </p>

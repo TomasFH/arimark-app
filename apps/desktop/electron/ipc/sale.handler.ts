@@ -426,6 +426,18 @@ export function registerSaleHandlers(): void {
         paymentsBySale.set(p.saleId, list)
       }
 
+      const laterRows = db
+        .select({ saleId: debtEvents.saleId })
+        .from(debtEvents)
+        .where(and(
+          inArray(debtEvents.saleId, saleIds),
+          inArray(debtEvents.eventType, ['partial_payment', 'paid']),
+        ))
+        .all()
+      const laterSaleIds = new Set(
+        laterRows.map(row => row.saleId).filter((id): id is string => Boolean(id)),
+      )
+
       const data: ShiftSaleRow[] = saleRows.map(s => {
         const pays = paymentsBySale.get(s.id) ?? []
         const cashAmount = pays
@@ -445,6 +457,7 @@ export function registerSaleHandlers(): void {
           payments: pays.map(p => ({ method: p.paymentMethod, amount: p.amount })),
           isDebt: s.isDebt,
           customerName: s.customerName ?? null,
+          hasLaterCollection: laterSaleIds.has(s.id),
           manualEntry: s.manualEntry,
           discountException: s.discountException,
           discountPercent: s.discountPercent,
