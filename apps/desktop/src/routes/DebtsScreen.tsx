@@ -7,7 +7,8 @@
  * Accesible desde el panel de cajera (botón "📒 Fiados") y desde el Admin Hub.
  */
 import { useState, useEffect, useCallback } from 'react'
-import { formatARS, formatRelativeDate } from '../lib/datetime'
+import { civilDayFromStoredDue, dueIsOverdue, dueRelativeLabel } from '@carniceria/shared'
+import { formatARS, formatYmd } from '../lib/datetime'
 import { ActionMenu, Button, Modal } from '../components/ui'
 import { AdminSectionHeader } from '../components/AdminSectionHeader'
 import type { CustomerDebtSummary, DebtEventRow, StoreRow } from '../types/hw-api'
@@ -58,9 +59,9 @@ function DebtLedger({ events, openingBalance }: { events: DebtEventRow[]; openin
             {e.notes && (
               <span className="ml-1.5 text-muted truncate">— {e.notes}</span>
             )}
-            {e.dueDate && (
+            {e.dueDate && civilDayFromStoredDue(e.dueDate) && (
               <span className="ml-1.5 text-amber-600/70">
-                · vence {formatRelativeDate(e.dueDate)}
+                · vence {dueRelativeLabel(civilDayFromStoredDue(e.dueDate)!, new Date())}
               </span>
             )}
             <span className="block text-subtle text-[10px]">
@@ -97,12 +98,13 @@ interface DebtCardProps {
 function DebtCard({ summary, onPayment, onCancel }: DebtCardProps) {
   const [expanded, setExpanded] = useState(false)
 
-  // Due date más próxima sin saldar
-  const nextDueDate = summary.events
-    .filter(e => e.eventType === 'created' && e.dueDate)
-    .sort((a, b) => (a.dueDate! > b.dueDate! ? 1 : -1))[0]?.dueDate
+  const now = new Date()
+  const nextDueDay = summary.events
+    .flatMap(e => e.eventType === 'created' ? [civilDayFromStoredDue(e.dueDate)] : [])
+    .filter((day): day is string => day != null)
+    .sort()[0]
 
-  const isDue = nextDueDate && new Date(nextDueDate) <= new Date()
+  const isDue = Boolean(nextDueDay && dueIsOverdue(nextDueDay, now))
 
   return (
     <div className="overflow-hidden rounded-2xl border border-line-strong bg-panel">
@@ -128,9 +130,9 @@ function DebtCard({ summary, onPayment, onCancel }: DebtCardProps) {
             </p>
           )}
           <p className="mt-0.5 truncate text-xs text-muted" title={summary.storeName}>{summary.storeName}</p>
-          {nextDueDate && (
+          {nextDueDay && (
             <p className={`mt-0.5 text-xs ${isDue ? 'text-danger' : 'text-amber-600'}`}>
-              Fecha acordada: {new Date(nextDueDate).toLocaleDateString('es-AR')}
+              Fecha acordada: {formatYmd(nextDueDay)}
             </p>
           )}
         </div>
@@ -507,10 +509,14 @@ export default function DebtsScreen({ onBack, onLogout, isAdmin = false }: Props
   }
 
   // Alertas de vencimiento: deudas vencidas o que vencen hoy
-  const today = new Date().toISOString().slice(0, 10)
-  const dueSoonDebts = debts.filter(d =>
-    d.events.some(e => e.eventType === 'created' && e.dueDate && e.dueDate.slice(0, 10) <= today)
-  )
+  const dueNow = new Date()
+  const dueSoonDebts = debts.filter(d => {
+    const day = d.events
+      .flatMap(e => e.eventType === 'created' ? [civilDayFromStoredDue(e.dueDate)] : [])
+      .filter((value): value is string => value != null)
+      .sort()[0]
+    return Boolean(day && dueIsOverdue(day, dueNow))
+  })
 
   const normalizeStr = (s: string) =>
     s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()

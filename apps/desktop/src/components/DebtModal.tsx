@@ -10,7 +10,7 @@
  */
 import { useState, useEffect } from 'react'
 import CustomerSearchCreate from './CustomerSearchCreate'
-import { formatARS } from '../lib/datetime'
+import { formatARS, todayLocalYmd } from '../lib/datetime'
 import { formatPhoneInput } from '../lib/phoneInput'
 import NumericInput from './NumericInput'
 import { parseNumericInput, formatNumericInputValue } from '../lib/numericInput'
@@ -63,7 +63,7 @@ export default function DebtModal({ total, onConfirm, onClose, loading = false, 
     { id: '2', method: 'debit', amountRaw: '' },
   ])
 
-  const todayIso = new Date().toISOString().slice(0, 10)
+  const todayIso = todayLocalYmd()
   const initialPayment = parseNumericInput(initialPaymentRaw) ?? 0
   const debtAmount = Math.max(0, total - initialPayment)
 

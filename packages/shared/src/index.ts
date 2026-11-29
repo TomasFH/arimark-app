@@ -424,6 +424,16 @@ export type {
   CashHandoverParty,
 } from './billDenominations'
 export {
+  argentinaCivilDay,
+  argentinaEndOfDayIso,
+  argentinaMidnightIso,
+  civilDayDiff,
+  civilDayFromStoredDue,
+  dueIsOverdue,
+  dueRelativeLabel,
+  isChosenDueBeforeToday,
+} from './dueDay'
+export {
   AFTERNOON_START_CUTOFF_MINUTES,
   DISPLAY_TIMEZONE,
   DUE_SOON_MINUTES,

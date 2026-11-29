@@ -27,7 +27,7 @@ import type { SaleItemDraft, SalePaymentPayload, ShiftInfo, SessionInfo, Product
 import { formatARS, formatKg } from '../lib/datetime'
 import { applyColorScheme, type ColorScheme } from '../lib/theme'
 import { useBarcodeScanner } from '../lib/useBarcodeScanner'
-import { parseKretzBarcode, centsToARS, normalizeCashDiscountRule, parseCashDiscountSchedule, resolveCashDiscountRule, weekdayInTimeZone, type CashDiscountBlock } from '@carniceria/shared'
+import { argentinaMidnightIso, parseKretzBarcode, centsToARS, normalizeCashDiscountRule, parseCashDiscountSchedule, resolveCashDiscountRule, weekdayInTimeZone, type CashDiscountBlock } from '@carniceria/shared'
 import { applySpecialUnitPrice, assignCatalogProduct, buildItemFromBarcode, linkSaleCut, resolveScannedItem, type OpenPriceRequest } from '../lib/barcodeItem'
 import { addBagToCart, collapseDuplicateBags, removeBagQuantity } from '../lib/bags'
 import { useCatalogSyncReload } from '../lib/useCatalogSyncReload'
@@ -978,7 +978,7 @@ export default function CashierScreen({
         customerId: payload.customerId,
         newCustomer: payload.newCustomer,
         initialPayment: payload.initialPayment,
-        dueDate: payload.dueDate ? new Date(payload.dueDate).toISOString() : undefined,
+        dueDate: payload.dueDate ? argentinaMidnightIso(payload.dueDate) ?? undefined : undefined,
         notes: payload.notes,
       })
       if (!debtResult.ok) {
