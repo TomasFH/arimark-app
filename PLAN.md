@@ -1347,3 +1347,7 @@ El original queda intacto. Se guarda una versión nueva, con motivo obligatorio,
 
 **Índice de vales.** El pendiente es `employeeVales` por `storeId` + `createdAt`. Va en la publicación de reglas e índices de esta tanda.
 
+### Anotado 2026-11-29 — pulir el historial, sin hacerlo ahora
+
+En el detalle de un turno cerrado, «Quedó en la caja» aparece dos veces: en la línea de Caja y otra vez junto a «Corregir cierre». Tiene que quedar una sola. No se toca en esta publicación.
+
