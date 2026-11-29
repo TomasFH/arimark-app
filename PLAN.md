@@ -1317,3 +1317,16 @@ Hoy, confirmada la visita, no hay forma de corregir un precio o una cantidad. El
 - **Anular la visita es otra acción**, con motivo. Saca la mercadería, la deuda de esa visita y el efectivo de esa mercadería. No es el botón Eliminar de la lista de gastos. El gasto de la visita sigue sin poder borrarse desde ahí.
 - Si el turno ya está cerrado, la corrección y la anulación quedan para el admin y tienen que dejar asentado el cambio en la ficha del turno, no reescribirla en silencio.
 
+### Anotado 2026-11-27 — recordar una compra que no se vende, tanda B, sin implementar
+
+El pan rallado (y cualquier insumo que se usa para producir y no se cobra) es frecuente, pero no es un producto de venta. Hoy **Agregar** lo da de alta en el catálogo, sin PLU y sin precio: pide que se complete para vender y ese alta no viaja al otro local. **No se vende** no crea producto y tampoco guarda el nombre ni el precio para la próxima visita.
+
+**Hasta que se codee, la cajera usa «No se vende».** No usa Agregar para estos insumos.
+
+**Cuando se codee, en la tanda B:**
+
+- **«No se vende» recuerda la compra de ese proveedor.** Guarda el nombre, el precio y la forma (kilo, unidad o cajón). El recuerdo es del proveedor, no de un producto del catálogo, y se sincroniza entre los dos locales.
+- **La próxima visita lo ofrece con el último precio.** Sin PLU, sin pasar por el catálogo y sin aparecer en la caja.
+- **Cuenta como Compras** en la cobertura semanal: es mercadería que se usa para producir. **Solo insumos** sigue en Otros gastos (texto y total, sin renglón).
+- **Un nombre recordado que ya no se usa se archiva después.** No hace falta un botón distinto en el momento de escribirlo.
+
