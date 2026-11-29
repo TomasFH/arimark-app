@@ -7,7 +7,7 @@
  * Accesible desde el panel de cajera (botón "📒 Fiados") y desde el Admin Hub.
  */
 import { useState, useEffect, useCallback } from 'react'
-import { civilDayFromStoredDue, dueIsOverdue, dueRelativeLabel } from '@carniceria/shared'
+import { civilDayFromStoredDue, customerDueState, dueRelativeLabel } from '@carniceria/shared'
 import { formatARS, formatYmd } from '../lib/datetime'
 import { ActionMenu, Button, Modal } from '../components/ui'
 import { AdminSectionHeader } from '../components/AdminSectionHeader'
@@ -27,7 +27,17 @@ const PAYMENT_METHOD_LABELS: Record<NonNullable<DebtEventRow['paymentMethod']>, 
 // Sub-componente: ledger de eventos de un cliente
 // ---------------------------------------------------------------------------
 
-function DebtLedger({ events, openingBalance }: { events: DebtEventRow[]; openingBalance: number }) {
+function DebtLedger({
+  events,
+  openingBalance,
+  labeledEventIds,
+  now,
+}: {
+  events: DebtEventRow[]
+  openingBalance: number
+  labeledEventIds: ReadonlySet<string>
+  now: Date
+}) {
   const eventLabels: Record<DebtEventRow['eventType'], string> = {
     created: 'Deuda registrada',
     partial_payment: 'Pago parcial',
@@ -59,9 +69,9 @@ function DebtLedger({ events, openingBalance }: { events: DebtEventRow[]; openin
             {e.notes && (
               <span className="ml-1.5 text-muted truncate">— {e.notes}</span>
             )}
-            {e.dueDate && civilDayFromStoredDue(e.dueDate) && (
+            {labeledEventIds.has(e.id) && civilDayFromStoredDue(e.dueDate) && (
               <span className="ml-1.5 text-amber-600/70">
-                · vence {dueRelativeLabel(civilDayFromStoredDue(e.dueDate)!, new Date())}
+                · vence {dueRelativeLabel(civilDayFromStoredDue(e.dueDate)!, now)}
               </span>
             )}
             <span className="block text-subtle text-[10px]">
@@ -99,12 +109,13 @@ function DebtCard({ summary, onPayment, onCancel }: DebtCardProps) {
   const [expanded, setExpanded] = useState(false)
 
   const now = new Date()
-  const nextDueDay = summary.events
-    .flatMap(e => e.eventType === 'created' ? [civilDayFromStoredDue(e.dueDate)] : [])
-    .filter((day): day is string => day != null)
-    .sort()[0]
-
-  const isDue = Boolean(nextDueDay && dueIsOverdue(nextDueDay, now))
+  const due = customerDueState({
+    events: summary.events,
+    openingBalance: summary.openingBalance,
+    balance: summary.balance,
+    now,
+  })
+  const isDue = due.overdue
 
   return (
     <div className="overflow-hidden rounded-2xl border border-line-strong bg-panel">
@@ -130,9 +141,9 @@ function DebtCard({ summary, onPayment, onCancel }: DebtCardProps) {
             </p>
           )}
           <p className="mt-0.5 truncate text-xs text-muted" title={summary.storeName}>{summary.storeName}</p>
-          {nextDueDay && (
+          {due.nextDueDay && (
             <p className={`mt-0.5 text-xs ${isDue ? 'text-danger' : 'text-amber-600'}`}>
-              Fecha acordada: {formatYmd(nextDueDay)}
+              Fecha acordada: {formatYmd(due.nextDueDay)}
             </p>
           )}
         </div>
@@ -163,7 +174,12 @@ function DebtCard({ summary, onPayment, onCancel }: DebtCardProps) {
       {expanded && (
         <div className="border-t border-line px-4 pb-3">
           <p className="mb-1 mt-2 text-[10px] text-subtle">Historial de eventos</p>
-          <DebtLedger events={summary.events} openingBalance={summary.openingBalance} />
+          <DebtLedger
+            events={summary.events}
+            openingBalance={summary.openingBalance}
+            labeledEventIds={due.labeledEventIds}
+            now={now}
+          />
         </div>
       )}
     </div>
@@ -510,13 +526,12 @@ export default function DebtsScreen({ onBack, onLogout, isAdmin = false }: Props
 
   // Alertas de vencimiento: deudas vencidas o que vencen hoy
   const dueNow = new Date()
-  const dueSoonDebts = debts.filter(d => {
-    const day = d.events
-      .flatMap(e => e.eventType === 'created' ? [civilDayFromStoredDue(e.dueDate)] : [])
-      .filter((value): value is string => value != null)
-      .sort()[0]
-    return Boolean(day && dueIsOverdue(day, dueNow))
-  })
+  const dueSoonDebts = debts.filter(d => customerDueState({
+    events: d.events,
+    openingBalance: d.openingBalance,
+    balance: d.balance,
+    now: dueNow,
+  }).overdue)
 
   const normalizeStr = (s: string) =>
     s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()

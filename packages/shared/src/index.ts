@@ -423,6 +423,8 @@ export type {
   CashHandoverAudit,
   CashHandoverParty,
 } from './billDenominations'
+export { customerDueState } from './debtDueSlices'
+export type { CustomerDueState, DebtSliceEvent } from './debtDueSlices'
 export {
   argentinaCivilDay,
   argentinaEndOfDayIso,
