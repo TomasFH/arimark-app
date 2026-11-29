@@ -30,7 +30,7 @@ import type {
   ValeItem,
 } from '../../src/types/hw-api'
 import { cashAmountFromDeposit, digitalAmountFromDeposit } from '../lib/depositPayments'
-import { buildCashHandoverAudit, cashierHistoryWindow, civilYmd } from '@carniceria/shared'
+import { argentinaEndOfDayIso, argentinaMidnightIso, buildCashHandoverAudit, cashierHistoryWindow, civilYmd } from '@carniceria/shared'
 import { merchDbLineToSnapshot } from '../licensing/merchIntakeDb'
 import { historyListRowFromFicha } from '../licensing/historyListRow'
 import { historyVisitLinesFromSnapshots, unpaidArrivalFromIntake, type HistoryUnpaidArrival } from '../licensing/historyVisitLines'
@@ -88,8 +88,14 @@ export function registerHistoryHandlers(): void {
 
       const conditions = [] as ReturnType<typeof eq>[]
       if (effectiveStoreId !== null) conditions.push(eq(shifts.storeId, effectiveStoreId))
-      if (filter.fromDate) conditions.push(gte(shifts.startedAt, filter.fromDate))
-      if (filter.toDate) conditions.push(lte(shifts.startedAt, filter.toDate + 'T23:59:59.999Z'))
+      if (filter.fromDate) {
+        const from = argentinaMidnightIso(filter.fromDate)
+        if (from) conditions.push(gte(shifts.startedAt, from))
+      }
+      if (filter.toDate) {
+        const to = argentinaEndOfDayIso(filter.toDate)
+        if (to) conditions.push(lte(shifts.startedAt, to))
+      }
 
       const shiftQuery = db.select().from(shifts)
       const shiftRows = (

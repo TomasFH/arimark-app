@@ -20,7 +20,7 @@ import {
   digitalAmountFromDeposit,
   depositPaymentsToJson,
 } from '../lib/depositPayments'
-import { buildCashHandoverAudit, parseBillLines, parseMerchLinesFromUnknown } from '@carniceria/shared'
+import { argentinaCivilDay, argentinaEndOfDayIso, argentinaMidnightIso, buildCashHandoverAudit, parseBillLines, parseMerchLinesFromUnknown } from '@carniceria/shared'
 import { historyListRowFromFicha } from './historyListRow'
 import { historyVisitLinesFromSnapshots, unpaidArrivalFromIntake } from './historyVisitLines'
 import type {
@@ -207,8 +207,10 @@ export async function fetchHistoryShiftsFromFirestore(
   const app = getFirebaseApp()
   const firestore = getFirestore(app)
   const tenant = config.tenant_id
-  const from = filter.fromDate ?? defaultHistoryFromDate()
-  const toEnd = `${filter.toDate ?? new Date().toISOString().slice(0, 10)}T23:59:59.999Z`
+  const fromDay = filter.fromDate ?? defaultHistoryFromDate()
+  const toDay = filter.toDate ?? argentinaCivilDay(new Date())
+  const from = argentinaMidnightIso(fromDay) ?? `${fromDay}T03:00:00.000Z`
+  const toEnd = argentinaEndOfDayIso(toDay) ?? `${toDay}T02:59:59.999-03:00`
 
   const shiftsCol = collection(firestore, 'licenses', tenant, 'shifts')
   const shiftConstraints = [

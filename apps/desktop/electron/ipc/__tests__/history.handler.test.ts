@@ -98,6 +98,36 @@ describe('history.handler', () => {
   // GET_HISTORY_SHIFTS
   // --------------------------------------------------------------------------
   describe('GET_HISTORY_SHIFTS', () => {
+    it('el hasta incluye las 23:59 de Argentina y deja afuera las 00:00 del día siguiente', async () => {
+      const lateId = '22222222-2222-4222-8222-222222222222'
+      const nextId = '33333333-3333-4333-8333-333333333333'
+      db.insert(shifts).values([
+        {
+          id: lateId,
+          storeId: STORE_ID,
+          userId: USER_ID,
+          shiftType: 'evening',
+          startedAt: '2026-11-30T02:30:00.000Z',
+          openingCash: 0,
+          source: 'desktop',
+        },
+        {
+          id: nextId,
+          storeId: STORE_ID,
+          userId: USER_ID,
+          shiftType: 'morning',
+          startedAt: '2026-11-30T03:30:00.000Z',
+          openingCash: 0,
+          source: 'desktop',
+        },
+      ]).run()
+      const handler = getHandler('ipc:get-history-shifts')
+      const res = await handler(null, { fromDate: '2026-11-29', toDate: '2026-11-29' }) as { ok: boolean; data: { id: string }[] }
+      expect(res.ok).toBe(true)
+      expect(res.data.map(row => row.id)).toContain(lateId)
+      expect(res.data.map(row => row.id)).not.toContain(nextId)
+    })
+
     it('retorna lista vacía si el admin no tiene turnos en ese período', async () => {
       const handler = getHandler('ipc:get-history-shifts')
       const res = await handler(null, { fromDate: '2030-01-01', toDate: '2030-01-31' }) as { ok: boolean; data: unknown[] }
