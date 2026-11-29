@@ -8,6 +8,7 @@ import { getDb } from '../db/client'
 import { customers, debtEvents, sales, stores } from '../db/schema'
 import { insertCustomerRecord, type CustomerRow } from './customers.handler'
 import { getActiveSession } from '../activeSession'
+import { getDeviceHint } from '../lib/deviceHint'
 import { getBusinessConfig } from '../businessConfig'
 import { readCustomerAccountSlice } from '../licensing/customerCheckpointRead'
 import { pushUnsyncedCustomerDebtOps } from '../licensing/customerDebtSync'
@@ -19,6 +20,7 @@ import {
   type CustomerLedgerEvent,
   type CustomerStoreLedger,
 } from '../licensing/customerStoreBalance'
+import { DEBT_CANCEL_REASON_MAX, DEBT_CANCEL_REASON_MIN } from '@carniceria/shared'
 import { nowUtc } from '../../src/lib/datetime'
 import type { IpcResult } from '../../src/types/hw-api'
 
@@ -84,7 +86,8 @@ const addPaymentSchema = z.object({
 const cancelDebtSchema = z.object({
   customerId: z.string().uuid(),
   saleId: z.string().uuid().optional(),
-  notes: z.string().max(500).optional(),
+  /** Por qué se cancela. Obligatorio: queda en `notes` del evento. */
+  reason: z.string().trim().min(DEBT_CANCEL_REASON_MIN).max(DEBT_CANCEL_REASON_MAX),
   /** Admin: local a cancelar, o 'all' para saldar todos los locales. */
   storeId: z.union([z.string().uuid(), z.literal('all')]).optional(),
 })
@@ -106,6 +109,8 @@ export type DebtEventRow = {
   paymentMethod: 'cash' | 'debit' | 'wallet' | 'credit' | null
   createdAt: string
   createdBy: string
+  /** PC que escribió el evento. Null en los viejos y en los del celu. */
+  deviceHint: string | null
 }
 
 export type CustomerOpeningDebtResult = {
@@ -161,6 +166,7 @@ function toDebtEventRow(event: CustomerLedgerEvent, customerName: string): DebtE
     paymentMethod: paymentMethodOf(event.paymentMethod),
     createdAt: event.createdAt,
     createdBy: event.createdBy,
+    deviceHint: event.deviceHint,
   }
 }
 
@@ -184,6 +190,7 @@ async function loadCustomerLedgers(storeId: string | null): Promise<CustomerStor
       notes: debtEvents.notes,
       paymentMethod: debtEvents.paymentMethod,
       createdBy: debtEvents.createdBy,
+      deviceHint: debtEvents.deviceHint,
     })
     .from(debtEvents)
     .where(storeId !== null ? eq(debtEvents.storeId, storeId) : undefined)
@@ -202,6 +209,7 @@ async function loadCustomerLedgers(storeId: string | null): Promise<CustomerStor
     notes: row.notes ?? null,
     paymentMethod: paymentMethodOf(row.paymentMethod ?? null),
     createdBy: row.createdBy,
+    deviceHint: row.deviceHint ?? null,
   }))
 
   const firebaseOn = isFirebaseAvailable()
@@ -272,6 +280,7 @@ export function registerDebtHandlers(): void {
       }
 
       let customerId = existingCustomerId
+      const deviceHint = getDeviceHint()
 
       const result = db.transaction(() => {
         // Crear cliente inline si no se proporcionó uno existente
@@ -324,6 +333,7 @@ export function registerDebtHandlers(): void {
             dueDate: dueDate ?? null,
             notes: notes?.trim() ?? null,
             shiftId: sale.shiftId,
+            deviceHint,
             createdAt: now,
             createdBy: session.userId,
             syncedAt: null,
@@ -352,6 +362,7 @@ export function registerDebtHandlers(): void {
           paymentMethod: null,
           createdAt: result.now,
           createdBy: session.userId,
+          deviceHint,
         },
       }
     } catch (err) {
@@ -377,6 +388,7 @@ export function registerDebtHandlers(): void {
 
       try {
         const db = getDb()
+        const deviceHint = getDeviceHint()
         const targetStoreId = session.role === 'admin' && parsed.data.storeId
           ? parsed.data.storeId
           : session.storeId
@@ -413,6 +425,7 @@ export function registerDebtHandlers(): void {
               notes: null,
               paymentMethod: null,
               shiftId: null,
+              deviceHint,
               createdAt: now,
               createdBy: session.userId,
               syncedAt: null,
@@ -432,6 +445,7 @@ export function registerDebtHandlers(): void {
             paymentMethod: null,
             createdAt: now,
             createdBy: session.userId,
+            deviceHint,
           }
           return { customer, debtEvent }
         })
@@ -617,6 +631,7 @@ export function registerDebtHandlers(): void {
       }
 
       const now = nowUtc()
+      const deviceHint = getDeviceHint()
       const firstId = uuidv4()
       const remainingAfter = Math.round((globalBalance - amount) * 100) / 100
       const eventType = remainingAfter < 0.01 ? 'paid' : 'partial_payment'
@@ -635,6 +650,7 @@ export function registerDebtHandlers(): void {
               notes: notes?.trim() ?? null,
               paymentMethod,
               shiftId: session.shiftId ?? null,
+              deviceHint,
               createdAt: now,
               createdBy: session.userId,
               syncedAt: null,
@@ -662,6 +678,7 @@ export function registerDebtHandlers(): void {
           paymentMethod,
           createdAt: now,
           createdBy: session.userId,
+          deviceHint,
         },
       }
     } catch (err) {
@@ -675,12 +692,16 @@ export function registerDebtHandlers(): void {
   ipcMain.handle(IPC.CANCEL_DEBT, async (_event, payload: unknown): Promise<IpcResult> => {
     const parsed = cancelDebtSchema.safeParse(payload)
     if (!parsed.success) {
-      return { ok: false, error: 'Datos inválidos.', code: 'VALIDATION_ERROR' }
+      log.error('[ipc:cancel-debt] Payload inválido', parsed.error)
+      const missingReason = parsed.error.issues.some(issue => issue.path[0] === 'reason')
+      return missingReason
+        ? { ok: false, error: 'Escribí por qué se cancela la deuda.', code: 'REASON_REQUIRED' }
+        : { ok: false, error: 'Datos inválidos.', code: 'VALIDATION_ERROR' }
     }
     const session = getActiveSession()
     if (!session) return { ok: false, error: 'No hay sesión activa.', code: 'NO_SESSION' }
 
-    const { customerId, saleId, notes, storeId: payloadStoreId } = parsed.data
+    const { customerId, saleId, reason, storeId: payloadStoreId } = parsed.data
     const target = resolveLedgerTarget(session, payloadStoreId)
 
     try {
@@ -702,6 +723,7 @@ export function registerDebtHandlers(): void {
       }
 
       const now = nowUtc()
+      const deviceHint = getDeviceHint()
       db.transaction(() => {
         for (const t of targets) {
           db.insert(debtEvents)
@@ -713,7 +735,8 @@ export function registerDebtHandlers(): void {
               eventType: 'cancelled',
               amount: -t.amount,
               dueDate: null,
-              notes: notes?.trim() ?? 'Deuda cancelada por administrador.',
+              notes: reason,
+              deviceHint,
               createdAt: now,
               createdBy: session.userId,
               syncedAt: null,
@@ -724,7 +747,9 @@ export function registerDebtHandlers(): void {
 
       scheduleCustomerDebtPush()
 
-      log.info('[ipc:cancel-debt] Deuda cancelada', { customerId, target, stores: targets.length })
+      log.info('[ipc:cancel-debt] Deuda cancelada', {
+        customerId, target, stores: targets.length, role: session.role, deviceHint,
+      })
       return { ok: true, data: undefined }
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err)

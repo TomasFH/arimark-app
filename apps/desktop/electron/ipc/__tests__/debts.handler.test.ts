@@ -36,6 +36,10 @@ vi.mock('../../licensing/debtBalanceLive', () => ({
   getLiveCustomerPairs: vi.fn(() => []),
 }))
 
+vi.mock('../../lib/deviceHint', () => ({
+  getDeviceHint: vi.fn(() => 'CAJA-TEST/win32/x64'),
+}))
+
 import { ipcMain } from 'electron'
 import { getDb } from '../../db/client'
 import { getActiveSession } from '../../activeSession'
@@ -120,6 +124,7 @@ describe('debts.handler', () => {
       expect(result.data.customerId).toBe(CUST_ID)
       const row = db.select().from(debtEvents).all()[0]
       expect(row?.shiftId).toBe('shift-001')
+      expect(row?.deviceHint).toBe('CAJA-TEST/win32/x64')
     })
 
     it('crea deuda con cliente nuevo inline', () => {
@@ -216,6 +221,7 @@ describe('debts.handler', () => {
         shiftId: null,
         syncedAt: null,
         createdBy: 'user-001',
+        deviceHint: 'CAJA-TEST/win32/x64',
       })
       expect(db.select().from(sales).all()).toHaveLength(1)
       expect(pushUnsyncedCustomerDebtOps).toHaveBeenCalled()
@@ -663,6 +669,7 @@ describe('debts.handler', () => {
       const row = db.select().from(debtEvents).where(eq(debtEvents.eventType, 'partial_payment')).all()[0]
       expect(row?.paymentMethod).toBe('cash')
       expect(row?.shiftId).toBe('shift-001')
+      expect(row?.deviceHint).toBe('CAJA-TEST/win32/x64')
     })
 
     it('cajera sin turno no puede cobrar en efectivo', async () => {
@@ -726,12 +733,63 @@ describe('debts.handler', () => {
       }).run()
 
       const handler = getHandler('ipc:cancel-debt')
-      const result = await handler(null, { customerId: CUST_ID, notes: 'Venta anulada' }) as { ok: boolean }
+      const result = await handler(null, { customerId: CUST_ID, reason: '  Venta anulada  ' }) as { ok: boolean }
       expect(result.ok).toBe(true)
 
       const amounts = db.select({ amount: debtEvents.amount }).from(debtEvents)
         .where(eq(debtEvents.customerId, CUST_ID)).all()
       expect(amounts.map(event => event.amount)).toEqual([15000, -15000])
+      const cancel = db.select().from(debtEvents).where(eq(debtEvents.eventType, 'cancelled')).get()
+      expect(cancel?.notes).toBe('Venta anulada')
+      expect(cancel?.deviceHint).toBe('CAJA-TEST/win32/x64')
+      expect(cancel?.createdBy).toBe('user-001')
+    })
+
+    it('rechaza cancelar sin motivo y no escribe nada', async () => {
+      const now = new Date().toISOString()
+      db.insert(customers).values({
+        id: CUST_ID, storeId: 'store-001', name: 'Sin motivo',
+        active: true, createdAt: now, createdBy: 'user-001',
+      }).run()
+      db.insert(debtEvents).values({
+        id: 'de-c-002', customerId: CUST_ID, saleId: SALE_ID, storeId: 'store-001',
+        eventType: 'created', amount: 15000, createdAt: now, createdBy: 'user-001',
+      }).run()
+
+      const handler = getHandler('ipc:cancel-debt')
+      for (const payload of [{ customerId: CUST_ID }, { customerId: CUST_ID, reason: '  ab ' }]) {
+        const result = await handler(null, payload) as { ok: boolean; code: string }
+        expect(result.ok).toBe(false)
+        expect(result.code).toBe('REASON_REQUIRED')
+      }
+      const rows = db.select().from(debtEvents).where(eq(debtEvents.customerId, CUST_ID)).all()
+      expect(rows).toHaveLength(1)
+    })
+
+    it('rechaza payload malformado', async () => {
+      const result = await getHandler('ipc:cancel-debt')(null, { customerId: 'no-es-uuid', reason: 'motivo' }) as {
+        ok: boolean; code: string
+      }
+      expect(result.ok).toBe(false)
+      expect(result.code).toBe('VALIDATION_ERROR')
+    })
+
+    it('la cajera también cancela, con su motivo y no con el texto del administrador', async () => {
+      const now = new Date().toISOString()
+      db.insert(customers).values({
+        id: CUST_ID, storeId: 'store-001', name: 'Cancela la cajera',
+        active: true, createdAt: now, createdBy: 'user-001',
+      }).run()
+      db.insert(debtEvents).values({
+        id: 'de-c-003', customerId: CUST_ID, saleId: SALE_ID, storeId: 'store-001',
+        eventType: 'created', amount: 8000, createdAt: now, createdBy: 'user-001',
+      }).run()
+
+      const result = await getHandler('ipc:cancel-debt')(null, { customerId: CUST_ID, reason: 'Pagó en otro lado' }) as { ok: boolean }
+      expect(result.ok).toBe(true)
+      const cancel = db.select().from(debtEvents).where(eq(debtEvents.eventType, 'cancelled')).get()
+      expect(cancel?.notes).toBe('Pagó en otro lado')
+      expect(cancel?.notes).not.toContain('administrador')
     })
 
     it('admin desde Todos cancela el saldo en el local donde vive la deuda', async () => {
@@ -752,7 +810,7 @@ describe('debts.handler', () => {
       } as unknown as ReturnType<typeof getActiveSession>)
 
       const cancel = getHandler('ipc:cancel-debt')
-      const cancelled = await cancel(null, { customerId: CUST_ID, storeId: 'all' }) as { ok: boolean }
+      const cancelled = await cancel(null, { customerId: CUST_ID, storeId: 'all', reason: 'Acuerdo con el cliente' }) as { ok: boolean }
       expect(cancelled.ok).toBe(true)
 
       const list = getHandler('ipc:get-debts')
@@ -800,7 +858,7 @@ describe('debts.handler', () => {
       vi.mocked(isFirebaseAvailable).mockReturnValue(true)
       vi.mocked(getLiveCustomerPairs).mockReturnValue([pair])
 
-      const cancelled = await getHandler('ipc:cancel-debt')(null, { customerId }) as { ok: boolean }
+      const cancelled = await getHandler('ipc:cancel-debt')(null, { customerId, reason: 'Error de carga' }) as { ok: boolean }
       expect(cancelled.ok).toBe(true)
       const amounts = db.select({ amount: debtEvents.amount, eventType: debtEvents.eventType }).from(debtEvents)
         .where(eq(debtEvents.customerId, customerId)).all()

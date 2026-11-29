@@ -678,6 +678,8 @@ export interface DebtEventRow {
   paymentMethod: 'cash' | 'debit' | 'wallet' | 'credit' | null
   createdAt: string
   createdBy: string
+  /** PC que escribió el evento. Null en los viejos y en los del celu. */
+  deviceHint: string | null
 }
 
 export interface CustomerDebtSummary {
@@ -737,7 +739,8 @@ export interface AddDebtPaymentPayload {
 export interface CancelDebtPayload {
   customerId: string
   saleId?: string
-  notes?: string
+  /** Por qué se cancela. Obligatorio, de 3 a 500 caracteres. */
+  reason: string
   /** Admin: local a cancelar, o 'all' para saldar todos los locales. */
   storeId?: string
 }

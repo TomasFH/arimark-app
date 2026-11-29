@@ -60,6 +60,7 @@ import { pushUnsyncedOrders, pullOrdersFromFirestore, startOrderSyncListener, st
 import {
   pushUnsyncedCustomers,
   pushUnsyncedCustomerDebtEvents,
+  applyRemoteCustomerDebtEvent,
   pullCustomersFromFirestore,
   pullCustomerDebtEventsFromFirestore,
   stopCustomerDebtSyncListener,
@@ -198,6 +199,55 @@ describe('ops sync (orders / debts / special customers)', () => {
     expect(mockSetDoc).toHaveBeenCalled()
     expect(db.select().from(customers).where(isNull(customers.syncedAt)).all()).toHaveLength(0)
     expect(db.select().from(debtEvents).where(isNull(debtEvents.syncedAt)).all()).toHaveLength(0)
+  })
+
+  it('el evento sube con la PC que lo escribió, y sin dato queda en null', async () => {
+    const now = new Date().toISOString()
+    db.insert(customers).values({
+      id: 'cust-pc', storeId: 'store-001', name: 'Cliente PC',
+      active: true, createdAt: now, createdBy: 'user-001', syncedAt: now,
+    }).run()
+    db.insert(debtEvents).values([
+      {
+        id: 'debt-pc', customerId: 'cust-pc', storeId: 'store-001', eventType: 'cancelled',
+        amount: -5000, notes: 'Error de carga', deviceHint: 'CAJA-1/win32/x64',
+        createdAt: now, createdBy: 'user-001', syncedAt: null,
+      },
+      {
+        id: 'debt-sin-pc', customerId: 'cust-pc', storeId: 'store-001', eventType: 'created',
+        amount: 5000, createdAt: now, createdBy: 'user-001', syncedAt: null,
+      },
+    ]).run()
+
+    await pushUnsyncedCustomerDebtEvents(TENANT)
+
+    const pushed = mockSetDoc.mock.calls
+      .map(call => call[1] as Record<string, unknown>)
+      .filter(data => data['customerId'] === 'cust-pc')
+    expect(pushed.find(data => data['id'] === 'debt-pc')).toMatchObject({
+      deviceHint: 'CAJA-1/win32/x64', notes: 'Error de carga',
+    })
+    expect(pushed.find(data => data['id'] === 'debt-sin-pc')?.['deviceHint']).toBeNull()
+  })
+
+  it('un evento de otra PC baja con su PC; uno del celu sin el campo queda en null', async () => {
+    const now = new Date().toISOString()
+    db.insert(customers).values({
+      id: 'cust-remote', storeId: 'store-001', name: 'Cliente remoto',
+      active: true, createdAt: now, createdBy: 'user-001', syncedAt: now,
+    }).run()
+    applyRemoteCustomerDebtEvent({
+      id: 'evt-pc', customerId: 'cust-remote', storeId: 'store-001', eventType: 'cancelled',
+      amount: -3000, notes: 'Acuerdo', deviceHint: 'CAJA-2/win32/x64', createdAt: now, createdBy: 'user-001',
+    }, 'evt-pc')
+    applyRemoteCustomerDebtEvent({
+      id: 'evt-celu', customerId: 'cust-remote', storeId: 'store-001', eventType: 'created',
+      amount: 3000, createdAt: now, createdBy: 'user-001',
+    }, 'evt-celu')
+
+    const rows = db.select().from(debtEvents).all()
+    expect(rows.find(row => row.id === 'evt-pc')?.deviceHint).toBe('CAJA-2/win32/x64')
+    expect(rows.find(row => row.id === 'evt-celu')?.deviceHint).toBeNull()
   })
 
   it('backfill de shiftId en fiados viejos y re-push', async () => {

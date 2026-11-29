@@ -51,6 +51,8 @@ interface RemoteDebtEventDoc {
   shiftId?: string | null
   createdAt?: string
   createdBy?: string
+  /** PC que escribió el evento. Ausente en los del celu y en los viejos. */
+  deviceHint?: string | null
   deleted?: boolean
 }
 
@@ -194,6 +196,7 @@ function upsertDebtEventFromRemote(
       notes: data.notes ?? null,
       paymentMethod: data.paymentMethod ?? null,
       shiftId,
+      deviceHint: data.deviceHint ?? null,
       createdAt,
       createdBy,
       syncedAt: now,
@@ -210,6 +213,7 @@ function upsertDebtEventFromRemote(
         notes: data.notes ?? null,
         paymentMethod: data.paymentMethod ?? null,
         shiftId,
+        deviceHint: data.deviceHint ?? null,
         syncedAt: now,
       },
     })
@@ -315,6 +319,7 @@ export async function pushUnsyncedCustomerDebtEvents(tenantId: string): Promise<
         notes: row.notes ?? null,
         paymentMethod: row.paymentMethod ?? null,
         shiftId: row.shiftId ?? null,
+        deviceHint: row.deviceHint ?? null,
         createdAt: row.createdAt,
         createdBy: row.createdBy,
         deleted: false,

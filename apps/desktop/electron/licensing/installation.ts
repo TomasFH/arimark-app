@@ -27,7 +27,7 @@ import {
 import { getFirebaseApp } from './firebase'
 import { getSecret, setSecret, SECRET_KEYS } from '../secureStorage'
 import log from 'electron-log'
-import os from 'os'
+import { getDeviceHint } from '../lib/deviceHint'
 
 export interface InstallationStatus {
   uid: string
@@ -159,10 +159,6 @@ export async function logActivity(
   } catch (err) {
     log.warn('[installation] No se pudo registrar actividad (no crítico)', err)
   }
-}
-
-function getDeviceHint(): string {
-  return `${os.hostname()}/${os.platform()}/${os.arch()}`
 }
 
 async function _updateLastSeen(db: Firestore, licenseKey: string, uid: string): Promise<void> {

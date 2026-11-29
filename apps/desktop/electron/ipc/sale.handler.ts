@@ -7,6 +7,7 @@ import { IPC } from './channels'
 import { getDb } from '../db/client'
 import { sales, saleItems, salePayments, orders, products, stores, shifts, debtEvents, customers } from '../db/schema'
 import { getActiveSession } from '../activeSession'
+import { getDeviceHint } from '../lib/deviceHint'
 import { getBusinessConfig } from '../businessConfig'
 import { pushUnsyncedSales } from '../licensing/saleSync'
 import { pushUnsyncedCustomerDebtOps } from '../licensing/customerDebtSync'
@@ -547,6 +548,7 @@ export function registerSaleHandlers(): void {
           dueDate: null,
           notes: 'Anulada en la caja',
           shiftId: session.shiftId,
+          deviceHint: getDeviceHint(),
           createdAt: new Date().toISOString(),
           createdBy: session.userId,
           syncedAt: null,

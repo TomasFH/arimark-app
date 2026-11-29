@@ -7,7 +7,14 @@
  * Accesible desde el panel de cajera (botón "📒 Fiados") y desde el Admin Hub.
  */
 import { useState, useEffect, useCallback } from 'react'
-import { civilDayFromStoredDue, customerDueState, dueRelativeLabel } from '@carniceria/shared'
+import {
+  civilDayFromStoredDue,
+  customerDueState,
+  DEBT_CANCEL_REASON_MAX,
+  deviceNameFromHint,
+  dueRelativeLabel,
+  isDebtCancelReasonValid,
+} from '@carniceria/shared'
 import { formatARS, formatYmd } from '../lib/datetime'
 import { ActionMenu, Button, Modal } from '../components/ui'
 import { AdminSectionHeader } from '../components/AdminSectionHeader'
@@ -67,15 +74,16 @@ function DebtLedger({
               </span>
             )}
             {e.notes && (
-              <span className="ml-1.5 text-muted truncate">— {e.notes}</span>
+              <span className="ml-1.5 text-muted truncate" title={e.notes}>— {e.notes}</span>
             )}
             {labeledEventIds.has(e.id) && civilDayFromStoredDue(e.dueDate) && (
               <span className="ml-1.5 text-amber-600/70">
                 · vence {dueRelativeLabel(civilDayFromStoredDue(e.dueDate)!, now)}
               </span>
             )}
-            <span className="block text-subtle text-[10px]">
+            <span className="block truncate text-subtle text-[10px]" title={e.deviceHint ?? undefined}>
               {new Date(e.createdAt).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' })}
+              {deviceNameFromHint(e.deviceHint) && ` · ${deviceNameFromHint(e.deviceHint)}`}
             </span>
           </div>
           <span className={`shrink-0 font-semibold font-mono ${e.amount > 0 ? 'text-danger' : 'text-success'}`}>
@@ -455,6 +463,7 @@ export default function DebtsScreen({ onBack, onLogout, isAdmin = false }: Props
   const [cancelConfirm, setCancelConfirm] = useState(false)
   const [cancelLoading, setCancelLoading] = useState(false)
   const [cancelError, setCancelError] = useState<string | null>(null)
+  const [cancelReason, setCancelReason] = useState('')
 
   const [showCreate, setShowCreate] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
@@ -513,6 +522,7 @@ export default function DebtsScreen({ onBack, onLogout, isAdmin = false }: Props
     const res = await window.hw.cancelDebt({
       customerId: cancelTarget.customerId,
       storeId: cancelTarget.storeId,
+      reason: cancelReason.trim(),
     })
     setCancelLoading(false)
     if (!res.ok) {
@@ -521,6 +531,7 @@ export default function DebtsScreen({ onBack, onLogout, isAdmin = false }: Props
     }
     setCancelTarget(null)
     setCancelConfirm(false)
+    setCancelReason('')
     loadDebts()
   }
 
@@ -616,7 +627,7 @@ export default function DebtsScreen({ onBack, onLogout, isAdmin = false }: Props
             key={d.customerId}
             summary={d}
             onPayment={() => { setPayTarget(d); setPayError(null) }}
-            onCancel={() => { setCancelTarget(d); setCancelConfirm(false); setCancelError(null) }}
+            onCancel={() => { setCancelTarget(d); setCancelConfirm(false); setCancelError(null); setCancelReason('') }}
           />
         ))}
       </div>
@@ -664,7 +675,11 @@ export default function DebtsScreen({ onBack, onLogout, isAdmin = false }: Props
                 <Button variant="secondary" className="mr-auto" onClick={() => setCancelTarget(null)} disabled={cancelLoading}>
                   Volver sin cancelar
                 </Button>
-                <Button variant="danger" onClick={() => setCancelConfirm(true)}>
+                <Button
+                  variant="danger"
+                  disabled={!isDebtCancelReasonValid(cancelReason)}
+                  onClick={() => setCancelConfirm(true)}
+                >
                   Cancelar la deuda
                 </Button>
               </>
@@ -687,6 +702,22 @@ export default function DebtsScreen({ onBack, onLogout, isAdmin = false }: Props
             <p className="mt-2 text-xs text-muted">
               El saldo quedará en cero. La acción quedará registrada en el historial y no borrará los eventos anteriores.
             </p>
+            <div className="mt-3">
+              <label htmlFor="cancel-debt-reason" className="mb-1 block text-xs text-muted">Motivo</label>
+              <input
+                id="cancel-debt-reason"
+                type="text"
+                value={cancelReason}
+                onChange={e => setCancelReason(e.target.value)}
+                disabled={cancelConfirm || cancelLoading}
+                placeholder="ej. se acordó con el cliente, error de carga…"
+                maxLength={DEBT_CANCEL_REASON_MAX}
+                className="w-full rounded-lg border border-line bg-input px-3 py-2 text-sm text-ink placeholder:text-muted focus:border-line-accent focus:outline-none disabled:opacity-60"
+              />
+              {!isDebtCancelReasonValid(cancelReason) && (
+                <p className="mt-1 text-[11px] text-subtle">Escribí por qué se cancela para poder seguir.</p>
+              )}
+            </div>
             {cancelConfirm && (
               <p className="mt-3 text-center text-xs font-medium text-danger">¿Confirmás? Esta acción no se puede revertir.</p>
             )}

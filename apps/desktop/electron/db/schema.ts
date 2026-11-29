@@ -458,6 +458,17 @@ export const debtEvents = sqliteTable(
     }),
     /** Turno en el que se cobró. Null si el admin cobra sin caja abierta. */
     shiftId: text('shift_id').references(() => shifts.id),
+    /**
+     * PC que escribió el evento (`hostname/plataforma/arquitectura`).
+     * Null en eventos anteriores a 0066 y en los que vienen del celu.
+     */
+    deviceHint: text('device_hint'),
+    /**
+     * Local de la caja donde entró la plata de un cobro. Sin FK, como
+     * `expense_id`. Null si no hubo turno o si el evento es anterior a 0066:
+     * ahí la plata cuenta en `storeId`.
+     */
+    cashStoreId: text('cash_store_id'),
     createdAt: text('created_at').notNull(),
     createdBy: text('created_by')
       .notNull()

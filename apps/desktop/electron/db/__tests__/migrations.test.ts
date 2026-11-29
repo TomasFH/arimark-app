@@ -972,4 +972,62 @@ describe('migrations', () => {
       expect(column, table).toMatchObject({ notnull: 0, dflt_value: null })
     }
   })
+
+  it('agrega la PC y el local de la plata a los eventos de fiado, vacíos en los viejos (migración 0066)', async () => {
+    const journal = JSON.parse(fs.readFileSync(
+      path.resolve(__dirname, '../../../drizzle/meta/_journal.json'),
+      'utf8',
+    )) as { entries: { tag: string; when: number }[] }
+    const previous = journal.entries.find(entry => entry.tag === '0065_sobre_aparte')
+    const current = journal.entries.find(entry => entry.tag === '0066_debt_event_device')
+    expect(current?.when).toBeGreaterThan(previous!.when)
+
+    const folder = path.resolve(__dirname, '../../../drizzle')
+    const migrationSql = fs.readFileSync(path.join(folder, '0066_debt_event_device.sql'), 'utf8')
+    expect(migrationSql.toLowerCase()).not.toContain('default')
+    expect(migrationSql.toLowerCase()).not.toContain('not null')
+
+    const { sqlite } = await createInMemoryDb()
+    const cols = sqlite.prepare('PRAGMA table_info(debt_events)').all() as {
+      name: string
+      type: string
+      notnull: number
+      dflt_value: string | null
+    }[]
+    for (const name of ['device_hint', 'cash_store_id']) {
+      const column = cols.find(col => col.name === name)
+      expect(column?.type.toLowerCase(), name).toBe('text')
+      expect(column, name).toMatchObject({ notnull: 0, dflt_value: null })
+    }
+
+    // Un evento escrito antes de 0066 queda igual y con las columnas nuevas en null.
+    const initSqlJs = (await import('sql.js')).default
+    const sqlJsDir = path.dirname(require.resolve('sql.js'))
+    const SQL = await initSqlJs({
+      locateFile: (file: string) => path.resolve(sqlJsDir, file),
+    })
+    const original = new SQL.Database()
+    for (const entry of journal.entries) {
+      if (entry.tag === '0066_debt_event_device') break
+      const text = fs.readFileSync(path.join(folder, `${entry.tag}.sql`), 'utf8')
+      for (const statement of text.split('--> statement-breakpoint')) {
+        const trimmed = statement.trim()
+        if (trimmed) original.run(trimmed)
+      }
+    }
+    original.run('PRAGMA foreign_keys = OFF')
+    original.run(`INSERT INTO debt_events (
+      id, customer_id, store_id, event_type, amount, notes, created_at, created_by
+    ) VALUES (
+      'cancel-viejo', 'cliente-1', 'store-1', 'cancelled', -5000,
+      'Deuda cancelada por administrador.', '2026-11-25T15:00:00.000Z', 'user-1'
+    )`)
+    for (const statement of migrationSql.split('--> statement-breakpoint')) {
+      const trimmed = statement.trim()
+      if (trimmed) original.run(trimmed)
+    }
+    expect(original.exec(`SELECT amount, notes, device_hint, cash_store_id FROM debt_events WHERE id = 'cancel-viejo'`)[0]?.values[0])
+      .toEqual([-5000, 'Deuda cancelada por administrador.', null, null])
+    original.close()
+  })
 })

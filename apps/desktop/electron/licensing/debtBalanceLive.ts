@@ -160,6 +160,7 @@ function bindPair(
           shiftId: (data['shiftId'] as string | null | undefined) ?? null,
           createdAt: data['createdAt'] as string | undefined,
           createdBy: data['createdBy'] as string | undefined,
+          deviceHint: (data['deviceHint'] as string | null | undefined) ?? null,
           deleted: data['deleted'] as boolean | undefined,
         }, d.id)
       }

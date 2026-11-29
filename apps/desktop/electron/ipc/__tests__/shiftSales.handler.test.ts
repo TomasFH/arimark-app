@@ -347,6 +347,7 @@ describe('sale.handler — CANCEL_SALE', () => {
       notes: 'Anulada en la caja',
       createdBy: 'user-001',
     })
+    expect(events.find(row => row.eventType === 'cancelled')?.deviceHint).toMatch(/.+\/.+\/.+/)
   })
 
   it('un fiado con seña en el ticket anula la venta y devuelve solo la deuda', () => {

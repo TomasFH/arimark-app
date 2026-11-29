@@ -29,6 +29,8 @@ export interface CustomerLedgerEvent {
   notes: string | null
   paymentMethod: 'cash' | 'debit' | 'wallet' | 'credit' | null
   createdBy: string
+  /** PC que escribió el evento. Null si no hay dato. */
+  deviceHint: string | null
 }
 
 export interface CustomerRemoteSlice {
@@ -84,6 +86,7 @@ function syntheticFromTail(
     notes: null,
     paymentMethod: null,
     createdBy: '',
+    deviceHint: null,
   }
 }
 

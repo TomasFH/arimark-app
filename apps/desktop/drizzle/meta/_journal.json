@@ -463,6 +463,13 @@
       "when": 1795961057765,
       "tag": "0065_sobre_aparte",
       "breakpoints": true
+    },
+    {
+      "idx": 66,
+      "version": "6",
+      "when": 1795979361734,
+      "tag": "0066_debt_event_device",
+      "breakpoints": true
     }
   ]
 }

@@ -92,6 +92,7 @@ export async function readCustomerAccountSlice(
       notes: textOrNull(data.notes),
       paymentMethod: paymentMethodOf(data.paymentMethod),
       createdBy: textOrNull(data.createdBy) ?? '',
+      deviceHint: textOrNull(data.deviceHint),
     })
   }
   return { checkpoint, events, display }
