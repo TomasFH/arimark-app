@@ -12,7 +12,7 @@ Fuente oficial: ZIP **"Protocolo Cuora 2 y Cuora MAX"** descargado de
 |---|---|
 | `Protocolo de comunicaciones MAX CUORA V7.pdf` (jun 2022) | Firmware más nuevo. Referencia principal |
 | `Protocolo de comunicaciones CUORA MAX V6.2 Rev 00.pdf` | Firmware intermedio |
-| `Protocolo de comunicaciones CUORA MAX V6.0 Rev 06.pdf` | Firmware viejo (usa función 4 para PLUs) |
+| `Protocolo de comunicaciones CUORA MAX V6.0 Rev 06.pdf` | El de esta balanza (protocolo 0060). El PDF documenta la función 4; en campo el precio correcto salió con la función 61 |
 | `Protocolo de comunicaciones CUORA 2 V4.0 Rev 00.pdf` | Modelo anterior (Cuora 2), no aplica |
 | `Prueba Protocolo Cuora W7 - VB/` | Ejemplo oficial en Visual Basic (`Form1.vb`) |
 
@@ -20,6 +20,11 @@ Fuente oficial: ZIP **"Protocolo Cuora 2 y Cuora MAX"** descargado de
 
 > **Estado:** probado en campo el 28/11/2026 (ver sección 0). Donde la sección 0 contradice al
 > resto del documento, **manda la sección 0**.
+>
+> **Alcance del 29/11/2026:** esta entrega es mandar PLUs (F61) y leer el ticket en la caja.
+> El plan que vale es [SYSTEL_IMPLEMENTACION_PLAN.md](./SYSTEL_IMPLEMENTACION_PLAN.md).
+> Las secciones 5, 7 y 8 describen un diseño más grande (función 4, función 8, detección,
+> tabla de balanzas, respaldos, borrar sobrantes). No se implementa.
 
 ---
 
@@ -82,7 +87,9 @@ Trama de prueba completa (función 61, dirección 20):
   Otras versiones → no escribir hasta validarlas en campo.
 - Precio = **pesos enteros**, 6 dígitos (tope $999.999) cuando F2 dice `D0`.
 - F61 con un número de PLU existente **lo pisa** (alta o modificación).
-- El PLU 999 "PRUEBA ARIMARK 001" quedó cargado en la balanza a propósito (ver sección 7, punto 7).
+- El PLU 999 "PRUEBA ARIMARK 001" quedó cargado en la balanza a propósito.
+- La trama **sí** manda el formato EAN adentro: tipo `0` (el PDF lo llama «EAN General») y 12 letras (`20PPPPIIIIII` en la prueba). El pesable y el unitario de la balanza son otros campos, `E_P` y `E_U`, y se leen con F39. No caben los dos en el PLU.
+- Con el prefijo 23 **no está visto** qué imprime ese PLU. La prueba se hizo con `E_P` todavía en `20`, y se confirmó el precio, no el código de la etiqueta. Si el tipo `0` usa el general de la balanza, al pasar `E_P` a `23PPPPIIIIII` en el programa oficial la etiqueta sale con 23. Hay que escanear una antes de cargar el catálogo. Si sale con 20, las 12 letras mandan y el codec pasa a tipo `1`.
 
 ---
 
@@ -97,8 +104,7 @@ Trama de prueba completa (función 61, dirección 20):
 | Red (Ethernet/WiFi) | Módulo Lantronix que expone el mismo serial por TCP puerto `10001` (COM virtual con CPR Manager) | Guía de redes Cuora Max |
 
 **Ojo:** las KRETZ también usan chip FTDI y también van a 115200. **Por VID/PID no se distingue
-una Kretz de una Systel.** La detección automática tiene que identificar la marca preguntando con
-el protocolo (ver sección 6).
+una Kretz de una Systel.** En esta entrega la marca la dice `scale.json`. No hay detección automática.
 
 Igual que con iTegra: **si Qendra está abierto, la app no puede usar el puerto.**
 
@@ -219,6 +225,8 @@ ni que trunque).
 
 ## 5. Cargar un PLU: depende del firmware
 
+En esta balanza (protocolo `0060`, sección 0) se escribe con **F61**, layout de 155, y no con la función 4: F4 tomó `$15.000` como `$150`. La tabla de abajo es la del PDF y no manda sobre la sección 0.
+
 La función para escribir PLUs **cambió entre versiones**:
 
 | Firmware | Función | Largo de datos (sin ingredientes) | Con ingredientes |
@@ -330,7 +338,9 @@ El POS de la app lee el código de barras de los tickets de balanza, así que es
 
 ## 7. Diseño para que la app sea vendible (multi-marca)
 
-Objetivo: que un cliente nuevo pueda tener Kretz, Systel o una mezcla (Arimark tiene 6 balanzas)
+> No es esta entrega. El alcance del 29/11 está en el plan: un `scale.json`, F61, F62 y el parser de la caja. Lo de abajo queda escrito para no redescubrirlo, y no se codea ahora.
+
+Objetivo a largo plazo: que un cliente nuevo pueda tener Kretz, Systel o una mezcla
 sin tocar código.
 
 1. **Interfaz común de balanza.** Un contrato tipo `ScaleDriver` con operaciones: conectar, ping,
@@ -358,6 +368,8 @@ sin tocar código.
 ---
 
 ## 8. Primera prueba en campo (orden sugerido)
+
+> La visita del 28/11 ya cubrió la lectura y el PLU 999 (sección 0). No repetir este orden: no usar F4, F10 ni F64, y no bajar la lista completa para respaldar. El próximo paso está en el plan.
 
 Antes de escribir nada:
 
