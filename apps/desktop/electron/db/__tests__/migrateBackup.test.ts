@@ -7,9 +7,59 @@ import log from 'electron-log'
 import { closeDb } from '../client'
 import { runMigrations } from '../migrate'
 
+const { migrationWhen } = vi.hoisted(() => ({
+  migrationWhen: new Map<string, number>(),
+}))
+
 vi.mock('electron-log', () => ({
   default: { info: vi.fn(), error: vi.fn(), warn: vi.fn() },
 }))
+
+// better-sqlite3 del repo está compilado para Electron. Este doble lee el
+// `created_at` que armó el test y deja que la copia del archivo sea real.
+vi.mock('better-sqlite3', () => {
+  const nodeFs = require('fs') as typeof import('fs')
+
+  class FakeDatabase {
+    constructor(
+      private readonly filename: string,
+      private readonly opts?: { readonly?: boolean; fileMustExist?: boolean },
+    ) {
+      if (this.opts?.fileMustExist && !nodeFs.existsSync(filename)) {
+        throw new Error('SQLITE_CANTOPEN')
+      }
+      if (!this.opts?.readonly && !nodeFs.existsSync(filename)) {
+        nodeFs.writeFileSync(filename, '')
+      }
+    }
+
+    pragma(): string {
+      return 'wal'
+    }
+
+    exec(): void {}
+
+    prepare(sql: string) {
+      const filename = this.filename
+      return {
+        run: (_hash: string, createdAt: number) => {
+          migrationWhen.set(filename, createdAt)
+          return { changes: 1 }
+        },
+        get: () => {
+          if (sql.includes('sqlite_master')) return { ok: 1 }
+          const createdAt = migrationWhen.get(filename)
+          return createdAt == null ? undefined : { created_at: createdAt }
+        },
+        all: () => [],
+      }
+    }
+
+    close(): void {}
+  }
+
+  return { default: FakeDatabase }
+})
 
 const mockMigrate = vi.fn()
 
