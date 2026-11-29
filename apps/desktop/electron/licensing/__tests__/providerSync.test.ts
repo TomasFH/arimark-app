@@ -424,9 +424,22 @@ describe('providerSync', () => {
         id: 'evt-remote-plain', providerId: pid, provider: 'Oso Fix', storeId: 'store-001',
         type: 'debt', amount: 10_000, createdAt: now,
       }, 'evt-remote-plain')
+      applyRemoteProviderDebtEvent({
+        id: 'evt-remote-old', providerId: pid, provider: 'Oso Fix', storeId: 'store-001',
+        type: 'payment', amount: 5_000, correctsIntakeId: 'visita-2', correctsOldDebt: true, createdAt: now,
+      }, 'evt-remote-old')
       const rows = db.select().from(providerDebtEvents).all()
       expect(rows.find(row => row.id === 'evt-remote-fix')?.correctsIntakeId).toBe('visita-2')
       expect(rows.find(row => row.id === 'evt-remote-plain')?.correctsIntakeId).toBeNull()
+      expect(rows.find(row => row.id === 'evt-remote-old')?.correctsOldDebt).toBe(true)
+
+      // Un documento sin esos campos (celu) no borra la marca que ya se sabía.
+      applyRemoteProviderDebtEvent({
+        id: 'evt-remote-fix', providerId: pid, provider: 'Oso Fix', storeId: 'store-001',
+        type: 'debt', amount: 10_000, createdAt: now,
+      }, 'evt-remote-fix')
+      expect(db.select().from(providerDebtEvents).all().find(row => row.id === 'evt-remote-fix')?.correctsIntakeId)
+        .toBe('visita-2')
     })
 
     it('guarda el expenseId del pago aunque el gasto no esté en esta PC', () => {

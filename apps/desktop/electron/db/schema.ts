@@ -699,6 +699,11 @@ export const providerDebtEvents = sqliteTable(
      * lo muestra aparte: queda dentro de la visita corregida.
      */
     correctsIntakeId: text('corrects_intake_id'),
+    /**
+     * Con `correctsIntakeId`: la corrección es del pago de deuda anterior de esa
+     * visita, no de la mercadería. Proveedores la muestra como renglón propio.
+     */
+    correctsOldDebt: integer('corrects_old_debt', { mode: 'boolean' }).notNull().default(false),
     /** null = pendiente de push a Firestore; ISO string = ya sincronizado. */
     syncedAt: text('synced_at'),
   },

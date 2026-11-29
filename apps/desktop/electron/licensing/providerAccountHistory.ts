@@ -21,8 +21,10 @@ export interface ProviderAccountEvent {
   createdBy: string
   expenseId: string | null
   notes: string | null
-  /** Visita que corrige. Queda dentro de esa visita, no como renglón propio. */
+  /** Visita que corrige. Una corrección de la mercadería queda dentro de esa visita. */
   correctsIntakeId: string | null
+  /** La corrección es del pago de deuda anterior: se muestra como renglón propio. */
+  correctsOldDebt: boolean
 }
 
 /** Última corrección de una visita, para mostrarla marcada. */
@@ -129,7 +131,7 @@ export function weaveProviderVisits(input: {
 
   // Una corrección queda dentro de su visita: el cargo ya muestra el total nuevo.
   for (const event of input.events) {
-    if (event.correctsIntakeId && visitIds.has(event.correctsIntakeId)) skipped.add(event.id)
+    if (event.correctsIntakeId && !event.correctsOldDebt && visitIds.has(event.correctsIntakeId)) skipped.add(event.id)
   }
 
   for (const visit of input.visits) {
@@ -157,6 +159,7 @@ export function weaveProviderVisits(input: {
       expenseId: visit.expenseId,
       notes: null,
       correctsIntakeId: null,
+      correctsOldDebt: false,
       role: 'cargo',
       sequence: 0,
       intakeId: visit.id,
@@ -177,6 +180,7 @@ export function weaveProviderVisits(input: {
         expenseId: visit.expenseId,
         notes: null,
         correctsIntakeId: null,
+        correctsOldDebt: false,
         role: 'abono',
         sequence: 1,
         intakeId: null,
@@ -198,6 +202,7 @@ export function weaveProviderVisits(input: {
         expenseId: visit.expenseId,
         notes: null,
         correctsIntakeId: null,
+        correctsOldDebt: false,
         role: 'debt-moved',
         sequence: 2,
         intakeId: null,

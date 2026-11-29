@@ -1131,6 +1131,7 @@ async function getProviderDebtHistoryFromFirestore(providerId: string): Promise<
     expenseId: providerDebtEvents.expenseId,
     notes: providerDebtEvents.notes,
     correctsIntakeId: providerDebtEvents.correctsIntakeId,
+    correctsOldDebt: providerDebtEvents.correctsOldDebt,
   }).from(providerDebtEvents).where(and(
     eq(providerDebtEvents.providerId, providerId),
     isNull(providerDebtEvents.syncedAt),
@@ -1148,6 +1149,7 @@ async function getProviderDebtHistoryFromFirestore(providerId: string): Promise<
       expenseId: event.expenseId ?? null,
       notes: event.notes ?? null,
       correctsIntakeId: event.correctsIntakeId ?? null,
+      correctsOldDebt: event.correctsOldDebt,
     })),
   })
 
@@ -1194,6 +1196,7 @@ function getProviderDebtHistoryLocal(providerId: string): IpcResult<ProviderAcco
     expenseId: providerDebtEvents.expenseId,
     notes: providerDebtEvents.notes,
     correctsIntakeId: providerDebtEvents.correctsIntakeId,
+    correctsOldDebt: providerDebtEvents.correctsOldDebt,
   })
     .from(providerDebtEvents)
     .where(eq(providerDebtEvents.providerId, providerId))
@@ -1209,6 +1212,7 @@ function getProviderDebtHistoryLocal(providerId: string): IpcResult<ProviderAcco
     expenseId: evt.expenseId ?? null,
     notes: evt.notes ?? null,
     correctsIntakeId: evt.correctsIntakeId ?? null,
+    correctsOldDebt: evt.correctsOldDebt,
   }))
   const lines = weaveProviderVisits({
     events: accountEvents,

@@ -112,12 +112,16 @@ export interface MerchVisitCorrectionInput {
     paidAmount: number
     debtAmount: number
     overpaidAmount?: number
+    /** Pago de deuda anterior hecho en esa visita, ya con correcciones. 0 o ausente si no hubo. */
+    oldDebtPaid?: number
     paymentChannel: MerchPaymentChannel
   }
   /** Total de la mercadería corregida. 0 al anular. */
   newTotal: number
   /** Lo entregado por esta mercadería después de corregir. Puede ser más que el total. 0 al anular. */
   newPaid: number
+  /** Pago de deuda anterior después de corregir. Ausente: no cambia. */
+  newOldDebtPaid?: number
 }
 
 export type MerchVisitCorrectionResult =
@@ -134,7 +138,9 @@ export type MerchVisitCorrectionResult =
      * Negativo: se le debe menos, o queda más a favor.
      */
     debtDelta: number
-    /** Cuánto cambia el efectivo del gasto. Cero si se pagó por digital. */
+    /** Cuánto cambia el pago de deuda anterior. Positivo: se pagó más. */
+    oldDebtDelta: number
+    /** Cuánto cambia el efectivo del gasto (mercadería y deuda anterior). Cero si se pagó por digital. */
     cashDelta: number
   }
   | { ok: false; error: string }
@@ -148,6 +154,10 @@ export function computeMerchVisitCorrection(input: MerchVisitCorrectionInput): M
   const handed = Math.round(input.newPaid)
   if (!Number.isFinite(total) || total < 0) return { ok: false, error: 'El total de la visita no es válido.' }
   if (!Number.isFinite(handed) || handed < 0) return { ok: false, error: 'Lo entregado no es válido.' }
+  const beforeOldDebt = Math.max(0, Math.round(input.before.oldDebtPaid ?? 0))
+  const oldDebt = input.newOldDebtPaid == null ? beforeOldDebt : Math.round(input.newOldDebtPaid)
+  if (!Number.isFinite(oldDebt) || oldDebt < 0) return { ok: false, error: 'El pago de deuda anterior no es válido.' }
+  const oldDebtDelta = oldDebt - beforeOldDebt
   const paid = Math.min(handed, total)
   const overpaid = handed - paid
   const debt = total - paid
@@ -160,8 +170,49 @@ export function computeMerchVisitCorrection(input: MerchVisitCorrectionInput): M
     debtAmount: debt,
     overpaidAmount: overpaid,
     debtDelta: (debt - overpaid) - (beforeDebt - beforeOverpaid),
-    cashDelta: input.before.paymentChannel === 'digital' ? 0 : handed - (beforePaid + beforeOverpaid),
+    oldDebtDelta,
+    cashDelta: input.before.paymentChannel === 'digital'
+      ? 0
+      : handed - (beforePaid + beforeOverpaid) + oldDebtDelta,
   }
+}
+
+/** Un movimiento de deuda con proveedor, lo justo para sumar la deuda anterior pagada en una visita. */
+export interface VisitDebtEventRef {
+  type: 'debt' | 'payment'
+  amount: number
+  storeId: string
+  /** Visita que corrige. Null si no es una corrección. */
+  correctsIntakeId: string | null
+  /** La corrección es del pago de deuda anterior, no de la mercadería. */
+  correctsOldDebt: boolean
+}
+
+/**
+ * Deuda anterior pagada en una visita, por local, con sus correcciones.
+ * Cuenta los pagos que no son corrección, más las correcciones del pago de deuda
+ * anterior (un pago suma, una deuda resta). Las correcciones de la mercadería no cuentan.
+ */
+export function visitOldDebtByStore(events: readonly VisitDebtEventRef[]): Map<string, number> {
+  const byStore = new Map<string, number>()
+  for (const event of events) {
+    const amount = Math.round(Math.abs(event.amount))
+    let signed = 0
+    if (!event.correctsIntakeId) {
+      if (event.type === 'payment') signed = amount
+    } else if (event.correctsOldDebt) {
+      signed = event.type === 'payment' ? amount : -amount
+    }
+    if (signed !== 0) byStore.set(event.storeId, (byStore.get(event.storeId) ?? 0) + signed)
+  }
+  return byStore
+}
+
+/** Total de deuda anterior pagada en una visita, sumando los locales. Nunca negativo. */
+export function visitOldDebtTotal(events: readonly VisitDebtEventRef[]): number {
+  let total = 0
+  for (const amount of visitOldDebtByStore(events).values()) total += amount
+  return Math.max(0, total)
 }
 
 /** Mínimo del motivo al corregir o anular una visita. */

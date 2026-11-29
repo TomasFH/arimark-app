@@ -15,6 +15,7 @@ import log from 'electron-log'
 import { and, eq, isNull } from 'drizzle-orm'
 import {
   MERCH_INTAKE_MAX_LINES,
+  MERCH_INTAKE_NOTES_MAX,
   MERCH_VISIT_REVISION_REASON_MAX,
   MERCH_VISIT_REVISION_REASON_MIN,
   computeMerchVisitCorrection,
@@ -23,6 +24,7 @@ import {
   merchIntakeExpenseConcept,
   merchVisitTotal,
   resolveMerchVisitLines,
+  visitOldDebtByStore,
   type MerchVisitLineDraft,
 } from '@carniceria/shared'
 import { IPC } from './channels'
@@ -42,8 +44,12 @@ const correctSchema = z.object({
   /** true = anular: los renglones y lo pagado se ignoran y la visita queda en cero. */
   void: z.boolean(),
   lines: z.array(visitLineDraftSchema).max(MERCH_INTAKE_MAX_LINES),
-  /** Lo pagado de esta mercadería después de corregir. */
+  /** Lo entregado por esta mercadería después de corregir. */
   paidAmount: z.number().int().min(0),
+  /** Pago de deuda anterior después de corregir. Ausente: no cambia. */
+  paysOldDebt: z.number().int().min(0).optional(),
+  /** Observaciones de la visita. Ausente: no cambian. Vacío: se borran. */
+  notes: z.string().max(MERCH_INTAKE_NOTES_MAX).optional(),
 }).refine(data => data.void || data.lines.length > 0, {
   message: 'Agregá al menos un producto.',
   path: ['lines'],
@@ -55,6 +61,8 @@ export interface MerchVisitCorrectionData {
   debtAmount: number
   /** Entregado de más: queda a favor con el proveedor. */
   overpaidAmount: number
+  /** Cuánto cambió el pago de deuda anterior. */
+  oldDebtDelta: number
   /** Cuánto cambió el efectivo del gasto. */
   cashDelta: number
   /** Cuánto cambió la deuda con el proveedor. */
@@ -116,20 +124,48 @@ export function registerMerchVisitCorrectionHandlers(): void {
         lines = computed.lines.map(line => ({ ...line, id: uuidv4() }))
       }
 
+      // Deuda anterior pagada en esta visita, por local, con sus correcciones.
+      const oldDebtByStore = visitOldDebtByStore(intake.expenseId
+        ? db.select({
+          type: providerDebtEvents.type,
+          amount: providerDebtEvents.amount,
+          storeId: providerDebtEvents.storeId,
+          correctsIntakeId: providerDebtEvents.correctsIntakeId,
+          correctsOldDebt: providerDebtEvents.correctsOldDebt,
+        }).from(providerDebtEvents).where(eq(providerDebtEvents.expenseId, intake.expenseId)).all()
+        : [])
+      const oldDebtStores = [...oldDebtByStore.entries()].filter(([, amount]) => amount > 0)
+      const oldDebtPaid = oldDebtStores.reduce((sum, [, amount]) => sum + amount, 0)
+      // Anular no toca el pago de deuda anterior: esa plata sí se entregó.
+      const newOldDebtPaid = voiding ? undefined : parsed.data.paysOldDebt
+
       const correction = computeMerchVisitCorrection({
         before: {
           paidAmount: intake.paidAmount,
           debtAmount: intake.debtAmount,
           overpaidAmount: intake.overpaidAmount,
+          oldDebtPaid,
           paymentChannel: intake.paymentChannel,
         },
         newTotal: voiding ? 0 : merchVisitTotal(lines),
         newPaid: voiding ? 0 : parsed.data.paidAmount,
+        newOldDebtPaid,
       })
       if (!correction.ok) return { ok: false, error: correction.error, code: 'INVALID_AMOUNT' }
+      if (correction.oldDebtDelta !== 0 && oldDebtStores.length > 1) {
+        return {
+          ok: false,
+          error: 'El pago de deuda anterior se repartió entre los dos locales. Para cambiarlo, anulá la visita y cargala de nuevo.',
+          code: 'OLD_DEBT_SPLIT',
+        }
+      }
+      // La deuda anterior se corrige en el local donde se pagó; si no había, en el de la caja.
+      const oldDebtStoreId = oldDebtStores[0]?.[0] ?? session.storeId
+      const notesChange = parsed.data.notes === undefined ? undefined : (parsed.data.notes.trim() || null)
 
       const handed = correction.paidAmount + correction.overpaidAmount
-      const movesMoney = handed > 0 || correction.debtAmount > 0
+      const oldDebtAfter = oldDebtPaid + correction.oldDebtDelta
+      const movesMoney = handed > 0 || correction.debtAmount > 0 || oldDebtAfter > 0
       if (!intake.expenseId && movesMoney && !intake.providerId) {
         return { ok: false, error: 'La visita no tiene proveedor.', code: 'NO_PROVIDER' }
       }
@@ -176,6 +212,7 @@ export function registerMerchVisitCorrectionHandlers(): void {
             tx.update(expenses).set({
               amount: Math.max(0, expense.amount + correction.cashDelta),
               concept,
+              ...(notesChange !== undefined ? { notes: notesChange } : {}),
               syncedAt: null,
             }).where(eq(expenses.id, expenseId)).run()
           }
@@ -188,8 +225,8 @@ export function registerMerchVisitCorrectionHandlers(): void {
             kind: 'expense',
             concept: merchIntakeExpenseConcept(lines.map(l => l.rubroName)),
             providerId: intake.providerId,
-            amount: intake.paymentChannel === 'digital' ? 0 : handed,
-            notes: null,
+            amount: intake.paymentChannel === 'digital' ? 0 : handed + oldDebtAfter,
+            notes: notesChange ?? null,
             createdAt: now,
             createdBy: session.userId,
             syncedAt: null,
@@ -214,10 +251,31 @@ export function registerMerchVisitCorrectionHandlers(): void {
           }).run()
         }
 
+        if (correction.oldDebtDelta !== 0 && intake.providerId) {
+          tx.insert(providerDebtEvents).values({
+            id: uuidv4(),
+            storeId: oldDebtStoreId,
+            providerId: intake.providerId,
+            provider: providerName,
+            // Pagar más deuda anterior es un pago; pagar menos devuelve esa deuda.
+            type: correction.oldDebtDelta > 0 ? 'payment' : 'debt',
+            amount: Math.abs(correction.oldDebtDelta),
+            expenseId,
+            shiftId: session.shiftId!,
+            createdAt: now,
+            createdBy: session.userId,
+            notes: `Corrección del pago de deuda anterior: ${reason}`.slice(0, 500),
+            correctsIntakeId: intakeId,
+            correctsOldDebt: true,
+            syncedAt: null,
+          }).run()
+        }
+
         tx.update(merchandiseIntakes).set({
           paidAmount: correction.paidAmount,
           debtAmount: correction.debtAmount,
           overpaidAmount: correction.overpaidAmount,
+          ...(notesChange !== undefined ? { notes: notesChange } : {}),
           paymentKind: paymentKindFor(correction.paidAmount, correction.debtAmount),
           expenseId,
           originalJson,
@@ -243,7 +301,7 @@ export function registerMerchVisitCorrectionHandlers(): void {
 
       schedulePushes({
         tenantId: getBusinessConfig().tenant_id,
-        hasProvider: correction.debtDelta !== 0,
+        hasProvider: correction.debtDelta !== 0 || correction.oldDebtDelta !== 0,
         hasExpense: expenseId != null,
         hasPrices: !voiding,
       })
@@ -252,6 +310,7 @@ export function registerMerchVisitCorrectionHandlers(): void {
         voided: voiding,
         cashDelta: correction.cashDelta,
         debtDelta: correction.debtDelta,
+        oldDebtDelta: correction.oldDebtDelta,
         by: session.userId,
       })
       return {
@@ -261,6 +320,7 @@ export function registerMerchVisitCorrectionHandlers(): void {
           paidAmount: correction.paidAmount,
           debtAmount: correction.debtAmount,
           overpaidAmount: correction.overpaidAmount,
+          oldDebtDelta: correction.oldDebtDelta,
           cashDelta: correction.cashDelta,
           debtDelta: correction.debtDelta,
         },

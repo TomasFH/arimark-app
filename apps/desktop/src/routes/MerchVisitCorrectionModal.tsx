@@ -7,6 +7,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
+  MERCH_INTAKE_NOTES_MAX,
   MERCH_VISIT_REVISION_REASON_MAX,
   MERCH_VISIT_REVISION_REASON_MIN,
   computeMerchVisitCorrection,
@@ -57,6 +58,8 @@ export default function MerchVisitCorrectionModal({ intakeId, mode, onClose, onD
   const [storeId, setStoreId] = useState('')
   const [lines, setLines] = useState<MerchVisitFormLine[]>([])
   const [paidRaw, setPaidRaw] = useState('')
+  const [oldDebtRaw, setOldDebtRaw] = useState('')
+  const [notes, setNotes] = useState('')
   const [reason, setReason] = useState('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -85,6 +88,8 @@ export default function MerchVisitCorrectionModal({ intakeId, mode, onClose, onD
       setVisit(row)
       setLines(row.lines.map(merchSnapshotToFormLine))
       setPaidRaw(formatNumericInputValue(String(row.paidAmount + row.overpaidAmount)))
+      setOldDebtRaw(row.oldDebtPaid > 0 ? formatNumericInputValue(String(row.oldDebtPaid)) : '')
+      setNotes(row.notes ?? '')
     })
     return () => { alive = false }
   }, [intakeId])
@@ -93,16 +98,21 @@ export default function MerchVisitCorrectionModal({ intakeId, mode, onClose, onD
   const resolved = useMemo(() => (voiding ? null : visitLinesFromForm(lines)), [voiding, lines])
   const newTotal = voiding ? 0 : (resolved?.ok ? resolved.total : null)
   const newPaid = voiding ? 0 : parseNumericInput(paidRaw)
+  // Vacío es cero. Repartido entre locales o al anular, no cambia.
+  const oldDebtEditable = !voiding && !!visit && !visit.oldDebtSplit
+  const newOldDebtPaid = oldDebtEditable ? (parseNumericInput(oldDebtRaw) ?? 0) : undefined
   const correction = visit && newTotal != null && newPaid != null
     ? computeMerchVisitCorrection({
       before: {
         paidAmount: visit.paidAmount,
         debtAmount: visit.debtAmount,
         overpaidAmount: visit.overpaidAmount,
+        oldDebtPaid: visit.oldDebtPaid,
         paymentChannel: visit.paymentChannel,
       },
       newTotal,
       newPaid,
+      newOldDebtPaid,
     })
     : null
   const reasonOk = reason.trim().length >= MERCH_VISIT_REVISION_REASON_MIN
@@ -125,6 +135,8 @@ export default function MerchVisitCorrectionModal({ intakeId, mode, onClose, onD
       void: voiding,
       lines: !voiding && resolved?.ok ? resolved.drafts : [],
       paidAmount: voiding ? 0 : (newPaid ?? 0),
+      ...(newOldDebtPaid !== undefined ? { paysOldDebt: newOldDebtPaid } : {}),
+      ...(voiding ? {} : { notes }),
     })
     setSaving(false)
     if (!r.ok) {
@@ -197,6 +209,37 @@ export default function MerchVisitCorrectionModal({ intakeId, mode, onClose, onD
                     : 'Si es más que el total, lo de más queda a favor con el proveedor.'}
                 </p>
               </div>
+              <div>
+                <label htmlFor="correction-old-debt" className="mb-1 block text-xs text-muted">
+                  Pago de deuda anterior
+                </label>
+                <NumericInput
+                  id="correction-old-debt"
+                  value={oldDebtRaw}
+                  onChange={setOldDebtRaw}
+                  disabled={!oldDebtEditable || saving}
+                  placeholder="0"
+                  className="w-full rounded-lg border border-line bg-input px-3 py-2 text-sm text-ink placeholder:text-muted focus:border-line-accent focus:outline-none disabled:opacity-60"
+                />
+                <p className="mt-1 text-[11px] text-subtle">
+                  {visit.oldDebtSplit
+                    ? 'Se repartió entre los dos locales: para cambiarlo, anulá la visita y cargala de nuevo.'
+                    : 'Lo que se le pagó de deuda de visitas anteriores, en este mismo gasto.'}
+                </p>
+              </div>
+              <div>
+                <label htmlFor="correction-notes" className="mb-1 block text-xs text-muted">Observaciones</label>
+                <input
+                  id="correction-notes"
+                  type="text"
+                  value={notes}
+                  onChange={e => setNotes(e.target.value)}
+                  maxLength={MERCH_INTAKE_NOTES_MAX}
+                  disabled={saving}
+                  placeholder="Observaciones…"
+                  className="w-full rounded-lg border border-line bg-input px-3 py-2 text-sm text-ink placeholder:text-muted focus:border-line-accent focus:outline-none"
+                />
+              </div>
             </>
           )}
 
@@ -224,7 +267,17 @@ export default function MerchVisitCorrectionModal({ intakeId, mode, onClose, onD
             <p className="text-xs text-muted">
               {correction?.ok ? cashLabel(correction.cashDelta) : ' '}
             </p>
-            <p className="text-[11px] text-subtle">Un pago de deuda anterior hecho en la misma visita no cambia.</p>
+            {correction?.ok && correction.oldDebtDelta !== 0 && (
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-muted">Pago de deuda anterior</span>
+                <span className="tabular-nums text-ink">
+                  {formatARS(visit.oldDebtPaid)} → {formatARS(visit.oldDebtPaid + correction.oldDebtDelta)}
+                </span>
+              </div>
+            )}
+            {voiding && visit.oldDebtPaid > 0 && (
+              <p className="text-[11px] text-subtle">El pago de deuda anterior de esta visita queda como está.</p>
+            )}
           </div>
 
           <div>

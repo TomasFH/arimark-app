@@ -569,7 +569,9 @@ export { DEBT_CANCEL_REASON_MAX, DEBT_CANCEL_REASON_MIN, isDebtCancelReasonValid
 export {
   computeMerchVisitCorrection,
   merchSnapshotToFormLine,
+  visitOldDebtByStore,
+  visitOldDebtTotal,
   MERCH_VISIT_REVISION_REASON_MAX,
   MERCH_VISIT_REVISION_REASON_MIN,
 } from './merchVisitCorrection'
-export type { MerchVisitCorrectionInput, MerchVisitCorrectionResult } from './merchVisitCorrection'
+export type { MerchVisitCorrectionInput, MerchVisitCorrectionResult, VisitDebtEventRef } from './merchVisitCorrection'

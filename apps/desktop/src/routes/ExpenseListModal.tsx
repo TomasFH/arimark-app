@@ -289,7 +289,8 @@ export default function ExpenseListModal({ onClose, onChanged }: Props) {
                           <DetailRow label="Notas" value={e.notes} />
                         )}
 
-                        {/* Botones de acción */}
+                        {/* Botones de acción. Una visita se corrige o anula desde «Corregir visita». */}
+                        {!e.visit && (
                         <div className="flex gap-2 pt-2 border-t border-line">
                           <button
                             onClick={() => setEditingExpense(e)}
@@ -297,7 +298,7 @@ export default function ExpenseListModal({ onClose, onChanged }: Props) {
                           >
                             Editar
                           </button>
-                          {e.visit ? null : confirmDeleteId === e.id ? (
+                          {confirmDeleteId === e.id ? (
                             <div className="flex-1 flex gap-1">
                               <button
                                 onClick={() => setConfirmDeleteId(null)}
@@ -322,8 +323,9 @@ export default function ExpenseListModal({ onClose, onChanged }: Props) {
                             </button>
                           )}
                         </div>
+                        )}
                         {e.visit && !e.visit.voided && (
-                          <div className="flex gap-2">
+                          <div className="flex gap-2 pt-2 border-t border-line">
                             <button
                               onClick={() => setCorrecting({ intakeId: e.visit!.intakeId, mode: 'correct' })}
                               className="flex-1 py-1.5 rounded-lg border border-line bg-raised hover:bg-hover text-xs text-ink transition-colors"

@@ -38,6 +38,8 @@ export interface ProviderAccountSliceEvent {
   notes: string | null
   /** Visita que corrige. Null si no es una corrección. */
   correctsIntakeId: string | null
+  /** La corrección es del pago de deuda anterior: se muestra como renglón propio. */
+  correctsOldDebt: boolean
 }
 
 export interface ProviderAccountSlice {
@@ -102,6 +104,7 @@ export async function readProviderAccountSlice(
       expenseId: textOrNull(data.expenseId),
       notes: textOrNull(data.notes) ?? textOrNull(data.description),
       correctsIntakeId: textOrNull(data.correctsIntakeId),
+      correctsOldDebt: data.correctsOldDebt === true,
     })
   }
   const visible = events.filter(event => !createdAtInsideCheckpoint(event.createdAt, checkpoint.checkpointAt))

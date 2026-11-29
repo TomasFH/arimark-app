@@ -145,6 +145,8 @@ function bindPair(
           deleted: data['deleted'] as boolean | undefined,
           description: data['description'] as string | null | undefined,
           notes: data['notes'] as string | null | undefined,
+          correctsIntakeId: data['correctsIntakeId'] as string | null | undefined,
+          correctsOldDebt: data['correctsOldDebt'] === true,
         }, d.id)
       } else {
         applyRemoteCustomerDebtEvent({

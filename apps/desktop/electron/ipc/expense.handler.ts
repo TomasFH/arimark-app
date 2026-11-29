@@ -8,7 +8,7 @@ import { getDb } from '../db/client'
 import { expenses, merchandiseIntakes, providerDebtEvents, providers, stores, users } from '../db/schema'
 import { getActiveSession } from '../activeSession'
 import { getBusinessConfig } from '../businessConfig'
-import { coerceInjectReason, injectConceptForReason, isMerchIntakeExpenseConcept } from '@carniceria/shared'
+import { coerceInjectReason, injectConceptForReason, isMerchIntakeExpenseConcept, visitOldDebtTotal } from '@carniceria/shared'
 import { providerIdFromName, providerNameKey } from './providerUtils'
 import { crossStorePaymentFits, expenseCashAmount, splitOldDebtPayments } from './expenseCash'
 import { pushUnsyncedProviders, pushUnsyncedDebtEvents, markDebtEventsDeletedInFirestore } from '../licensing/providerSync'
@@ -630,23 +630,30 @@ export function registerExpenseHandlers(): void {
             expenseId: providerDebtEvents.expenseId,
             type: providerDebtEvents.type,
             amount: providerDebtEvents.amount,
+            storeId: providerDebtEvents.storeId,
             correctsIntakeId: providerDebtEvents.correctsIntakeId,
+            correctsOldDebt: providerDebtEvents.correctsOldDebt,
           })
           .from(providerDebtEvents)
           .where(sql`${providerDebtEvents.expenseId} IN ${expenseIds}`)
           .all()
         : []
 
-      // Agrupar eventos por expenseId
-      const debtByExpense = new Map<string, { newDebt: number; paysOld: number }>()
+      // Agrupar eventos por expenseId. La deuda anterior pagada suma sus correcciones;
+      // las correcciones de la mercadería ya están en la deuda de la visita.
+      const eventsByExpense = new Map<string, typeof debtEvents>()
       for (const ev of debtEvents) {
         if (!ev.expenseId) continue
-        // La corrección de una visita no es deuda vieja: la visita ya trae su deuda nueva.
-        if (ev.correctsIntakeId) continue
-        const cur = debtByExpense.get(ev.expenseId) ?? { newDebt: 0, paysOld: 0 }
-        if (ev.type === 'debt') cur.newDebt += Number(ev.amount)
-        if (ev.type === 'payment') cur.paysOld += Number(ev.amount)
-        debtByExpense.set(ev.expenseId, cur)
+        const list = eventsByExpense.get(ev.expenseId) ?? []
+        list.push(ev)
+        eventsByExpense.set(ev.expenseId, list)
+      }
+      const debtByExpense = new Map<string, { newDebt: number; paysOld: number }>()
+      for (const [id, list] of eventsByExpense) {
+        const newDebt = list
+          .filter(ev => ev.type === 'debt' && !ev.correctsIntakeId)
+          .reduce((sum, ev) => sum + Number(ev.amount), 0)
+        debtByExpense.set(id, { newDebt, paysOld: visitOldDebtTotal(list) })
       }
 
       const visits = expenseIds.length > 0

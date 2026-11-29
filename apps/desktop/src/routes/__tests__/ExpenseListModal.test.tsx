@@ -99,6 +99,8 @@ describe('ExpenseListModal — aviso al efectivo en caja', () => {
     await user.click(await screen.findByRole('button', { name: /Guido/ }))
 
     expect(screen.queryByRole('button', { name: 'Eliminar' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Editar' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Corregir visita' })).toBeInTheDocument()
     expect(screen.getByText(/No se puede eliminar/)).toBeInTheDocument()
     expect(window.hw.deleteExpense).not.toHaveBeenCalled()
   })

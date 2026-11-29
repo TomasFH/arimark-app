@@ -1449,6 +1449,10 @@ export interface MerchandiseIntakeRow {
   debtAmount: number
   /** Entregado de más al corregir: queda a favor con el proveedor. */
   overpaidAmount: number
+  /** Deuda anterior pagada en esta visita, con correcciones. */
+  oldDebtPaid: number
+  /** Ese pago se repartió entre los dos locales: no se puede corregir desde la visita. */
+  oldDebtSplit: boolean
   providerName: string | null
   expenseId: string | null
   createdById: string
@@ -2049,11 +2053,16 @@ export interface HwApi {
     void: boolean
     lines: MerchVisitLineDraft[]
     paidAmount: number
+    /** Pago de deuda anterior después de corregir. Ausente: no cambia. */
+    paysOldDebt?: number
+    /** Observaciones. Ausente: no cambian. */
+    notes?: string
   }) => Promise<IpcResult<{
     intakeId: string
     paidAmount: number
     debtAmount: number
     overpaidAmount: number
+    oldDebtDelta: number
     cashDelta: number
     debtDelta: number
   }>>

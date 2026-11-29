@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest'
 import {
   computeMerchVisitCorrection,
   merchSnapshotToFormLine,
+  visitOldDebtByStore,
+  visitOldDebtTotal,
+  type VisitDebtEventRef,
 } from '../merchVisitCorrection'
 import {
   merchFormLineToDraft,
@@ -73,19 +76,19 @@ describe('computeMerchVisitCorrection', () => {
 
   it('baja el total: la deuda baja y la caja no cambia si lo pagado sigue igual', () => {
     expect(computeMerchVisitCorrection({ before, newTotal: 950_000, newPaid: 800_000 })).toEqual({
-      ok: true, paidAmount: 800_000, debtAmount: 150_000, overpaidAmount: 0, debtDelta: -50_000, cashDelta: 0,
+      ok: true, paidAmount: 800_000, debtAmount: 150_000, overpaidAmount: 0, debtDelta: -50_000, oldDebtDelta: 0, cashDelta: 0,
     })
   })
 
   it('cambia lo pagado: la caja se mueve por la diferencia', () => {
     expect(computeMerchVisitCorrection({ before, newTotal: 1_000_000, newPaid: 900_000 })).toEqual({
-      ok: true, paidAmount: 900_000, debtAmount: 100_000, overpaidAmount: 0, debtDelta: -100_000, cashDelta: 100_000,
+      ok: true, paidAmount: 900_000, debtAmount: 100_000, overpaidAmount: 0, debtDelta: -100_000, oldDebtDelta: 0, cashDelta: 100_000,
     })
   })
 
   it('anular deja todo en cero y devuelve lo pagado', () => {
     expect(computeMerchVisitCorrection({ before, newTotal: 0, newPaid: 0 })).toEqual({
-      ok: true, paidAmount: 0, debtAmount: 0, overpaidAmount: 0, debtDelta: -200_000, cashDelta: -800_000,
+      ok: true, paidAmount: 0, debtAmount: 0, overpaidAmount: 0, debtDelta: -200_000, oldDebtDelta: 0, cashDelta: -800_000,
     })
   })
 
@@ -99,7 +102,7 @@ describe('computeMerchVisitCorrection', () => {
   it('si lo entregado supera el total corregido, el resto queda a favor y la caja no cambia', () => {
     // Se cargó $1.000.000 pagando $800.000; en realidad eran $700.000.
     expect(computeMerchVisitCorrection({ before, newTotal: 700_000, newPaid: 800_000 })).toEqual({
-      ok: true, paidAmount: 700_000, debtAmount: 0, overpaidAmount: 100_000, debtDelta: -300_000, cashDelta: 0,
+      ok: true, paidAmount: 700_000, debtAmount: 0, overpaidAmount: 100_000, debtDelta: -300_000, oldDebtDelta: 0, cashDelta: 0,
     })
   })
 
@@ -107,11 +110,54 @@ describe('computeMerchVisitCorrection', () => {
     const afterFirst = { paidAmount: 700_000, debtAmount: 0, overpaidAmount: 100_000, paymentChannel: 'cash' as const }
     // Ahora resulta que eran $750.000: queda $50.000 a favor, no $150.000.
     expect(computeMerchVisitCorrection({ before: afterFirst, newTotal: 750_000, newPaid: 800_000 })).toEqual({
-      ok: true, paidAmount: 750_000, debtAmount: 0, overpaidAmount: 50_000, debtDelta: 50_000, cashDelta: 0,
+      ok: true, paidAmount: 750_000, debtAmount: 0, overpaidAmount: 50_000, debtDelta: 50_000, oldDebtDelta: 0, cashDelta: 0,
     })
   })
 
   it('no acepta montos negativos', () => {
     expect(computeMerchVisitCorrection({ before, newTotal: 500_000, newPaid: -1 }).ok).toBe(false)
+  })
+})
+
+describe('pago de deuda anterior al corregir', () => {
+  const before = { paidAmount: 800_000, debtAmount: 200_000, oldDebtPaid: 50_000, paymentChannel: 'cash' as const }
+
+  it('bajarlo devuelve la diferencia a la caja y no toca la deuda de la visita', () => {
+    expect(computeMerchVisitCorrection({ before, newTotal: 1_000_000, newPaid: 800_000, newOldDebtPaid: 20_000 }))
+      .toMatchObject({ ok: true, debtDelta: 0, oldDebtDelta: -30_000, cashDelta: -30_000 })
+  })
+
+  it('sin el campo, el pago de deuda anterior no cambia', () => {
+    expect(computeMerchVisitCorrection({ before, newTotal: 1_000_000, newPaid: 800_000 }))
+      .toMatchObject({ ok: true, oldDebtDelta: 0, cashDelta: 0 })
+  })
+
+  it('por digital no mueve la caja', () => {
+    expect(computeMerchVisitCorrection({
+      before: { ...before, paymentChannel: 'digital' }, newTotal: 1_000_000, newPaid: 800_000, newOldDebtPaid: 90_000,
+    })).toMatchObject({ ok: true, oldDebtDelta: 40_000, cashDelta: 0 })
+  })
+
+  it('no acepta un pago negativo', () => {
+    expect(computeMerchVisitCorrection({ before, newTotal: 1_000_000, newPaid: 800_000, newOldDebtPaid: -1 }).ok).toBe(false)
+  })
+})
+
+describe('visitOldDebtByStore', () => {
+  const ev = (partial: Partial<VisitDebtEventRef>): VisitDebtEventRef => ({
+    type: 'payment', amount: 0, storeId: 'cam', correctsIntakeId: null, correctsOldDebt: false, ...partial,
+  })
+
+  it('suma los pagos y sus correcciones; ignora la deuda y las correcciones de mercadería', () => {
+    const events = [
+      ev({ type: 'debt', amount: 200_000 }),
+      ev({ amount: 50_000 }),
+      ev({ amount: 10_000, storeId: 'sm' }),
+      ev({ amount: 30_000, correctsIntakeId: 'v1' }),
+      ev({ type: 'debt', amount: 20_000, correctsIntakeId: 'v1', correctsOldDebt: true }),
+      ev({ amount: 5_000, correctsIntakeId: 'v1', correctsOldDebt: true }),
+    ]
+    expect(Object.fromEntries(visitOldDebtByStore(events))).toEqual({ cam: 35_000, sm: 10_000 })
+    expect(visitOldDebtTotal(events)).toBe(45_000)
   })
 })

@@ -23,6 +23,8 @@ function visit(overrides: Partial<MerchandiseIntakeRow> = {}): MerchandiseIntake
     paidAmount: 800_000,
     debtAmount: 200_000,
     overpaidAmount: 0,
+    oldDebtPaid: 50_000,
+    oldDebtSplit: false,
     providerName: 'Oso',
     expenseId: 'gasto-1',
     createdById: 'user-001',
@@ -104,6 +106,29 @@ describe('MerchVisitCorrectionModal', () => {
     await user.type(paid, '1100000')
     expect(screen.getByText('Queda a favor')).toBeInTheDocument()
     expect(screen.queryByText(/no puede ser más/)).not.toBeInTheDocument()
+  })
+
+  it('corrige el pago de deuda anterior y las observaciones', async () => {
+    const user = userEvent.setup()
+    render(<MerchVisitCorrectionModal intakeId="visita-1" mode="correct" onClose={() => {}} onDone={() => {}} />)
+    const oldDebt = await screen.findByLabelText('Pago de deuda anterior')
+    expect(oldDebt).toHaveValue('50.000')
+    await user.clear(oldDebt)
+    await user.type(oldDebt, '20000')
+    expect(screen.getByText(/Vuelven \$\s?30\.000 a la caja/)).toBeInTheDocument()
+
+    await user.type(screen.getByLabelText('Observaciones'), 'Pagó en dos veces')
+    await user.type(screen.getByLabelText(/Motivo/), 'Se anotó de más')
+    await user.click(screen.getByRole('button', { name: 'Guardar corrección' }))
+    await waitFor(() => expect(correctMerchVisit).toHaveBeenCalled())
+    expect(correctMerchVisit.mock.calls[0]![0]).toMatchObject({ paysOldDebt: 20_000, notes: 'Pagó en dos veces' })
+  })
+
+  it('un pago de deuda anterior repartido entre locales no se puede cambiar desde acá', async () => {
+    install(visit({ oldDebtSplit: true }))
+    render(<MerchVisitCorrectionModal intakeId="visita-1" mode="correct" onClose={() => {}} onDone={() => {}} />)
+    expect(await screen.findByLabelText('Pago de deuda anterior')).toBeDisabled()
+    expect(screen.getByText(/repartió entre los dos locales/)).toBeInTheDocument()
   })
 
   it('una visita de un turno que ya no está abierto no se puede corregir', async () => {

@@ -59,6 +59,8 @@ import {
   mondayWeekRange,
   parseMerchVisitFormLines,
   resolveMerchVisitLines,
+  visitOldDebtByStore,
+  visitOldDebtTotal,
   isMediaResLine,
   type MerchIntakeLineSnapshot,
   type MerchVisitFormLine,
@@ -189,6 +191,33 @@ function canEditMerch(
   createdBy: string,
 ): boolean {
   return role === 'admin' || createdBy === userId
+}
+
+/**
+ * Deuda anterior pagada en cada gasto de visita, con sus correcciones.
+ * Una corrección de la mercadería no es pagar deuda vieja.
+ */
+function oldDebtPaidByExpense(
+  db: ReturnType<typeof getDb>,
+  expenseIds: string[],
+): Array<{ expenseId: string; amount: number }> {
+  if (expenseIds.length === 0) return []
+  const rows = db.select({
+    expenseId: providerDebtEvents.expenseId,
+    type: providerDebtEvents.type,
+    amount: providerDebtEvents.amount,
+    storeId: providerDebtEvents.storeId,
+    correctsIntakeId: providerDebtEvents.correctsIntakeId,
+    correctsOldDebt: providerDebtEvents.correctsOldDebt,
+  }).from(providerDebtEvents).where(inArray(providerDebtEvents.expenseId, expenseIds)).all()
+  const byExpense = new Map<string, typeof rows>()
+  for (const row of rows) {
+    if (!row.expenseId) continue
+    const list = byExpense.get(row.expenseId) ?? []
+    list.push(row)
+    byExpense.set(row.expenseId, list)
+  }
+  return [...byExpense.entries()].map(([expenseId, list]) => ({ expenseId, amount: visitOldDebtTotal(list) }))
 }
 
 /** Total de la visita al confirmarla, guardado antes de la primera corrección. */
@@ -481,20 +510,9 @@ function readMerchWeekBook(
     : db.select({ id: expenses.id, amount: expenses.amount }).from(expenses).where(inArray(expenses.id, expenseIds)).all()
   const expenseAmount = new Map(expenseRows.map(row => [row.id, row.amount]))
 
-  const paymentRows = expenseIds.length === 0
-    ? []
-    : db.select({
-      expenseId: providerDebtEvents.expenseId,
-      amount: providerDebtEvents.amount,
-    }).from(providerDebtEvents).where(and(
-      inArray(providerDebtEvents.expenseId, expenseIds),
-      eq(providerDebtEvents.type, 'payment'),
-      // Bajar la deuda al corregir una visita no es pagar deuda vieja.
-      isNull(providerDebtEvents.correctsIntakeId),
-    )).all()
   const oldDebtByVisit = oldDebtByIntake(
     intakes.map(row => ({ id: row.id, expenseId: row.expenseId })),
-    paymentRows,
+    oldDebtPaidByExpense(db, expenseIds),
   )
 
   const nameMap = namesById(db, intakes.map(row => row.createdBy))
@@ -640,6 +658,23 @@ export function registerMerchIntakeHandlers(): void {
         ...rows.map(r => r.createdBy),
         ...rows.map(r => r.updatedBy ?? ''),
       ])
+      const visitExpenseIds = rows.map(r => r.expenseId).filter((id): id is string => Boolean(id))
+      const visitEvents = visitExpenseIds.length === 0
+        ? []
+        : db.select({
+          expenseId: providerDebtEvents.expenseId,
+          type: providerDebtEvents.type,
+          amount: providerDebtEvents.amount,
+          storeId: providerDebtEvents.storeId,
+          correctsIntakeId: providerDebtEvents.correctsIntakeId,
+          correctsOldDebt: providerDebtEvents.correctsOldDebt,
+        }).from(providerDebtEvents).where(inArray(providerDebtEvents.expenseId, visitExpenseIds)).all()
+      function oldDebtOf(expenseId: string | null): { paid: number; split: boolean } {
+        if (!expenseId) return { paid: 0, split: false }
+        const byStore = visitOldDebtByStore(visitEvents.filter(ev => ev.expenseId === expenseId))
+        const stores = [...byStore.values()].filter(amount => amount > 0)
+        return { paid: stores.reduce((sum, amount) => sum + amount, 0), split: stores.length > 1 }
+      }
 
       return rows.map(r => {
         const lines = db
@@ -657,6 +692,8 @@ export function registerMerchIntakeHandlers(): void {
           paidAmount: r.paidAmount,
           debtAmount: r.debtAmount,
           overpaidAmount: r.overpaidAmount,
+          oldDebtPaid: oldDebtOf(r.expenseId).paid,
+          oldDebtSplit: oldDebtOf(r.expenseId).split,
           providerName: r.providerName,
           expenseId: r.expenseId,
           createdById: r.createdBy,

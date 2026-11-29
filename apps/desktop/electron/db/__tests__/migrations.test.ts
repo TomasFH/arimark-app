@@ -1139,4 +1139,21 @@ describe('migrations', () => {
     expect(column?.type.toLowerCase()).toBe('integer')
     expect(column).toMatchObject({ notnull: 1, dflt_value: '0' })
   })
+
+  it('marca las correcciones del pago de deuda anterior, en falso para las viejas (migración 0070)', async () => {
+    const journal = JSON.parse(fs.readFileSync(
+      path.resolve(__dirname, '../../../drizzle/meta/_journal.json'),
+      'utf8',
+    )) as { entries: { tag: string; when: number }[] }
+    const previous = journal.entries.find(entry => entry.tag === '0069_merch_visit_overpaid')
+    const current = journal.entries.find(entry => entry.tag === '0070_debt_event_old_debt_fix')
+    expect(current?.when).toBeGreaterThan(previous!.when)
+    const { sqlite } = await createInMemoryDb()
+    const cols = sqlite.prepare('PRAGMA table_info(provider_debt_events)').all() as {
+      name: string; type: string; notnull: number; dflt_value: string | null
+    }[]
+    const column = cols.find(col => col.name === 'corrects_old_debt')
+    expect(column?.type.toLowerCase()).toBe('integer')
+    expect(column).toMatchObject({ notnull: 1, dflt_value: '0' })
+  })
 })

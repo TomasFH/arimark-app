@@ -237,6 +237,51 @@ describe('corregir o anular una visita (ipc:correct-merch-visit)', () => {
     })
   })
 
+  it('corregir el pago de deuda anterior mueve la caja y deja un renglón propio', () => {
+    const balanceBefore = providerBalance()
+    const result = correct({ lines: [vacio(100)], paysOldDebt: 20_000, notes: 'Pagó con billetes de 10.000' }) as Ok<
+      Correction & { oldDebtDelta: number }
+    >
+    expect(result.ok).toBe(true)
+    expect(result.data).toMatchObject({ oldDebtDelta: -30_000, cashDelta: -30_000, debtDelta: 0 })
+    // $800.000 de la mercadería y $20.000 de deuda vieja.
+    const expense = db.select().from(expenses).where(eq(expenses.id, expenseId)).get()!
+    expect(expense).toMatchObject({ amount: 820_000, notes: 'Pagó con billetes de 10.000' })
+    expect(db.select().from(merchandiseIntakes).where(eq(merchandiseIntakes.id, intakeId)).get()?.notes)
+      .toBe('Pagó con billetes de 10.000')
+    const fix = db.select().from(providerDebtEvents).where(eq(providerDebtEvents.correctsOldDebt, true)).all()
+    expect(fix).toHaveLength(1)
+    expect(fix[0]).toMatchObject({ type: 'debt', amount: 30_000, correctsIntakeId: intakeId })
+    // Se pagó menos deuda vieja: se le vuelve a deber esa diferencia.
+    expect(providerBalance()).toBe(balanceBefore + 30_000)
+  })
+
+  it('la lista de gastos muestra el pago de deuda anterior corregido', async () => {
+    expect(correct({ lines: [vacio(100)], paysOldDebt: 70_000 }).ok).toBe(true)
+    const list = await getHandler('ipc:get-shift-expenses')(null) as Ok<Array<{ id: string; amount: number; paysOldDebt?: number }>>
+    expect(list.data.find(row => row.id === expenseId)).toMatchObject({ amount: 870_000, paysOldDebt: 70_000 })
+  })
+
+  it('anular no toca el pago de deuda anterior aunque llegue el campo', () => {
+    const result = correct({ void: true, lines: [], paidAmount: 0, paysOldDebt: 0, reason: 'Duplicada' }) as Ok<
+      Correction & { oldDebtDelta: number }
+    >
+    expect(result.data.oldDebtDelta).toBe(0)
+    expect(db.select().from(expenses).where(eq(expenses.id, expenseId)).get()?.amount).toBe(50_000)
+  })
+
+  it('un pago de deuda anterior repartido entre locales no se corrige desde la visita', () => {
+    db.insert(stores).values({ id: 'store-002', name: 'Local 2', createdAt: new Date().toISOString() }).run()
+    const providerId = db.select().from(providerDebtEvents).all()[0]!.providerId!
+    db.insert(providerDebtEvents).values({
+      id: 'pago-otro-local', storeId: 'store-002', providerId, provider: 'Oso', type: 'payment',
+      amount: 10_000, expenseId, shiftId: 'shift-001', createdAt: new Date().toISOString(), createdBy: 'user-001',
+    }).run()
+    expect(correct({ lines: [vacio(100)], paysOldDebt: 0 })).toMatchObject({ ok: false, code: 'OLD_DEBT_SPLIT' })
+    // Sin tocar ese campo, la corrección de la mercadería sigue funcionando.
+    expect(correct({}).ok).toBe(true)
+  })
+
   it('pide motivo', () => {
     for (const reason of ['', '  a ']) {
       expect(correct({ reason })).toMatchObject({ ok: false, code: 'REASON_REQUIRED' })

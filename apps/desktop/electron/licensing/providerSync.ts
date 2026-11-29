@@ -122,6 +122,8 @@ export function applyRemoteProviderDebtEvent(data: {
   notes?: string | null
   /** Visita que corrige. Ausente en los eventos que no son una corrección. */
   correctsIntakeId?: string | null
+  /** La corrección es del pago de deuda anterior. Ausente: no. */
+  correctsOldDebt?: boolean
 }, docId: string): void {
   if (data.deleted === true) {
     const id = data.id || docId
@@ -173,6 +175,10 @@ export function applyRemoteProviderDebtEvent(data: {
   const correctsIntakeId = typeof data.correctsIntakeId === 'string' && data.correctsIntakeId.trim()
     ? data.correctsIntakeId.trim()
     : null
+  // Un documento sin estos campos (celu, versión vieja) no borra lo que ya se sabía.
+  const correctionFields = data.correctsIntakeId === undefined
+    ? {}
+    : { correctsIntakeId, correctsOldDebt: data.correctsOldDebt === true }
 
   db.insert(providerDebtEvents).values({
     id,
@@ -187,6 +193,7 @@ export function applyRemoteProviderDebtEvent(data: {
     createdBy,
     notes,
     correctsIntakeId,
+    correctsOldDebt: data.correctsOldDebt === true,
     syncedAt: now,
   })
     .onConflictDoUpdate({
@@ -196,7 +203,7 @@ export function applyRemoteProviderDebtEvent(data: {
         amount: Math.abs(amount),
         provider: data.provider || parent.name,
         notes,
-        correctsIntakeId,
+        ...correctionFields,
         syncedAt: now,
         // Una copia vieja pudo haber perdido el id. Si Firestore lo trae, se recupera.
         ...(expenseId ? { expenseId } : {}),
@@ -295,6 +302,7 @@ export async function pushUnsyncedDebtEvents(licenseKey: string): Promise<void> 
         description: evt.notes ?? null,
         notes: evt.notes ?? null,
         correctsIntakeId: evt.correctsIntakeId ?? null,
+        correctsOldDebt: evt.correctsOldDebt,
         ...debtEventServerTimestampFields(),
       }, { merge: true })
 
