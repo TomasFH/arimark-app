@@ -79,6 +79,10 @@ Cuando la cajera abre una pantalla de consulta desde el POS, el filtro de local 
 
 Fiados y Pedidos de la cajera no tienen ese selector: el proceso principal ya los limita al local de la sesión. Entre locales lista la semana entera (cada movimiento une dos locales) y el alta arranca con el local de la sesión como origen. Resumen es solo del hub y abre en Todos.
 
+## Fechas
+
+Las fechas que elige una persona (vencimiento, filtro desde/hasta, día de un movimiento) se interpretan en hora de Argentina (`America/Argentina/Buenos_Aires`), nunca por UTC. Un día termina a las 23:59 de Argentina. Medianoche UTC no es el cambio de día. Lo ya guardado como `YYYY-MM-DDT00:00:00.000Z` se lee por la fecha de adelante: era el día elegido, no un instante.
+
 ## UI — ancho en escritorio
 
 En una ventana de **1280 px o más** no hay scroll horizontal. El contenido usa el ancho disponible hasta unos **1600 px** (`max-w-[1600px]`, centrado). No recortar una tabla con un `max-w` angosto ni forzarla con `min-w-max` y `overflow-x-auto`: los nombres se truncan (`truncate` + `title`) y las columnas de dinero tienen el ancho de su título. El historial de turnos ya ocupa la ventana (lista a la izquierda, detalle a la derecha) y no lleva ese tope.
