@@ -155,7 +155,7 @@ export function tallyShiftMoney(input: {
   deposits?: TallyDeposit[]
   debtEvents: TallyDebtEvent[]
   movements: TallyMovement[]
-}): ShiftMoneyParts & { paymentSplit: PaymentSplit } {
+}): ShiftMoneyParts & { paymentSplit: PaymentSplit; sobreAparteTotal: number } {
   const paymentSplit = emptyPaymentSplit()
   let soldTotal = 0
   let cashSales = 0

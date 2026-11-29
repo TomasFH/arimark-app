@@ -45,8 +45,8 @@ export interface RemoteSummaryShift {
   soldHoursJson: string | null
   /** Null = la ficha no trajo el número. 0 es un dato. */
   providerExpenseTotal: number | null
-  /** Null = la ficha no trajo el sobre. 0 es un dato. */
-  sobreAparteTotal: number | null
+  /** Ausente o null = la ficha no trajo el sobre. 0 es un dato. */
+  sobreAparteTotal?: number | null
 }
 
 function sealedHoursField(value: unknown): string | null {
@@ -174,8 +174,8 @@ function readSale(data: Record<string, unknown>, id: string): SaleDoc | null {
 export async function fetchRemoteShiftMoney(
   shiftIds: string[],
   startedAtById: Readonly<Record<string, string>> = {},
-): Promise<Map<string, ShiftMoneyParts & { paymentSplit: PaymentSplit; soldHoursJson: string | null; sobreAparteTotal: number }>> {
-  const result = new Map<string, ShiftMoneyParts & { paymentSplit: PaymentSplit; soldHoursJson: string | null; sobreAparteTotal: number }>()
+): Promise<Map<string, ShiftMoneyParts & { paymentSplit: PaymentSplit; soldHoursJson: string | null; sobreAparteTotal?: number }>> {
+  const result = new Map<string, ShiftMoneyParts & { paymentSplit: PaymentSplit; soldHoursJson: string | null; sobreAparteTotal?: number }>()
   if (shiftIds.length === 0) return result
   const tenant = getBusinessConfig().tenant_id
   const firestore = getFirestore(getFirebaseApp())
