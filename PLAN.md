@@ -1292,7 +1292,7 @@ Hoy `pushUnsyncedShifts` sube la ficha local entera con `merge`. Eso no borra la
 
 - **«Entró y no se pagó acá».** El bloque queda donde está (media res y delantero, fuera de la caja). La ubicación en el historial no convence; se revisa más adelante. No moverlo en un retoque suelto.
 - **Sobre aparte, con la tanda B.** Los movimientos nuevos de efectivo por digital se guardan con el motivo `sobre_aparte`. No suman a la caja. Tienen número propio en la ficha sellada y el campo entra en `fichaMoneyKeys`, protegido en las reglas. Los `wallet_cash` viejos siguen sumando como hoy. Se publica junto con el resto de reglas de la tanda B, en la misma publicación. No va en el instalador de mañana. El celular queda para después de la 1.0.
-- **Lista del historial, versión siguiente.** Al abrir el historial se vuelve a pedir toda la lista (SQLite y Firestore), aunque los turnos cerrados casi no cambian. El detalle de un turno cerrado ya visto se guarda en memoria de la sesión; la lista, no. Guardar los cerrados ya vistos y volver a pedir solo el abierto, o al tocar «Actualizar», no es un cambio chico: el ahorro está en el proceso principal, no en la pantalla, y una corrección de la tanda B tiene que invalidar ese turno. Queda para la versión siguiente.
+- **Lista del historial, para después.** Queda afuera de las tandas B. La lista ya cuesta 28 lecturas por apertura y el consumo semanal es bajo, así que el caché no es urgente. Cuando se haga, los cerrados ya vistos no se vuelven a pedir y «Actualizar» pide de nuevo; una corrección de ese turno tiene que invalidar lo guardado.
 - **Cantidad de ventas en la ficha, tanda B.** La lista del historial no lee las ventas. La ficha sellada no guarda el conteo: `soldHoursJson` son montos por hora. En la tanda B, sellar la cantidad de ventas en la ficha y proteger ese campo junto con el resto de la plata, en la misma publicación de reglas, para mostrarla en la lista sin bajar las ventas.
 - **Fiados de los dos locales, tanda B.** Decidido el 26/11: ver el detalle abajo. La cajera sigue viendo solo el local de su turno hasta esa tanda.
 
@@ -1315,7 +1315,7 @@ Hoy, confirmada la visita, no hay forma de corregir un precio o una cantidad. El
 - **La caja se mueve solo por la diferencia** de lo pagado de esa mercadería. La deuda anterior no entra en esa diferencia.
 - **Mercadería recibida muestra la visita corregida**, no una segunda visita ni un ajuste suelto. Proveedores muestra el mismo saldo, porque el evento de esa visita cambió.
 - **Anular la visita es otra acción**, con motivo. Saca la mercadería, la deuda de esa visita y el efectivo de esa mercadería. No es el botón Eliminar de la lista de gastos. El gasto de la visita sigue sin poder borrarse desde ahí.
-- Si el turno ya está cerrado, la corrección y la anulación quedan para el admin y tienen que dejar asentado el cambio en la ficha del turno, no reescribirla en silencio.
+- Esta corrección es con el turno abierto. Un turno ya cerrado no queda reservado al admin: vender, gastar y el cierre se corrigen en la tanda B3.
 
 ### Anotado 2026-11-27 — recordar una compra que no se vende, tanda B, sin implementar
 
@@ -1329,4 +1329,21 @@ El pan rallado (y cualquier insumo que se usa para producir y no se cobra) es fr
 - **La próxima visita lo ofrece con el último precio.** Sin PLU, sin pasar por el catálogo y sin aparecer en la caja.
 - **Cuenta como Compras** en la cobertura semanal: es mercadería que se usa para producir. **Solo insumos** sigue en Otros gastos (texto y total, sin renglón).
 - **Un nombre recordado que ya no se usa se archiva después.** No hace falta un botón distinto en el momento de escribirlo.
+
+### Anotado 2026-11-29 — tanda B3, recuperado del 25/11
+
+Aprobado el 25/11 en los pasos 5 y 6 del plan del rediseño. Se había perdido de este archivo. No es la tanda B2.
+
+**Correcciones de un turno cerrado.** La cajera y el admin, dentro de la semana en curso y la anterior, desde cualquier PC:
+
+- Anular una venta.
+- Agregar un gasto olvidado.
+- Anular un gasto mal cargado.
+- Corregir los datos del cierre.
+
+El original queda intacto. Se guarda una versión nueva, con motivo obligatorio, quién y cuándo. El admin ve el antes y el después. Si la corrección toca un fiado o un proveedor, el efecto sigue en esa cuenta. La colección es `shiftRevisions`, y entra en las reglas. La plata ya sellada de la ficha no se reescribe.
+
+**A cuenta de proveedor.** Es un medio de pago en el cobro. Descuenta la deuda de ese proveedor en ese local. El comprobante muestra saldo anterior, descontado y saldo nuevo. En el cierre y en el Resumen va en una línea aparte.
+
+**Índice de vales.** El pendiente es `employeeVales` por `storeId` + `createdAt`. Va en la publicación de reglas e índices de esta tanda.
 
