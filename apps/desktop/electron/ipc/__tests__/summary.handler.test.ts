@@ -1395,7 +1395,20 @@ describe('summary.handler', () => {
     }).run()
     vi.mocked(isFirebaseAvailable).mockReturnValue(true)
     vi.mocked(loadCustomerHistory).mockResolvedValue({
-      moves: [{ id: 'm1', eventType: 'created', amount: 4500, createdAt: '2026-11-15T22:00:00.000-03:00', shiftId: 'turno' }],
+      moves: [
+        {
+          id: 'm1', eventType: 'created', amount: 4500, createdAt: '2026-11-15T22:00:00.000-03:00', shiftId: 'turno',
+          createdBy: USER_ID, createdByName: null, notes: null,
+        },
+        {
+          id: 'm2', eventType: 'cancelled', amount: -4500, createdAt: '2026-11-16T10:00:00.000-03:00', shiftId: null,
+          createdBy: 'uid-otra', createdByName: 'Beto', notes: 'Acuerdo con el cliente',
+        },
+        {
+          id: 'm3', eventType: 'created', amount: 100, createdAt: '2026-11-17T10:00:00.000-03:00', shiftId: null,
+          createdBy: 'uid-desconocida', createdByName: null, notes: null,
+        },
+      ],
       hasMore: true,
     })
     const page = await getCustomerHistoryHandler()(null, {
@@ -1404,10 +1417,15 @@ describe('summary.handler', () => {
       more: true,
     })
     expect(page.ok).toBe(true)
-    expect(page.data).toEqual({
-      moves: [{ id: 'm1', eventType: 'created', amount: 4500, createdAt: '2026-11-15T22:00:00.000-03:00', shiftId: 'turno' }],
-      hasMore: true,
-    })
+    // Sin nombre guardado se usa el que conoce esta PC; si no lo conoce, queda en null.
+    const moves = (page.data as unknown as { moves: Array<{ id: string; createdByName: string | null; notes: string | null }> }).moves
+    expect(moves.map(move => [move.id, move.createdByName, move.notes])).toEqual([
+      ['m1', expect.any(String), null],
+      ['m2', 'Beto', 'Acuerdo con el cliente'],
+      ['m3', null, null],
+    ])
+    expect(moves[0]!.createdByName).not.toMatch(/^Usuario /)
+    expect((page.data as unknown as { hasMore: boolean }).hasMore).toBe(true)
     expect(loadCustomerHistory).toHaveBeenCalledTimes(1)
     expect(loadCustomerHistory).toHaveBeenCalledWith({
       customerId: 'cust-a',

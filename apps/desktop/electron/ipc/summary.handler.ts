@@ -18,6 +18,7 @@ import type { IpcResult } from '../../src/types/hw-api'
 import type { AdminSummaryData } from '../summary/loadAdminSummary'
 import { storeLiveFiadoBalance, type CustomerHistoryPage, type PeriodFiadoAccount, type SummaryExpenseInput } from '@carniceria/shared'
 import { getLiveCustomerPairs } from '../licensing/debtBalanceLive'
+import { knownUserNames } from '../lib/sessionAuthor'
 
 const summarySchema = z.object({
   storeId: z.string().min(1).max(128),
@@ -245,7 +246,16 @@ export function registerSummaryHandlers(): void {
     }
 
     try {
-      const data = await loadCustomerHistory(parsed.data)
+      const page = await loadCustomerHistory(parsed.data)
+      // Los movimientos viejos no traen el nombre: se usa el que conoce esta PC.
+      const names = knownUserNames(db, page.moves.map(move => move.createdBy))
+      const data = {
+        ...page,
+        moves: page.moves.map(move => ({
+          ...move,
+          createdByName: move.createdByName ?? names.get(move.createdBy) ?? null,
+        })),
+      }
       return { ok: true, data }
     } catch (err) {
       log.error('[ipc:get-customer-debt-history] Error inesperado', err)

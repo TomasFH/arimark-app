@@ -148,10 +148,16 @@ export function SummaryFiadoPanel({
                         {(history?.moves ?? []).map(move => {
                           const label = historyMoveLabel(move.eventType)
                           const when = historyMoveWhen(move.createdAt)
-                          const line = [label, formatARS(move.amount), when].filter(Boolean).join(' · ')
+                          const who = move.createdByName ?? 'Usuario desconocido'
+                          const line = [label, formatARS(move.amount), when, who].filter(Boolean).join(' · ')
                           return (
-                            <li key={move.id} className="flex min-w-0 items-baseline gap-2">
-                              <span className="min-w-0 flex-1 truncate text-sm text-ink" title={line}>{line}</span>
+                            <li key={move.id} className="min-w-0">
+                              <span className="block min-w-0 truncate text-sm text-ink" title={line}>{line}</span>
+                              {move.notes && (
+                                <span className="block min-w-0 truncate text-xs text-muted" title={move.notes}>
+                                  {move.notes}
+                                </span>
+                              )}
                             </li>
                           )
                         })}

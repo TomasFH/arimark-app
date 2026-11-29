@@ -209,6 +209,12 @@ export interface CustomerHistoryMove {
   amount: number
   createdAt: string
   shiftId: string | null
+  /** Usuario que lo hizo (uid). Vacío si el documento no lo trae. */
+  createdBy: string
+  /** Quién lo hizo. Null si no se sabe (movimiento viejo de otra cajera). */
+  createdByName: string | null
+  /** Motivo o nota del movimiento. */
+  notes: string | null
 }
 
 export interface CustomerHistoryPage {

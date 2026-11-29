@@ -425,14 +425,14 @@ describe('SummaryScreen', () => {
       .mockResolvedValueOnce({
         ok: true,
         data: {
-          moves: [{ id: 'm1', eventType: 'created', amount: 4500, createdAt: '2026-11-15T22:00:00.000-03:00', shiftId: 'turno' }],
+          moves: [{ id: 'm1', eventType: 'created', amount: 4500, createdAt: '2026-11-15T22:00:00.000-03:00', shiftId: 'turno', createdBy: 'u1', createdByName: 'Ana', notes: null }],
           hasMore: true,
         },
       })
       .mockResolvedValueOnce({
         ok: true,
         data: {
-          moves: [{ id: 'm2', eventType: 'paid', amount: 800, createdAt: '2026-11-10T12:00:00.000-03:00', shiftId: null }],
+          moves: [{ id: 'm2', eventType: 'paid', amount: 800, createdAt: '2026-11-10T12:00:00.000-03:00', shiftId: null, createdBy: 'u2', createdByName: null, notes: 'Pagó en efectivo' }],
           hasMore: false,
         },
       })
@@ -457,6 +457,10 @@ describe('SummaryScreen', () => {
     await user.click(screen.getByRole('button', { name: 'Ver más' }))
     expect(await screen.findByText(/Pago total/)).toBeInTheDocument()
     expect(screen.getByText(/Deuda registrada/)).toBeInTheDocument()
+    // Cada movimiento dice quién lo hizo y, si lo tiene, el motivo.
+    expect(screen.getByText(/Deuda registrada .* · Ana$/)).toBeInTheDocument()
+    expect(screen.getByText(/Pago total .* · Usuario desconocido$/)).toBeInTheDocument()
+    expect(screen.getByText('Pagó en efectivo')).toBeInTheDocument()
     const calls = vi.mocked(window.hw.getCustomerDebtHistory).mock.calls
     expect(calls).toHaveLength(2)
     expect(calls.filter(call => call[0].more === false)).toHaveLength(1)

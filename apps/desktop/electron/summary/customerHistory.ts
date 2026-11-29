@@ -47,6 +47,9 @@ function moveFrom(docSnap: QueryDocumentSnapshot): CustomerHistoryMove {
     amount: typeof amount === 'number' && Number.isFinite(amount) ? amount : 0,
     createdAt: text(data['createdAt']),
     shiftId: typeof shiftId === 'string' && shiftId ? shiftId : null,
+    createdBy: text(data['createdBy']),
+    createdByName: text(data['createdByName']) || null,
+    notes: text(data['notes']) || null,
   }
 }
 
