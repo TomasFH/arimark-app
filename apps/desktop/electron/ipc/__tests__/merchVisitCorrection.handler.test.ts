@@ -107,6 +107,7 @@ function vacio(kg: number, unitCost = 10_000) {
 }
 
 type Ok<T> = { ok: true; data: T }
+type Correction = { cashDelta: number; debtDelta: number; debtAmount: number; overpaidAmount: number }
 type Fail = { ok: false; code: string; error: string }
 
 describe('corregir o anular una visita (ipc:correct-merch-visit)', () => {
@@ -133,7 +134,7 @@ describe('corregir o anular una visita (ipc:correct-merch-visit)', () => {
   function correct(payload: Record<string, unknown>) {
     return getHandler('ipc:correct-merch-visit')(null, {
       intakeId, reason: 'Se cargó mal el peso', void: false, lines: [vacio(95)], paidAmount: 800_000, ...payload,
-    }) as Ok<{ cashDelta: number; debtDelta: number; debtAmount: number }> | Fail
+    }) as Ok<Correction> | Fail
   }
 
   function providerBalance(): number {
@@ -251,9 +252,7 @@ describe('corregir o anular una visita (ipc:correct-merch-visit)', () => {
   it('si lo entregado supera el total corregido, el resto queda a favor y la caja no cambia', () => {
     const balanceBefore = providerBalance()
     // Se cargó $1.000.000 pagando $800.000; en realidad eran 70 kg: $700.000.
-    const result = correct({ lines: [vacio(70)], paidAmount: 800_000 }) as Ok<{
-      cashDelta: number; debtDelta: number; debtAmount: number; overpaidAmount: number
-    }>
+    const result = correct({ lines: [vacio(70)], paidAmount: 800_000 }) as Ok<Correction>
     expect(result.ok).toBe(true)
     expect(result.data).toMatchObject({ cashDelta: 0, debtAmount: 0, overpaidAmount: 100_000, debtDelta: -300_000 })
     expect(db.select().from(expenses).where(eq(expenses.id, expenseId)).get()?.amount).toBe(850_000)
@@ -263,7 +262,7 @@ describe('corregir o anular una visita (ipc:correct-merch-visit)', () => {
     expect(intake).toMatchObject({ paidAmount: 700_000, debtAmount: 0, overpaidAmount: 100_000 })
 
     // Una segunda corrección no vuelve a sumar lo que ya estaba a favor.
-    const again = correct({ lines: [vacio(75)], paidAmount: 800_000 }) as Ok<{ debtDelta: number; overpaidAmount: number }>
+    const again = correct({ lines: [vacio(75)], paidAmount: 800_000 }) as Ok<Correction>
     expect(again.data).toMatchObject({ overpaidAmount: 50_000, debtDelta: 50_000 })
     expect(providerBalance()).toBe(balanceBefore - 250_000)
   })
