@@ -38,3 +38,13 @@ Esta es la única lista de lo que queda para más adelante. Si hay que decidir q
 
 - **Ganancia de verdad.** No hay costo de cada corte vendido contra el precio del ticket. No mostrar un «vendió menos gastos» como si fuera ganancia. La lectura de caja y de venta está en `PLAN.md`, «Caja y ganancia».
 - **Aguinaldo.**
+
+## Deuda técnica del código (anotada 2026-11-29)
+
+No la ve la cajera. Hace más fácil que un error nuevo pase sin aviso. En orden de prioridad:
+
+1. **Revisión de tipos de las pantallas en rojo.** `pnpm typecheck` corta en el renderer con 8 errores viejos (`BagsPanel`, `lib/bags.ts`, `CashierScreen` y tres tests), y por el `&&` ni llega a revisar el proceso principal. Mientras siga en rojo, un error nuevo no se distingue de los viejos. Arreglar los 8 y dejarlo en verde. Va primero porque es la red que ataja a todo lo demás.
+2. **ESLint no arranca.** Falla al cargar `eslint.config.js` (no encuentra `@eslint/js` y avisa que falta `"type": "module"`). Volver a dejarlo corriendo, sin `--max-warnings` relajado.
+3. **El mismo tipo escrito dos veces.** `DebtEventRow` está en `electron/ipc/debts.handler.ts` y en `src/types/hw-api.ts`. Que haya uno solo y el otro lo importe. Revisar si pasa lo mismo con otros tipos del IPC.
+4. **Migraciones a mano.** AGENTS.md dice que se generan con Drizzle Kit, pero `drizzle/meta` solo tiene el snapshot de `0000`, así que `db:generate` no arma bien la siguiente. Desde hace meses se escriben a mano y se prueban en `migrations.test.ts`. Decidir: o se regenera el snapshot y se vuelve a Drizzle Kit, o se cambia la regla de AGENTS.md por «a mano, con test». Es la última porque hoy no rompe nada.
+5. **Los tests escriben en el log de la app instalada.** Las pruebas de copias de seguridad dejan renglones `carniceria-backup-test` en `%APPDATA%\@carniceria\desktop\logs\main.log`, que es el log de producción de la PC. Que en los tests `electron-log` escriba en otro lado.
