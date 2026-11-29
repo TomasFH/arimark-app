@@ -88,6 +88,17 @@ Otras variables de entorno, no son secretos: `KRETZ_PORT`, `KRETZ_AUTOPROBE`, `N
 
 Secretos de la app instalada, cifrados con safeStorage, en `%APPDATA%\@carniceria\desktop\.secrets\`. Claves: `last-license-verified-at`, `firebase-anon-uid`, `admin-session-token`, `offline-credentials`, `kretz-port`. No están en el repo.
 
+## Qué hay que iniciar, sin anotar las claves
+
+En esta misma PC no hay que reescribir los `.env` ni `business.json`: ya están en el disco y git no los trae. Firestore no pide una contraseña propia. El emulador de reglas, pnpm, Java y Node tampoco. No hay certificado de firma (`CSC_IDENTITY_AUTO_DISCOVERY=false`).
+
+Sí puede pedir una sesión:
+
+- **Google del proyecto Firebase**, en el navegador. Hace falta para publicar reglas: `pnpm exec firebase login` y después `pnpm exec firebase deploy --only firestore:rules`. Es el mismo aviso de renovar el login, entre turnos. No hace falta para `pnpm test`, `pnpm test:rules` ni `pnpm.cmd dev:prod`.
+- **GitHub del repo** `TomasFH/arimark-app`, si un push o un pull pregunta. En esta PC el último push ya pasó con la sesión guardada de Windows. Una PC nueva, o `gh auth login`, vuelve a pedirla.
+- **Email y contraseña de la cajera o del admin** en la pantalla de la app, al probar con `pnpm.cmd dev:prod`. Son las cuentas de Firebase Auth del local, las de siempre. No están en el repo.
+- **Usuario de Windows de esta PC.** Los secretos de safeStorage se abren solos con esa sesión. No hay una segunda clave. Otra cuenta de Windows no los descifra.
+
 ## Skills en esta PC
 
 - Impeccable: `C:\Users\TheGamerShop-PC\.cursor\plugins\cache\cursor-public\impeccable\9dad388a41944a0d2b8d1fb547c8556d2ecb49e7\skills\impeccable`
