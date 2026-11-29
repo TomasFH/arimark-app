@@ -74,7 +74,6 @@ export default function ShiftSalesModal({ onClose, onCancelled }: Props) {
   const allCount = sales?.length ?? 0
   const cancelledCount = (sales ?? []).filter(s => s.status === 'cancelled').length
   const saleToCancel = confirmCancel ? (sales ?? []).find(s => s.id === confirmCancel) ?? null : null
-  const fiadoConPago = Boolean(saleToCancel?.isDebt && saleToCancel.payments.length > 0)
 
   return (
     <>
@@ -328,25 +327,19 @@ export default function ShiftSalesModal({ onClose, onCancelled }: Props) {
       closeOnOverlay={!cancelling}
       closeOnEscape={!cancelling}
       size="sm"
-      title={fiadoConPago ? 'Este fiado no se puede anular' : '¿Seguro que querés anular esta venta?'}
+      title="¿Seguro que querés anular esta venta?"
       footer={
         <>
           <Button variant="secondary" className="mr-auto" disabled={cancelling} onClick={() => { setConfirmCancel(null); setCancelError(null) }}>
-            {fiadoConPago ? 'Cerrar' : 'Volver'}
+            Volver
           </Button>
-          {!fiadoConPago && (
-            <Button variant="danger" loading={cancelling} onClick={() => { if (confirmCancel) void handleCancelSale(confirmCancel) }}>
-              Anular
-            </Button>
-          )}
+          <Button variant="danger" loading={cancelling} onClick={() => { if (confirmCancel) void handleCancelSale(confirmCancel) }}>
+            Anular
+          </Button>
         </>
       }
     >
-      {fiadoConPago ? (
-        <p className="text-sm text-ink">
-          Este fiado ya tuvo un pago. No se puede anular: hay que cobrar el resto.
-        </p>
-      ) : saleToCancel ? (
+      {saleToCancel ? (
         <p className="text-sm leading-relaxed text-ink break-words">
           {cancelSaleNotice(saleToCancel)}
         </p>

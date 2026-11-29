@@ -33,6 +33,7 @@ import { ipcMain } from 'electron'
 import { getDb } from '../../db/client'
 import { getActiveSession } from '../../activeSession'
 import { registerSaleHandlers } from '../sale.handler'
+import { computeShiftMoney } from '../../db/shiftMoney'
 import type { ShiftSaleRow } from '../../../src/types/hw-api'
 
 type HandlerFn = (_event: unknown, payload?: unknown) => unknown
@@ -317,52 +318,60 @@ describe('sale.handler — CANCEL_SALE', () => {
     })
   })
 
-  it('un fiado con pago en el ticket no se anula', () => {
+  it('un fiado con seña en el ticket anula la venta y devuelve solo la deuda', () => {
     const saleId = uuidv4()
     db.insert(customers).values({
       id: 'cust-1', storeId: 'store-001', name: 'María', createdAt: now, createdBy: 'user-001',
     }).run()
     db.insert(sales).values({
       id: saleId, storeId: 'store-001', shiftId: 'shift-001', customerId: 'cust-1',
-      total: 8000, isDebt: true, status: 'confirmed',
+      total: 150000, isDebt: true, status: 'confirmed',
       manualEntry: false, createdAt: now, createdBy: 'user-001',
     }).run()
     db.insert(salePayments).values({
-      id: uuidv4(), saleId, paymentMethod: 'cash', amount: 2000,
+      id: uuidv4(), saleId, paymentMethod: 'cash', amount: 50000,
       createdAt: now, createdBy: 'user-001',
     }).run()
     db.insert(debtEvents).values({
       id: uuidv4(), customerId: 'cust-1', saleId, storeId: 'store-001',
-      eventType: 'created', amount: 6000, shiftId: 'shift-001',
+      eventType: 'created', amount: 100000, shiftId: 'shift-001',
       createdAt: now, createdBy: 'user-001',
     }).run()
 
-    const result = getHandler('ipc:cancel-sale')(null, saleId) as { ok: boolean; code: string }
-    expect(result.ok).toBe(false)
-    expect(result.code).toBe('DEBT_HAS_PAYMENT')
-    expect(db.select().from(sales).where(eq(sales.id, saleId)).get()?.status).toBe('confirmed')
-    expect(db.select().from(debtEvents).where(eq(debtEvents.saleId, saleId)).all()).toHaveLength(1)
+    expect(computeShiftMoney(db as never, 'shift-001').cashTotal).toBe(50000)
+    const result = getHandler('ipc:cancel-sale')(null, saleId) as { ok: boolean }
+    expect(result.ok).toBe(true)
+    expect(db.select().from(sales).where(eq(sales.id, saleId)).get()?.status).toBe('cancelled')
+    expect(computeShiftMoney(db as never, 'shift-001').cashTotal).toBe(0)
+    expect(computeShiftMoney(db as never, 'shift-001').debtTotal).toBe(0)
+    const cancelled = db.select().from(debtEvents).where(eq(debtEvents.saleId, saleId)).all()
+      .find(row => row.eventType === 'cancelled')
+    expect(cancelled?.amount).toBe(-100000)
   })
 
-  it('un cobro posterior del fiado también bloquea la anulación', () => {
+  it('un cobro posterior del fiado bloquea la anulación aunque haya seña', () => {
     const saleId = uuidv4()
     db.insert(customers).values({
       id: 'cust-1', storeId: 'store-001', name: 'María', createdAt: now, createdBy: 'user-001',
     }).run()
     db.insert(sales).values({
       id: saleId, storeId: 'store-001', shiftId: 'shift-001', customerId: 'cust-1',
-      total: 8000, isDebt: true, status: 'confirmed',
+      total: 150000, isDebt: true, status: 'confirmed',
       manualEntry: false, createdAt: now, createdBy: 'user-001',
+    }).run()
+    db.insert(salePayments).values({
+      id: uuidv4(), saleId, paymentMethod: 'cash', amount: 50000,
+      createdAt: now, createdBy: 'user-001',
     }).run()
     db.insert(debtEvents).values([
       {
         id: uuidv4(), customerId: 'cust-1', saleId, storeId: 'store-001',
-        eventType: 'created', amount: 8000, shiftId: 'shift-001',
+        eventType: 'created', amount: 100000, shiftId: 'shift-001',
         createdAt: now, createdBy: 'user-001',
       },
       {
         id: uuidv4(), customerId: 'cust-1', saleId, storeId: 'store-001',
-        eventType: 'partial_payment', amount: -3000, paymentMethod: 'cash',
+        eventType: 'partial_payment', amount: -20000, paymentMethod: 'cash',
         shiftId: 'shift-001', createdAt: now, createdBy: 'user-001',
       },
     ]).run()
@@ -371,6 +380,9 @@ describe('sale.handler — CANCEL_SALE', () => {
     expect(result.ok).toBe(false)
     expect(result.code).toBe('DEBT_HAS_PAYMENT')
     expect(db.select().from(sales).where(eq(sales.id, saleId)).get()?.status).toBe('confirmed')
+    expect(computeShiftMoney(db as never, 'shift-001').cashTotal).toBe(70000)
+    expect(db.select().from(debtEvents).where(eq(debtEvents.saleId, saleId)).all()
+      .some(row => row.eventType === 'cancelled')).toBe(false)
   })
 
   it('rechaza si no hay sesión', () => {

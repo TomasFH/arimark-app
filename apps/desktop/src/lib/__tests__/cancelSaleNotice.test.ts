@@ -23,6 +23,19 @@ function sale(overrides: Partial<ShiftSaleRow>): ShiftSaleRow {
 }
 
 describe('cancelSaleNotice', () => {
+  it('un fiado con seña dice que el efectivo sale y vuelve solo lo pendiente', () => {
+    const text = cancelSaleNotice(sale({
+      total: 150000,
+      isDebt: true,
+      customerName: 'Tomas Deudor',
+      cashAmount: 50000,
+      paymentMethods: ['cash'],
+      payments: [{ method: 'cash', amount: 50000 }],
+    }))
+    expect(text).toContain(`Los ${formatARS(50000)} de efectivo dejan de contar en la caja`)
+    expect(text).toContain(`se le devuelve la deuda de ${formatARS(100000)} a Tomas Deudor`)
+  })
+
   it('un fiado dice a quién vuelve la deuda', () => {
     const text = cancelSaleNotice(sale({
       isDebt: true,

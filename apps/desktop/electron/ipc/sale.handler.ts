@@ -508,7 +508,7 @@ export function registerSaleHandlers(): void {
         )).get()
         : undefined
 
-      if (sale.isDebt && fiadoHasPayment(db, sale.id, Number(sale.total), createdDebt?.amount ?? null)) {
+      if (sale.isDebt && fiadoHasLaterCollection(db, sale.id)) {
         return {
           ok: false,
           error: 'Este fiado ya tuvo un pago. No se puede anular: hay que cobrar el resto.',
@@ -555,33 +555,19 @@ export function registerSaleHandlers(): void {
 // Transacción compensatoria — descarta la venta si falla la confirmación local
 // ---------------------------------------------------------------------------
 
-const PAYMENT_EVENT = ['partial_payment', 'paid'] as const
+const LATER_COLLECTION = ['partial_payment', 'paid'] as const
 
-/** Un fiado con plata ya cobrada, en el ticket o después, no se anula. */
-function fiadoHasPayment(
-  db: ReturnType<typeof getDb>,
-  saleId: string,
-  saleTotal: number,
-  createdAmount: number | null,
-): boolean {
-  const onTicket = db
-    .select({ amount: salePayments.amount })
-    .from(salePayments)
-    .where(eq(salePayments.saleId, saleId))
-    .all()
-  if (onTicket.some(row => Number(row.amount) > 0)) return true
-
+/** Un cobro hecho después, desde Fiados, no se deshace al anular la venta. */
+function fiadoHasLaterCollection(db: ReturnType<typeof getDb>, saleId: string): boolean {
   const later = db
     .select({ id: debtEvents.id })
     .from(debtEvents)
     .where(and(
       eq(debtEvents.saleId, saleId),
-      inArray(debtEvents.eventType, [...PAYMENT_EVENT]),
+      inArray(debtEvents.eventType, [...LATER_COLLECTION]),
     ))
     .get()
-  if (later) return true
-
-  return createdAmount != null && saleTotal - createdAmount > 0.01
+  return Boolean(later)
 }
 
 function scheduleCustomerDebtPush(): void {

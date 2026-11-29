@@ -16,26 +16,35 @@ function joinEs(parts: string[]): string {
   return `${parts.slice(0, -1).join(', ')} y ${parts[parts.length - 1]}`
 }
 
-/** Qué va a pasar si confirma la anulación. El fiado con pago no llega acá. */
-export function cancelSaleNotice(sale: ShiftSaleRow): string {
-  const time = formatTime(sale.createdAt)
-  if (sale.isDebt) {
-    const debt = `la deuda de ${formatARS(sale.total)}`
-    const name = sale.customerName?.trim()
-    return name
-      ? `Se anula la venta de las ${time} y se le devuelve ${debt} a ${name}.`
-      : `Se anula la venta de las ${time} y se le devuelve ${debt}.`
-  }
-
-  const parts: string[] = [`Se anula la venta de las ${time}.`]
+function drawerClauses(sale: ShiftSaleRow): string[] {
+  const clauses: string[] = []
   if (sale.cashAmount > 0) {
-    parts.push(`Los ${formatARS(sale.cashAmount)} de efectivo dejan de contar en la caja.`)
+    clauses.push(`Los ${formatARS(sale.cashAmount)} de efectivo dejan de contar en la caja`)
   }
   if (sale.digitalAmount > 0) {
     const methods = [...new Set(sale.paymentMethods.filter(method => method !== 'cash'))]
       .map(method => METHOD_NAME[method])
     const which = methods.length > 0 ? ` de ${joinEs(methods)}` : ''
-    parts.push(`Los ${formatARS(sale.digitalAmount)}${which} no estaban en la caja.`)
+    clauses.push(`Los ${formatARS(sale.digitalAmount)}${which} no estaban en la caja`)
   }
-  return parts.join(' ')
+  return clauses
+}
+
+/** Qué va a pasar si confirma la anulación. */
+export function cancelSaleNotice(sale: ShiftSaleRow): string {
+  const time = formatTime(sale.createdAt)
+  const clauses = drawerClauses(sale)
+  if (sale.isDebt) {
+    const paid = sale.payments.reduce((sum, payment) => sum + payment.amount, 0)
+    const pending = Math.max(0, sale.total - paid)
+    const name = sale.customerName?.trim()
+    const debt = name
+      ? `se le devuelve la deuda de ${formatARS(pending)} a ${name}`
+      : `se le devuelve la deuda de ${formatARS(pending)}`
+    if (clauses.length === 0) return `Se anula la venta de las ${time} y ${debt}.`
+    return `Se anula la venta de las ${time}. ${clauses.join('. ')} y ${debt}.`
+  }
+
+  if (clauses.length === 0) return `Se anula la venta de las ${time}.`
+  return `Se anula la venta de las ${time}. ${clauses.map(clause => `${clause}.`).join(' ')}`
 }
