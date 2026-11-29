@@ -48,3 +48,7 @@ No la ve la cajera. Hace más fácil que un error nuevo pase sin aviso. En orden
 3. **El mismo tipo escrito dos veces.** `DebtEventRow` está en `electron/ipc/debts.handler.ts` y en `src/types/hw-api.ts`. Que haya uno solo y el otro lo importe. Revisar si pasa lo mismo con otros tipos del IPC.
 4. **Migraciones a mano.** AGENTS.md dice que se generan con Drizzle Kit, pero `drizzle/meta` solo tiene el snapshot de `0000`, así que `db:generate` no arma bien la siguiente. Desde hace meses se escriben a mano y se prueban en `migrations.test.ts`. Decidir: o se regenera el snapshot y se vuelve a Drizzle Kit, o se cambia la regla de AGENTS.md por «a mano, con test». Es la última porque hoy no rompe nada.
 5. **Los tests escriben en el log de la app instalada.** Las pruebas de copias de seguridad dejan renglones `carniceria-backup-test` en `%APPDATA%\@carniceria\desktop\logs\main.log`, que es el log de producción de la PC. Que en los tests `electron-log` escriba en otro lado.
+
+## Fiados entre locales (pasado de la tanda B2, 2026-11-29)
+
+- **Ver los fiados de los dos locales y cobrar en uno la deuda del otro.** Es posible, pero muy raro. El diseño está en `PLAN.md`, «Plan de la tanda B2», pasos 3 y 4: la cajera elige la cuenta, la plata entra en su caja, la deuda baja en el local del cliente y el Resumen suma el cobro donde entró la plata. La columna `debt_events.cash_store_id` ya existe (migración `0066`) y queda vacía hasta entonces. Hasta ese momento, un cobro guarda el local de la cuenta y el turno de la caja, como hoy.

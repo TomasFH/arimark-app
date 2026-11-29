@@ -1375,14 +1375,14 @@ Solo PC. El celu queda afuera: lo que escribe sigue igual y los campos nuevos le
 
 Meta: la 1.0 antes del domingo 6/12. Todo esto va en la 1.0. El orden es por riesgo de errores de plata, no por tamaño.
 
-1. B2 paso 3: ver los fiados de los dos locales.
-2. B2 paso 4: cobro cruzado de fiado.
-3. B2 paso 6: corregir o anular una visita con el turno abierto.
-4. B3: corregir un turno cerrado (venta, gasto, cierre), con motivo, quién y cuándo.
-5. B3: «a cuenta de proveedor» como forma de pago. Hoy, si el Oso baja $1.000.000, la cajera paga $800.000 y el resto se compensa con mercadería que se lleva el proveedor, la cuenta no cierra sin un ajuste del admin: la cajera no puede tocar la deuda del proveedor. Con esta forma de pago, la venta baja la deuda y el cierre lo muestra en una línea aparte.
-6. B2 paso 5: «No se vende» recuerda la compra.
-7. Historial de un cliente al día (ver abajo). Es el único que se puede postergar si no llega.
-8. Publicar reglas e índices una sola vez (incluye el índice de vales de B3) y armar el instalador.
+1. B2 paso 6: corregir o anular una visita con el turno abierto.
+2. B3: corregir un turno cerrado (venta, gasto, cierre). La cajera y el admin pueden. El cierre original queda guardado tal cual, y la corrección es una versión nueva con motivo, quién y cuándo. El admin ve cómo cerró la caja y cómo quedó.
+3. B3: «a cuenta de proveedor» como forma de pago. Hoy, si el Oso baja $1.000.000, la cajera paga $800.000 y el resto se compensa con mercadería que se lleva el proveedor, la cuenta no cierra sin un ajuste del admin: la cajera no puede tocar la deuda del proveedor. Con esta forma de pago, la venta baja la deuda y el cierre lo muestra en una línea aparte.
+4. B2 paso 5: «No se vende» recuerda la compra.
+5. Historial de un cliente al día (ver abajo). Es el único que se puede postergar si no llega.
+6. Publicar reglas e índices una sola vez (incluye el índice de vales de B3) y armar el instalador.
+
+**Pasan a después de la 1.0 (29/11):** los pasos 3 y 4 de B2, ver los fiados de los dos locales y el cobro cruzado. Es posible, pero muy raro. Están en `docs/POST_1.0.md`.
 
 El checklist de cierre 1.0 se prueba sobre todo en lo nuevo. Las cajeras siguen una semana más en modo de prueba.
 
