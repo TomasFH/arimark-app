@@ -60,6 +60,7 @@ export async function pushUnsyncedMerchandiseIntakes(tenantId: string): Promise<
         paymentKind: row.paymentKind,
         paidAmount: row.paidAmount,
         debtAmount: row.debtAmount,
+        overpaidAmount: row.overpaidAmount,
         providerId: row.providerId ?? null,
         providerName: row.providerName ?? null,
         expenseId: row.expenseId ?? null,
@@ -143,6 +144,7 @@ export async function pullMerchandiseIntakesForStoreWeek(
 
     const paidAmount = Number(data['paidAmount'])
     const debtAmount = Number(data['debtAmount'])
+    const overpaidAmount = Number(data['overpaidAmount'])
     const now = new Date().toISOString()
     const notes = typeof data['notes'] === 'string' ? data['notes'] : null
     const providerId = typeof data['providerId'] === 'string' ? data['providerId'] : null
@@ -158,6 +160,7 @@ export async function pullMerchandiseIntakesForStoreWeek(
       paymentKind,
       paidAmount: Number.isFinite(paidAmount) ? Math.max(0, Math.round(paidAmount)) : 0,
       debtAmount: Number.isFinite(debtAmount) ? Math.max(0, Math.round(debtAmount)) : 0,
+      overpaidAmount: Number.isFinite(overpaidAmount) ? Math.max(0, Math.round(overpaidAmount)) : 0,
       providerId,
       providerName,
       expenseId,
@@ -186,6 +189,7 @@ export async function pullMerchandiseIntakesForStoreWeek(
           paymentKind: header.paymentKind,
           paidAmount: header.paidAmount,
           debtAmount: header.debtAmount,
+          overpaidAmount: header.overpaidAmount,
           providerId: header.providerId,
           providerName: header.providerName,
           expenseId: header.expenseId,

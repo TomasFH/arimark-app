@@ -273,6 +273,8 @@ export interface ExpenseRow {
     intakeId: string
     paidAmount: number
     debtAmount: number
+    /** Entregado de más al corregir: queda a favor con el proveedor. */
+    overpaidAmount: number
     /** Anulada: sin mercadería y en $0. */
     voided: boolean
   }
@@ -1445,6 +1447,8 @@ export interface MerchandiseIntakeRow {
   paymentKind: MerchIntakePaymentKind
   paidAmount: number
   debtAmount: number
+  /** Entregado de más al corregir: queda a favor con el proveedor. */
+  overpaidAmount: number
   providerName: string | null
   expenseId: string | null
   createdById: string
@@ -2049,6 +2053,7 @@ export interface HwApi {
     intakeId: string
     paidAmount: number
     debtAmount: number
+    overpaidAmount: number
     cashDelta: number
     debtDelta: number
   }>>

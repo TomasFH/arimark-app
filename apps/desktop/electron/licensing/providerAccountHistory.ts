@@ -43,6 +43,8 @@ export interface ProviderAccountVisit {
   createdBy: string
   paidAmount: number
   debtAmount: number
+  /** Entregado de más al corregir: el abono lo incluye y queda a favor. */
+  overpaidAmount: number
   expenseId: string | null
   concept: string
   revision: ProviderVisitRevision | null
@@ -163,11 +165,12 @@ export function weaveProviderVisits(input: {
       remainderStoreId: null,
       revision: visit.revision,
     })
-    if (visit.paidAmount > 0) {
+    const handed = visit.paidAmount + visit.overpaidAmount
+    if (handed > 0) {
       synthetic.push({
         id: `visit-paid:${visit.id}`,
         type: 'payment',
-        amount: visit.paidAmount,
+        amount: handed,
         storeId: visit.storeId,
         createdAt: visit.createdAt,
         createdBy: visit.createdBy,

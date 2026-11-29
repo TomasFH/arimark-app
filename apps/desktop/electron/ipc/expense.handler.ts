@@ -655,6 +655,7 @@ export function registerExpenseHandlers(): void {
             expenseId: merchandiseIntakes.expenseId,
             paidAmount: merchandiseIntakes.paidAmount,
             debtAmount: merchandiseIntakes.debtAmount,
+            overpaidAmount: merchandiseIntakes.overpaidAmount,
             voided: merchandiseIntakes.voided,
           }).from(merchandiseIntakes).where(and(
             sql`${merchandiseIntakes.expenseId} IN ${expenseIds}`,
@@ -667,6 +668,7 @@ export function registerExpenseHandlers(): void {
             intakeId: v.id,
             paidAmount: v.paidAmount,
             debtAmount: v.debtAmount,
+            overpaidAmount: v.overpaidAmount,
             voided: v.voided,
           }] as const]
           : []),

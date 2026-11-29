@@ -1122,4 +1122,21 @@ describe('migrations', () => {
       .toEqual([800000, 200000, 0, null, null])
     original.close()
   })
+
+  it('agrega lo entregado de más en cero para las visitas viejas (migración 0069)', async () => {
+    const journal = JSON.parse(fs.readFileSync(
+      path.resolve(__dirname, '../../../drizzle/meta/_journal.json'),
+      'utf8',
+    )) as { entries: { tag: string; when: number }[] }
+    const previous = journal.entries.find(entry => entry.tag === '0068_merch_visit_revision')
+    const current = journal.entries.find(entry => entry.tag === '0069_merch_visit_overpaid')
+    expect(current?.when).toBeGreaterThan(previous!.when)
+    const { sqlite } = await createInMemoryDb()
+    const cols = sqlite.prepare('PRAGMA table_info(merchandise_intakes)').all() as {
+      name: string; type: string; notnull: number; dflt_value: string | null
+    }[]
+    const column = cols.find(col => col.name === 'overpaid_amount')
+    expect(column?.type.toLowerCase()).toBe('integer')
+    expect(column).toMatchObject({ notnull: 1, dflt_value: '0' })
+  })
 })

@@ -104,42 +104,63 @@ export function merchSnapshotToFormLine(line: MerchIntakeLineSnapshot): MerchVis
 }
 
 export interface MerchVisitCorrectionInput {
-  /** Lo que la visita tenía guardado antes de corregir. */
-  before: { paidAmount: number; debtAmount: number; paymentChannel: MerchPaymentChannel }
+  /**
+   * Lo que la visita tenía guardado antes de corregir.
+   * `overpaidAmount`: lo entregado de más en una corrección anterior. 0 o ausente si no hubo.
+   */
+  before: {
+    paidAmount: number
+    debtAmount: number
+    overpaidAmount?: number
+    paymentChannel: MerchPaymentChannel
+  }
   /** Total de la mercadería corregida. 0 al anular. */
   newTotal: number
-  /** Lo pagado de esta mercadería después de corregir. 0 al anular. */
+  /** Lo entregado por esta mercadería después de corregir. Puede ser más que el total. 0 al anular. */
   newPaid: number
 }
 
 export type MerchVisitCorrectionResult =
   | {
     ok: true
+    /** Pagado de la mercadería: nunca más que el total. */
     paidAmount: number
+    /** Quedó debiendo de esta visita. */
     debtAmount: number
-    /** Positivo: la visita debe más. Negativo: debe menos. */
+    /** Entregado de más: queda a favor de la carnicería con ese proveedor. */
+    overpaidAmount: number
+    /**
+     * Cuánto cambia la deuda con el proveedor. Positivo: se le debe más.
+     * Negativo: se le debe menos, o queda más a favor.
+     */
     debtDelta: number
     /** Cuánto cambia el efectivo del gasto. Cero si se pagó por digital. */
     cashDelta: number
   }
   | { ok: false; error: string }
 
-/** Pagado + quedó debiendo = mercadería recibida, también después de corregir. */
+/**
+ * Pagado + quedó debiendo = mercadería recibida, también después de corregir.
+ * Si se entregó más que el total, el resto queda a favor (igual que al cargar una visita).
+ */
 export function computeMerchVisitCorrection(input: MerchVisitCorrectionInput): MerchVisitCorrectionResult {
   const total = Math.round(input.newTotal)
-  const paid = Math.round(input.newPaid)
+  const handed = Math.round(input.newPaid)
   if (!Number.isFinite(total) || total < 0) return { ok: false, error: 'El total de la visita no es válido.' }
-  if (!Number.isFinite(paid) || paid < 0) return { ok: false, error: 'Lo pagado no es válido.' }
-  if (paid > total) return { ok: false, error: 'Lo pagado no puede ser más que el total de la visita.' }
+  if (!Number.isFinite(handed) || handed < 0) return { ok: false, error: 'Lo entregado no es válido.' }
+  const paid = Math.min(handed, total)
+  const overpaid = handed - paid
   const debt = total - paid
   const beforePaid = Math.max(0, Math.round(input.before.paidAmount))
   const beforeDebt = Math.max(0, Math.round(input.before.debtAmount))
+  const beforeOverpaid = Math.max(0, Math.round(input.before.overpaidAmount ?? 0))
   return {
     ok: true,
     paidAmount: paid,
     debtAmount: debt,
-    debtDelta: debt - beforeDebt,
-    cashDelta: input.before.paymentChannel === 'digital' ? 0 : paid - beforePaid,
+    overpaidAmount: overpaid,
+    debtDelta: (debt - overpaid) - (beforeDebt - beforeOverpaid),
+    cashDelta: input.before.paymentChannel === 'digital' ? 0 : handed - (beforePaid + beforeOverpaid),
   }
 }
 

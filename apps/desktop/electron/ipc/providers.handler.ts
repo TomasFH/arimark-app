@@ -1024,6 +1024,7 @@ function loadConfirmedVisits(db: ReturnType<typeof getDb>, providerId: string) {
     createdBy: merchandiseIntakes.createdBy,
     paidAmount: merchandiseIntakes.paidAmount,
     debtAmount: merchandiseIntakes.debtAmount,
+    overpaidAmount: merchandiseIntakes.overpaidAmount,
     expenseId: merchandiseIntakes.expenseId,
     originalJson: merchandiseIntakes.originalJson,
     revisedAt: merchandiseIntakes.revisedAt,
@@ -1058,6 +1059,7 @@ function loadConfirmedVisits(db: ReturnType<typeof getDb>, providerId: string) {
     createdBy: row.createdBy,
     paidAmount: row.paidAmount,
     debtAmount: row.debtAmount,
+    overpaidAmount: row.overpaidAmount,
     expenseId: row.expenseId ?? null,
     concept: visitConcept(lineNames.get(row.id) ?? []),
     revision: row.revisedAt

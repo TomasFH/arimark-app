@@ -284,6 +284,7 @@ describe('merchIntakeSync — visitas corregidas o anuladas', () => {
       revisedBy: 'user-001',
       revisedByName: 'Ana',
       revisionReason: 'Se cargó mal el peso',
+      overpaidAmount: 10_000,
     }).where(eq(merchandiseIntakes.id, 'merch-fix')).run()
 
     await pushUnsyncedMerchandiseIntakes(TENANT)
@@ -296,6 +297,7 @@ describe('merchIntakeSync — visitas corregidas o anuladas', () => {
         revisedByName: 'Ana',
         revisionReason: 'Se cargó mal el peso',
         voided: false,
+        overpaidAmount: 10_000,
       }),
       { merge: true },
     )
@@ -311,7 +313,7 @@ describe('merchIntakeSync — visitas corregidas o anuladas', () => {
             id: 'merch-voided', storeId: 'store-001', shiftId: 'shift-001', lines: [],
             paymentKind: 'none', paidAmount: 0, debtAmount: 0, createdBy: 'user-001', createdAt,
             voided: true, revisedAt: createdAt, revisedByName: 'Ana', revisionReason: 'Se cargó dos veces',
-            originalJson: '{"total":50000}',
+            originalJson: '{"total":50000}', overpaidAmount: 0,
           }),
         },
         {

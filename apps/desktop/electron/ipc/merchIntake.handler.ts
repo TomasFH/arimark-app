@@ -656,6 +656,7 @@ export function registerMerchIntakeHandlers(): void {
           paymentKind: r.paymentKind,
           paidAmount: r.paidAmount,
           debtAmount: r.debtAmount,
+          overpaidAmount: r.overpaidAmount,
           providerName: r.providerName,
           expenseId: r.expenseId,
           createdById: r.createdBy,

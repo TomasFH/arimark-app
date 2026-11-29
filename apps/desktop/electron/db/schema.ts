@@ -966,6 +966,11 @@ export const merchandiseIntakes = sqliteTable(
     paymentKind: text('payment_kind', { enum: ['none', 'paid_now', 'on_account'] }).notNull(),
     paidAmount: integer('paid_amount').notNull().default(0),
     debtAmount: integer('debt_amount').notNull().default(0),
+    /**
+     * Entregado de más al corregir la visita: queda a favor con ese proveedor.
+     * Sale de la caja junto con lo pagado. 0 si nunca pasó.
+     */
+    overpaidAmount: integer('overpaid_amount').notNull().default(0),
     providerId: text('provider_id').references(() => providers.id),
     providerName: text('provider_name'),
     /** Gasto del mismo acto; sin FK para no bloquear ediciones en Gastos. */

@@ -6,7 +6,7 @@
  *
  * Accesible desde el panel de cajera (botón "📒 Fiados") y desde el Admin Hub.
  */
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import {
   civilDayFromStoredDue,
   customerDueState,
@@ -466,6 +466,18 @@ export default function DebtsScreen({ onBack, onLogout, isAdmin = false }: Props
   const [cancelLoading, setCancelLoading] = useState(false)
   const [cancelError, setCancelError] = useState<string | null>(null)
   const [cancelReason, setCancelReason] = useState('')
+  /** Se tocó cancelar con el motivo vacío: el campo se marca en rojo. */
+  const [cancelReasonMissing, setCancelReasonMissing] = useState(false)
+  const cancelReasonRef = useRef<HTMLInputElement>(null)
+
+  function askCancelConfirm() {
+    if (!isDebtCancelReasonValid(cancelReason)) {
+      setCancelReasonMissing(true)
+      cancelReasonRef.current?.focus()
+      return
+    }
+    setCancelConfirm(true)
+  }
 
   const [showCreate, setShowCreate] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
@@ -629,7 +641,13 @@ export default function DebtsScreen({ onBack, onLogout, isAdmin = false }: Props
             key={d.customerId}
             summary={d}
             onPayment={() => { setPayTarget(d); setPayError(null) }}
-            onCancel={() => { setCancelTarget(d); setCancelConfirm(false); setCancelError(null); setCancelReason('') }}
+            onCancel={() => {
+              setCancelTarget(d)
+              setCancelConfirm(false)
+              setCancelError(null)
+              setCancelReason('')
+              setCancelReasonMissing(false)
+            }}
           />
         ))}
       </div>
@@ -677,11 +695,7 @@ export default function DebtsScreen({ onBack, onLogout, isAdmin = false }: Props
                 <Button variant="secondary" className="mr-auto" onClick={() => setCancelTarget(null)} disabled={cancelLoading}>
                   Volver sin cancelar
                 </Button>
-                <Button
-                  variant="danger"
-                  disabled={!isDebtCancelReasonValid(cancelReason)}
-                  onClick={() => setCancelConfirm(true)}
-                >
+                <Button variant="danger" onClick={askCancelConfirm}>
                   Cancelar la deuda
                 </Button>
               </>
@@ -705,20 +719,29 @@ export default function DebtsScreen({ onBack, onLogout, isAdmin = false }: Props
               El saldo quedará en cero. La acción quedará registrada en el historial y no borrará los eventos anteriores.
             </p>
             <div className="mt-3">
-              <label htmlFor="cancel-debt-reason" className="mb-1 block text-xs text-muted">Motivo</label>
+              <label htmlFor="cancel-debt-reason" className="mb-1 block text-xs text-muted">
+                Motivo <span className="text-danger">(obligatorio)</span>
+              </label>
               <input
                 id="cancel-debt-reason"
+                ref={cancelReasonRef}
                 type="text"
                 value={cancelReason}
-                onChange={e => setCancelReason(e.target.value)}
+                onChange={e => {
+                  setCancelReason(e.target.value)
+                  if (cancelReasonMissing) setCancelReasonMissing(false)
+                }}
                 disabled={cancelConfirm || cancelLoading}
+                aria-invalid={cancelReasonMissing}
                 placeholder="ej. se acordó con el cliente, error de carga…"
                 maxLength={DEBT_CANCEL_REASON_MAX}
-                className="w-full rounded-lg border border-line bg-input px-3 py-2 text-sm text-ink placeholder:text-muted focus:border-line-accent focus:outline-none disabled:opacity-60"
+                className={`w-full rounded-lg border bg-input px-3 py-2 text-sm text-ink placeholder:text-muted focus:outline-none disabled:opacity-60 ${
+                  cancelReasonMissing ? 'border-danger focus:border-danger' : 'border-line focus:border-line-accent'
+                }`}
               />
-              {!isDebtCancelReasonValid(cancelReason) && (
-                <p className="mt-1 text-[11px] text-subtle">Escribí por qué se cancela para poder seguir.</p>
-              )}
+              <p className={`mt-1 text-[11px] ${cancelReasonMissing ? 'text-danger' : 'text-subtle'}`}>
+                Contá por qué se cancela la deuda.
+              </p>
             </div>
             {cancelConfirm && (
               <p className="mt-3 text-center text-xs font-medium text-danger">¿Confirmás? Esta acción no se puede revertir.</p>

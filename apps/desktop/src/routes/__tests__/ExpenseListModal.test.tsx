@@ -87,7 +87,7 @@ describe('ExpenseListModal — aviso al efectivo en caja', () => {
       newDebtAmount: 1_563_693,
       createdAt: '2026-11-26T11:20:49.286Z',
       createdBy: 'Ana',
-      visit: { intakeId: 'visita-guido', paidAmount: 0, debtAmount: 1_563_693, voided: false },
+      visit: { intakeId: 'visita-guido', paidAmount: 0, debtAmount: 1_563_693, overpaidAmount: 0, voided: false },
     }
     installHw({
       getShiftExpenses: vi.fn().mockResolvedValue({ ok: true, data: [visitExpense] }),
@@ -101,5 +101,31 @@ describe('ExpenseListModal — aviso al efectivo en caja', () => {
     expect(screen.queryByRole('button', { name: 'Eliminar' })).not.toBeInTheDocument()
     expect(screen.getByText(/No se puede eliminar/)).toBeInTheDocument()
     expect(window.hw.deleteExpense).not.toHaveBeenCalled()
+  })
+
+  it('un gasto de visita anulada se ve apagado, tachado y sin botones para corregir', async () => {
+    const voidedExpense: ExpenseRow = {
+      id: 'exp-anulada',
+      provider: 'Prueba',
+      providerId: 'prueba',
+      concept: 'Mercadería: Precio especial',
+      amount: 0,
+      createdAt: '2026-11-29T22:36:00.000Z',
+      createdBy: 'Ana',
+      visit: { intakeId: 'visita-anulada', paidAmount: 0, debtAmount: 0, overpaidAmount: 0, voided: true },
+    }
+    installHw({
+      getShiftExpenses: vi.fn().mockResolvedValue({ ok: true, data: [voidedExpense] }),
+      getProviderDebt: vi.fn().mockResolvedValue({ ok: true, data: null }),
+    })
+    const user = userEvent.setup()
+    render(<ExpenseListModal onClose={() => {}} />)
+
+    const name = await screen.findByText('Prueba', { selector: 'p' })
+    expect(name).toHaveClass('line-through')
+    expect(screen.getByText('anulada')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Prueba/ }))
+    expect(screen.queryByRole('button', { name: 'Corregir visita' })).not.toBeInTheDocument()
+    expect(screen.getByText(/Visita anulada/)).toBeInTheDocument()
   })
 })

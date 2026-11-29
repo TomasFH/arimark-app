@@ -150,12 +150,18 @@ export default function ExpenseListModal({ onClose, onChanged }: Props) {
               {expenses.map(e => {
                 const isExpanded = expandedId === e.id
                 const label = e.provider ?? e.concept ?? '—'
-                const hasDebtDetail = e.newDebtAmount || e.paysOldDebt
+                const voided = e.visit?.voided === true
+                const hasDebtDetail = !voided && (e.newDebtAmount || e.paysOldDebt)
                 // amount ya incluye paysOldDebt. La visita es lo que no fue deuda vieja.
-                const paidThisVisit = Math.max(0, e.amount - (e.paysOldDebt ?? 0))
-                const totalVisit = e.newDebtAmount
-                  ? paidThisVisit + e.newDebtAmount
-                  : (e.paysOldDebt && paidThisVisit > 0 ? paidThisVisit : null)
+                // Lo entregado de más al corregir sale de la caja pero no es mercadería.
+                const overpaid = e.visit?.overpaidAmount ?? 0
+                const paidThisVisit = Math.max(0, e.amount - (e.paysOldDebt ?? 0) - overpaid)
+                const totalVisit = e.visit
+                  ? e.visit.paidAmount + e.visit.debtAmount
+                  : e.newDebtAmount
+                    ? paidThisVisit + e.newDebtAmount
+                    : (e.paysOldDebt && paidThisVisit > 0 ? paidThisVisit : null)
+                const rowText = voided ? 'text-muted line-through' : 'text-ink'
 
                 // Estado actual de la deuda (puede haber sido saldada después de este turno)
                 const debtStatus = e.providerId ? providerStatuses[e.providerId] : undefined
@@ -188,9 +194,9 @@ export default function ExpenseListModal({ onClose, onChanged }: Props) {
 
                       {/* Proveedor / concepto */}
                       <div className="flex-1 min-w-0">
-                        <p className="truncate text-sm text-ink font-medium" title={label}>{label}</p>
+                        <p className={`truncate text-sm font-medium ${rowText}`} title={label}>{label}</p>
                         {e.provider && e.concept && (
-                          <p className="truncate text-xs text-muted" title={e.concept}>{e.concept}</p>
+                          <p className={`truncate text-xs text-muted ${voided ? 'line-through' : ''}`} title={e.concept}>{e.concept}</p>
                         )}
                       </div>
 
@@ -207,8 +213,14 @@ export default function ExpenseListModal({ onClose, onChanged }: Props) {
                         )
                       )}
 
+                      {voided && (
+                        <span className="shrink-0 text-[10px] text-muted bg-hover border border-line rounded px-1.5 py-0.5">
+                          anulada
+                        </span>
+                      )}
+
                       {/* Monto */}
-                      <span className="shrink-0 text-sm font-semibold text-ink">{formatARS(e.amount)}</span>
+                      <span className={`shrink-0 text-sm font-semibold ${rowText}`}>{formatARS(e.amount)}</span>
                     </button>
 
                     {/* Panel de detalle — se expande al hacer clic */}
@@ -239,6 +251,12 @@ export default function ExpenseListModal({ onClose, onChanged }: Props) {
                               {formatARS(totalVisit !== null ? paidThisVisit : e.amount)}
                             </span>
                           </div>
+                          {overpaid > 0 && (
+                            <div className="flex justify-between px-3 py-2 border-t border-line">
+                              <span className="text-muted text-xs">Entregado de más (queda a favor)</span>
+                              <span className="text-success font-semibold">{formatARS(overpaid)}</span>
+                            </div>
+                          )}
                           {e.newDebtAmount && (
                             debtWasPaid ? (
                               // La deuda fue generada pero luego saldada

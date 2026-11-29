@@ -5,7 +5,7 @@
  * Anular: la visita queda en $0, marcada, y vuelve lo pagado a la caja.
  * En los dos casos se pide un motivo y se muestra antes y después.
  */
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   MERCH_VISIT_REVISION_REASON_MAX,
   MERCH_VISIT_REVISION_REASON_MIN,
@@ -60,6 +60,9 @@ export default function MerchVisitCorrectionModal({ intakeId, mode, onClose, onD
   const [reason, setReason] = useState('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  /** Se tocó guardar con el motivo vacío: el campo se marca en rojo. */
+  const [reasonMissing, setReasonMissing] = useState(false)
+  const reasonRef = useRef<HTMLInputElement>(null)
 
   const catalog = useVisitCatalog(storeId)
   const memory = usePurchaseMemory(visit?.providerId ?? null)
@@ -81,7 +84,7 @@ export default function MerchVisitCorrectionModal({ intakeId, mode, onClose, onD
       }
       setVisit(row)
       setLines(row.lines.map(merchSnapshotToFormLine))
-      setPaidRaw(formatNumericInputValue(String(row.paidAmount)))
+      setPaidRaw(formatNumericInputValue(String(row.paidAmount + row.overpaidAmount)))
     })
     return () => { alive = false }
   }, [intakeId])
@@ -92,7 +95,12 @@ export default function MerchVisitCorrectionModal({ intakeId, mode, onClose, onD
   const newPaid = voiding ? 0 : parseNumericInput(paidRaw)
   const correction = visit && newTotal != null && newPaid != null
     ? computeMerchVisitCorrection({
-      before: { paidAmount: visit.paidAmount, debtAmount: visit.debtAmount, paymentChannel: visit.paymentChannel },
+      before: {
+        paidAmount: visit.paidAmount,
+        debtAmount: visit.debtAmount,
+        overpaidAmount: visit.overpaidAmount,
+        paymentChannel: visit.paymentChannel,
+      },
       newTotal,
       newPaid,
     })
@@ -100,10 +108,15 @@ export default function MerchVisitCorrectionModal({ intakeId, mode, onClose, onD
   const reasonOk = reason.trim().length >= MERCH_VISIT_REVISION_REASON_MIN
   const formError = !voiding && resolved && !resolved.ok ? resolved.error : null
   const amountError = correction && !correction.ok ? correction.error : null
-  const canSave = !!visit && !!correction?.ok && reasonOk && !saving
+  const canSave = !!visit && !!correction?.ok && !saving
 
   async function save() {
     if (!visit || !canSave) return
+    if (!reasonOk) {
+      setReasonMissing(true)
+      reasonRef.current?.focus()
+      return
+    }
     setSaving(true)
     setError(null)
     const r = await window.hw.correctMerchVisit({
@@ -170,7 +183,7 @@ export default function MerchVisitCorrectionModal({ intakeId, mode, onClose, onD
               />
               <div>
                 <label htmlFor="correction-paid" className="mb-1 block text-xs text-muted">
-                  Pagado de esta mercadería
+                  Entregado por esta mercadería
                 </label>
                 <NumericInput
                   id="correction-paid"
@@ -178,9 +191,11 @@ export default function MerchVisitCorrectionModal({ intakeId, mode, onClose, onD
                   onChange={setPaidRaw}
                   className="w-full rounded-lg border border-line bg-input px-3 py-2 text-sm text-ink focus:border-line-accent focus:outline-none"
                 />
-                {visit.paymentChannel === 'digital' && (
-                  <p className="mt-1 text-[11px] text-subtle">Se pagó por digital: lo pagado no mueve la caja.</p>
-                )}
+                <p className="mt-1 text-[11px] text-subtle">
+                  {visit.paymentChannel === 'digital'
+                    ? 'Se pagó por digital: no mueve la caja.'
+                    : 'Si es más que el total, lo de más queda a favor con el proveedor.'}
+                </p>
               </div>
             </>
           )}
@@ -198,6 +213,14 @@ export default function MerchVisitCorrectionModal({ intakeId, mode, onClose, onD
                 {formatARS(visit.debtAmount)} → {correction?.ok ? formatARS(correction.debtAmount) : '—'}
               </span>
             </div>
+            {correction?.ok && (correction.overpaidAmount > 0 || visit.overpaidAmount > 0) && (
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-muted">Queda a favor</span>
+                <span className="tabular-nums text-success">
+                  {formatARS(visit.overpaidAmount)} → {formatARS(correction.overpaidAmount)}
+                </span>
+              </div>
+            )}
             <p className="text-xs text-muted">
               {correction?.ok ? cashLabel(correction.cashDelta) : ' '}
             </p>
@@ -205,20 +228,29 @@ export default function MerchVisitCorrectionModal({ intakeId, mode, onClose, onD
           </div>
 
           <div>
-            <label htmlFor="correction-reason" className="mb-1 block text-xs text-muted">Motivo</label>
+            <label htmlFor="correction-reason" className="mb-1 block text-xs text-muted">
+              Motivo <span className="text-danger">(obligatorio)</span>
+            </label>
             <input
               id="correction-reason"
+              ref={reasonRef}
               type="text"
               value={reason}
-              onChange={e => setReason(e.target.value)}
+              onChange={e => {
+                setReason(e.target.value)
+                if (reasonMissing) setReasonMissing(false)
+              }}
               maxLength={MERCH_VISIT_REVISION_REASON_MAX}
               disabled={saving}
+              aria-invalid={reasonMissing}
               placeholder={voiding ? 'ej. se cargó dos veces' : 'ej. se cargó mal el peso'}
-              className="w-full rounded-lg border border-line bg-input px-3 py-2 text-sm text-ink placeholder:text-muted focus:border-line-accent focus:outline-none"
+              className={`w-full rounded-lg border bg-input px-3 py-2 text-sm text-ink placeholder:text-muted focus:outline-none ${
+                reasonMissing ? 'border-danger focus:border-danger' : 'border-line focus:border-line-accent'
+              }`}
             />
-            {!reasonOk && (
-              <p className="mt-1 text-[11px] text-subtle">Escribí el motivo para poder guardar.</p>
-            )}
+            <p className={`mt-1 text-[11px] ${reasonMissing ? 'text-danger' : 'text-subtle'}`}>
+              {voiding ? 'Contá por qué se anula la visita.' : 'Contá por qué se corrige la visita.'}
+            </p>
           </div>
 
           {(formError || amountError || error) && (

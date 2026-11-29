@@ -73,19 +73,19 @@ describe('computeMerchVisitCorrection', () => {
 
   it('baja el total: la deuda baja y la caja no cambia si lo pagado sigue igual', () => {
     expect(computeMerchVisitCorrection({ before, newTotal: 950_000, newPaid: 800_000 })).toEqual({
-      ok: true, paidAmount: 800_000, debtAmount: 150_000, debtDelta: -50_000, cashDelta: 0,
+      ok: true, paidAmount: 800_000, debtAmount: 150_000, overpaidAmount: 0, debtDelta: -50_000, cashDelta: 0,
     })
   })
 
   it('cambia lo pagado: la caja se mueve por la diferencia', () => {
     expect(computeMerchVisitCorrection({ before, newTotal: 1_000_000, newPaid: 900_000 })).toEqual({
-      ok: true, paidAmount: 900_000, debtAmount: 100_000, debtDelta: -100_000, cashDelta: 100_000,
+      ok: true, paidAmount: 900_000, debtAmount: 100_000, overpaidAmount: 0, debtDelta: -100_000, cashDelta: 100_000,
     })
   })
 
   it('anular deja todo en cero y devuelve lo pagado', () => {
     expect(computeMerchVisitCorrection({ before, newTotal: 0, newPaid: 0 })).toEqual({
-      ok: true, paidAmount: 0, debtAmount: 0, debtDelta: -200_000, cashDelta: -800_000,
+      ok: true, paidAmount: 0, debtAmount: 0, overpaidAmount: 0, debtDelta: -200_000, cashDelta: -800_000,
     })
   })
 
@@ -96,7 +96,22 @@ describe('computeMerchVisitCorrection', () => {
     expect(result).toMatchObject({ ok: true, cashDelta: 0, debtDelta: -200_000 })
   })
 
-  it('no deja pagar más que el total', () => {
-    expect(computeMerchVisitCorrection({ before, newTotal: 500_000, newPaid: 600_000 }).ok).toBe(false)
+  it('si lo entregado supera el total corregido, el resto queda a favor y la caja no cambia', () => {
+    // Se cargó $1.000.000 pagando $800.000; en realidad eran $700.000.
+    expect(computeMerchVisitCorrection({ before, newTotal: 700_000, newPaid: 800_000 })).toEqual({
+      ok: true, paidAmount: 700_000, debtAmount: 0, overpaidAmount: 100_000, debtDelta: -300_000, cashDelta: 0,
+    })
+  })
+
+  it('una segunda corrección tiene en cuenta lo que ya había quedado a favor', () => {
+    const afterFirst = { paidAmount: 700_000, debtAmount: 0, overpaidAmount: 100_000, paymentChannel: 'cash' as const }
+    // Ahora resulta que eran $750.000: queda $50.000 a favor, no $150.000.
+    expect(computeMerchVisitCorrection({ before: afterFirst, newTotal: 750_000, newPaid: 800_000 })).toEqual({
+      ok: true, paidAmount: 750_000, debtAmount: 0, overpaidAmount: 50_000, debtDelta: 50_000, cashDelta: 0,
+    })
+  })
+
+  it('no acepta montos negativos', () => {
+    expect(computeMerchVisitCorrection({ before, newTotal: 500_000, newPaid: -1 }).ok).toBe(false)
   })
 })

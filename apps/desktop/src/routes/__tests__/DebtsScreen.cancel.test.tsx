@@ -73,17 +73,20 @@ describe('DebtsScreen — cancelar una deuda', () => {
     return user
   }
 
-  it('sin motivo no deja seguir', async () => {
-    await openCancelModal()
-    const confirm = screen.getByRole('button', { name: 'Cancelar la deuda' })
-    expect(confirm).toBeDisabled()
-    expect(screen.getByText('Escribí por qué se cancela para poder seguir.')).toBeInTheDocument()
+  it('sin motivo lleva al campo, lo marca en rojo y no sigue', async () => {
+    const user = await openCancelModal()
+    expect(screen.getByText('(obligatorio)')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Cancelar la deuda' }))
+    const reason = screen.getByLabelText(/Motivo/)
+    expect(reason).toHaveFocus()
+    expect(reason).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.queryByRole('button', { name: 'Sí, cancelar' })).not.toBeInTheDocument()
     expect(cancelDebt).not.toHaveBeenCalled()
   })
 
   it('manda el motivo escrito al confirmar', async () => {
     const user = await openCancelModal()
-    await user.type(screen.getByLabelText('Motivo'), '  Error de carga ')
+    await user.type(screen.getByLabelText(/Motivo/), '  Error de carga ')
     await user.click(screen.getByRole('button', { name: 'Cancelar la deuda' }))
     await user.click(screen.getByRole('button', { name: 'Sí, cancelar' }))
     await waitFor(() => expect(cancelDebt).toHaveBeenCalledWith({

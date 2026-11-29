@@ -53,6 +53,8 @@ export interface MerchVisitCorrectionData {
   intakeId: string
   paidAmount: number
   debtAmount: number
+  /** Entregado de más: queda a favor con el proveedor. */
+  overpaidAmount: number
   /** Cuánto cambió el efectivo del gasto. */
   cashDelta: number
   /** Cuánto cambió la deuda con el proveedor. */
@@ -118,6 +120,7 @@ export function registerMerchVisitCorrectionHandlers(): void {
         before: {
           paidAmount: intake.paidAmount,
           debtAmount: intake.debtAmount,
+          overpaidAmount: intake.overpaidAmount,
           paymentChannel: intake.paymentChannel,
         },
         newTotal: voiding ? 0 : merchVisitTotal(lines),
@@ -125,7 +128,8 @@ export function registerMerchVisitCorrectionHandlers(): void {
       })
       if (!correction.ok) return { ok: false, error: correction.error, code: 'INVALID_AMOUNT' }
 
-      const movesMoney = correction.paidAmount > 0 || correction.debtAmount > 0
+      const handed = correction.paidAmount + correction.overpaidAmount
+      const movesMoney = handed > 0 || correction.debtAmount > 0
       if (!intake.expenseId && movesMoney && !intake.providerId) {
         return { ok: false, error: 'La visita no tiene proveedor.', code: 'NO_PROVIDER' }
       }
@@ -184,7 +188,7 @@ export function registerMerchVisitCorrectionHandlers(): void {
             kind: 'expense',
             concept: merchIntakeExpenseConcept(lines.map(l => l.rubroName)),
             providerId: intake.providerId,
-            amount: intake.paymentChannel === 'digital' ? 0 : correction.paidAmount,
+            amount: intake.paymentChannel === 'digital' ? 0 : handed,
             notes: null,
             createdAt: now,
             createdBy: session.userId,
@@ -213,6 +217,7 @@ export function registerMerchVisitCorrectionHandlers(): void {
         tx.update(merchandiseIntakes).set({
           paidAmount: correction.paidAmount,
           debtAmount: correction.debtAmount,
+          overpaidAmount: correction.overpaidAmount,
           paymentKind: paymentKindFor(correction.paidAmount, correction.debtAmount),
           expenseId,
           originalJson,
@@ -255,6 +260,7 @@ export function registerMerchVisitCorrectionHandlers(): void {
           intakeId,
           paidAmount: correction.paidAmount,
           debtAmount: correction.debtAmount,
+          overpaidAmount: correction.overpaidAmount,
           cashDelta: correction.cashDelta,
           debtDelta: correction.debtDelta,
         },
