@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import ShiftSalesModal from '../ShiftSalesModal'
 import type { ShiftSaleRow } from '../../types/hw-api'
 
@@ -12,6 +12,7 @@ function sale(overrides: Partial<ShiftSaleRow> & Pick<ShiftSaleRow, 'id' | 'tota
     paymentMethods: ['cash'],
     payments: [{ method: 'cash', amount: overrides.total }],
     isDebt: false,
+    customerName: null,
     manualEntry: false,
     discountAmount: 0,
     items: [{
@@ -81,6 +82,29 @@ describe('ShiftSalesModal — precio de lista y columna digital', () => {
     const cancelledDigital = leavesWithAmount(4000).find(el => el.closest('td')?.classList.contains('text-muted'))
     expect(cancelledDigital?.closest('td')).toHaveClass('text-muted', 'line-through')
     expect(cancelledDigital?.closest('td')).not.toHaveClass('text-pay-debit')
+  })
+
+  it('al anular un fiado dice a quién vuelve la deuda', async () => {
+    window.hw = {
+      getShiftSales: vi.fn().mockResolvedValue({
+        ok: true,
+        data: [sale({
+          id: 'fiado',
+          total: 100000,
+          isDebt: true,
+          customerName: 'María López',
+          payments: [],
+          paymentMethods: [],
+          cashAmount: 0,
+          digitalAmount: 0,
+        })],
+      }),
+    } as unknown as typeof window.hw
+
+    render(<ShiftSalesModal onClose={() => {}} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Anular' }))
+    expect(await screen.findByText(/se le devuelve la deuda/)).toHaveTextContent('María López')
+    expect(screen.getByRole('button', { name: 'Volver' })).toBeInTheDocument()
   })
 })
 

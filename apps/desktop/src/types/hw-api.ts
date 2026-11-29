@@ -516,6 +516,8 @@ export interface ShiftSaleRow {
   payments: Array<{ method: 'cash' | 'debit' | 'wallet' | 'credit'; amount: number }>
   /** La venta quedó como fiado, aunque haya un pago parcial. */
   isDebt: boolean
+  /** Cliente del fiado. Null en una venta común. */
+  customerName: string | null
   manualEntry: boolean
   /** True solo si el tilde de excepción estuvo activo. El descuento de la regla no lo marca. */
   discountException?: boolean

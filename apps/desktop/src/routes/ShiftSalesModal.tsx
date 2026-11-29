@@ -8,6 +8,7 @@
 import { Fragment, useEffect, useState } from 'react'
 import { exceptionalDiscountLabel } from '@carniceria/shared'
 import type { ShiftSaleRow } from '../types/hw-api'
+import { cancelSaleNotice } from '../lib/cancelSaleNotice'
 import { formatARS, formatKg } from '../lib/datetime'
 import { summarizePaymentMethods, PAYMENT_LABELS } from '../lib/paymentMethod'
 import { tallyShiftCollections, ventaCountLabel } from '../lib/shiftSaleTally'
@@ -331,7 +332,7 @@ export default function ShiftSalesModal({ onClose, onCancelled }: Props) {
       footer={
         <>
           <Button variant="secondary" className="mr-auto" disabled={cancelling} onClick={() => { setConfirmCancel(null); setCancelError(null) }}>
-            {fiadoConPago ? 'Cerrar' : 'Cancelar'}
+            {fiadoConPago ? 'Cerrar' : 'Volver'}
           </Button>
           {!fiadoConPago && (
             <Button variant="danger" loading={cancelling} onClick={() => { if (confirmCancel) void handleCancelSale(confirmCancel) }}>
@@ -345,13 +346,9 @@ export default function ShiftSalesModal({ onClose, onCancelled }: Props) {
         <p className="text-sm text-ink">
           Este fiado ya tuvo un pago. No se puede anular: hay que cobrar el resto.
         </p>
-      ) : saleToCancel?.isDebt ? (
-        <p className="text-sm text-muted">
-          Se anula el fiado de {formatARS(saleToCancel.total)} de las {formatTime(saleToCancel.createdAt)}. La deuda vuelve entera.
-        </p>
       ) : saleToCancel ? (
-        <p className="text-sm text-muted">
-          Se va a anular la venta de {formatARS(saleToCancel.total)} de las {formatTime(saleToCancel.createdAt)}. El efectivo vuelve a caja.
+        <p className="text-sm leading-relaxed text-ink break-words">
+          {cancelSaleNotice(saleToCancel)}
         </p>
       ) : (
         <p className="text-sm text-muted">Esta acción no se puede deshacer desde acá.</p>

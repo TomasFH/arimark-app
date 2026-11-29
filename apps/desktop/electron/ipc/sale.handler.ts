@@ -5,7 +5,7 @@ import log from 'electron-log'
 import { eq, and, desc, inArray, ne } from 'drizzle-orm'
 import { IPC } from './channels'
 import { getDb } from '../db/client'
-import { sales, saleItems, salePayments, orders, products, stores, shifts, debtEvents } from '../db/schema'
+import { sales, saleItems, salePayments, orders, products, stores, shifts, debtEvents, customers } from '../db/schema'
 import { getActiveSession } from '../activeSession'
 import { getBusinessConfig } from '../businessConfig'
 import { pushUnsyncedSales } from '../licensing/saleSync'
@@ -364,8 +364,10 @@ export function registerSaleHandlers(): void {
           discountPercent: sales.discountPercent,
           discountAmount: sales.discountAmount,
           createdAt: sales.createdAt,
+          customerName: customers.name,
         })
         .from(sales)
+        .leftJoin(customers, eq(sales.customerId, customers.id))
         .where(and(
           eq(sales.shiftId, session.shiftId),
           ne(sales.status, 'in_progress'),
@@ -442,6 +444,7 @@ export function registerSaleHandlers(): void {
           paymentMethods: pays.map(p => p.paymentMethod),
           payments: pays.map(p => ({ method: p.paymentMethod, amount: p.amount })),
           isDebt: s.isDebt,
+          customerName: s.customerName ?? null,
           manualEntry: s.manualEntry,
           discountException: s.discountException,
           discountPercent: s.discountPercent,

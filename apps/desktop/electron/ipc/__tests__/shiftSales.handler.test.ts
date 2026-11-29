@@ -54,13 +54,14 @@ describe('sale.handler — GET_SHIFT_SALES', () => {
     total: number
     status?: 'confirmed' | 'in_progress'
     isDebt?: boolean
+    customerId?: string | null
     payments: Array<{ method: 'cash' | 'debit' | 'wallet' | 'credit'; amount: number }>
     items?: Array<{ productId: string; qty: number; unitPrice: number; subtotal: number }>
     createdAt?: string
     discountAmount?: number
   }) {
     db.insert(sales).values({
-      id: opts.id, storeId: 'store-001', shiftId: 'shift-001', customerId: null,
+      id: opts.id, storeId: 'store-001', shiftId: 'shift-001', customerId: opts.customerId ?? null,
       total: opts.total, isDebt: opts.isDebt ?? false, status: opts.status ?? 'confirmed',
       manualEntry: false, manualApprovedBy: null, manualApprovedAt: null,
       notes: null, createdAt: opts.createdAt ?? now, createdBy: 'user-001',
@@ -102,6 +103,16 @@ describe('sale.handler — GET_SHIFT_SALES', () => {
     const result = getHandler('ipc:get-shift-sales')(null) as { ok: boolean; data: ShiftSaleRow[] }
     expect(result.ok).toBe(true)
     expect(result.data).toHaveLength(0)
+  })
+
+  it('un fiado trae el nombre del cliente', () => {
+    db.insert(customers).values({
+      id: 'cust-1', storeId: 'store-001', name: 'María López', createdAt: now, createdBy: 'user-001',
+    }).run()
+    insertSale({ id: 'sale-fiado', total: 100000, isDebt: true, customerId: 'cust-1', payments: [] })
+    const result = getHandler('ipc:get-shift-sales')(null) as { ok: boolean; data: ShiftSaleRow[] }
+    expect(result.data[0]?.customerName).toBe('María López')
+    expect(result.data[0]?.isDebt).toBe(true)
   })
 
   it('separa efectivo de digital en venta combinada', () => {
