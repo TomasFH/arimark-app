@@ -9,6 +9,25 @@ export function isWrittenAmount(value: number | null | undefined): value is numb
   return typeof value === 'number' && Number.isFinite(value)
 }
 
+/**
+ * Lo que se muestra como «quedó».
+ * Un número escrito, incluso 0, gana. Si nadie lo escribió, el cierre propio
+ * viejo se lee como efectivo al cerrar menos lo entregado (entrega ausente = 0).
+ * No es un valor para guardar: el que no se escribió sigue ausente.
+ */
+export function displayedCashLeft(input: {
+  cashLeft?: number | null
+  closingCash?: number | null
+  deliveredAmount?: number | null
+}): number | null {
+  if (isWrittenAmount(input.cashLeft)) return input.cashLeft
+  if (!isWrittenAmount(input.closingCash)) return null
+  const delivered = isWrittenAmount(input.deliveredAmount) ? input.deliveredAmount : 0
+  const left = input.closingCash - delivered
+  if (!Number.isFinite(left) || left < 0) return null
+  return left
+}
+
 /** Total contado. Null si falta «quedó» o «se retiró». */
 export function closingCashFromParts(
   cashLeft: number | null | undefined,

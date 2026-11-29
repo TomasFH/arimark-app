@@ -868,6 +868,8 @@ describe('shift.handler', () => {
       vi.mocked(getActiveSession).mockReturnValue(SESSION_WITH_SHIFT)
       const result = getHandler('ipc:close-shift')({}, { closingCash: -1 })
       expect(result).toMatchObject({ ok: false, code: 'INVALID_PAYLOAD' })
+      const zeroAsText = getHandler('ipc:close-shift')({}, { cashLeft: '0' })
+      expect(zeroAsText).toMatchObject({ ok: false, code: 'INVALID_PAYLOAD' })
     })
 
     it('rechaza si no hay sesión', async () => {
@@ -992,6 +994,7 @@ describe('shift.handler', () => {
       expect(result).toMatchObject({ ok: true })
       const row = db.select().from(shifts).where(eq(shifts.id, 'shift-001')).get()
       expect(row?.closedAt).toEqual(expect.any(String))
+      expect(row?.cashLeft).toBeNull()
       expect(row?.debitTotal).toBeNull()
       expect(row?.cardWalletTotal).toBeNull()
       expect(row?.moneySnapshottedAt).toBeNull()
@@ -1130,6 +1133,7 @@ describe('shift.handler', () => {
       expect(zero.ok).toBe(true)
       const row = db.select().from(shifts).where(eq(shifts.id, 'shift-001')).get()
       expect(row?.closingCash).toBe(0)
+      expect(row?.cashLeft).toBe(0)
       expect(row?.closingCounted).toBe(false)
       expect(db.select().from(billDenominations).all()).toHaveLength(0)
     })
@@ -1148,6 +1152,7 @@ describe('shift.handler', () => {
       expect(matched.ok).toBe(true)
       const saved = db.select().from(shifts).where(eq(shifts.id, 'shift-001')).get()
       expect(saved?.closingCash).toBe(5000)
+      expect(saved?.cashLeft).toBe(3000)
       expect(saved?.deliveredAmount).toBe(2000)
       expect(saved?.closingCounted).toBe(true)
       expect(db.select().from(billDenominations).all()).toEqual([
@@ -1187,6 +1192,21 @@ describe('shift.handler', () => {
       vi.mocked(getDb).mockReturnValue(mockOpenShiftInsertDb(vi.fn()) as unknown as ReturnType<typeof getDb>)
       const result = await getHandler('ipc:open-shift')({}, { shiftType: 'morning', openingCash: 0 }) as { ok: boolean; code?: string }
       expect(result).toMatchObject({ ok: false, code: 'BILLS_REQUIRED' })
+    })
+
+    it('guarda el quedó escrito, incluso si es 0, y no lo deriva de otro número', async () => {
+      const db = await seedShiftDb()
+      vi.mocked(getActiveSession).mockReturnValue(SESSION_WITH_SHIFT)
+      vi.mocked(getDb).mockReturnValue(db as unknown as ReturnType<typeof getDb>)
+
+      const result = getHandler('ipc:close-shift')({}, {
+        closingCash: 0,
+        cashLeft: 0,
+        deliveredAmount: 0,
+      }) as { ok: boolean }
+      expect(result.ok).toBe(true)
+      const row = db.select().from(shifts).where(eq(shifts.id, 'shift-001')).get()
+      expect(row).toMatchObject({ cashLeft: 0, deliveredAmount: 0, closingCash: 0 })
     })
 
     it('en producción pide confirmación si todas las cantidades son 0', async () => {

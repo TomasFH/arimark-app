@@ -221,7 +221,8 @@ export default function CloseShiftScreen({ onConfirmed, onCancel }: Props) {
     try {
       const r = await window.hw.closeShift({
         closingCash,
-        deliveredAmount: deliveredAmount > 0 ? deliveredAmount : undefined,
+        cashLeft: declaredLeft,
+        deliveredAmount,
         deliveredTo: deliveredTo.trim() || undefined,
         notes: notes.trim() || undefined,
         billDenominations: lines,

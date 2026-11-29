@@ -221,6 +221,7 @@ export type { CalendarMonthRange, MondayWeekRange, SummaryMonthSpan, SummaryPeri
 export {
   amountPatch,
   closingCashFromParts,
+  displayedCashLeft,
   isWrittenAmount,
   shiftCloseBox,
   shiftCloseBoxText,

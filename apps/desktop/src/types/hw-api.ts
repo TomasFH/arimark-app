@@ -206,6 +206,8 @@ export interface ShiftSummary {
 export interface CloseShiftPayload {
   /** Efectivo en caja al cerrar. Opcional en cierre automático por inactividad. */
   closingCash?: number
+  /** Quedó en la caja. 0 es un dato. Si se omite y hay closingCash, se deriva. */
+  cashLeft?: number
   safeAmount?: number
   deliveredAmount?: number
   deliveredTo?: string

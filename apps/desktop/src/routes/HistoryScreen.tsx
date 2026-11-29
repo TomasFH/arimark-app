@@ -19,7 +19,7 @@ import {
   type HistoryVisitReturnState,
 } from '../lib/historyVisitReturn'
 import { clampHistoryRange, planHistoryFetch, type HistorySpan } from '../lib/historyRange'
-import { cashierHistoryWindow, exceptionalDiscountLabel, injectHistoryLabel, isSobreAparte } from '@carniceria/shared'
+import { cashierHistoryWindow, displayedCashLeft, exceptionalDiscountLabel, injectHistoryLabel, isSobreAparte } from '@carniceria/shared'
 import type { HistoryShiftRow, HistoryShiftDetail, HistoryOrderRow, GetHistoryShiftsPayload, StoreRow } from '../types/hw-api'
 
 const SHIFT_TYPE_LABEL = { morning: 'Mañana', evening: 'Tarde' }
@@ -623,8 +623,9 @@ function ShiftDetail({
         {shift.closedAt && canCorrectClose && (
           <div className="border-t border-line pt-3">
             <ShiftCloseCorrection
-              key={`${shift.id}:${shift.cashLeft ?? ''}:${shift.deliveredAmount ?? ''}`}
+              key={`${shift.id}:${shift.cashLeft ?? ''}:${shift.deliveredAmount ?? ''}:${shift.closingCash ?? ''}`}
               cashLeft={shift.cashLeft ?? null}
+              shownCashLeft={displayedCashLeft(shift)}
               withdrawn={shift.deliveredAmount ?? null}
               onSubmit={async patch => {
                 const r = await window.hw.correctShiftClose({ shiftId: shift.id, ...patch })
@@ -949,6 +950,8 @@ function drawerFacts(summary: HistoryShiftDetail['summary'], shift: HistoryShift
   if (summary.cashDeposits > 0) items.push({ label: 'Señas en efectivo', value: formatARS(summary.cashDeposits) })
   if (summary.digitalDeposits > 0) items.push({ label: 'Señas digitales', value: formatARS(summary.digitalDeposits) })
   items.push({ label: 'Efectivo esperado', value: formatARS(summary.cashInHand) })
+  const left = displayedCashLeft(shift)
+  if (left != null) items.push({ label: 'Quedó en la caja', value: formatARS(left) })
   if (shift.deliveredAmount != null && shift.deliveredAmount > 0) {
     const who = shift.deliveredTo?.trim()
     items.push({ label: who ? `Entregó a ${who}` : 'Entregó', value: formatARS(shift.deliveredAmount) })

@@ -7,7 +7,7 @@ import { billLinesTotal, compactBillLines, isEmptyBillCount, parseBillLines } fr
 import { IPC } from './channels'
 import { getDb } from '../db/client'
 import { shifts, sales, salePayments, expenses, debtEvents, orders, users } from '../db/schema'
-import { insertBillLines, readLastClosedHandover } from '../db/billCountStore'
+import { cashLeftFromClose, insertBillLines, readLastClosedHandover } from '../db/billCountStore'
 import { closingCashFromParts } from '../db/shiftCloseAmounts'
 import { snapshotShiftMoney } from '../db/shiftMoney'
 import { invalidateSummaryWeek } from '../summary/summaryWeekCache'
@@ -37,6 +37,8 @@ const openShiftSchema = z.object({
 const closeShiftSchema = z.object({
   /** Total del cierre (lo que queda + entrega). 0 es un monto declarado. */
   closingCash: z.number().min(0).optional(),
+  /** Quedó en la caja. 0 es un dato. Si falta y hay total, se deriva y se guarda. */
+  cashLeft: z.number().min(0).optional(),
   safeAmount: z.number().min(0).optional(),
   deliveredAmount: z.number().min(0).optional(),
   deliveredTo: z.string().optional(),
@@ -536,18 +538,30 @@ export function registerShiftHandlers(): void {
     try {
       const db = getDb()
       const now = new Date().toISOString()
-      const { closingCash, safeAmount, deliveredAmount, deliveredTo, notes, billDenominations: denoms, confirmEmptyRegister } = parsed.data
+      const {
+        closingCash,
+        cashLeft: cashLeftInput,
+        safeAmount,
+        deliveredAmount,
+        deliveredTo,
+        notes,
+        billDenominations: denoms,
+        confirmEmptyRegister,
+      } = parsed.data
 
       const isArqueoClose = denoms !== undefined
         || confirmEmptyRegister === true
         || closingCash !== undefined
+        || cashLeftInput !== undefined
         || deliveredAmount !== undefined
         || safeAmount !== undefined
         || Boolean(deliveredTo)
         || Boolean(notes)
 
-      const hasDeclaredCash = closingCash !== undefined
-      const declaredLeft = hasDeclaredCash ? closingCash - (deliveredAmount ?? 0) : null
+      const hasDeclaredCash = closingCash !== undefined || cashLeftInput !== undefined
+      const declaredLeft = cashLeftInput !== undefined
+        ? cashLeftInput
+        : cashLeftFromClose(closingCash, deliveredAmount)
 
       // Con monto declarado (incluido 0) el desglose no es obligatorio.
       // Sin monto, el cierre de arqueo en producción sigue pidiendo conteo.
@@ -573,6 +587,7 @@ export function registerShiftHandlers(): void {
           .set({
             closedAt: now,
             closingCash: closingCash ?? null,
+            cashLeft: declaredLeft,
             safeAmount: safeAmount ?? null,
             deliveredAmount: deliveredAmount ?? null,
             deliveredTo: deliveredTo ?? null,

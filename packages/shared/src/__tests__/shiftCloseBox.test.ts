@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   amountPatch,
+  displayedCashLeft,
   shiftCloseBox,
   shiftCloseBoxText,
 } from '../shiftCloseBox'
@@ -24,6 +25,14 @@ describe('shiftCloseBox', () => {
     const zero = shiftCloseBox({ cashLeft: 0, withdrawn: undefined, expectedCash: 500 })
     expect(zero).toEqual({ kind: 'left_only', cashLeft: 0 })
     expect(shiftCloseBox({ cashLeft: null, withdrawn: 800, expectedCash: 800 }).kind).toBe('unnoted')
+  })
+
+  it('el quedó escrito gana, y el viejo se muestra como total menos entrega', () => {
+    expect(displayedCashLeft({ cashLeft: 0, closingCash: 5000, deliveredAmount: 5000 })).toBe(0)
+    expect(displayedCashLeft({ cashLeft: null, closingCash: 5000, deliveredAmount: 2000 })).toBe(3000)
+    expect(displayedCashLeft({ cashLeft: null, closingCash: 800, deliveredAmount: null })).toBe(800)
+    expect(displayedCashLeft({ cashLeft: null, closingCash: null, deliveredAmount: 100 })).toBeNull()
+    expect(displayedCashLeft({ cashLeft: null, closingCash: 100, deliveredAmount: 400 })).toBeNull()
   })
 
   it('los dos montos cuadran', () => {

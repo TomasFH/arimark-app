@@ -7,7 +7,10 @@ import ShiftCloseAmountsForm from './ShiftCloseAmountsForm'
 import { formatARS } from '../lib/datetime'
 
 interface Props {
+  /** Valor guardado. Null = no se escribió. El formulario arranca de acá, así un guardado no inventa el cálculo. */
   cashLeft: number | null
+  /** Lo que se lee. Si falta el guardado, puede ser el cálculo. */
+  shownCashLeft?: number | null
   withdrawn: number | null
   onSubmit: (patch: { cashLeft?: number; withdrawn?: number }) => Promise<void>
 }
@@ -16,14 +19,15 @@ function amountText(value: number | null): string {
   return value == null ? 'sin anotar' : formatARS(value)
 }
 
-export default function ShiftCloseCorrection({ cashLeft, withdrawn, onSubmit }: Props) {
+export default function ShiftCloseCorrection({ cashLeft, shownCashLeft, withdrawn, onSubmit }: Props) {
   const [editing, setEditing] = useState(false)
+  const shown = shownCashLeft !== undefined ? shownCashLeft : cashLeft
 
   return (
     <div className="space-y-3">
       <div className="flex min-w-0 items-start gap-2">
         <dl className="min-w-0 flex-1 space-y-1.5">
-          <AmountFact label="Quedó en la caja" value={amountText(cashLeft)} />
+          <AmountFact label="Quedó en la caja" value={amountText(shown)} />
           <AmountFact label="Se retiró" value={amountText(withdrawn)} />
         </dl>
         <button
