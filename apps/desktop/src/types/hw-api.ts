@@ -4,7 +4,7 @@
  * Todo pasa por este contrato.
  */
 
-import type { BillLine, CashDiscountBlock, CashHandoverAudit, ChickenVisit, CustomerHistoryPage, MediaResVisit, MerchIntakeLineSnapshot, MerchIntakePaymentKind, MerchIntakeTemplate, MerchIntakeUnit, MerchVisitFormLine, MerchVisitLineDraft, MerchVisitRevision, MerchWeekBook, PeriodFiadoAccount, ProviderIntakeKind, StoreHoursBlock, SummaryExpenseInput, SummaryFiadoSlice, SummaryPurchaseIntake, SummaryShiftCard } from '@carniceria/shared'
+import type { BillLine, CashDiscountBlock, CashHandoverAudit, ChickenVisit, CustomerHistoryPage, MediaResVisit, MerchIntakeLineSnapshot, MerchIntakePaymentKind, MerchIntakeTemplate, MerchIntakeUnit, MerchVisitFormLine, MerchVisitLineDraft, MerchVisitRevision, MerchWeekBook, ShiftRevisionView, PeriodFiadoAccount, ProviderIntakeKind, StoreHoursBlock, SummaryExpenseInput, SummaryFiadoSlice, SummaryPurchaseIntake, SummaryShiftCard } from '@carniceria/shared'
 
 export type { BillLine, CashDiscountBlock, CashHandoverAudit, MerchIntakeLineSnapshot, MerchIntakePaymentKind, MerchIntakeTemplate, MerchIntakeUnit, MerchVisitFormLine, MerchVisitLineDraft, MerchWeekBook, ProviderIntakeKind }
 
@@ -239,6 +239,8 @@ export interface CorrectShiftClosePayload {
   cashLeft?: number
   /** Se retiró. Omitir = dejar el valor guardado. 0 es un dato. */
   withdrawn?: number
+  /** Por qué se corrige. Obligatorio. */
+  reason: string
 }
 
 // ---------------------------------------------------------------------------
@@ -1411,6 +1413,10 @@ export interface HistoryExpenseRow {
   }>
   intakeId?: string
   intakeCreatedAt?: string
+  /** Anulado al corregir el turno. No suma. Ausente o null = vigente. */
+  voidedAt?: string | null
+  voidedByName?: string | null
+  voidedReason?: string | null
 }
 
 export interface HistoryDebtRow {
@@ -1752,6 +1758,11 @@ export interface HwApi {
    * No cambia el efectivo inicial del turno que se abrió después.
    */
   correctShiftClose: (payload: CorrectShiftClosePayload) => Promise<IpcResult>
+  /** Correcciones de un turno cerrado: quién, cuándo, motivo, antes y después. */
+  listShiftRevisions: (payload: { shiftId: string }) => Promise<IpcResult<ShiftRevisionView[]>>
+  voidClosedShiftSale: (payload: { shiftId: string; saleId: string; reason: string }) => Promise<IpcResult>
+  addClosedShiftExpense: (payload: { shiftId: string; concept: string; amount: number; reason: string }) => Promise<IpcResult<{ id: string }>>
+  voidClosedShiftExpense: (payload: { shiftId: string; expenseId: string; reason: string }) => Promise<IpcResult>
 
   /** Plata y medias reses de un solo local, en el rango pedido. Solo admin. */
   getAdminSummary: (payload: { storeId: string; startIso: string; endIso: string }) => Promise<IpcResult<AdminSummaryResult>>

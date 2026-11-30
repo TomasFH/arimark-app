@@ -69,6 +69,7 @@ import {
   PROVIDER_INTAKE_KINDS,
 } from '@carniceria/shared'
 import { isFirebaseAvailable } from '../licensing/firebase'
+import { correctableShift } from './shiftRevision.handler'
 import type { IpcError, IpcResult, MerchandiseIntakeRow, MerchRubroRow, MerchWeekBookResult } from '../../src/types/hw-api'
 
 const listSchema = z.object({
@@ -705,7 +706,11 @@ export function registerMerchIntakeHandlers(): void {
           canEdit: canEditMerch(sessionRole, sessionUserId, r.createdBy),
           providerId: r.providerId,
           paymentChannel: r.paymentChannel,
-          canCorrect: !r.voided && sessionShiftId != null && r.shiftId === sessionShiftId,
+          // Con su turno abierto, o con su turno cerrado dentro de esta semana o la anterior.
+          canCorrect: !r.voided && (
+            (sessionShiftId != null && r.shiftId === sessionShiftId)
+            || correctableShift(db, r.shiftId).ok
+          ),
           revision: r.revisedAt
             ? {
               reason: r.revisionReason,

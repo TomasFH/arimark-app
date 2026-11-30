@@ -1,0 +1,229 @@
+/**
+ * Correcciones de un turno cerrado: anular una venta, agregar y anular un gasto.
+ * La ficha sellada no cambia; cada corrección queda anotada con motivo y quién.
+ */
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { eq } from 'drizzle-orm'
+import { createInMemoryDb } from '../../db/__tests__/helpers/inMemoryDb'
+import {
+  stores, users, shifts, products, sales, saleItems, salePayments, expenses, customers, debtEvents,
+  providers, providerDebtEvents, merchandiseIntakes, shiftRevisions,
+} from '../../db/schema'
+
+vi.mock('electron', () => ({
+  ipcMain: { handle: vi.fn() },
+}))
+vi.mock('electron-log', () => ({
+  default: { error: vi.fn(), info: vi.fn(), warn: vi.fn(), debug: vi.fn() },
+}))
+vi.mock('../../db/client', () => ({
+  getDb: vi.fn(),
+}))
+vi.mock('../../activeSession', () => ({
+  getActiveSession: vi.fn(),
+}))
+vi.mock('../auth.handler', () => ({
+  getStoredAdminSession: vi.fn().mockReturnValue(null),
+  registerAuthHandlers: vi.fn(),
+}))
+vi.mock('../inactivityDaemon', () => ({
+  notifySaleOccurred: vi.fn(),
+}))
+vi.mock('../../businessConfig', () => ({
+  getBusinessConfig: vi.fn(() => ({ tenant_id: 'test-tenant' })),
+}))
+vi.mock('../../licensing/firebase', () => ({
+  isFirebaseAvailable: vi.fn(() => false),
+  getFirebaseApp: vi.fn(),
+}))
+vi.mock('../../licensing/saleSync', () => ({
+  pushUnsyncedSales: vi.fn().mockResolvedValue(undefined),
+}))
+vi.mock('../../licensing/customerDebtSync', () => ({
+  pushUnsyncedCustomerDebtOps: vi.fn().mockResolvedValue(undefined),
+}))
+vi.mock('../../licensing/providerSync', () => ({
+  pushUnsyncedDebtEvents: vi.fn().mockResolvedValue(undefined),
+}))
+vi.mock('../../licensing/expenseSync', () => ({
+  pushUnsyncedExpenses: vi.fn().mockResolvedValue(undefined),
+}))
+vi.mock('../../licensing/shiftRevisionSync', () => ({
+  pushUnsyncedShiftRevisions: vi.fn().mockResolvedValue(undefined),
+  pullShiftRevisions: vi.fn().mockResolvedValue(0),
+}))
+
+import { ipcMain } from 'electron'
+import { getDb } from '../../db/client'
+import { getActiveSession } from '../../activeSession'
+import { registerSaleHandlers } from '../sale.handler'
+import { registerShiftRevisionHandlers } from '../shiftRevision.handler'
+import { computeShiftMoney } from '../../db/shiftMoney'
+
+type HandlerFn = (_event: unknown, payload?: unknown) => unknown
+
+function getHandler(channel: string): HandlerFn {
+  const calls = vi.mocked(ipcMain.handle).mock.calls.filter(c => c[0] === channel)
+  const call = calls[calls.length - 1]
+  if (!call) throw new Error(`Handler no registrado: ${channel}`)
+  return call[1] as HandlerFn
+}
+
+const CASHIER = { userId: 'user-002', storeId: 'store-001', role: 'cashier' as const, shiftId: 'shift-hoy', displayName: 'Beto' }
+const SALE_ID = 'aaaaaaaa-0000-0000-0000-000000000001'
+const FIADO_ID = 'aaaaaaaa-0000-0000-0000-000000000002'
+
+describe('correcciones de un turno cerrado', () => {
+  let db: Awaited<ReturnType<typeof createInMemoryDb>>['db']
+  const startedAt = new Date(Date.now() - 6 * 60 * 60 * 1000).toISOString()
+  const closedAt = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString()
+
+  function sealedSold(): number | null {
+    return db.select().from(shifts).where(eq(shifts.id, 'shift-cerrado')).get()?.soldTotal ?? null
+  }
+
+  beforeEach(async () => {
+    vi.clearAllMocks()
+    const instance = await createInMemoryDb()
+    db = instance.db
+    db.insert(stores).values({ id: 'store-001', name: 'Local 1', createdAt: startedAt }).run()
+    db.insert(users).values([
+      { id: 'user-001', name: 'Ana', storeId: 'store-001', role: 'cashier', active: true, createdAt: startedAt },
+      { id: 'user-002', name: 'Beto', storeId: 'store-001', role: 'cashier', active: true, createdAt: startedAt },
+    ]).run()
+    db.insert(shifts).values([
+      {
+        id: 'shift-cerrado', storeId: 'store-001', userId: 'user-001', shiftType: 'morning', startedAt, closedAt,
+        openingCash: 0, source: 'desktop', openedLocally: true, soldTotal: 15_000, moneySnapshottedAt: closedAt,
+      },
+      {
+        id: 'shift-viejo', storeId: 'store-001', userId: 'user-001', shiftType: 'morning',
+        startedAt: '2026-01-05T12:00:00.000Z', closedAt: '2026-01-05T20:00:00.000Z', openingCash: 0, source: 'desktop',
+      },
+      {
+        id: 'shift-hoy', storeId: 'store-001', userId: 'user-002', shiftType: 'evening',
+        startedAt: closedAt, openingCash: 0, source: 'desktop', openedLocally: true,
+      },
+    ]).run()
+    db.insert(products).values({ id: 'prod-1', name: 'Asado', category: 'beef_cut', unit: 'kg', pluNumber: 1, active: true, createdAt: startedAt }).run()
+    db.insert(customers).values({ id: 'cli-1', storeId: 'store-001', name: 'Juan', active: true, createdAt: startedAt, createdBy: 'user-001' }).run()
+    // Una venta en efectivo y un fiado, los dos del turno cerrado.
+    db.insert(sales).values([
+      { id: SALE_ID, storeId: 'store-001', shiftId: 'shift-cerrado', total: 5000, status: 'confirmed', createdAt: startedAt, createdBy: 'user-001', syncedAt: closedAt },
+      { id: FIADO_ID, storeId: 'store-001', shiftId: 'shift-cerrado', total: 10_000, isDebt: true, status: 'confirmed', createdAt: startedAt, createdBy: 'user-001', customerId: 'cli-1' },
+    ]).run()
+    db.insert(saleItems).values({ id: 'item-1', saleId: SALE_ID, productId: 'prod-1', quantity: 1, unitPrice: 5000, subtotal: 5000 }).run()
+    db.insert(salePayments).values({ id: 'pay-1', saleId: SALE_ID, paymentMethod: 'cash', amount: 5000, createdAt: startedAt, createdBy: 'user-001' }).run()
+    db.insert(debtEvents).values({
+      id: 'fiado-1', customerId: 'cli-1', saleId: FIADO_ID, storeId: 'store-001', eventType: 'created',
+      amount: 10_000, shiftId: 'shift-cerrado', createdAt: startedAt, createdBy: 'user-001',
+    }).run()
+    vi.mocked(getDb).mockReturnValue(db as unknown as ReturnType<typeof getDb>)
+    vi.mocked(getActiveSession).mockReturnValue(CASHIER as ReturnType<typeof getActiveSession>)
+    registerSaleHandlers()
+    registerShiftRevisionHandlers()
+  })
+
+  it('anular una venta la marca anulada, la vuelve a subir y deja anotado quién y por qué', async () => {
+    const result = getHandler('ipc:void-closed-shift-sale')(null, {
+      shiftId: 'shift-cerrado', saleId: SALE_ID, reason: 'Se cobró dos veces',
+    })
+    expect(result).toMatchObject({ ok: true })
+    expect(db.select().from(sales).where(eq(sales.id, SALE_ID)).get()).toMatchObject({ status: 'cancelled', syncedAt: null })
+    // La ficha sellada no se toca.
+    expect(sealedSold()).toBe(15_000)
+    const list = await getHandler('ipc:list-shift-revisions')(null, { shiftId: 'shift-cerrado' }) as {
+      ok: boolean; data: Array<{ kind: string; reason: string; before: string; after: string; createdByName: string }>
+    }
+    expect(list.data).toEqual([expect.objectContaining({
+      kind: 'void_sale', reason: 'Se cobró dos veces', after: 'Anulada', createdByName: 'Beto',
+    })])
+    expect(list.data[0]!.before).toMatch(/5\.000/)
+  })
+
+  it('anular un fiado devuelve la deuda del cliente', () => {
+    const result = getHandler('ipc:void-closed-shift-sale')(null, {
+      shiftId: 'shift-cerrado', saleId: FIADO_ID, reason: 'No se llevó nada',
+    })
+    expect(result).toMatchObject({ ok: true })
+    const back = db.select().from(debtEvents).where(eq(debtEvents.eventType, 'cancelled')).get()
+    expect(back).toMatchObject({ amount: -10_000, customerId: 'cli-1', createdBy: 'user-002' })
+    expect(back?.notes).toContain('No se llevó nada')
+  })
+
+  it('agregar un gasto olvidado lo suma al turno y queda anotado', () => {
+    const result = getHandler('ipc:add-closed-shift-expense')(null, {
+      shiftId: 'shift-cerrado', concept: 'Bolsas', amount: 3000, reason: 'Se olvidó de cargarlo',
+    }) as { ok: boolean; data: { id: string } }
+    expect(result.ok).toBe(true)
+    expect(db.select().from(expenses).where(eq(expenses.id, result.data.id)).get())
+      .toMatchObject({ shiftId: 'shift-cerrado', amount: 3000, concept: 'Bolsas' })
+    expect(computeShiftMoney(db as unknown as ReturnType<typeof getDb>, 'shift-cerrado').expenseTotal).toBe(3000)
+    expect(db.select().from(shiftRevisions).all()[0]).toMatchObject({ kind: 'add_expense', refId: result.data.id })
+    expect(sealedSold()).toBe(15_000)
+  })
+
+  it('anular un gasto lo deja tachado, deja de sumar y devuelve el pago al proveedor', () => {
+    db.insert(providers).values({ id: 'oso', name: 'Oso', nameKey: 'oso', createdAt: startedAt }).run()
+    db.insert(expenses).values({
+      id: 'gasto-1', storeId: 'store-001', shiftId: 'shift-cerrado', concept: 'Pago al Oso', providerId: 'oso',
+      amount: 20_000, createdAt: startedAt, createdBy: 'user-001',
+    }).run()
+    db.insert(providerDebtEvents).values({
+      id: 'pago-oso', storeId: 'store-001', providerId: 'oso', provider: 'Oso', type: 'payment', amount: 20_000,
+      expenseId: 'gasto-1', shiftId: 'shift-cerrado', createdAt: startedAt, createdBy: 'user-001',
+    }).run()
+    const result = getHandler('ipc:void-closed-shift-expense')(null, {
+      shiftId: 'shift-cerrado', expenseId: 'gasto-1', reason: 'Se cargó en el turno equivocado',
+    })
+    expect(result).toMatchObject({ ok: true })
+    expect(db.select().from(expenses).where(eq(expenses.id, 'gasto-1')).get()).toMatchObject({
+      voidedByName: 'Beto', voidedReason: 'Se cargó en el turno equivocado', syncedAt: null,
+    })
+    expect(computeShiftMoney(db as unknown as ReturnType<typeof getDb>, 'shift-cerrado').expenseTotal).toBe(0)
+    const balance = db.select().from(providerDebtEvents).all()
+      .reduce((sum, ev) => sum + (ev.type === 'debt' ? ev.amount : -ev.amount), 0)
+    expect(balance).toBe(0)
+    expect(getHandler('ipc:void-closed-shift-expense')(null, {
+      shiftId: 'shift-cerrado', expenseId: 'gasto-1', reason: 'Otra vez',
+    })).toMatchObject({ ok: false, code: 'ALREADY_VOIDED' })
+  })
+
+  it('el gasto de una visita se anula desde la visita', () => {
+    db.insert(expenses).values({
+      id: 'gasto-visita', storeId: 'store-001', shiftId: 'shift-cerrado', amount: 1000, createdAt: startedAt, createdBy: 'user-001',
+    }).run()
+    db.insert(merchandiseIntakes).values({
+      id: 'visita-1', storeId: 'store-001', shiftId: 'shift-cerrado', paymentKind: 'paid_now', paidAmount: 1000,
+      debtAmount: 0, expenseId: 'gasto-visita', createdBy: 'user-001', createdAt: startedAt,
+    }).run()
+    expect(getHandler('ipc:void-closed-shift-expense')(null, {
+      shiftId: 'shift-cerrado', expenseId: 'gasto-visita', reason: 'Duplicada',
+    })).toMatchObject({ ok: false, code: 'IS_VISIT' })
+  })
+
+  it('un turno de hace semanas o uno abierto no se corrige desde acá', () => {
+    const add = getHandler('ipc:add-closed-shift-expense')
+    expect(add(null, { shiftId: 'shift-viejo', concept: 'X', amount: 1, reason: 'Motivo' }))
+      .toMatchObject({ ok: false, code: 'TOO_OLD' })
+    expect(add(null, { shiftId: 'shift-hoy', concept: 'X', amount: 1, reason: 'Motivo' }))
+      .toMatchObject({ ok: false, code: 'SHIFT_OPEN' })
+    expect(db.select().from(expenses).all()).toHaveLength(0)
+  })
+
+  it('pide motivo y rechaza datos mal formados', () => {
+    expect(getHandler('ipc:void-closed-shift-sale')(null, { shiftId: 'shift-cerrado', saleId: SALE_ID, reason: ' a ' }))
+      .toMatchObject({ ok: false, code: 'REASON_REQUIRED' })
+    expect(getHandler('ipc:void-closed-shift-sale')(null, { shiftId: 'shift-cerrado', saleId: 'no-uuid', reason: 'Motivo' }))
+      .toMatchObject({ ok: false, code: 'INVALID_PAYLOAD' })
+    expect(getHandler('ipc:add-closed-shift-expense')(null, { shiftId: 'shift-cerrado', concept: 'X', amount: -5, reason: 'Motivo' }))
+      .toMatchObject({ ok: false, code: 'INVALID_PAYLOAD' })
+    expect(db.select().from(sales).where(eq(sales.id, SALE_ID)).get()?.status).toBe('confirmed')
+  })
+
+  it('una venta de otro turno no se anula desde este', () => {
+    expect(getHandler('ipc:void-closed-shift-sale')(null, {
+      shiftId: 'shift-viejo', saleId: SALE_ID, reason: 'Motivo',
+    })).toMatchObject({ ok: false, code: 'TOO_OLD' })
+  })
+})

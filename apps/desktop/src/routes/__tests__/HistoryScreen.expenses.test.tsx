@@ -96,6 +96,7 @@ describe('HistoryScreen — gastos del turno', () => {
       getUiSettings: vi.fn().mockResolvedValue({ ok: true, data: { zoomFactor: 1, colorScheme: 'light' } }),
       setUiSettings: vi.fn().mockResolvedValue({ ok: true }),
       onUiSettingsChanged: vi.fn(() => () => undefined),
+      listShiftRevisions: vi.fn().mockResolvedValue({ ok: true, data: [] }),
     } as unknown as typeof window.hw
   })
 
@@ -155,6 +156,22 @@ describe('HistoryScreen — gastos del turno', () => {
     render(<HistoryScreen onBack={vi.fn()} onLogout={vi.fn()} />)
     expect(await screen.findByRole('button', { name: 'Local' })).toHaveTextContent('Todos los locales')
     expect(window.hw.getHistoryShifts).toHaveBeenCalledWith(expect.objectContaining({ storeIdFilter: 'all' }))
+  })
+
+  it('la cajera corrige un turno cerrado de esta semana y ve el panel de correcciones', async () => {
+    window.hw.getHistoryShiftDetail = vi.fn().mockResolvedValue({
+      ok: true,
+      data: {
+        ...DETAIL,
+        shift: { ...DETAIL.shift, closedAt: `${day}T23:59:00.000Z` },
+      },
+    })
+    const user = userEvent.setup()
+    render(<HistoryScreen onBack={vi.fn()} onLogout={vi.fn()} limitedToRecentWeeks />)
+    await user.click(await screen.findByRole('button', { name: /Ana/ }))
+    expect(await screen.findByRole('button', { name: 'Corregir cierre' })).toBeInTheDocument()
+    expect(await screen.findByText('Correcciones')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Agregar gasto olvidado' })).toBeInTheDocument()
   })
 
   it('la cajera no ve el formulario de corrección de un turno cerrado', async () => {

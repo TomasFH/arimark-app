@@ -32,6 +32,10 @@ export const IPC = {
   CLOSE_OTHER_SHIFT: 'ipc:close-other-shift',
   /** Corrige quedó / se retiró de un turno ya cerrado. Solo admin. No toca el turno siguiente. */
   CORRECT_SHIFT_CLOSE: 'ipc:correct-shift-close',
+  LIST_SHIFT_REVISIONS: 'ipc:list-shift-revisions',
+  VOID_CLOSED_SHIFT_SALE: 'ipc:void-closed-shift-sale',
+  ADD_CLOSED_SHIFT_EXPENSE: 'ipc:add-closed-shift-expense',
+  VOID_CLOSED_SHIFT_EXPENSE: 'ipc:void-closed-shift-expense',
   SHIFT_INACTIVITY_WARNING: 'ipc:shift-inactivity-warning',   // push main → renderer
   /** Sesión offline revalidada con Firebase (push main → renderer). */
   OFFLINE_SESSION_UPGRADED: 'ipc:offline-session-upgraded',

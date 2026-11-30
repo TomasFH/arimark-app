@@ -56,3 +56,11 @@ No la ve la cajera. Hace más fácil que un error nuevo pase sin aviso. En orden
 ## Visitas corregidas en el celu (2026-11-29)
 
 - **El celu no muestra la marca «Corregida» o «Anulada».** La PC guarda en la visita quién la corrigió, el motivo y cuánto era antes (`revisedByName`, `revisionReason`, `originalJson`, `voided`). El celu ya lee los totales corregidos, y una anulada le llega sin renglones y en $0, pero sin la marca. Agregarla cuando se trabaje el celu.
+
+## Lo que quedó afuera de la tanda B (2026-11-29)
+
+- **A cuenta de proveedor combinado con otro medio.** Hoy la venta va entera a cuenta. Pagar una parte en efectivo y el resto a cuenta, más adelante.
+- **Corregir un turno de otra PC.** Las correcciones de un turno cerrado usan las ventas y los gastos que están en esta PC. Un turno cerrado en la otra PC se corrige en esa PC.
+- **Correcciones en el Resumen.** El Resumen muestra la ficha sellada. Las correcciones de un turno cerrado se leen en el historial de ese turno, no como una línea del Resumen.
+- **El celu y las ventas a cuenta de proveedor.** El celu no conoce esa forma de pago: la muestra como un medio desconocido. Tratarlo con el resto del celu.
+- **Ventas anuladas antes del 29/11.** Hasta el 29/11 anular una venta en la caja no la volvía a subir a la nube: la nube la seguía viendo vigente. Desde ese día sí. Las anuladas antes quedaron vigentes en la nube; si molestan en el Resumen, hay que reenviarlas a mano.

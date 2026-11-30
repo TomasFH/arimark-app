@@ -62,6 +62,10 @@ const hw: HwApi = {
   closeOtherShift: payload => ipcRenderer.invoke(IPC.CLOSE_OTHER_SHIFT, payload),
 
   correctShiftClose: payload => ipcRenderer.invoke(IPC.CORRECT_SHIFT_CLOSE, payload),
+  listShiftRevisions: payload => ipcRenderer.invoke(IPC.LIST_SHIFT_REVISIONS, payload),
+  voidClosedShiftSale: payload => ipcRenderer.invoke(IPC.VOID_CLOSED_SHIFT_SALE, payload),
+  addClosedShiftExpense: payload => ipcRenderer.invoke(IPC.ADD_CLOSED_SHIFT_EXPENSE, payload),
+  voidClosedShiftExpense: payload => ipcRenderer.invoke(IPC.VOID_CLOSED_SHIFT_EXPENSE, payload),
   getAdminSummary: payload => ipcRenderer.invoke(IPC.GET_ADMIN_SUMMARY, payload),
 
   getSummaryExpenses: payload => ipcRenderer.invoke(IPC.GET_SUMMARY_EXPENSES, payload),

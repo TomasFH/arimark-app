@@ -7,7 +7,7 @@
  * eventos, y nunca más de lo que salió de la caja.
  * Un aporte no entra. Un pago del libro sin gasto (saldar, compensar) no entra.
  */
-import { and, eq } from 'drizzle-orm'
+import { and, eq, isNull } from 'drizzle-orm'
 import { getDb } from './client'
 import { expenses, merchandiseIntakes, providerDebtEvents } from './schema'
 
@@ -60,7 +60,7 @@ export function readProviderExpenseTotal(db: AppDb, shiftId: string): number {
   const expenseRows = db
     .select({ id: expenses.id, amount: expenses.amount, kind: expenses.kind })
     .from(expenses)
-    .where(eq(expenses.shiftId, shiftId))
+    .where(and(eq(expenses.shiftId, shiftId), isNull(expenses.voidedAt)))
     .all()
   const intakes = db
     .select({ expenseId: merchandiseIntakes.expenseId })

@@ -510,4 +510,23 @@ describe('reglas por rol', () => {
     await assertFails(getDoc(doc(db('cashier-off'), ...path)))
     await assertFails(setDoc(doc(db('cashier-off'), ...path), pendingTransfer('cashier-off')))
   })
+
+  it('las correcciones de un turno se crean a nombre propio y nadie las cambia ni las borra', async () => {
+    const revision = (createdBy: string) => ({
+      id: 'rev-1', shiftId: 'shift-1', storeId: 'local-1', kind: 'void_sale', reason: 'Se cobró dos veces',
+      beforeText: 'Venta de $ 5.000', afterText: 'Anulada', refId: 'sale-1', createdBy,
+      createdByName: 'Ana', createdAt: '2026-11-29T22:00:00.000Z',
+    })
+    const cashier = db('cashier-a')
+    const ref = doc(cashier, 'licenses', TENANT, 'shiftRevisions', 'rev-1')
+    await assertFails(setDoc(ref, revision('admin-a')))
+    await assertFails(setDoc(ref, { ...revision('cashier-a'), reason: 'ab' }))
+    await assertFails(setDoc(ref, { ...revision('cashier-a'), kind: 'borrar' }))
+    await assertSucceeds(setDoc(ref, revision('cashier-a')))
+    await assertSucceeds(getDoc(doc(db('admin-a'), 'licenses', TENANT, 'shiftRevisions', 'rev-1')))
+    await assertFails(updateDoc(doc(db('admin-a'), 'licenses', TENANT, 'shiftRevisions', 'rev-1'), { reason: 'Otro motivo' }))
+    await assertFails(deleteDoc(doc(db('admin-a'), 'licenses', TENANT, 'shiftRevisions', 'rev-1')))
+    await assertFails(getDoc(doc(db('butcher-a'), 'licenses', TENANT, 'shiftRevisions', 'rev-1')))
+    await assertFails(getDoc(doc(db(null), 'licenses', TENANT, 'shiftRevisions', 'rev-1')))
+  })
 })

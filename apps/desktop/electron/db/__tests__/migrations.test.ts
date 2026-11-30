@@ -1198,4 +1198,25 @@ describe('migrations', () => {
       expect(column, `${table}.${name}`).toMatchObject({ notnull: 0, dflt_value: null })
     }
   })
+
+  it('crea las correcciones de turnos y deja vigentes los gastos viejos (migración 0073)', async () => {
+    const journal = JSON.parse(fs.readFileSync(
+      path.resolve(__dirname, '../../../drizzle/meta/_journal.json'),
+      'utf8',
+    )) as { entries: { tag: string; when: number }[] }
+    const previous = journal.entries.find(entry => entry.tag === '0072_provider_account_payment')
+    const current = journal.entries.find(entry => entry.tag === '0073_shift_revisions')
+    expect(current?.when).toBeGreaterThan(previous!.when)
+    const { sqlite } = await createInMemoryDb()
+    const revisionCols = (sqlite.prepare('PRAGMA table_info(shift_revisions)').all() as { name: string; notnull: number }[])
+    expect(revisionCols.map(col => col.name)).toEqual([
+      'id', 'shift_id', 'store_id', 'kind', 'reason', 'before_text', 'after_text', 'ref_id',
+      'created_by', 'created_by_name', 'created_at', 'synced_at',
+    ])
+    expect(revisionCols.find(col => col.name === 'reason')?.notnull).toBe(1)
+    const expenseCols = sqlite.prepare('PRAGMA table_info(expenses)').all() as { name: string; notnull: number; dflt_value: string | null }[]
+    for (const name of ['voided_at', 'voided_by', 'voided_by_name', 'voided_reason']) {
+      expect(expenseCols.find(col => col.name === name), name).toMatchObject({ notnull: 0, dflt_value: null })
+    }
+  })
 })

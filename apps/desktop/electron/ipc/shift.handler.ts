@@ -10,6 +10,9 @@ import { shifts, sales, salePayments, expenses, debtEvents, orders, users } from
 import { cashLeftFromClose, insertBillLines, readLastClosedHandover } from '../db/billCountStore'
 import { closingCashFromParts } from '../db/shiftCloseAmounts'
 import { snapshotShiftMoney } from '../db/shiftMoney'
+import { SHIFT_REVISION_REASON_MAX, SHIFT_REVISION_REASON_MIN } from '@carniceria/shared'
+import { correctableShift, recordShiftRevision, scheduleRevisionPushes } from './shiftRevision.handler'
+import { formatARS } from '../../src/lib/datetime'
 import { invalidateSummaryWeek } from '../summary/summaryWeekCache'
 import { getActiveSession, updateActiveShift } from '../activeSession'
 import { startDaemon, stopDaemon, dismissWarning } from './inactivityDaemon'
@@ -60,7 +63,9 @@ const closeOtherShiftSchema = z.object({
   withdrawn: writtenAmountSchema.optional(),
 })
 
-const correctShiftCloseSchema = closeOtherShiftSchema.refine(
+const correctShiftCloseSchema = closeOtherShiftSchema.extend({
+  reason: z.string().trim().min(SHIFT_REVISION_REASON_MIN).max(SHIFT_REVISION_REASON_MAX),
+}).refine(
   data => data.cashLeft !== undefined || data.withdrawn !== undefined,
   { message: 'Falta quedó o se retiró' },
 )
@@ -885,20 +890,20 @@ export function registerShiftHandlers(): void {
     const parsed = correctShiftCloseSchema.safeParse(payload)
     if (!parsed.success) {
       log.error('[ipc:correct-shift-close] Payload inválido', parsed.error)
-      return { ok: false, error: 'Payload inválido.', code: 'INVALID_PAYLOAD' }
+      const missingReason = parsed.error.issues.some(issue => issue.path[0] === 'reason')
+      return missingReason
+        ? { ok: false, error: 'Escribí el motivo de la corrección.', code: 'REASON_REQUIRED' }
+        : { ok: false, error: 'Payload inválido.', code: 'INVALID_PAYLOAD' }
     }
 
     const session = getActiveSession()
     if (!session) {
       return { ok: false, error: 'No hay sesión activa.', code: 'NO_SESSION' }
     }
-    if (session.role !== 'admin') {
-      return { ok: false, error: 'Solo un administrador puede corregir el cierre.', code: 'FORBIDDEN' }
-    }
 
     try {
       const db = getDb()
-      const { shiftId, cashLeft: cashLeftInput, withdrawn: withdrawnInput } = parsed.data
+      const { shiftId, cashLeft: cashLeftInput, withdrawn: withdrawnInput, reason } = parsed.data
       const shift = db.select().from(shifts).where(eq(shifts.id, shiftId)).get()
       if (!shift) {
         return { ok: false, error: 'Turno no encontrado.', code: 'NOT_FOUND' }
@@ -906,18 +911,39 @@ export function registerShiftHandlers(): void {
       if (!shift.closedAt) {
         return { ok: false, error: 'Ese turno sigue abierto.', code: 'SHIFT_OPEN' }
       }
+      // El admin corrige cualquier cierre; la cajera, los de esta semana y la anterior.
+      if (session.role !== 'admin') {
+        const found = correctableShift(db, shiftId)
+        if (!found.ok) return found
+      }
 
       const cashLeft = cashLeftInput !== undefined ? cashLeftInput : shift.cashLeft
       const withdrawn = withdrawnInput !== undefined ? withdrawnInput : shift.deliveredAmount
-      db.update(shifts)
-        .set({
-          cashLeft,
-          deliveredAmount: withdrawn,
-          closingCash: closingCashFromParts(cashLeft, withdrawn),
-          syncedAt: null,
+      const closeText = (left: number | null, out: number | null): string =>
+        `Quedó ${left == null ? 'sin anotar' : formatARS(left)} · Se retiró ${out == null ? 'sin anotar' : formatARS(out)}`
+      const at = new Date().toISOString()
+      db.transaction(tx => {
+        tx.update(shifts)
+          .set({
+            cashLeft,
+            deliveredAmount: withdrawn,
+            closingCash: closingCashFromParts(cashLeft, withdrawn),
+            syncedAt: null,
+          })
+          .where(eq(shifts.id, shiftId))
+          .run()
+        recordShiftRevision(tx, {
+          shift,
+          kind: 'close',
+          reason,
+          beforeText: closeText(shift.cashLeft, shift.deliveredAmount),
+          afterText: closeText(cashLeft ?? null, withdrawn ?? null),
+          refId: null,
+          session,
+          at,
         })
-        .where(eq(shifts.id, shiftId))
-        .run()
+      })
+      scheduleRevisionPushes()
 
       invalidateSummaryWeek(db, shift.storeId, shift.startedAt)
 

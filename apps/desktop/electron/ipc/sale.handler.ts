@@ -536,109 +536,147 @@ export function registerSaleHandlers(): void {
     if (!session.shiftId) return { ok: false, error: 'No hay turno activo.', code: 'NO_SHIFT' }
 
     try {
-      const db = getDb()
-      const sale = db
-        .select({
-          id: sales.id,
-          status: sales.status,
-          shiftId: sales.shiftId,
-          isDebt: sales.isDebt,
-          total: sales.total,
-        })
-        .from(sales)
-        .where(eq(sales.id, parsed.data))
-        .get()
-
-      if (!sale) {
-        return { ok: false, error: 'Venta no encontrada.', code: 'NOT_FOUND' }
-      }
-      if (sale.shiftId !== session.shiftId) {
-        return { ok: false, error: 'La venta no pertenece al turno activo.', code: 'FORBIDDEN' }
-      }
-      if (sale.status === 'cancelled') {
-        return { ok: false, error: 'La venta ya estaba cancelada.', code: 'ALREADY_CANCELLED' }
-      }
-      if (sale.status !== 'confirmed') {
-        return { ok: false, error: 'Solo se pueden cancelar ventas confirmadas.', code: 'INVALID_STATUS' }
-      }
-
-      const createdDebt = sale.isDebt
-        ? db.select().from(debtEvents).where(and(
-          eq(debtEvents.saleId, sale.id),
-          eq(debtEvents.eventType, 'created'),
-        )).get()
-        : undefined
-
-      if (sale.isDebt && fiadoHasLaterCollection(db, sale.id)) {
-        return {
-          ok: false,
-          error: 'Este fiado ya tuvo un pago. No se puede anular: hay que cobrar el resto.',
-          code: 'DEBT_HAS_PAYMENT',
-        }
-      }
-
-      // Venta a cuenta de proveedor: al anularla vuelve esa deuda, con un movimiento nuevo.
-      const accountEvents = db.select().from(providerDebtEvents)
-        .where(eq(providerDebtEvents.saleId, sale.id)).all()
-      const accountPayment = accountEvents.find(ev => ev.type === 'payment')
-      const accountReverted = accountEvents.some(ev => ev.type === 'debt')
-
-      db.transaction(() => {
-        db.update(sales).set({ status: 'cancelled' }).where(eq(sales.id, sale.id)).run()
-        if (accountPayment && !accountReverted) {
-          db.insert(providerDebtEvents).values({
-            id: uuidv4(),
-            storeId: accountPayment.storeId,
-            providerId: accountPayment.providerId,
-            provider: accountPayment.provider,
-            type: 'debt',
-            amount: accountPayment.amount,
-            saleId: sale.id,
-            shiftId: session.shiftId,
-            createdAt: new Date().toISOString(),
-            createdBy: session.userId,
-            notes: PROVIDER_ACCOUNT_VOID_NOTE,
-            syncedAt: null,
-          }).run()
-        }
-        if (!createdDebt) return
-        const already = db.select({ id: debtEvents.id }).from(debtEvents).where(and(
-          eq(debtEvents.saleId, sale.id),
-          eq(debtEvents.eventType, 'cancelled'),
-        )).get()
-        if (already) return
-        db.insert(debtEvents).values({
-          id: uuidv4(),
-          customerId: createdDebt.customerId,
-          saleId: sale.id,
-          storeId: createdDebt.storeId,
-          eventType: 'cancelled',
-          amount: -Number(createdDebt.amount),
-          dueDate: null,
-          notes: 'Anulada en la caja',
-          shiftId: session.shiftId,
-          deviceHint: getDeviceHint(),
-          createdByName: sessionAuthorName(db, session),
-          createdAt: new Date().toISOString(),
-          createdBy: session.userId,
-          syncedAt: null,
-        }).run()
+      return cancelConfirmedSale(getDb(), parsed.data, {
+        userId: session.userId,
+        displayName: session.displayName,
+        shiftId: session.shiftId,
+        onlyShiftId: session.shiftId,
       })
-
-      if (createdDebt) scheduleCustomerDebtPush()
-      if (accountPayment && !accountReverted) {
-        pushUnsyncedDebtEvents(getBusinessConfig().tenant_id).catch(err =>
-          log.warn('[ipc:cancel-sale] pushUnsyncedDebtEvents falló', err),
-        )
-      }
-      log.info('[ipc:cancel-sale] Venta cancelada', { saleId: parsed.data, isDebt: sale.isDebt })
-      return { ok: true, data: undefined }
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err)
       log.error('[ipc:cancel-sale] Error inesperado', message)
       return { ok: false, error: 'Error al cancelar la venta.' }
     }
   })
+}
+
+/** Sube en segundo plano. Un fallo (sin red, sin configuración) no deshace lo guardado. */
+function schedulePush(label: string, push: (tenantId: string) => Promise<void>): void {
+  try {
+    push(getBusinessConfig().tenant_id).catch(err => log.warn(`[ipc:cancel-sale] ${label} falló`, err))
+  } catch (err) {
+    log.warn(`[ipc:cancel-sale] ${label} omitido`, err)
+  }
+}
+
+/** Quién anula y desde qué turno. */
+export interface SaleCancelActor {
+  userId: string
+  displayName?: string
+  /** Turno abierto de quien anula. Null si anula sin caja abierta (un turno cerrado). */
+  shiftId: string | null
+  /** Si viene, la venta tiene que ser de ese turno (la caja solo anula las suyas). */
+  onlyShiftId?: string
+  /** Nota del fiado que vuelve. */
+  fiadoNote?: string
+}
+
+/**
+ * Anula una venta confirmada: la marca anulada y devuelve las deudas que movió
+ * (el fiado y la venta a cuenta de proveedor), siempre con movimientos nuevos.
+ * Lo usa la caja y la corrección de un turno cerrado.
+ */
+export function cancelConfirmedSale(
+  db: ReturnType<typeof getDb>,
+  saleId: string,
+  actor: SaleCancelActor,
+): IpcResult {
+  const sale = db
+    .select({
+      id: sales.id,
+      status: sales.status,
+      shiftId: sales.shiftId,
+      isDebt: sales.isDebt,
+      total: sales.total,
+    })
+    .from(sales)
+    .where(eq(sales.id, saleId))
+    .get()
+
+  if (!sale) {
+    return { ok: false, error: 'Venta no encontrada.', code: 'NOT_FOUND' }
+  }
+  if (actor.onlyShiftId && sale.shiftId !== actor.onlyShiftId) {
+    return { ok: false, error: 'La venta no pertenece al turno activo.', code: 'FORBIDDEN' }
+  }
+  if (sale.status === 'cancelled') {
+    return { ok: false, error: 'La venta ya estaba cancelada.', code: 'ALREADY_CANCELLED' }
+  }
+  if (sale.status !== 'confirmed') {
+    return { ok: false, error: 'Solo se pueden cancelar ventas confirmadas.', code: 'INVALID_STATUS' }
+  }
+
+  const createdDebt = sale.isDebt
+    ? db.select().from(debtEvents).where(and(
+      eq(debtEvents.saleId, sale.id),
+      eq(debtEvents.eventType, 'created'),
+    )).get()
+    : undefined
+
+  if (sale.isDebt && fiadoHasLaterCollection(db, sale.id)) {
+    return {
+      ok: false,
+      error: 'Este fiado ya tuvo un pago. No se puede anular: hay que cobrar el resto.',
+      code: 'DEBT_HAS_PAYMENT',
+    }
+  }
+
+  // Venta a cuenta de proveedor: al anularla vuelve esa deuda, con un movimiento nuevo.
+  const accountEvents = db.select().from(providerDebtEvents)
+    .where(eq(providerDebtEvents.saleId, sale.id)).all()
+  const accountPayment = accountEvents.find(ev => ev.type === 'payment')
+  const accountReverted = accountEvents.some(ev => ev.type === 'debt')
+  const authorName = sessionAuthorName(db, { userId: actor.userId, displayName: actor.displayName })
+
+  db.transaction(() => {
+    db.update(sales).set({ status: 'cancelled', syncedAt: null }).where(eq(sales.id, sale.id)).run()
+    if (accountPayment && !accountReverted) {
+      db.insert(providerDebtEvents).values({
+        id: uuidv4(),
+        storeId: accountPayment.storeId,
+        providerId: accountPayment.providerId,
+        provider: accountPayment.provider,
+        type: 'debt',
+        amount: accountPayment.amount,
+        saleId: sale.id,
+        shiftId: actor.shiftId,
+        createdAt: new Date().toISOString(),
+        createdBy: actor.userId,
+        notes: PROVIDER_ACCOUNT_VOID_NOTE,
+        syncedAt: null,
+      }).run()
+    }
+    if (!createdDebt) return
+    const already = db.select({ id: debtEvents.id }).from(debtEvents).where(and(
+      eq(debtEvents.saleId, sale.id),
+      eq(debtEvents.eventType, 'cancelled'),
+    )).get()
+    if (already) return
+    db.insert(debtEvents).values({
+      id: uuidv4(),
+      customerId: createdDebt.customerId,
+      saleId: sale.id,
+      storeId: createdDebt.storeId,
+      eventType: 'cancelled',
+      amount: -Number(createdDebt.amount),
+      dueDate: null,
+      notes: actor.fiadoNote ?? 'Anulada en la caja',
+      shiftId: actor.shiftId,
+      deviceHint: getDeviceHint(),
+      createdByName: authorName,
+      createdAt: new Date().toISOString(),
+      createdBy: actor.userId,
+      syncedAt: null,
+    }).run()
+  })
+
+  if (createdDebt) scheduleCustomerDebtPush()
+  if (accountPayment && !accountReverted) {
+    schedulePush('pushUnsyncedDebtEvents', tenantId => pushUnsyncedDebtEvents(tenantId))
+  }
+  schedulePush('pushUnsyncedSales', tenantId => pushUnsyncedSales(tenantId))
+  log.info('[ipc:cancel-sale] Venta cancelada', { saleId, isDebt: sale.isDebt, by: actor.userId })
+  return { ok: true, data: undefined }
 }
 
 // ---------------------------------------------------------------------------

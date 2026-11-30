@@ -557,6 +557,14 @@ export const expenses = sqliteTable(
      * Filas anteriores a 0039: aporte.
      */
     injectReason: text('inject_reason', { enum: ['aporte', 'wallet_cash', 'sobre_aparte'] }).default('aporte'),
+    /**
+     * Anulado al corregir un turno cerrado. El gasto queda a la vista, tachado,
+     * y no suma. Null = vigente.
+     */
+    voidedAt: text('voided_at'),
+    voidedBy: text('voided_by'),
+    voidedByName: text('voided_by_name'),
+    voidedReason: text('voided_reason'),
     createdAt: text('created_at').notNull(),
     createdBy: text('created_by')
       .notNull()
@@ -1189,6 +1197,33 @@ export const summaryExpenseCache = sqliteTable('summary_expense_cache', {
  * Movimiento de mercadería entre locales. No es compra, gasto ni deuda.
  * created_by no referencia users: un admin no tiene fila en esa tabla.
  */
+/**
+ * Correcciones de un turno cerrado (B3). La ficha sellada no se reescribe:
+ * cada corrección queda acá con motivo, quién, cuándo, y cómo estaba y cómo quedó.
+ * Sin FK al turno: una corrección hecha en otra PC puede llegar antes que el turno.
+ */
+export const shiftRevisions = sqliteTable(
+  'shift_revisions',
+  {
+    id: text('id').primaryKey(),
+    shiftId: text('shift_id').notNull(),
+    storeId: text('store_id').notNull(),
+    kind: text('kind', { enum: ['close', 'void_sale', 'add_expense', 'void_expense', 'visit'] }).notNull(),
+    reason: text('reason').notNull(),
+    /** Cómo estaba, en un texto corto. Null si no aplica (un gasto agregado). */
+    beforeText: text('before_text'),
+    /** Cómo quedó, en un texto corto. */
+    afterText: text('after_text'),
+    /** Venta, gasto o visita que se corrigió. */
+    refId: text('ref_id'),
+    createdBy: text('created_by').notNull(),
+    createdByName: text('created_by_name'),
+    createdAt: text('created_at').notNull(),
+    syncedAt: text('synced_at'),
+  },
+  table => [index('idx_shift_revisions_shift').on(table.shiftId, table.createdAt)],
+)
+
 export const storeTransfers = sqliteTable(
   'store_transfers',
   {

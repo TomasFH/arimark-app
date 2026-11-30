@@ -9,6 +9,7 @@ import {
   merchandiseIntakeLines,
   expenses,
   providerDebtEvents,
+  shiftRevisions,
 } from '../../db/schema'
 
 vi.mock('electron', () => ({
@@ -314,6 +315,27 @@ describe('corregir o anular una visita (ipc:correct-merch-visit)', () => {
 
   it('no acepta montos negativos', () => {
     expect(correct({ paidAmount: -1 })).toMatchObject({ ok: false, code: 'INVALID_PAYLOAD' })
+  })
+
+  it('con el turno ya cerrado (esta semana) se corrige y queda anotado en el turno', () => {
+    db.update(shifts).set({ closedAt: new Date().toISOString() }).where(eq(shifts.id, 'shift-001')).run()
+    vi.mocked(getActiveSession).mockReturnValue({ ...SESSION, shiftId: null } as ReturnType<typeof getActiveSession>)
+    const result = correct({ reason: 'Se cargó mal el peso' })
+    expect(result.ok).toBe(true)
+    const revision = db.select().from(shiftRevisions).all()[0]
+    expect(revision).toMatchObject({ shiftId: 'shift-001', kind: 'visit', refId: intakeId, reason: 'Se cargó mal el peso' })
+    expect(revision?.beforeText).toMatch(/1\.000\.000/)
+    expect(revision?.afterText).toMatch(/950\.000/)
+    // La corrección de deuda no tiene turno abierto: queda sin turno.
+    const fix = db.select().from(providerDebtEvents).where(eq(providerDebtEvents.correctsIntakeId, intakeId)).get()
+    expect(fix?.shiftId).toBeNull()
+  })
+
+  it('un turno cerrado hace semanas no se corrige', () => {
+    db.update(shifts).set({ startedAt: '2026-01-05T12:00:00.000Z', closedAt: '2026-01-05T20:00:00.000Z' })
+      .where(eq(shifts.id, 'shift-001')).run()
+    vi.mocked(getActiveSession).mockReturnValue({ ...SESSION, shiftId: null } as ReturnType<typeof getActiveSession>)
+    expect(correct({})).toMatchObject({ ok: false, code: 'SHIFT_NOT_OPEN' })
   })
 
   it('con otro turno abierto no se corrige', () => {

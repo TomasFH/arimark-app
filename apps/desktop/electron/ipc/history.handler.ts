@@ -328,6 +328,9 @@ export function registerHistoryHandlers(): void {
           createdBy: expenses.createdBy,
           kind: expenses.kind,
           injectReason: expenses.injectReason,
+          voidedAt: expenses.voidedAt,
+          voidedByName: expenses.voidedByName,
+          voidedReason: expenses.voidedReason,
         })
         .from(expenses)
         .where(eq(expenses.shiftId, shiftId))
@@ -361,6 +364,9 @@ export function registerHistoryHandlers(): void {
           createdBy: expUserMap.get(r.createdBy) ?? r.createdBy,
           kind: r.kind === 'inject' ? 'inject' as const : 'expense' as const,
           injectReason: r.kind === 'inject' ? coerceInjectReason(r.injectReason) : undefined,
+          voidedAt: r.voidedAt ?? null,
+          voidedByName: r.voidedByName ?? null,
+          voidedReason: r.voidedReason ?? null,
           ...(visit && visit.lines.length > 0 ? {
             lineNames: visit.lines.map(line => line.name),
             visitLines: visit.lines,
@@ -515,10 +521,10 @@ export function registerHistoryHandlers(): void {
       const totalWalletSales = confirmedSales.reduce((a, s) => a + (s.paymentMethods.includes('wallet') ? s.digitalAmount : 0), 0)
       const totalCreditSales = confirmedSales.reduce((a, s) => a + (s.paymentMethods.includes('credit') ? s.digitalAmount : 0), 0)
       const totalExpenses = historyExpenses
-        .filter(e => e.kind !== 'inject')
+        .filter(e => e.kind !== 'inject' && !e.voidedAt)
         .reduce((a, e) => a + e.amount, 0)
       const totalCashInjects = historyExpenses
-        .filter(e => e.kind === 'inject' && !isSobreAparte(e.injectReason))
+        .filter(e => e.kind === 'inject' && !isSobreAparte(e.injectReason) && !e.voidedAt)
         .reduce((a, e) => a + e.amount, 0)
       const cashDeposits = depositRowsWithAmount.reduce((a, r) => a + cashAmountFromDeposit(r), 0)
       const digitalDeposits = depositRowsWithAmount.reduce((a, r) => a + digitalAmountFromDeposit(r), 0)

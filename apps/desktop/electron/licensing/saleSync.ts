@@ -13,7 +13,7 @@
 
 import { getFirestore, doc, setDoc } from 'firebase/firestore'
 import log from 'electron-log'
-import { and, eq, isNull } from 'drizzle-orm'
+import { and, eq, inArray, isNull } from 'drizzle-orm'
 import { getDb } from '../db/client'
 import { sales, saleItems, salePayments, products } from '../db/schema'
 import { getFirebaseApp, isFirebaseAvailable } from './firebase'
@@ -30,7 +30,8 @@ export async function pushUnsyncedSales(tenantId: string): Promise<void> {
   const pending = db
     .select()
     .from(sales)
-    .where(and(isNull(sales.syncedAt), eq(sales.status, 'confirmed')))
+    // Una venta anulada también sube: si no, la nube la sigue viendo vigente.
+    .where(and(isNull(sales.syncedAt), inArray(sales.status, ['confirmed', 'cancelled'])))
     .all()
 
   if (pending.length === 0) return

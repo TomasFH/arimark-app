@@ -575,3 +575,13 @@ export {
   MERCH_VISIT_REVISION_REASON_MIN,
 } from './merchVisitCorrection'
 export type { MerchVisitCorrectionInput, MerchVisitCorrectionResult, VisitDebtEventRef } from './merchVisitCorrection'
+export {
+  SHIFT_REVISION_KINDS,
+  SHIFT_REVISION_LABELS,
+  SHIFT_REVISION_REASON_MAX,
+  SHIFT_REVISION_REASON_MIN,
+  isShiftCorrectable,
+  isShiftRevisionKind,
+  isShiftRevisionReasonValid,
+} from './shiftRevision'
+export type { ShiftRevisionKind, ShiftRevisionView } from './shiftRevision'

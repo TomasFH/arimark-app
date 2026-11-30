@@ -50,7 +50,7 @@ import { startDaemon, stopDaemon, dismissWarning } from '../inactivityDaemon'
 import { registerShiftHandlers } from '../shift.handler'
 import { createInMemoryDb } from '../../db/__tests__/helpers/inMemoryDb'
 import { mondayWeekContaining, mondayWeekRange } from '@carniceria/shared'
-import { stores, users, shifts, expenses, sales, salePayments, billDenominations, providerDebtEvents, customers, orders, debtEvents, summaryWeekPulls } from '../../db/schema'
+import { stores, users, shifts, expenses, sales, salePayments, billDenominations, providerDebtEvents, customers, orders, debtEvents, summaryWeekPulls, shiftRevisions } from '../../db/schema'
 import { eq } from 'drizzle-orm'
 
 type HandlerFn = (_event: unknown, payload?: unknown) => unknown | Promise<unknown>
@@ -1783,10 +1783,10 @@ describe('shift.handler', () => {
     it('rechaza payload malformado', async () => {
       vi.mocked(getActiveSession).mockReturnValue(SESSION_ADMIN)
       const cases = [
-        {},
-        { shiftId: 'shift-closed' },
-        { shiftId: 'shift-closed', cashLeft: -1 },
-        { shiftId: 'shift-closed', withdrawn: null },
+        { reason: 'Error de carga' },
+        { shiftId: 'shift-closed', reason: 'Error de carga' },
+        { shiftId: 'shift-closed', cashLeft: -1, reason: 'Error de carga' },
+        { shiftId: 'shift-closed', withdrawn: null, reason: 'Error de carga' },
       ]
       for (const payload of cases) {
         const result = await getHandler('ipc:correct-shift-close')({}, payload)
@@ -1794,19 +1794,40 @@ describe('shift.handler', () => {
       }
     })
 
+    it('pide motivo', async () => {
+      vi.mocked(getActiveSession).mockReturnValue(SESSION_ADMIN)
+      expect(await getHandler('ipc:correct-shift-close')({}, { shiftId: 'shift-closed', cashLeft: 1 }))
+        .toMatchObject({ ok: false, code: 'REASON_REQUIRED' })
+    })
+
+    it('deja anotado el antes y el después, con motivo y quién', async () => {
+      const db = await seedClosedAndNext()
+      vi.mocked(getActiveSession).mockReturnValue(SESSION_ADMIN)
+      const result = await getHandler('ipc:correct-shift-close')({}, {
+        shiftId: 'shift-closed', cashLeft: 900, reason: 'Contó mal un billete',
+      })
+      expect(result).toMatchObject({ ok: true })
+      const revision = db.select().from(shiftRevisions).all()[0]
+      expect(revision).toMatchObject({ shiftId: 'shift-closed', kind: 'close', reason: 'Contó mal un billete' })
+      expect(revision?.beforeText).toMatch(/Quedó \$\s?1\.000/)
+      expect(revision?.afterText).toMatch(/Quedó \$\s?900/)
+    })
+
     it('rechaza si no hay sesión o no es admin', async () => {
       vi.mocked(getActiveSession).mockReturnValue(null)
-      expect(await getHandler('ipc:correct-shift-close')({}, { shiftId: 'shift-closed', cashLeft: 1 }))
+      expect(await getHandler('ipc:correct-shift-close')({}, { shiftId: 'shift-closed', cashLeft: 1, reason: 'Error de carga' }))
         .toMatchObject({ ok: false, code: 'NO_SESSION' })
+      // La cajera corrige solo turnos de esta semana y la anterior: este es más viejo.
+      await seedClosedAndNext()
       vi.mocked(getActiveSession).mockReturnValue(SESSION_NO_SHIFT)
-      expect(await getHandler('ipc:correct-shift-close')({}, { shiftId: 'shift-closed', cashLeft: 1 }))
-        .toMatchObject({ ok: false, code: 'FORBIDDEN' })
+      expect(await getHandler('ipc:correct-shift-close')({}, { shiftId: 'shift-closed', cashLeft: 1, reason: 'Error de carga' }))
+        .toMatchObject({ ok: false, code: 'TOO_OLD' })
     })
 
     it('actualiza quedó y no cambia el efectivo inicial del turno que ya se abrió', async () => {
       const db = await seedClosedAndNext()
       vi.mocked(getActiveSession).mockReturnValue(SESSION_ADMIN)
-      const result = await getHandler('ipc:correct-shift-close')({}, { shiftId: 'shift-closed', cashLeft: 50 })
+      const result = await getHandler('ipc:correct-shift-close')({}, { shiftId: 'shift-closed', cashLeft: 50, reason: 'Error de carga' })
       expect(result).toMatchObject({ ok: true })
 
       const closed = db.select().from(shifts).where(eq(shifts.id, 'shift-closed')).get()
@@ -1842,7 +1863,7 @@ describe('shift.handler', () => {
       }).where(eq(shifts.id, 'shift-closed')).run()
       vi.mocked(getActiveSession).mockReturnValue(SESSION_ADMIN)
 
-      const result = await getHandler('ipc:correct-shift-close')({}, { shiftId: 'shift-closed', cashLeft: 50 })
+      const result = await getHandler('ipc:correct-shift-close')({}, { shiftId: 'shift-closed', cashLeft: 50, reason: 'Error de carga' })
       expect(result).toMatchObject({ ok: true })
       expect(db.select().from(shifts).where(eq(shifts.id, 'shift-closed')).get()).toMatchObject({
         cashLeft: 50,
@@ -1876,7 +1897,7 @@ describe('shift.handler', () => {
       const snapshot = vi.spyOn(shiftMoney, 'snapshotShiftMoney')
       vi.mocked(getActiveSession).mockReturnValue(SESSION_ADMIN)
 
-      const result = await getHandler('ipc:correct-shift-close')({}, { shiftId: 'shift-closed', cashLeft: 50 })
+      const result = await getHandler('ipc:correct-shift-close')({}, { shiftId: 'shift-closed', cashLeft: 50, reason: 'Error de carga' })
       expect(result).toMatchObject({ ok: true })
       expect(snapshot).not.toHaveBeenCalled()
       expect(db.select().from(shifts).where(eq(shifts.id, 'shift-closed')).get()).toMatchObject({
@@ -1898,7 +1919,7 @@ describe('shift.handler', () => {
         storeId: 'store-001', weekStartIso: other.startIso, pulledAt: started,
       }).run()
       vi.mocked(getActiveSession).mockReturnValue(SESSION_ADMIN)
-      const result = await getHandler('ipc:correct-shift-close')({}, { shiftId: 'shift-closed', cashLeft: 50 })
+      const result = await getHandler('ipc:correct-shift-close')({}, { shiftId: 'shift-closed', cashLeft: 50, reason: 'Error de carga' })
       expect(result).toMatchObject({ ok: true })
       const marks = db.select().from(summaryWeekPulls).all().map(row => row.weekStartIso)
       expect(marks).toEqual([other.startIso])
@@ -1912,7 +1933,7 @@ describe('shift.handler', () => {
         closingCash: 5000,
       }).where(eq(shifts.id, 'shift-closed')).run()
       vi.mocked(getActiveSession).mockReturnValue(SESSION_ADMIN)
-      const result = await getHandler('ipc:correct-shift-close')({}, { shiftId: 'shift-closed', withdrawn: 1000 })
+      const result = await getHandler('ipc:correct-shift-close')({}, { shiftId: 'shift-closed', withdrawn: 1000, reason: 'Error de carga' })
       expect(result).toMatchObject({ ok: true })
       const closed = db.select().from(shifts).where(eq(shifts.id, 'shift-closed')).get()
       const next = db.select().from(shifts).where(eq(shifts.id, 'shift-next')).get()
@@ -1923,7 +1944,7 @@ describe('shift.handler', () => {
     it('cero escrito reemplaza un monto anterior', async () => {
       const db = await seedClosedAndNext()
       vi.mocked(getActiveSession).mockReturnValue(SESSION_ADMIN)
-      const result = await getHandler('ipc:correct-shift-close')({}, { shiftId: 'shift-closed', withdrawn: 0 })
+      const result = await getHandler('ipc:correct-shift-close')({}, { shiftId: 'shift-closed', withdrawn: 0, reason: 'Error de carga' })
       expect(result).toMatchObject({ ok: true })
       expect(db.select().from(shifts).where(eq(shifts.id, 'shift-closed')).get()).toMatchObject({
         cashLeft: 1000,
@@ -1935,7 +1956,7 @@ describe('shift.handler', () => {
     it('rechaza un turno que sigue abierto', async () => {
       const db = await seedClosedAndNext()
       vi.mocked(getActiveSession).mockReturnValue(SESSION_ADMIN)
-      const result = await getHandler('ipc:correct-shift-close')({}, { shiftId: 'shift-next', cashLeft: 10 })
+      const result = await getHandler('ipc:correct-shift-close')({}, { shiftId: 'shift-next', cashLeft: 10, reason: 'Error de carga' })
       expect(result).toMatchObject({ ok: false, code: 'SHIFT_OPEN' })
       expect(db.select().from(shifts).where(eq(shifts.id, 'shift-next')).get()?.openingCash).toBe(1000)
     })

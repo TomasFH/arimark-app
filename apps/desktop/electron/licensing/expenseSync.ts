@@ -60,6 +60,9 @@ export async function pushUnsyncedExpenses(tenantId: string): Promise<void> {
         deleted: false,
         kind: e.kind ?? 'expense',
         injectReason: e.kind === 'inject' ? (e.injectReason ?? 'aporte') : null,
+        voidedAt: e.voidedAt ?? null,
+        voidedByName: e.voidedByName ?? null,
+        voidedReason: e.voidedReason ?? null,
       }, { merge: true })
 
       db.update(expenses)

@@ -2,8 +2,8 @@
  * «Quedó en la caja» y «Se retiró».
  * Un campo vacío no se manda. Un cero tipeado se manda como 0.
  */
-import { useState } from 'react'
-import { amountPatch } from '@carniceria/shared'
+import { useRef, useState } from 'react'
+import { SHIFT_REVISION_REASON_MAX, amountPatch, isShiftRevisionReasonValid } from '@carniceria/shared'
 import NumericInput from './NumericInput'
 import { Button } from './ui'
 import { parseNumericInput } from '../lib/numericInput'
@@ -15,7 +15,9 @@ interface Props {
   initialWithdrawn?: number | null
   submitLabel: string
   disabled?: boolean
-  onSubmit: (patch: { cashLeft?: number; withdrawn?: number }) => Promise<void> | void
+  /** Pide un motivo obligatorio (corregir el cierre de un turno ya cerrado). */
+  requireReason?: boolean
+  onSubmit: (patch: { cashLeft?: number; withdrawn?: number }, reason?: string) => Promise<void> | void
 }
 
 function initialAmount(value: number | null | undefined): string {
@@ -31,12 +33,17 @@ export default function ShiftCloseAmountsForm({
   initialWithdrawn = null,
   submitLabel,
   disabled = false,
+  requireReason = false,
   onSubmit,
 }: Props) {
   const [cashLeft, setCashLeft] = useState(() => initialAmount(initialCashLeft))
   const [withdrawn, setWithdrawn] = useState(() => initialAmount(initialWithdrawn))
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
+  const [reason, setReason] = useState('')
+  /** Se tocó guardar sin motivo: el campo se marca en rojo. */
+  const [reasonMissing, setReasonMissing] = useState(false)
+  const reasonRef = useRef<HTMLInputElement>(null)
 
   async function handleSubmit() {
     const left = parseNumericInput(cashLeft)
@@ -46,10 +53,16 @@ export default function ShiftCloseAmountsForm({
       setError('Escribí un monto.')
       return
     }
+    if (requireReason && !isShiftRevisionReasonValid(reason)) {
+      setReasonMissing(true)
+      reasonRef.current?.focus()
+      return
+    }
     setSaving(true)
     setError('')
     try {
-      await onSubmit(patch)
+      if (requireReason) await onSubmit(patch, reason.trim())
+      else await onSubmit(patch)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo guardar.')
     } finally {
@@ -87,6 +100,33 @@ export default function ShiftCloseAmountsForm({
           </span>
         </label>
       </div>
+      {requireReason && (
+        <div className="space-y-1">
+          <label htmlFor="close-correction-reason" className="block text-sm font-medium text-ink">
+            Motivo <span className="text-danger">(obligatorio)</span>
+          </label>
+          <input
+            id="close-correction-reason"
+            ref={reasonRef}
+            type="text"
+            value={reason}
+            onChange={e => {
+              setReason(e.target.value)
+              if (reasonMissing) setReasonMissing(false)
+            }}
+            maxLength={SHIFT_REVISION_REASON_MAX}
+            disabled={disabled || saving}
+            aria-invalid={reasonMissing}
+            placeholder="ej. se contó mal un billete"
+            className={`w-full rounded-lg border bg-input px-3 py-2.5 text-sm text-ink placeholder:text-subtle focus:outline-none ${
+              reasonMissing ? 'border-danger focus:border-danger' : 'border-line focus:border-line-accent'
+            }`}
+          />
+          <p className={`text-[11px] ${reasonMissing ? 'text-danger' : 'text-subtle'}`}>
+            Contá por qué se corrige el cierre.
+          </p>
+        </div>
+      )}
       {error && <p className="text-sm text-danger">{error}</p>}
       <Button type="button" onClick={() => void handleSubmit()} loading={saving} disabled={disabled}>
         {submitLabel}

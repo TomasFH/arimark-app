@@ -354,6 +354,19 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // Correcciones de un turno cerrado (B3). Quedan como registro: se crean
+    // a nombre de quien corrige y nadie las cambia ni las borra.
+    match /licenses/{licenseKey}/shiftRevisions/{id} {
+      allow read: if isActiveMember(licenseKey);
+      allow create: if isActiveMember(licenseKey)
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.kind in ['close', 'void_sale', 'add_expense', 'void_expense', 'visit']
+        && request.resource.data.reason is string
+        && request.resource.data.reason.size() >= 3
+        && request.resource.data.shiftId is string;
+      allow update, delete: if false;
+    }
+
     // Movimiento entre locales. No es una compra, un gasto ni una deuda.
     // Confirmar: cualquier cajera o admin, solo si sigue pendiente.
     // Cancelar: quien la creó, o un admin, solo si sigue pendiente.

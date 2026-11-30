@@ -207,6 +207,8 @@ export async function fetchRemoteShiftMoney(
     for (const docSnap of snap.docs) {
       const data = docSnap.data() as Record<string, unknown>
       if (data['deleted'] === true) continue
+      // Un gasto anulado al corregir el turno no suma.
+      if (typeof data['voidedAt'] === 'string' && data['voidedAt']) continue
       const shiftId = text(data['shiftId'])
       if (!shiftId) continue
       const amount = finiteAmount(data['amount']) ?? 0

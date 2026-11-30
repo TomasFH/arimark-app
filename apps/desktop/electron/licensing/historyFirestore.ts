@@ -110,6 +110,9 @@ interface FsExpense {
   deleted?: boolean
   kind?: 'expense' | 'inject'
   injectReason?: 'aporte' | 'wallet_cash' | string | null
+  voidedAt?: string | null
+  voidedByName?: string | null
+  voidedReason?: string | null
 }
 
 interface FsOrder {
@@ -341,9 +344,9 @@ export function mergeHistoryShiftDetails(
   const totalDebitSales = confirmed.reduce((a, s) => a + (s.paymentMethods.includes('debit') ? s.digitalAmount : 0), 0)
   const totalWalletSales = confirmed.reduce((a, s) => a + (s.paymentMethods.includes('wallet') ? s.digitalAmount : 0), 0)
   const totalCreditSales = confirmed.reduce((a, s) => a + (s.paymentMethods.includes('credit') ? s.digitalAmount : 0), 0)
-  const totalExpenses = expenses.filter(e => e.kind !== 'inject').reduce((a, e) => a + e.amount, 0)
+  const totalExpenses = expenses.filter(e => e.kind !== 'inject' && !e.voidedAt).reduce((a, e) => a + e.amount, 0)
   const totalCashInjects = expenses
-    .filter(e => e.kind === 'inject' && !isSobreAparte(e.injectReason))
+    .filter(e => e.kind === 'inject' && !isSobreAparte(e.injectReason) && !e.voidedAt)
     .reduce((a, e) => a + e.amount, 0)
   const cashDeposits = deposits.reduce((a, d) => a + cashAmountFromDeposit({
     depositAmount: d.depositAmount,
@@ -453,6 +456,9 @@ export async function fetchHistoryShiftDetailFromFirestore(
         createdBy: e.createdBy,
         kind: e.kind === 'inject' ? 'inject' : 'expense',
         injectReason: e.kind === 'inject' ? coerceInjectReason(e.injectReason) : undefined,
+        voidedAt: e.voidedAt ?? null,
+        voidedByName: e.voidedByName ?? null,
+        voidedReason: e.voidedReason ?? null,
       })
     }
     historyExpenses.sort((a, b) => a.createdAt.localeCompare(b.createdAt))
@@ -611,10 +617,10 @@ export async function fetchHistoryShiftDetailFromFirestore(
     const totalRevenue = confirmedSales.reduce((a, s) => a + s.total, 0)
     const totalCashSales = confirmedSales.reduce((a, s) => a + s.cashAmount, 0)
     const totalExpenses = historyExpenses
-      .filter(e => e.kind !== 'inject')
+      .filter(e => e.kind !== 'inject' && !e.voidedAt)
       .reduce((a, e) => a + e.amount, 0)
     const totalCashInjects = historyExpenses
-      .filter(e => e.kind === 'inject' && !isSobreAparte(e.injectReason))
+      .filter(e => e.kind === 'inject' && !isSobreAparte(e.injectReason) && !e.voidedAt)
       .reduce((a, e) => a + e.amount, 0)
     const cashDeposits = historyDeposits.reduce((a, d) => a + cashAmountFromDeposit({
       depositAmount: d.depositAmount,

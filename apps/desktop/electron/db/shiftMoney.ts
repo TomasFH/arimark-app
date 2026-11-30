@@ -5,7 +5,7 @@
  * (openedLocally falso), aunque tenga una seña o una venta, no se calcula:
  * un cero o un parcial pisaría la ficha ya cerrada en la otra PC.
  */
-import { and, eq, ne } from 'drizzle-orm'
+import { and, eq, isNull, ne } from 'drizzle-orm'
 import log from 'electron-log'
 import { getDb } from './client'
 import { debtEvents, expenses, orders, sales, salePayments, shifts } from './schema'
@@ -144,7 +144,8 @@ export function computeShiftMoney(
       concept: expenses.concept,
     })
     .from(expenses)
-    .where(eq(expenses.shiftId, shiftId))
+    // Un gasto anulado al corregir el turno no suma.
+    .where(and(eq(expenses.shiftId, shiftId), isNull(expenses.voidedAt)))
     .all()
 
   let expenseTotal = 0

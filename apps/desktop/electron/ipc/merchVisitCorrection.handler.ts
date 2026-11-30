@@ -36,6 +36,9 @@ import { sessionAuthorName } from '../lib/sessionAuthor'
 import { merchDbLineToSnapshot, replaceIntakeLines } from '../licensing/merchIntakeDb'
 import { applyPurchasePrices } from '../licensing/merchPurchasePriceSync'
 import { attachVisitProducts, purchaseMemoryLines, schedulePushes, visitLineDraftSchema } from './merchIntake.handler'
+import { correctableShift, recordShiftRevision, scheduleRevisionPushes } from './shiftRevision.handler'
+import { invalidateSummaryWeek } from '../summary/summaryWeekCache'
+import { formatARS } from '../../src/lib/datetime'
 import type { IpcResult } from '../../src/types/hw-api'
 
 const correctSchema = z.object({
@@ -86,7 +89,6 @@ export function registerMerchVisitCorrectionHandlers(): void {
     }
     const session = getActiveSession()
     if (!session) return { ok: false, error: 'No hay sesión activa.', code: 'NO_SESSION' }
-    if (!session.shiftId) return { ok: false, error: 'No hay turno activo.', code: 'NO_SHIFT' }
 
     const { intakeId, reason } = parsed.data
     const voiding = parsed.data.void
@@ -99,11 +101,18 @@ export function registerMerchVisitCorrectionHandlers(): void {
         eq(merchandiseIntakes.status, 'confirmed'),
       )).get()
       if (!intake) return { ok: false, error: 'Visita no encontrada.', code: 'NOT_FOUND' }
-      if (intake.shiftId !== session.shiftId) {
-        return {
-          ok: false,
-          error: 'Solo se corrige con el turno de esa visita abierto.',
-          code: 'SHIFT_NOT_OPEN',
+      // Con el turno de la visita abierto, o un turno cerrado de esta semana o la anterior.
+      let closedShift: ReturnType<typeof correctableShift> | null = null
+      if (!session.shiftId || intake.shiftId !== session.shiftId) {
+        closedShift = correctableShift(db, intake.shiftId)
+        if (!closedShift.ok) {
+          return {
+            ok: false,
+            error: closedShift.code === 'TOO_OLD'
+              ? closedShift.error
+              : 'Solo se corrige con el turno de esa visita abierto, o con ese turno cerrado.',
+            code: 'SHIFT_NOT_OPEN',
+          }
         }
       }
       if (intake.voided) return { ok: false, error: 'Esta visita ya está anulada.', code: 'ALREADY_VOIDED' }
@@ -221,7 +230,7 @@ export function registerMerchVisitCorrectionHandlers(): void {
           tx.insert(expenses).values({
             id: expenseId,
             storeId: intake.storeId,
-            shiftId: session.shiftId!,
+            shiftId: intake.shiftId,
             kind: 'expense',
             concept: merchIntakeExpenseConcept(lines.map(l => l.rubroName)),
             providerId: intake.providerId,
@@ -242,7 +251,7 @@ export function registerMerchVisitCorrectionHandlers(): void {
             type: correction.debtDelta > 0 ? 'debt' : 'payment',
             amount: Math.abs(correction.debtDelta),
             expenseId,
-            shiftId: session.shiftId!,
+            shiftId: session.shiftId ?? null,
             createdAt: now,
             createdBy: session.userId,
             notes: debtNote,
@@ -261,7 +270,7 @@ export function registerMerchVisitCorrectionHandlers(): void {
             type: correction.oldDebtDelta > 0 ? 'payment' : 'debt',
             amount: Math.abs(correction.oldDebtDelta),
             expenseId,
-            shiftId: session.shiftId!,
+            shiftId: session.shiftId ?? null,
             createdAt: now,
             createdBy: session.userId,
             notes: `Corrección del pago de deuda anterior: ${reason}`.slice(0, 500),
@@ -289,6 +298,19 @@ export function registerMerchVisitCorrectionHandlers(): void {
           syncedAt: null,
         }).where(eq(merchandiseIntakes.id, intakeId)).run()
 
+        if (closedShift?.ok) {
+          recordShiftRevision(tx, {
+            shift: closedShift.shift,
+            kind: 'visit',
+            reason,
+            beforeText: `Visita de ${providerName || 'proveedor'} · ${formatARS(merchVisitTotal(currentLines))}`,
+            afterText: voiding ? 'Anulada' : `Visita de ${providerName || 'proveedor'} · ${formatARS(merchVisitTotal(lines))}`,
+            refId: intakeId,
+            session,
+            at: now,
+          })
+        }
+
         if (!voiding && intake.providerId) {
           applyPurchasePrices(tx, {
             providerId: intake.providerId,
@@ -299,6 +321,10 @@ export function registerMerchVisitCorrectionHandlers(): void {
         }
       })
 
+      if (closedShift?.ok) {
+        invalidateSummaryWeek(db, closedShift.shift.storeId, closedShift.shift.startedAt)
+        scheduleRevisionPushes()
+      }
       schedulePushes({
         tenantId: getBusinessConfig().tenant_id,
         hasProvider: correction.debtDelta !== 0 || correction.oldDebtDelta !== 0,

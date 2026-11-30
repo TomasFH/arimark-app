@@ -12,7 +12,7 @@ interface Props {
   /** Lo que se lee. Si falta el guardado, puede ser el cálculo. */
   shownCashLeft?: number | null
   withdrawn: number | null
-  onSubmit: (patch: { cashLeft?: number; withdrawn?: number }) => Promise<void>
+  onSubmit: (patch: { cashLeft?: number; withdrawn?: number }, reason: string) => Promise<void>
 }
 
 function amountText(value: number | null): string {
@@ -45,8 +45,9 @@ export default function ShiftCloseCorrection({ cashLeft, shownCashLeft, withdraw
             initialCashLeft={cashLeft}
             initialWithdrawn={withdrawn}
             submitLabel="Guardar"
-            onSubmit={async patch => {
-              await onSubmit(patch)
+            requireReason
+            onSubmit={async (patch, reason) => {
+              await onSubmit(patch, reason ?? '')
               setEditing(false)
             }}
           />

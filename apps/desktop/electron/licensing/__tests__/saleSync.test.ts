@@ -4,7 +4,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { createInMemoryDb } from '../../db/__tests__/helpers/inMemoryDb'
 import { stores, users, shifts, products, sales, saleItems, salePayments } from '../../db/schema'
-import { isNull, isNotNull } from 'drizzle-orm'
+import { eq, isNull, isNotNull } from 'drizzle-orm'
 
 const { mockSetDoc, mockDoc } = vi.hoisted(() => ({
   mockSetDoc: vi.fn().mockResolvedValue(undefined),
@@ -155,6 +155,19 @@ describe('saleSync', () => {
       expect(remaining).toHaveLength(0)
       const synced = db.select().from(sales).where(isNotNull(sales.syncedAt)).all()
       expect(synced).toHaveLength(2)
+    })
+
+    it('una venta anulada vuelve a subir marcada como anulada', async () => {
+      insertConfirmedSale('sale-anulada', new Date().toISOString())
+      db.update(sales).set({ status: 'cancelled', syncedAt: null }).where(eq(sales.id, 'sale-anulada')).run()
+
+      await pushUnsyncedSales(TENANT)
+
+      expect(mockSetDoc).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ id: 'sale-anulada', status: 'cancelled' }),
+        { merge: true },
+      )
     })
 
     it('incluye discountAmount y discountPercent en el documento', async () => {

@@ -8,6 +8,7 @@ import { useState, useEffect, useCallback, useRef } from 'react'
 import CashHandoverAuditCard from '../components/CashHandoverAuditCard'
 import HistoryStoreSelect from '../components/HistoryStoreSelect'
 import ShiftCloseCorrection from '../components/ShiftCloseCorrection'
+import ShiftCorrectionsPanel from '../components/ShiftCorrectionsPanel'
 import { AdminSectionHeader } from '../components/AdminSectionHeader'
 import { formatARS, formatKg, toLocalDate, toLocalDateTime, toLocalTime, toVisitDayLabel, todayLocalYmd, addDaysYmd, utcToLocalYmd } from '../lib/datetime'
 import { getCachedHistoryDetail, rememberHistoryDetail } from '../lib/historyDetailCache'
@@ -19,7 +20,7 @@ import {
   type HistoryVisitReturnState,
 } from '../lib/historyVisitReturn'
 import { clampHistoryRange, planHistoryFetch, type HistorySpan } from '../lib/historyRange'
-import { cashierHistoryWindow, displayedCashLeft, exceptionalDiscountLabel, injectHistoryLabel, isSobreAparte } from '@carniceria/shared'
+import { cashierHistoryWindow, displayedCashLeft, exceptionalDiscountLabel, injectHistoryLabel, isShiftCorrectable, isSobreAparte } from '@carniceria/shared'
 import type { HistoryShiftRow, HistoryShiftDetail, HistoryOrderRow, GetHistoryShiftsPayload, StoreRow } from '../types/hw-api'
 
 const SHIFT_TYPE_LABEL = { morning: 'Mañana', evening: 'Tarde' }
@@ -379,7 +380,7 @@ export default function HistoryScreen({
           {detail && (
             <ShiftDetail
               detail={detail}
-              canCorrectClose={!limitedToRecentWeeks}
+              canCorrectClose={!limitedToRecentWeeks || isShiftCorrectable(detail.shift)}
               activeTab={detailTab}
               onActiveTab={setDetailTab}
               openExpenseId={openExpenseId}
@@ -627,8 +628,8 @@ function ShiftDetail({
               cashLeft={shift.cashLeft ?? null}
               shownCashLeft={displayedCashLeft(shift)}
               withdrawn={shift.deliveredAmount ?? null}
-              onSubmit={async patch => {
-                const r = await window.hw.correctShiftClose({ shiftId: shift.id, ...patch })
+              onSubmit={async (patch, reason) => {
+                const r = await window.hw.correctShiftClose({ shiftId: shift.id, ...patch, reason })
                 if (!r.ok) throw new Error(r.error ?? 'No se pudo corregir.')
                 onCorrected()
               }}
@@ -638,6 +639,17 @@ function ShiftDetail({
       </div>
 
       {detail.cashHandover && <CashHandoverAuditCard key={shift.id} audit={detail.cashHandover} />}
+
+      {shift.closedAt && (
+        <ShiftCorrectionsPanel
+          key={`correcciones-${shift.id}`}
+          shiftId={shift.id}
+          sales={sales}
+          expenses={expenses}
+          canCorrect={isShiftCorrectable(shift)}
+          onChanged={onCorrected}
+        />
+      )}
 
       {/* Tabs */}
       <div className="flex gap-1 border-b border-line">
@@ -769,6 +781,7 @@ function ShiftDetail({
               ? expenses.filter(row => row.kind === 'inject' && !isSobreAparte(row.injectReason))
               : expenses.filter(row => row.kind !== 'inject')).map(exp => {
             const isInject = exp.kind === 'inject'
+            const voided = Boolean(exp.voidedAt)
             const injectLabel = isInject ? injectHistoryLabel(exp.injectReason, exp.concept) : ''
             const title = isInject ? injectLabel : (exp.provider ?? exp.concept ?? '')
             const open = openExpenseId === exp.id
@@ -790,9 +803,12 @@ function ShiftDetail({
                         {injectLabel}
                       </span>
                     )}
-                    <p className="text-ink font-medium truncate min-w-0 flex-1" title={title}>
+                    <p className={`font-medium truncate min-w-0 flex-1 ${voided ? 'text-muted line-through' : 'text-ink'}`} title={title}>
                       {isInject ? (exp.notes?.trim() || injectLabel) : (exp.provider ?? exp.concept ?? '—')}
                     </p>
+                    {voided && (
+                      <span className="shrink-0 rounded border border-line px-1.5 py-0.5 text-[10px] text-muted">anulado</span>
+                    )}
                   </div>
                   <div className="flex gap-3 text-xs text-muted min-w-0">
                     <span className="shrink-0">{toLocalTime(exp.createdAt)}</span>
@@ -800,13 +816,18 @@ function ShiftDetail({
                     {!isInject && exp.notes && <span className="truncate" title={exp.notes}>{exp.notes}</span>}
                   </div>
                 </div>
-                <span className={`font-semibold shrink-0 font-mono ${isInject ? 'text-success' : 'text-muted'}`}>
+                <span className={`font-semibold shrink-0 font-mono ${voided ? 'text-muted line-through' : isInject ? 'text-success' : 'text-muted'}`}>
                   {isInject ? formatARS(exp.amount) : `- ${formatARS(exp.amount)}`}
                 </span>
               </button>
               {open && (
                 <div className="space-y-1 border-t border-line px-3 py-2 text-xs">
                   <p className="break-words text-ink">{title || '—'}</p>
+                  {voided && (
+                    <p className="break-words text-muted">
+                      Anulado por {exp.voidedByName ?? 'Usuario desconocido'}{exp.voidedReason ? ` · Motivo: ${exp.voidedReason}` : ''}
+                    </p>
+                  )}
                   {!isInject && exp.provider && exp.concept && (
                     <p className="break-words text-muted">{exp.concept}</p>
                   )}
