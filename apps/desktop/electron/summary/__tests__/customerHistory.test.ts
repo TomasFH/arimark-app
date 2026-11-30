@@ -38,7 +38,7 @@ import { collection } from 'firebase/firestore'
 import { CUSTOMER_HISTORY_LIMIT } from '@carniceria/shared'
 import { clearCustomerHistoryCursors, loadCustomerHistory } from '../customerHistory'
 
-function doc(id: string, amount = 100) {
+function doc(id: string, amount = 100, extra: Record<string, unknown> = {}) {
   return {
     id,
     data: () => ({
@@ -46,6 +46,7 @@ function doc(id: string, amount = 100) {
       amount,
       createdAt: '2026-11-15T22:00:00.000-03:00',
       shiftId: 'turno',
+      ...extra,
     }),
   }
 }
@@ -91,12 +92,24 @@ describe('loadCustomerHistory', () => {
 
   it('pide 30 movimientos de ese cliente y ese local, sin leer la ficha', async () => {
     expect(CUSTOMER_HISTORY_LIMIT).toBe(30)
-    mockGetDocs.mockResolvedValue({ docs: [doc('nuevo', 4500), doc('viejo', 200)] })
+    mockGetDocs.mockResolvedValue({
+      docs: [
+        doc('nuevo', 4500, { createdBy: 'uid-ana', createdByName: 'Ana', notes: 'Pagó en efectivo' }),
+        doc('viejo', 200),
+      ],
+    })
     const page = await loadCustomerHistory({ customerId: 'c1', storeId: 'norte', more: false })
+    // Quién y el motivo vienen en el mismo documento: no hace falta leer nada más.
     expect(page).toEqual({
       moves: [
-        { id: 'nuevo', eventType: 'created', amount: 4500, createdAt: '2026-11-15T22:00:00.000-03:00', shiftId: 'turno' },
-        { id: 'viejo', eventType: 'created', amount: 200, createdAt: '2026-11-15T22:00:00.000-03:00', shiftId: 'turno' },
+        {
+          id: 'nuevo', eventType: 'created', amount: 4500, createdAt: '2026-11-15T22:00:00.000-03:00', shiftId: 'turno',
+          createdBy: 'uid-ana', createdByName: 'Ana', notes: 'Pagó en efectivo',
+        },
+        {
+          id: 'viejo', eventType: 'created', amount: 200, createdAt: '2026-11-15T22:00:00.000-03:00', shiftId: 'turno',
+          createdBy: '', createdByName: null, notes: null,
+        },
       ],
       hasMore: false,
     })
