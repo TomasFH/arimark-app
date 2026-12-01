@@ -564,11 +564,18 @@ export function registerHistoryHandlers(): void {
           closingBills: readBillLines(db, shift.id, 'closing'),
           openingCounted: Boolean(shift.openingCounted),
           closingCounted: Boolean(shift.closingCounted),
+          openingCash: shift.openingCash,
+          cashLeft: shift.cashLeft,
           handover: {
             fromShiftId: shift.handoverFromShiftId,
             fromCashierName: shift.handoverFromCashierName,
             fromClosedAt: shift.handoverFromClosedAt,
             expectedBills: readBillLines(db, shift.id, 'expected'),
+            // Si la anterior no contó billetes, lo que escribió en «quedó en la caja».
+            cashLeft: shift.handoverFromShiftId
+              ? db.select({ cashLeft: shifts.cashLeft }).from(shifts)
+                .where(eq(shifts.id, shift.handoverFromShiftId)).get()?.cashLeft ?? null
+              : null,
           },
         }),
         sales: historySales,

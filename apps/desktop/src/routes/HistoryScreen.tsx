@@ -962,7 +962,7 @@ function collectionFacts(summary: HistoryShiftDetail['summary']): FactItem[] {
 
 function drawerFacts(summary: HistoryShiftDetail['summary'], shift: HistoryShiftDetail['shift']): FactItem[] {
   const items: FactItem[] = []
-  items.push({ label: 'Cambio inicial', value: formatARS(shift.openingCash) })
+  items.push({ label: 'Efectivo al iniciar', value: formatARS(shift.openingCash) })
   if (summary.totalExpenses > 0) items.push({ label: 'Gastos', value: `- ${formatARS(summary.totalExpenses)}`, tone: 'muted' })
   if (summary.totalCashInjects > 0) items.push({ label: 'Ingresos', value: formatARS(summary.totalCashInjects) })
   items.push({

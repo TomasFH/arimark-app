@@ -364,7 +364,11 @@ export function mergeHistoryShiftDetails(
 
   return {
     shift,
-    cashHandover: local.cashHandover ?? remote.cashHandover,
+    // El turno anterior puede ser de otra PC: si acá no se sabe lo que dejó, vale lo de la nube.
+    cashHandover: local.cashHandover?.expected && local.cashHandover.expected.total == null
+      && remote.cashHandover?.expected?.total != null
+      ? remote.cashHandover
+      : local.cashHandover ?? remote.cashHandover,
     sales,
     expenses,
     debts,
@@ -392,6 +396,27 @@ export function mergeHistoryShiftDetails(
 /**
  * Detalle de un turno desde Firestore. null si no existe.
  */
+/**
+ * «Quedó en la caja» del turno anterior, para la entrega del cambio cuando
+ * esa cajera no contó billetes. Una lectura, solo en ese caso.
+ */
+async function handoverPreviousCashLeft(
+  firestore: ReturnType<typeof getFirestore>,
+  tenantId: string,
+  shift: FsShift,
+): Promise<number | null> {
+  const previousId = shift.handoverFromShiftId
+  if (!previousId || parseBillLines(shift.handoverExpectedBills).length > 0) return null
+  try {
+    const snap = await getDoc(doc(firestore, 'licenses', tenantId, 'shifts', previousId))
+    const value = snap.exists() ? (snap.data() as FsShift).cashLeft : null
+    return typeof value === 'number' && Number.isFinite(value) ? value : null
+  } catch (err) {
+    log.warn('[history-firestore] No se pudo leer el turno anterior para la entrega del cambio', err)
+    return null
+  }
+}
+
 export async function fetchHistoryShiftDetailFromFirestore(
   shiftId: string,
   hideMediaResPrice = false,
@@ -408,6 +433,7 @@ export async function fetchHistoryShiftDetailFromFirestore(
     if (!shiftSnap.exists()) return null
 
     const shift = { ...(shiftSnap.data() as FsShift), id: shiftId }
+    const previousCashLeft = await handoverPreviousCashLeft(firestore, config.tenant_id, shift)
 
     const tenant = config.tenant_id
     const salesCol = collection(firestore, 'licenses', tenant, 'sales')
@@ -661,11 +687,14 @@ export async function fetchHistoryShiftDetailFromFirestore(
         closingBills: parseBillLines(shift.closingBills),
         openingCounted: shift.openingBillsCounted === true,
         closingCounted: shift.closingBillsCounted === true,
+        openingCash: shift.openingCash,
+        cashLeft: shift.cashLeft ?? null,
         handover: {
           fromShiftId: shift.handoverFromShiftId,
           fromCashierName: shift.handoverFromCashierName,
           fromClosedAt: shift.handoverFromClosedAt,
           expectedBills: parseBillLines(shift.handoverExpectedBills),
+          cashLeft: previousCashLeft,
         },
       }),
       sales: historySales,

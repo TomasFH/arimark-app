@@ -111,4 +111,63 @@ describe('billDenominations', () => {
     expect(audit.expected).toBeNull()
     expect(audit.amountDiff).toBeNull()
   })
+
+  it('sin contar billetes usa el monto escrito a mano', () => {
+    const audit = buildCashHandoverAudit({
+      cashierName: 'Lucía',
+      startedAt: '2026-09-11T12:00:00.000Z',
+      closedAt: '2026-09-11T20:00:00.000Z',
+      openingBills: [],
+      closingBills: [],
+      openingCounted: true,
+      closingCounted: false,
+      openingCash: 45_000,
+      cashLeft: 83_940,
+      handover: {
+        fromShiftId: 'prev',
+        fromCashierName: 'Ana',
+        fromClosedAt: '2026-09-11T11:50:00.000Z',
+        expectedBills: [],
+        cashLeft: 50_000,
+      },
+    })
+    expect(audit.found).toMatchObject({ total: 45_000, typed: true })
+    expect(audit.left).toMatchObject({ total: 83_940, typed: true })
+    expect(audit.expected).toMatchObject({ cashierName: 'Ana', total: 50_000, typed: true })
+    expect(audit.amountDiff).toBe(-5_000)
+  })
+
+  it('si el turno anterior no contó ni escribió el monto, es sin dato y no compara', () => {
+    const audit = buildCashHandoverAudit({
+      cashierName: 'Lucía',
+      startedAt: '2026-09-11T12:00:00.000Z',
+      closedAt: null,
+      openingBills: [],
+      closingBills: [],
+      openingCounted: true,
+      closingCounted: false,
+      openingCash: 45_000,
+      cashLeft: 10_000,
+      handover: { fromShiftId: 'prev', fromCashierName: 'Ana', expectedBills: [] },
+    })
+    expect(audit.expected?.total).toBeNull()
+    expect(audit.amountDiff).toBeNull()
+    // Con el turno abierto, «quedó en la caja» todavía no existe.
+    expect(audit.left).toBeNull()
+  })
+
+  it('el conteo de billetes manda sobre el monto escrito', () => {
+    const audit = buildCashHandoverAudit({
+      cashierName: 'Lucía',
+      startedAt: '2026-09-11T12:00:00.000Z',
+      closedAt: null,
+      openingBills: [{ denomination: 10_000, quantity: 4 }],
+      closingBills: [],
+      openingCounted: true,
+      closingCounted: false,
+      openingCash: 45_000,
+    })
+    expect(audit.found).toMatchObject({ total: 40_000, typed: false })
+  })
 })
+

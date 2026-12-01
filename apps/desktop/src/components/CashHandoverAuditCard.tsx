@@ -46,9 +46,15 @@ function PartyBlock({ verb, party }: { verb: string; party: CashHandoverParty })
       <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
         <p className="min-w-0 max-w-full truncate text-sm text-ink" title={who}>{who}</p>
         <span className="text-xs text-muted">{fmtWhen(party.at)}</span>
-        <span className="text-sm font-semibold tabular-nums text-ink">{formatARS(party.total)}</span>
+        <span className="text-sm font-semibold tabular-nums text-ink">
+          {party.total == null ? 'sin dato' : formatARS(party.total)}
+        </span>
       </div>
-      <BillChips bills={party.bills} />
+      {party.typed
+        ? <p className="mt-1.5 text-xs text-muted">Escrito a mano, sin contar billetes</p>
+        : party.total == null
+          ? <p className="mt-1.5 text-xs text-muted">No contó billetes ni escribió el monto</p>
+          : <BillChips bills={party.bills} />}
     </div>
   )
 }

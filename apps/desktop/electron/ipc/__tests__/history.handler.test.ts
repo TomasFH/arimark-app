@@ -3,7 +3,7 @@ import { createInMemoryDb } from '../../db/__tests__/helpers/inMemoryDb'
 import { stores, users, shifts, sales, salePayments, expenses, orders, employees, employeeVales, customers, debtEvents, providerDebtEvents, merchandiseIntakes, merchandiseIntakeLines } from '../../db/schema'
 import { eq } from 'drizzle-orm'
 import type { HistoryShiftDetail } from '../../../src/types/hw-api'
-import { cashierHistoryWindow } from '@carniceria/shared'
+import { cashierHistoryWindow, type CashHandoverAudit } from '@carniceria/shared'
 
 vi.mock('electron', () => ({
   ipcMain: { handle: vi.fn() },
@@ -291,6 +291,36 @@ describe('history.handler', () => {
       expect(opened.ok).toBe(true)
       expect(opened.data.summary.totalExpenses).toBe(2_734_642)
       expect(opened.data.summary.cashInHand).toBe(7_305_359)
+    })
+
+    it('la entrega del cambio usa los montos escritos si nadie contó billetes', async () => {
+      const previousId = '33333333-0000-0000-0000-000000000051'
+      const currentId = '33333333-0000-0000-0000-000000000052'
+      db.insert(shifts).values([
+        {
+          id: previousId, storeId: STORE_ID, userId: USER_ID, shiftType: 'morning',
+          startedAt: '2026-07-02T08:00:00.000Z', closedAt: '2026-07-02T13:45:00.000Z',
+          openingCash: 30_000, cashLeft: 50_000, source: 'desktop',
+        },
+        {
+          id: currentId, storeId: STORE_ID, userId: USER_ID, shiftType: 'evening',
+          startedAt: '2026-07-02T16:30:00.000Z', closedAt: '2026-07-02T20:47:00.000Z',
+          openingCash: 50_000, cashLeft: 83_940, openingCounted: true, source: 'desktop',
+          handoverFromShiftId: previousId, handoverFromCashierName: 'Admin',
+          handoverFromClosedAt: '2026-07-02T13:45:00.000Z',
+        },
+      ]).run()
+
+      const detail = getHandler('ipc:get-history-shift-detail')
+      const opened = await detail(null, { shiftId: currentId }) as {
+        ok: boolean
+        data: { cashHandover: CashHandoverAudit | null }
+      }
+      expect(opened.ok).toBe(true)
+      expect(opened.data.cashHandover?.found).toMatchObject({ total: 50_000, typed: true })
+      expect(opened.data.cashHandover?.expected).toMatchObject({ total: 50_000, typed: true })
+      expect(opened.data.cashHandover?.left).toMatchObject({ total: 83_940, typed: true })
+      expect(opened.data.cashHandover?.amountDiff).toBe(0)
     })
 
     it('el detalle de un gasto de visita trae todos los renglones', async () => {

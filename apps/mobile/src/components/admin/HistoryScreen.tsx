@@ -30,7 +30,7 @@ import {
 import { expenseNote, expenseTitle } from '../../lib/adminLedger'
 import { closeRemoteShift, correctRemoteShiftClose, type ShiftAmountFields } from '../../lib/shiftCloseWrite'
 import { invalidateSummaryWeek } from '../../lib/summaryCache'
-import { buildCashHandoverAudit, exceptionalDiscountLabel, formatBillDenomination } from '@carniceria/shared'
+import { buildCashHandoverAudit, exceptionalDiscountLabel, formatBillDenomination, type CashHandoverParty } from '@carniceria/shared'
 import { formatDepositPaymentsLine } from '../../lib/orderMapping'
 import { todayLocalYmd, addDaysYmd } from '../../lib/week'
 import type { LocalProfile, PaymentMethod } from '../../types/pos'
@@ -41,6 +41,12 @@ interface Props {
   onBack: () => void
   stores: StoreDoc[]
   profile: LocalProfile
+}
+
+/** Monto de la entrega del cambio: el conteo, o lo escrito a mano si no contó billetes. */
+function handoverMoney(party: CashHandoverParty): string {
+  if (party.total == null) return 'sin dato'
+  return party.typed ? `${formatMoney(party.total)} (escrito a mano)` : formatMoney(party.total)
 }
 
 const METHOD_LABEL: Record<PaymentMethod, string> = {
@@ -354,7 +360,7 @@ function ShiftDetailScreen({ shift, online, profile, onBack, onShiftChange }: Sh
               </div>
               <dl className="space-y-1.5 text-sm">
                 <div className="flex items-center justify-between gap-2 border-b border-zinc-800 pb-1.5">
-                  <dt className="text-zinc-400">Cambio inicial</dt>
+                  <dt className="text-zinc-400">Efectivo al iniciar</dt>
                   <dd className="font-mono font-medium text-zinc-100">{formatMoney(shift.openingCash)}</dd>
                 </div>
                 {(Object.keys(METHOD_LABEL) as PaymentMethod[]).map(method => (
@@ -400,6 +406,8 @@ function ShiftDetailScreen({ shift, online, profile, onBack, onShiftChange }: Sh
                 closingBills: shift.closingBills,
                 openingCounted: shift.openingBillsCounted,
                 closingCounted: shift.closingBillsCounted,
+                openingCash: shift.openingCash,
+                cashLeft: shift.cashLeft,
                 handover: {
                   fromShiftId: shift.handoverFromShiftId,
                   fromCashierName: shift.handoverFromCashierName,
@@ -413,17 +421,17 @@ function ShiftDetailScreen({ shift, online, profile, onBack, onShiftChange }: Sh
                   <h2 className="text-sm font-semibold text-zinc-100">Entrega del cambio</h2>
                   {audit.found && (
                     <p className="text-sm text-zinc-200">
-                      Encontró {audit.found.cashierName} · {formatMoney(audit.found.total)}
+                      Encontró {audit.found.cashierName} · {handoverMoney(audit.found)}
                     </p>
                   )}
                   {audit.expected && (
                     <p className="text-sm text-zinc-300">
-                      Dejó {audit.expected.cashierName} · {formatMoney(audit.expected.total)}
+                      Dejó {audit.expected.cashierName} · {handoverMoney(audit.expected)}
                     </p>
                   )}
                   {audit.left && (
                     <p className="text-sm text-zinc-300">
-                      Dejó al cerrar · {formatMoney(audit.left.total)}
+                      Dejó al cerrar · {handoverMoney(audit.left)}
                     </p>
                   )}
                   {audit.found && audit.found.bills.length > 0 && (

@@ -48,4 +48,18 @@ describe('CashHandoverAuditCard', () => {
     expect(screen.getByTitle(/\$10\.000 × 1/)).toBeInTheDocument()
     expect(screen.getAllByText('Ningún billete')).toHaveLength(2)
   })
+
+  it('sin conteo muestra el monto escrito a mano, y sin dato si no hay ninguno', () => {
+    render(<CashHandoverAuditCard audit={{
+      found: { cashierName: 'Lucía', at: null, bills: [], total: 45_000, counted: false, typed: true },
+      expected: { cashierName: 'Ana', at: null, bills: [], total: null, counted: true },
+      left: { cashierName: 'Lucía', at: null, bills: [], total: 83_940, counted: false, typed: true },
+      amountDiff: null,
+    }} />)
+    expect(screen.getAllByText('Escrito a mano, sin contar billetes')).toHaveLength(2)
+    expect(screen.getByText('sin dato')).toBeInTheDocument()
+    expect(screen.getByText('No contó billetes ni escribió el monto')).toBeInTheDocument()
+    expect(screen.getByText(/\$\s?83\.940/)).toBeInTheDocument()
+  })
 })
+
