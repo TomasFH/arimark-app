@@ -1,25 +1,10 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import SettleProviderDebtModal from '../SettleProviderDebtModal'
 
-/** La lista se ancla al campo: en las pruebas no hay medidas, se inventan. */
-function mockRects(): void {
-  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function mockRect(this: HTMLElement) {
-    if (this instanceof HTMLInputElement) {
-      return { x: 16, y: 80, top: 80, bottom: 120, left: 16, right: 320, width: 304, height: 40, toJSON() { return {} } } as DOMRect
-    }
-    return { x: 0, y: 0, top: 0, bottom: 520, left: 0, right: 360, width: 360, height: 520, toJSON() { return {} } } as DOMRect
-  })
-}
-
 describe('SettleProviderDebtModal', () => {
-  afterEach(() => {
-    vi.restoreAllMocks()
-  })
-
   beforeEach(() => {
-    mockRects()
     window.hw = {
       listOwedProviders: vi.fn().mockResolvedValue({
         ok: true,
@@ -34,14 +19,13 @@ describe('SettleProviderDebtModal', () => {
     } as unknown as typeof window.hw
   })
 
-  it('lista a quién se le debe, con cuánto, y se elige con flechas y Enter', async () => {
+  it('de entrada muestra a quién se le debe, con cuánto, y se elige con flechas y Enter', async () => {
     const user = userEvent.setup()
     render(<SettleProviderDebtModal onClose={() => {}} />)
     const field = await screen.findByLabelText('Proveedor')
-    await waitFor(() => expect(window.hw.listOwedProviders).toHaveBeenCalled())
-
-    await user.click(field)
+    // Sin tocar el campo, la lista ya está a la vista.
     const list = await screen.findByRole('list', { name: 'Proveedores con deuda' })
+    expect(field).toHaveFocus()
     expect(list).toHaveTextContent('Guido')
     expect(list).toHaveTextContent('Oso')
     expect(list).toHaveTextContent(/45\.000/)
