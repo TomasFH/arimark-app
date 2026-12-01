@@ -10,6 +10,7 @@ import {
   DELANTERO_VISIT_NAME,
   MEDIA_RES_VISIT_NAME,
   emptyMerchVisitFormLine,
+  formatMerchVisitQty,
   formatPurchaseUnitCostInput,
   type MerchPaymentChannel,
   type MerchVisitFormLine,
@@ -218,3 +219,47 @@ export function visitOldDebtTotal(events: readonly VisitDebtEventRef[]): number 
 /** Mínimo del motivo al corregir o anular una visita. */
 export const MERCH_VISIT_REVISION_REASON_MIN = 3
 export const MERCH_VISIT_REVISION_REASON_MAX = 500
+
+/** Un renglón de una visita corregida, comparado con cómo era al confirmarla. */
+export type MerchVisitLineChange =
+  | { kind: 'same'; line: MerchIntakeLineSnapshot }
+  | { kind: 'changed'; line: MerchIntakeLineSnapshot; before: MerchIntakeLineSnapshot }
+  | { kind: 'added'; line: MerchIntakeLineSnapshot }
+  | { kind: 'removed'; before: MerchIntakeLineSnapshot }
+
+function lineKey(line: MerchIntakeLineSnapshot): string {
+  if (line.productId) return `p:${line.productId}`
+  return `n:${line.nameKey || merchNameKey(line.rubroName)}`
+}
+
+function sameLine(a: MerchIntakeLineSnapshot, b: MerchIntakeLineSnapshot): boolean {
+  return a.costTotal === b.costTotal
+    && a.unitCost === b.unitCost
+    && a.costUnit === b.costUnit
+    && a.moneyRole === b.moneyRole
+    && formatMerchVisitQty(a) === formatMerchVisitQty(b)
+}
+
+/**
+ * Renglones de ahora contra los de antes de la primera corrección, para mostrar
+ * lo anterior tachado. Se emparejan por producto (o nombre), en orden.
+ * Los que ya no están van al final.
+ */
+export function merchVisitLineChanges(
+  before: readonly MerchIntakeLineSnapshot[],
+  current: readonly MerchIntakeLineSnapshot[],
+): MerchVisitLineChange[] {
+  const pending = new Map<string, MerchIntakeLineSnapshot[]>()
+  for (const line of before) {
+    const key = lineKey(line)
+    pending.set(key, [...(pending.get(key) ?? []), line])
+  }
+  const changes: MerchVisitLineChange[] = current.map(line => {
+    const queue = pending.get(lineKey(line))
+    const match = queue?.shift()
+    if (!match) return { kind: 'added', line }
+    return sameLine(match, line) ? { kind: 'same', line } : { kind: 'changed', line, before: match }
+  })
+  const removed = before.filter(line => (pending.get(lineKey(line)) ?? []).includes(line))
+  return [...changes, ...removed.map(line => ({ kind: 'removed' as const, before: line }))]
+}

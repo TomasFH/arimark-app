@@ -28,6 +28,7 @@ Esta es la única lista de lo que queda para más adelante. Si hay que decidir q
 
 ## Mercadería, stock y catálogo
 
+- **Stock de bolsas (anotado 2026-12-01).** Los dueños quieren saber cuántas bolsas debería haber, para que salte si se dan sin cobrar. Las bolsas vienen en unidades fijas, así que el control puede ser exacto (la carne no). El proveedor de bolsas es un proveedor más: a veces se le queda debiendo. Trae las bolsas con otros nombres que los del catálogo (bolsa chica, mediana, grande): hace falta decir qué renglón del proveedor es qué producto del catálogo, y cuántas trae cada paquete. Entra con el stock.
 - **Stock (Fase 8).** No es la 1.0. El libro de ingresos ya guarda las visitas. El diseño está en `PLAN.md` y en `docs/STOCK_DOMINIO_FUNCIONAL.md`. No codear el flujo hasta la charla con el carnicero.
 - **Pagar una media res después.** Hoy la visita de media res no genera gasto ni deuda. Un pago posterior es otro flujo.
 - **Editar el catálogo en el celu.**

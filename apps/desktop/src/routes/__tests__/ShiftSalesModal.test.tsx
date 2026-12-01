@@ -84,7 +84,7 @@ describe('ShiftSalesModal — precio de lista y columna digital', () => {
     expect(cancelledDigital?.closest('td')).not.toHaveClass('text-pay-debit')
   })
 
-  it('al anular un fiado dice a quién vuelve la deuda', async () => {
+  it('al anular un fiado dice quién deja de deberlo', async () => {
     window.hw = {
       getShiftSales: vi.fn().mockResolvedValue({
         ok: true,
@@ -103,7 +103,7 @@ describe('ShiftSalesModal — precio de lista y columna digital', () => {
 
     render(<ShiftSalesModal onClose={() => {}} />)
     fireEvent.click(await screen.findByRole('button', { name: 'Anular' }))
-    expect(await screen.findByText(/se le devuelve la deuda/)).toHaveTextContent('María López')
+    expect(await screen.findByText(/deja de deber/)).toHaveTextContent('María López')
     expect(screen.getByRole('button', { name: 'Volver' })).toBeInTheDocument()
   })
 

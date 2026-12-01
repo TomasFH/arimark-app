@@ -250,7 +250,7 @@ export function ShiftCorrectionModal({
       <div className="space-y-3">
         <p className="text-xs text-muted">
           El cierre de ese turno no cambia: la corrección queda anotada aparte, con tu nombre y el motivo.
-          {action === 'void_sale' && ' Si era un fiado o a cuenta de proveedor, esa deuda vuelve.'}
+          {action === 'void_sale' && ' Si era un fiado, el cliente deja de deberlo (salvo que ya se haya cancelado en Fiados). Si era a cuenta de proveedor, la deuda con el proveedor vuelve.'}
         </p>
 
         {action !== 'add_expense' && (
@@ -291,7 +291,7 @@ export function ShiftCorrectionModal({
                 maxLength={80}
                 disabled={saving}
                 aria-invalid={missing === 'concept'}
-                placeholder="ej. bolsas"
+                placeholder="ej. supermercado"
                 className={fieldClass(missing === 'concept')}
               />
             </div>

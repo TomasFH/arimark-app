@@ -91,7 +91,7 @@ describe('ExpenseModal — teclado de las listas', () => {
     render(<ExpenseModal onRegistered={vi.fn()} onCancel={onCancel} />)
     await screen.findByPlaceholderText('Nombre del proveedor…')
     await user.click(screen.getByRole('tab', { name: 'Otros' }))
-    const field = screen.getByPlaceholderText('Bolsas, limpieza…')
+    const field = screen.getByPlaceholderText('Supermercado, seguro, devolución a un cliente…')
     await user.type(field, 'bol')
     expect(await screen.findByText('Bolsas')).toBeInTheDocument()
     expect(fireEvent.keyDown(field, { key: 'Enter' })).toBe(false)

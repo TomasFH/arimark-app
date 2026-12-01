@@ -52,6 +52,8 @@ describe('MerchVisitCorrectionModal', () => {
     window.hw = {
       listShiftMerch: vi.fn().mockResolvedValue({ ok: true, data: [row] }),
       getUserOpenShift: vi.fn().mockResolvedValue({ ok: true, data: { storeId: 'store-001' } }),
+      getStores: vi.fn().mockResolvedValue({ ok: true, data: [{ id: 'store-001', name: 'San Martín' }] }),
+      getInitStatus: vi.fn().mockResolvedValue({ ok: true, data: { businessName: 'Carnicería' } }),
       getAllProducts: vi.fn().mockResolvedValue({ ok: true, data: [] }),
       getProviderPurchasePrices: vi.fn().mockResolvedValue({ ok: true, data: [] }),
       // Antes se le debían $250.000 en este local; después de anular, $50.000.
@@ -84,7 +86,8 @@ describe('MerchVisitCorrectionModal', () => {
     // Al guardar sale el comprobante con cómo quedó todo; recién al cerrarlo vuelve.
     expect(await screen.findByText('Comprobante de la anulación')).toBeInTheDocument()
     expect(screen.getByText(/Vuelven \$\s?800\.000 a la caja/)).toBeInTheDocument()
-    expect(screen.getByText(/Le debemos \$\s?250\.000/)).toBeInTheDocument()
+    expect(screen.getByText('Saldo en San Martín')).toBeInTheDocument()
+    expect(screen.getByText(/Antes: Le debemos \$\s?250\.000/)).toBeInTheDocument()
     expect(screen.getByText(/Le debemos \$\s?50\.000/)).toBeInTheDocument()
     expect(onDone).not.toHaveBeenCalled()
     await user.click(screen.getByRole('button', { name: 'Cerrar comprobante' }))

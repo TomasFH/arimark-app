@@ -4,6 +4,8 @@ import { Button, Modal, SectionLabel } from './ui'
 import type { ModalSize } from './ui'
 
 interface Props {
+  /** Título del modal. Por defecto «Comprobante de pago». */
+  title?: string
   businessName: string
   date: string
   providerName: string
@@ -20,6 +22,7 @@ const ITEM_SCROLL_AFTER = 6
 
 /** Comprobante fotográfico de escritorio (Gastos y Saldar). No se comparte con el celu. */
 export default function PaymentReceipt({
+  title = 'Comprobante de pago',
   businessName,
   date,
   providerName,
@@ -43,7 +46,7 @@ export default function PaymentReceipt({
     <Modal
       open
       onClose={onClose}
-      title="Comprobante de pago"
+      title={title}
       size={size}
       footer={<Button variant="primary" onClick={onClose}>Cerrar comprobante</Button>}
     >

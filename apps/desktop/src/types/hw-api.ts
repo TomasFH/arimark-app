@@ -541,6 +541,8 @@ export interface ShiftSaleRow {
   customerName: string | null
   /** Hubo un cobro de Fiados después del ticket. La seña del mismo ticket no cuenta. */
   hasLaterCollection?: boolean
+  /** La deuda de este fiado ya se canceló desde Fiados: anularlo no cambia la cuenta del cliente. */
+  debtCancelledInFiados?: boolean
   manualEntry: boolean
   /** True solo si el tilde de excepción estuvo activo. El descuento de la regla no lo marca. */
   discountException?: boolean

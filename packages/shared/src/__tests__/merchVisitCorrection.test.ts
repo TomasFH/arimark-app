@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   computeMerchVisitCorrection,
   merchSnapshotToFormLine,
+  merchVisitLineChanges,
   visitOldDebtByStore,
   visitOldDebtTotal,
   type VisitDebtEventRef,
@@ -159,5 +160,29 @@ describe('visitOldDebtByStore', () => {
     ]
     expect(Object.fromEntries(visitOldDebtByStore(events))).toEqual({ cam: 35_000, sm: 10_000 })
     expect(visitOldDebtTotal(events)).toBe(45_000)
+  })
+})
+
+describe('merchVisitLineChanges', () => {
+  const vacio = snapshot({ ...base, name: 'Vacío', productId: 'p-1', catalogUnit: 'kg', kg: 10, unitCost: 8000 })
+  const chorizo = snapshot({ ...base, name: 'Chorizo', catalogUnit: 'unit', count: 40, unitCost: 1200 })
+  const pan = snapshot({ ...base, name: 'Pan rallado', catalogUnit: 'kg', kg: 5, unitCost: 1500 })
+
+  it('marca lo que cambió, lo nuevo y lo que se sacó', () => {
+    const vacioMenos = snapshot({ ...base, name: 'Vacío', productId: 'p-1', catalogUnit: 'kg', kg: 8, unitCost: 8000 })
+    const changes = merchVisitLineChanges([vacio, chorizo], [vacioMenos, pan])
+    expect(changes.map(change => change.kind)).toEqual(['changed', 'added', 'removed'])
+    expect(changes[0]).toMatchObject({ kind: 'changed', before: { costTotal: 80_000 }, line: { costTotal: 64_000 } })
+    expect(changes[2]).toMatchObject({ kind: 'removed', before: { rubroName: 'Chorizo' } })
+  })
+
+  it('lo que no cambió queda igual', () => {
+    expect(merchVisitLineChanges([vacio, chorizo], [vacio, chorizo]).map(change => change.kind))
+      .toEqual(['same', 'same'])
+  })
+
+  it('anulada: todo lo de antes queda tachado', () => {
+    expect(merchVisitLineChanges([vacio, chorizo], []).map(change => change.kind))
+      .toEqual(['removed', 'removed'])
   })
 })

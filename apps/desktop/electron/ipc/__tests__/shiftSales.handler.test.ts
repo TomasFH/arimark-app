@@ -245,6 +245,36 @@ describe('sale.handler — GET_SHIFT_SALES', () => {
     expect(byId.get('con-cobro')?.hasLaterCollection).toBe(true)
     expect(byId.get('solo-sena')?.hasLaterCollection).toBe(false)
   })
+
+  it('marca el fiado cuya deuda ya se canceló desde Fiados', () => {
+    db.insert(customers).values({
+      id: 'cust-1', storeId: 'store-001', name: 'María', createdAt: now, createdBy: 'user-001',
+    }).run()
+    insertSale({ id: 'fiado-cancelado', total: 50000, isDebt: true, customerId: 'cust-1', payments: [] })
+    insertSale({ id: 'fiado-vigente', total: 30000, isDebt: true, customerId: 'cust-1', payments: [] })
+    const later = new Date(Date.parse(now) + 60_000).toISOString()
+    db.insert(debtEvents).values([
+      {
+        id: uuidv4(), customerId: 'cust-1', saleId: 'fiado-cancelado', storeId: 'store-001',
+        eventType: 'created', amount: 50000, shiftId: 'shift-001', createdAt: now, createdBy: 'user-001',
+      },
+      {
+        id: uuidv4(), customerId: 'cust-1', saleId: null, storeId: 'store-001',
+        eventType: 'cancelled', amount: -50000, shiftId: 'shift-001', createdAt: later, createdBy: 'user-001',
+      },
+      {
+        id: uuidv4(), customerId: 'cust-1', saleId: 'fiado-vigente', storeId: 'store-001',
+        eventType: 'created', amount: 30000, shiftId: 'shift-001',
+        createdAt: new Date(Date.parse(now) + 120_000).toISOString(), createdBy: 'user-001',
+      },
+    ]).run()
+
+    const result = getHandler('ipc:get-shift-sales')(null) as { ok: boolean; data: ShiftSaleRow[] }
+    const byId = new Map(result.data.map(row => [row.id, row]))
+    expect(byId.get('fiado-cancelado')?.debtCancelledInFiados).toBe(true)
+    // Se fió después de la cancelación: sigue debiendo.
+    expect(byId.get('fiado-vigente')?.debtCancelledInFiados).toBe(false)
+  })
 })
 
 describe('sale.handler — CANCEL_SALE', () => {

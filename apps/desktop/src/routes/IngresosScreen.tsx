@@ -3,15 +3,18 @@
  * La cajera entra en solo lectura y el proceso principal ya le sacó el monto de la media res.
  * Una semana en pantalla. No precarga las vecinas.
  */
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import {
   formatMerchCostUnit,
   formatMerchVisitQty,
   formatWeekRangeLabel,
   isMediaResLine,
   mondayWeekContaining,
+  merchVisitLineChanges,
   mondayWeekRange,
   visitMerchandisePaid,
+  type MerchVisitLineChange,
+  type MerchWeekDelivery,
 } from '@carniceria/shared'
 import type { MerchIntakeLineSnapshot } from '@carniceria/shared'
 import { AdminSectionHeader } from '../components/AdminSectionHeader'
@@ -56,6 +59,37 @@ function priceText(amount: number): string {
 
 function visitCost(lines: MerchIntakeLineSnapshot[]): number {
   return lines.reduce((sum, line) => sum + (line.costTotal > 0 ? Math.round(line.costTotal) : 0), 0)
+}
+
+function unitPriceText(line: MerchIntakeLineSnapshot): string {
+  return line.unitCost > 0
+    ? `${formatARS(line.unitCost)}${line.costUnit ? ` ${formatMerchCostUnit(line.costUnit)}` : ''}`
+    : 'sin precio'
+}
+
+/** Renglones de la visita; si se corrigió, con los de antes para tacharlos. */
+function visitLineChanges(delivery: MerchWeekDelivery): MerchVisitLineChange[] {
+  const before = delivery.revision?.originalLines
+  if (!before) return delivery.lines.map(line => ({ kind: 'same', line }))
+  return merchVisitLineChanges(before, delivery.lines)
+}
+
+/** Renglón como era antes de la corrección: gris y tachado. */
+function StruckVisitLine({ line }: { line: MerchIntakeLineSnapshot }) {
+  const qty = formatMerchVisitQty(line) || '—'
+  const unit = unitPriceText(line)
+  const subtotal = priceText(line.costTotal)
+  return (
+    <div
+      className="col-span-4 grid grid-cols-subgrid items-baseline text-subtle line-through"
+      aria-label={`Antes de la corrección: ${line.rubroName}, ${qty}, ${subtotal}`}
+    >
+      <span className="min-w-0 truncate text-sm" title={line.rubroName}>{line.rubroName}</span>
+      <span className="min-w-0 truncate text-sm tabular-nums" title={qty}>{qty}</span>
+      <span className="min-w-0 truncate text-right text-sm tabular-nums" title={unit}>{unit}</span>
+      <span className="min-w-0 truncate text-right text-sm tabular-nums" title={subtotal}>{subtotal}</span>
+    </div>
+  )
 }
 
 type VisitRow = {
@@ -425,7 +459,9 @@ export default function IngresosScreen({ onBack, onLogout, canPriceMediaRes, foc
                       {dayOpen && day.visits.map(({ providerId, providerName, delivery }) => {
                   const open = openKeys.has(delivery.id)
                   const total = visitCost(delivery.lines)
-                  const totalLabel = priceText(total)
+                  const totalLabel = delivery.revision?.voided ? 'Anulada' : priceText(total)
+                  const originalTotal = delivery.revision?.originalTotal
+                  const beforeTotal = originalTotal != null && originalTotal !== total ? originalTotal : null
                   const when = toVisitTime(delivery.createdAt)
                   const visitPaid = visitMerchandisePaid(delivery.paid, delivery.oldDebtSettled)
                   const accountLabel = `Ver cuenta de ${providerName}`
@@ -470,8 +506,15 @@ export default function IngresosScreen({ onBack, onLogout, canPriceMediaRes, foc
                         <span className="min-w-0 truncate text-sm text-muted" title={delivery.storeName}>
                           {delivery.storeName}
                         </span>
-                        <span className={`min-w-0 truncate text-right text-sm tabular-nums ${total > 0 ? 'text-ink' : 'text-muted'}`} title={totalLabel}>
-                          {totalLabel}
+                        <span className="flex min-w-0 flex-col items-end text-right text-sm tabular-nums">
+                          {beforeTotal != null && (
+                            <span className="max-w-full truncate text-[11px] text-subtle line-through" title={`Antes: ${formatARS(beforeTotal)}`}>
+                              {formatARS(beforeTotal)}
+                            </span>
+                          )}
+                          <span className={`max-w-full truncate ${total > 0 ? 'text-ink' : 'text-muted'}`} title={totalLabel}>
+                            {totalLabel}
+                          </span>
                         </span>
                         <PaidCell paid={visitPaid} />
                         <span className="min-w-0 truncate text-right text-sm tabular-nums text-muted" title={formatARS(delivery.debt)}>{formatARS(delivery.debt)}</span>
@@ -487,24 +530,29 @@ export default function IngresosScreen({ onBack, onLogout, canPriceMediaRes, foc
                             <span className="text-xs text-muted">Cantidad</span>
                             <span className="text-right text-xs text-muted">Precio</span>
                             <span className="text-right text-xs text-muted">Subtotal</span>
-                            {delivery.lines.map(line => {
+                            {visitLineChanges(delivery).map(change => {
+                              if (change.kind === 'removed') {
+                                return <StruckVisitLine key={`antes-${change.before.id}`} line={change.before} />
+                              }
+                              const line = change.line
                               const qty = formatMerchVisitQty(line)
-                              const unit = line.unitCost > 0
-                                ? `${formatARS(line.unitCost)}${line.costUnit ? ` ${formatMerchCostUnit(line.costUnit)}` : ''}`
-                                : 'sin precio'
+                              const unit = unitPriceText(line)
                               const subtotal = priceText(line.costTotal)
                               return (
-                                <div key={line.id} className="col-span-4 grid grid-cols-subgrid items-baseline">
-                                  <span className="min-w-0 truncate text-sm text-ink" title={line.rubroName}>{line.rubroName}</span>
-                                  <span className="min-w-0 truncate text-sm tabular-nums text-muted" title={qty || '—'}>{qty || '—'}</span>
-                                  <span className={`min-w-0 truncate text-right text-sm tabular-nums ${line.unitCost > 0 ? 'text-ink' : 'text-muted'}`} title={unit}>{unit}</span>
-                                  <span className={`min-w-0 truncate text-right text-sm tabular-nums ${line.costTotal > 0 ? 'text-ink' : 'text-muted'}`} title={subtotal}>{subtotal}</span>
-                                  {canPriceMediaRes && isMediaResLine(line) && (
-                                    <div className="col-span-4 pt-1">
-                                      <MediaResPaidEditor line={line} onSaved={() => setRevision(value => value + 1)} />
-                                    </div>
-                                  )}
-                                </div>
+                                <Fragment key={line.id}>
+                                  {change.kind === 'changed' && <StruckVisitLine line={change.before} />}
+                                  <div className="col-span-4 grid grid-cols-subgrid items-baseline">
+                                    <span className="min-w-0 truncate text-sm text-ink" title={line.rubroName}>{line.rubroName}</span>
+                                    <span className="min-w-0 truncate text-sm tabular-nums text-muted" title={qty || '—'}>{qty || '—'}</span>
+                                    <span className={`min-w-0 truncate text-right text-sm tabular-nums ${line.unitCost > 0 ? 'text-ink' : 'text-muted'}`} title={unit}>{unit}</span>
+                                    <span className={`min-w-0 truncate text-right text-sm tabular-nums ${line.costTotal > 0 ? 'text-ink' : 'text-muted'}`} title={subtotal}>{subtotal}</span>
+                                    {canPriceMediaRes && isMediaResLine(line) && (
+                                      <div className="col-span-4 pt-1">
+                                        <MediaResPaidEditor line={line} onSaved={() => setRevision(value => value + 1)} />
+                                      </div>
+                                    )}
+                                  </div>
+                                </Fragment>
                               )
                             })}
                           </div>

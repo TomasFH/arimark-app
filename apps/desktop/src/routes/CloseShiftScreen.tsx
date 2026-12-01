@@ -328,7 +328,7 @@ export default function CloseShiftScreen({ onConfirmed, onCancel }: Props) {
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                 <Stat label="Turno" value={shiftLabel} />
                 <Stat label="Apertura" value={startedFormatted} />
-                <Stat label="Efectivo inicial" value={fmt(summary.openingCash)} />
+                <Stat label="Cambio inicial" value={fmt(summary.openingCash)} />
                 <Stat label="Ventas" value={String(summary.salesCount)} />
                 <Stat
                   label="Total vendido"

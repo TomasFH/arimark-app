@@ -45,11 +45,12 @@ export function cancelSaleNotice(sale: ShiftSaleRow): string {
     const paid = sale.payments.reduce((sum, payment) => sum + payment.amount, 0)
     const pending = Math.max(0, sale.total - paid)
     const name = sale.customerName?.trim()
-    const debt = name
-      ? `se le devuelve la deuda de ${formatARS(pending)} a ${name}`
-      : `se le devuelve la deuda de ${formatARS(pending)}`
-    if (clauses.length === 0) return `Se anula la venta de las ${time} y ${debt}.`
-    return `Se anula la venta de las ${time}. ${clauses.join('. ')} y ${debt}.`
+    const who = name ?? 'El cliente'
+    const debt = sale.debtCancelledInFiados
+      ? `La deuda de este fiado ya se canceló en Fiados, así que la cuenta de ${name ?? 'el cliente'} no cambia`
+      : `${who} deja de deber los ${formatARS(pending)} de este fiado`
+    const head = `Se anula la venta de las ${time}.`
+    return [head, ...clauses.map(clause => `${clause}.`), `${debt}.`].join(' ')
   }
 
   if (clauses.length === 0) return `Se anula la venta de las ${time}.`

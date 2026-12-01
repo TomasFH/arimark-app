@@ -640,6 +640,8 @@ export interface MerchVisitRevision {
   voided: boolean
   /** Total al confirmarla, antes de la primera corrección. */
   originalTotal: number | null
+  /** Renglones al confirmarla, para mostrarlos tachados. Ausente donde no hace falta. */
+  originalLines?: MerchIntakeLineSnapshot[] | null
 }
 
 export interface MerchWeekRubroTotal {

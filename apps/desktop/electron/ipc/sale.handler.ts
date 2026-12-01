@@ -485,6 +485,22 @@ export function registerSaleHandlers(): void {
       const laterSaleIds = new Set(
         laterRows.map(row => row.saleId).filter((id): id is string => Boolean(id)),
       )
+      // Fiados cuya deuda ya se canceló desde Fiados: anularlos no cambia la cuenta del cliente.
+      const createdRows = db
+        .select({
+          saleId: debtEvents.saleId,
+          customerId: debtEvents.customerId,
+          storeId: debtEvents.storeId,
+          createdAt: debtEvents.createdAt,
+        })
+        .from(debtEvents)
+        .where(and(inArray(debtEvents.saleId, saleIds), eq(debtEvents.eventType, 'created')))
+        .all()
+      const cancelledInFiadosIds = new Set(
+        createdRows
+          .filter(row => row.saleId && fiadoCancelledInFiados(db, row))
+          .map(row => row.saleId as string),
+      )
 
       const data: ShiftSaleRow[] = saleRows.map(s => {
         const pays = paymentsBySale.get(s.id) ?? []
@@ -506,6 +522,7 @@ export function registerSaleHandlers(): void {
           isDebt: s.isDebt,
           customerName: s.customerName ?? null,
           hasLaterCollection: laterSaleIds.has(s.id),
+          debtCancelledInFiados: cancelledInFiadosIds.has(s.id),
           manualEntry: s.manualEntry,
           discountException: s.discountException,
           discountPercent: s.discountPercent,
@@ -615,15 +632,7 @@ export function cancelConfirmedSale(
 
   // Si después del fiado la deuda del cliente se canceló desde Fiados, ese fiado
   // ya quedó en cero: anular la venta no lo vuelve a descontar (si no, quedaría a favor).
-  const cancelledInFiados = createdDebt
-    ? db.select({ id: debtEvents.id }).from(debtEvents).where(and(
-      eq(debtEvents.customerId, createdDebt.customerId),
-      eq(debtEvents.storeId, createdDebt.storeId),
-      eq(debtEvents.eventType, 'cancelled'),
-      isNull(debtEvents.saleId),
-      gt(debtEvents.createdAt, createdDebt.createdAt),
-    )).get()
-    : undefined
+  const cancelledInFiados = createdDebt ? fiadoCancelledInFiados(db, createdDebt) : false
 
   if (sale.isDebt && fiadoHasLaterCollection(db, sale.id)) {
     return {
@@ -688,7 +697,7 @@ export function cancelConfirmedSale(
   }
   schedulePush('pushUnsyncedSales', tenantId => pushUnsyncedSales(tenantId))
   log.info('[ipc:cancel-sale] Venta cancelada', {
-    saleId, isDebt: sale.isDebt, by: actor.userId, debtAlreadyCancelled: Boolean(cancelledInFiados),
+    saleId, isDebt: sale.isDebt, by: actor.userId, debtAlreadyCancelled: cancelledInFiados,
   })
   return { ok: true, data: undefined }
 }
@@ -700,6 +709,24 @@ export function cancelConfirmedSale(
 const LATER_COLLECTION = ['partial_payment', 'paid'] as const
 
 /** Un cobro hecho después, desde Fiados, no se deshace al anular la venta. */
+/**
+ * La deuda del cliente se canceló desde Fiados después de este fiado: ese fiado
+ * ya quedó en cero y anular la venta no tiene que volver a descontarlo.
+ */
+function fiadoCancelledInFiados(
+  db: ReturnType<typeof getDb>,
+  createdDebt: { customerId: string; storeId: string; createdAt: string },
+): boolean {
+  const cancelled = db.select({ id: debtEvents.id }).from(debtEvents).where(and(
+    eq(debtEvents.customerId, createdDebt.customerId),
+    eq(debtEvents.storeId, createdDebt.storeId),
+    eq(debtEvents.eventType, 'cancelled'),
+    isNull(debtEvents.saleId),
+    gt(debtEvents.createdAt, createdDebt.createdAt),
+  )).get()
+  return Boolean(cancelled)
+}
+
 function fiadoHasLaterCollection(db: ReturnType<typeof getDb>, saleId: string): boolean {
   const later = db
     .select({ id: debtEvents.id })

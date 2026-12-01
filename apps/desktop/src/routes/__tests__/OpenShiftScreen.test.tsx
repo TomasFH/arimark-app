@@ -37,7 +37,7 @@ describe('OpenShiftScreen — retomar turno propio', () => {
 
     expect(screen.getByText('Comprobando turno abierto…')).toBeInTheDocument()
     await waitFor(() => expect(onShiftOpened).toHaveBeenCalledWith(OWN_SHIFT))
-    expect(screen.queryByText('Efectivo inicial en caja')).not.toBeInTheDocument()
+    expect(screen.queryByText('Cambio inicial en caja')).not.toBeInTheDocument()
     expect(window.hw.openShift).not.toHaveBeenCalled()
   })
 
@@ -54,7 +54,7 @@ describe('OpenShiftScreen — retomar turno propio', () => {
       />,
     )
 
-    expect(await screen.findByText('Efectivo inicial en caja')).toBeInTheDocument()
+    expect(await screen.findByText('Cambio inicial en caja')).toBeInTheDocument()
     expect(screen.getByText('Turno')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Abrir turno' })).toBeInTheDocument()
 
@@ -66,7 +66,7 @@ describe('OpenShiftScreen — retomar turno propio', () => {
 
     const turno = screen.getByText('Turno')
     const conteo = screen.getByText('Lo que encontré en la registradora')
-    const efectivo = screen.getByText('Efectivo inicial en caja')
+    const efectivo = screen.getByText('Cambio inicial en caja')
     const abrir = screen.getByRole('button', { name: 'Abrir turno' })
     expect(turno.compareDocumentPosition(conteo) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(turno.compareDocumentPosition(efectivo) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
@@ -98,9 +98,9 @@ describe('OpenShiftScreen — retomar turno propio', () => {
       />,
     )
 
-    expect(await screen.findByLabelText('Efectivo inicial en caja')).toBeInTheDocument()
+    expect(await screen.findByLabelText('Cambio inicial en caja')).toBeInTheDocument()
     await waitFor(() => {
-      expect(screen.getByLabelText('Efectivo inicial en caja')).toHaveValue('12.500')
+      expect(screen.getByLabelText('Cambio inicial en caja')).toHaveValue('12.500')
     })
     expect(screen.getByText('Precargado con lo que dejó Ana. Corregí si no coincide — no se pisa el cierre anterior.')).toBeInTheDocument()
     expect(screen.getByText('Dejó Ana al cerrar')).toBeInTheDocument()
@@ -125,7 +125,7 @@ describe('OpenShiftScreen — retomar turno propio', () => {
       />,
     )
 
-    const cash = await screen.findByLabelText('Efectivo inicial en caja')
+    const cash = await screen.findByLabelText('Cambio inicial en caja')
     await user.type(cash, '9')
 
     resolveHandover({

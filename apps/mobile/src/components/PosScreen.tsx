@@ -615,6 +615,9 @@ export function PosScreen({ shift, catalog, storeName, viewerRole, viewerName, o
               Hub admin
             </button>
           )}
+          <span className="font-mono text-xs text-zinc-400" title="Con cuánto arrancó la caja al abrir el turno">
+            Cambio inicial {formatARS(shift.openingCash)}
+          </span>
           <span className="font-mono text-xs text-emerald-400" title="Efectivo estimado en caja">
             {formatARS(cashInHand)} en caja
           </span>

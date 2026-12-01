@@ -161,7 +161,7 @@ export default function OpenShiftScreen({ onShiftOpened, onCancel, storeId, user
     if (submittingRef.current) return
     const cash = parseNumericInput(openingCash)
     if (cash === null || cash < 0) {
-      setError('Ingresá un monto de efectivo inicial válido.')
+      setError('Ingresá un monto de cambio inicial válido.')
       return
     }
 
@@ -276,7 +276,7 @@ export default function OpenShiftScreen({ onShiftOpened, onCancel, storeId, user
 
             <div className="space-y-2">
               <label htmlFor="opening-cash" className="block text-sm font-medium text-ink">
-                Efectivo inicial en caja
+                Cambio inicial en caja
               </label>
               <div className="relative">
                 <span className="absolute left-3 top-1/2 -translate-y-1/2 font-semibold text-muted">

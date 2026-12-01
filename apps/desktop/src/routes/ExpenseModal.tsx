@@ -1355,9 +1355,14 @@ export default function ExpenseModal({ onRegistered, onSaved, onCancel, onDraftC
         <CollapseReveal open={kind === 'simple'}>
         <div className="space-y-4">
         {!isEditing && (
-          <p className="text-xs text-muted">
-            Otros es lo que se paga entero. Si a alguien se le queda debiendo (por ejemplo, el que arregla la sierra), cargalo en Proveedor: ahí queda la deuda.
-          </p>
+          <div className="space-y-1 text-xs text-muted">
+            <p>
+              Otros es lo que se paga entero. Si a alguien se le puede quedar debiendo (bolsas, limpieza, el que arregla la sierra), es un proveedor: cargalo en Proveedor y ahí queda la deuda.
+            </p>
+            <p>
+              Una devolución a un cliente de una venta de otro turno también va acá: anotá a quién se le devolvió. Si la venta es de este turno, anulala desde las ventas del turno y la caja se acomoda sola.
+            </p>
+          </div>
         )}
         <div className="space-y-1">
           <label className="text-sm text-muted">Qué se pagó</label>
@@ -1381,7 +1386,7 @@ export default function ExpenseModal({ onRegistered, onSaved, onCancel, onDraftC
                 setShowConceptSuggestions(false)
               },
             )}
-            placeholder="Bolsas, limpieza…"
+            placeholder="Supermercado, seguro, devolución a un cliente…"
             maxLength={80}
             autoComplete="off"
             onFocus={handleConceptFocus}

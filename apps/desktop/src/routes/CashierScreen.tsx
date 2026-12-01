@@ -566,6 +566,8 @@ export default function CashierScreen({
   const [lastSaleId, setLastSaleId] = useState<string | null>(null)
   const [cashInHand, setCashInHand] = useState<number | null>(null)
   const [sobreAparte, setSobreAparte] = useState(0)
+  /** Con cuánto arrancó la caja al abrir el turno. */
+  const [openingCash, setOpeningCash] = useState<number | null>(null)
   const [scanFlash, setScanFlash] = useState<string | null>(null)
   const [openPriceScan, setOpenPriceScan] = useState<OpenPriceRequest | null>(null)
 
@@ -703,6 +705,7 @@ export default function CashierScreen({
       if (r.ok) {
         setCashInHand(r.data.cashInHand)
         setSobreAparte(r.data.sobreAparteTotal ?? 0)
+        setOpeningCash(r.data.openingCash)
       }
     })
   }
@@ -1214,6 +1217,11 @@ export default function CashierScreen({
             <>
               {cashInHand !== null && (
                 <span className="flex items-center gap-3 shrink-0">
+                  {openingCash !== null && (
+                    <span className="font-mono text-xs tabular-nums text-muted" title="Con cuánto arrancó la caja al abrir el turno">
+                      Cambio inicial {formatARS(openingCash)}
+                    </span>
+                  )}
                   {sobreAparte > 0 && (
                     <span className="font-mono text-xs tabular-nums text-ink" title="Sobre aparte. No entra en la caja.">
                       {formatARS(sobreAparte)} sobre

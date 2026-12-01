@@ -92,7 +92,7 @@ export function OpenShiftScreen({
   function doOpen(confirmEmpty: boolean) {
     const cash = parseNumericInput(cashInput)
     if (cash === null || cash < 0) {
-      setError('Ingresá el efectivo inicial.')
+      setError('Ingresá el cambio inicial.')
       return
     }
     const lines = skipBills ? undefined : billRowsToLines(billRows, billMode)
@@ -198,7 +198,7 @@ export function OpenShiftScreen({
             )}
 
             <div>
-              <label className="mb-1 block text-sm text-gray-300">Efectivo inicial ($)</label>
+              <label className="mb-1 block text-sm text-gray-300">Cambio inicial ($)</label>
               <NumericInput
                 value={cashInput}
                 onChange={v => {

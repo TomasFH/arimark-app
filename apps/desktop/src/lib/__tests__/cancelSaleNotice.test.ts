@@ -33,7 +33,7 @@ describe('cancelSaleNotice', () => {
       payments: [{ method: 'cash', amount: 50000 }],
     }))
     expect(text).toContain(`Los ${formatARS(50000)} de efectivo dejan de contar en la caja`)
-    expect(text).toContain(`se le devuelve la deuda de ${formatARS(100000)} a Tomas Deudor`)
+    expect(text).toContain(`Tomas Deudor deja de deber los ${formatARS(100000)} de este fiado`)
   })
 
   it('un fiado dice a quién vuelve la deuda', () => {
@@ -41,12 +41,22 @@ describe('cancelSaleNotice', () => {
       isDebt: true,
       customerName: 'María López',
     }))
-    expect(text).toContain(`se le devuelve la deuda de ${formatARS(100000)} a María López`)
+    expect(text).toContain(`María López deja de deber los ${formatARS(100000)} de este fiado`)
+  })
+
+  it('si la deuda ya se canceló en Fiados, avisa que la cuenta no cambia', () => {
+    const text = cancelSaleNotice(sale({
+      isDebt: true,
+      customerName: 'María López',
+      debtCancelledInFiados: true,
+    }))
+    expect(text).toContain('ya se canceló en Fiados')
+    expect(text).toContain('la cuenta de María López no cambia')
+    expect(text).not.toContain('deja de deber')
   })
 
   it('un fiado sin nombre igual dice que vuelve la deuda', () => {
-    expect(cancelSaleNotice(sale({ isDebt: true }))).toContain('se le devuelve la deuda')
-    expect(cancelSaleNotice(sale({ isDebt: true }))).not.toContain(' a ')
+    expect(cancelSaleNotice(sale({ isDebt: true }))).toContain('El cliente deja de deber')
   })
 
   it('el efectivo deja de contar en la caja', () => {

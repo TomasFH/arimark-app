@@ -233,6 +233,22 @@ function originalTotalOf(raw: string | null): number | null {
   }
 }
 
+/** Renglones de la visita al confirmarla, para mostrarlos tachados. Null si no se pueden leer. */
+function originalLinesOf(raw: string | null): MerchIntakeLineSnapshot[] | null {
+  if (!raw) return null
+  try {
+    const parsed = JSON.parse(raw) as { lines?: unknown }
+    if (!Array.isArray(parsed.lines)) return null
+    const lines = parsed.lines.filter((line): line is MerchIntakeLineSnapshot =>
+      typeof line === 'object' && line != null
+      && typeof (line as MerchIntakeLineSnapshot).rubroName === 'string'
+      && typeof (line as MerchIntakeLineSnapshot).costTotal === 'number')
+    return lines.length === parsed.lines.length ? lines : null
+  } catch {
+    return null
+  }
+}
+
 function namesById(db: ReturnType<typeof getDb>, ids: string[]): Map<string, string> {
   const unique = [...new Set(ids.filter(Boolean))]
   if (unique.length === 0) return new Map()
@@ -542,6 +558,7 @@ function readMerchWeekBook(
         at: row.revisedAt,
         voided: row.voided,
         originalTotal: originalTotalOf(row.originalJson),
+        originalLines: originalLinesOf(row.originalJson),
       }
       : null,
   })))

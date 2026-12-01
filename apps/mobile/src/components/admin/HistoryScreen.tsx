@@ -353,6 +353,10 @@ function ShiftDetailScreen({ shift, online, profile, onBack, onShiftChange }: Sh
                 </button>
               </div>
               <dl className="space-y-1.5 text-sm">
+                <div className="flex items-center justify-between gap-2 border-b border-zinc-800 pb-1.5">
+                  <dt className="text-zinc-400">Cambio inicial</dt>
+                  <dd className="font-mono font-medium text-zinc-100">{formatMoney(shift.openingCash)}</dd>
+                </div>
                 {(Object.keys(METHOD_LABEL) as PaymentMethod[]).map(method => (
                   <div
                     key={method}

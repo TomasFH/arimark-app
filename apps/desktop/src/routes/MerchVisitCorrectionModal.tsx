@@ -12,11 +12,14 @@ import {
   MERCH_VISIT_REVISION_REASON_MIN,
   computeMerchVisitCorrection,
   merchSnapshotToFormLine,
+  merchVisitReceiptItems,
   merchVisitTotal,
   visitLinesFromForm,
   type MerchVisitFormLine,
+  type MerchVisitReceiptItem,
 } from '@carniceria/shared'
 import NumericInput from '../components/NumericInput'
+import PaymentReceipt from '../components/PaymentReceipt'
 import { Button, Modal } from '../components/ui'
 import { formatARS } from '../lib/datetime'
 import { formatNumericInputValue, parseNumericInput } from '../lib/numericInput'
@@ -28,6 +31,7 @@ import ProviderVisitMerchBlock from './ProviderVisitMerchBlock'
 export type MerchVisitCorrectionMode = 'correct' | 'void'
 
 interface CorrectionReceipt {
+  date: string
   totalBefore: number
   totalAfter: number
   /** Entregado por la mercadería después de corregir (pagado + de más). */
@@ -38,64 +42,93 @@ interface CorrectionReceipt {
   cashDelta: number
   balanceBefore: number | null
   balanceAfter: number | null
+  items: MerchVisitReceiptItem[]
 }
 
-function ReceiptRow({ label, value, strong = false }: { label: string; value: string; strong?: boolean }) {
-  return (
-    <div className="flex items-center justify-between gap-2">
-      <span className={strong ? 'font-semibold text-ink' : 'text-muted'}>{label}</span>
-      <span className={`tabular-nums ${strong ? 'font-semibold text-ink' : 'text-ink'}`}>{value}</span>
-    </div>
-  )
-}
+/** Mismo verde que el comprobante de Gastos. */
+const successNoticeClass =
+  'border-line-strong bg-[color-mix(in_srgb,var(--success)_12%,transparent)]'
 
-/** Cómo quedó todo después de corregir o anular: la visita, la caja y el saldo con el proveedor. */
+/**
+ * Cómo quedó todo después de corregir o anular, con el mismo diseño que el
+ * comprobante de Gastos: la visita, la caja y el saldo con el proveedor.
+ */
 function CorrectionReceiptModal({
-  title,
+  businessName,
   providerName,
+  storeName,
   voided,
   receipt,
   onClose,
 }: {
-  title: string
+  businessName: string
   providerName: string
+  storeName: string | null
   voided: boolean
   receipt: CorrectionReceipt
   onClose: () => void
 }) {
-  const balance = (value: number | null) => (value == null ? 'sin dato' : providerBalanceLabel(value))
+  const after = receipt.balanceAfter
+  const owes = after != null && after > 0
+  const storeLabel = storeName ? `Saldo en ${storeName}` : 'Saldo de este local'
   return (
-    <Modal
-      open
+    <PaymentReceipt
+      title={voided ? 'Comprobante de la anulación' : 'Comprobante de la corrección'}
+      businessName={businessName || 'Nombre del negocio'}
+      date={receipt.date}
+      providerName={providerName}
+      concept={voided ? 'Visita anulada' : 'Visita corregida'}
+      items={receipt.items}
       onClose={onClose}
-      size="md"
-      title={title}
-      footer={<Button className="ml-auto" onClick={onClose}>Cerrar comprobante</Button>}
-    >
-      <div className="space-y-4 text-sm">
-        <p className="min-w-0 truncate text-center text-base font-semibold text-ink" title={providerName}>{providerName}</p>
-        <div className="space-y-1 rounded-xl border border-line bg-raised px-3 py-2">
-          <ReceiptRow
-            label="Total de la visita"
-            value={voided ? `${formatARS(receipt.totalBefore)} → Anulada` : `${formatARS(receipt.totalBefore)} → ${formatARS(receipt.totalAfter)}`}
-          />
-          {!voided && <ReceiptRow label="Entregado por la mercadería" value={formatARS(receipt.handed)} />}
-          {!voided && <ReceiptRow label="Quedó debiendo de esta visita" value={formatARS(receipt.debtAmount)} />}
-          {receipt.oldDebtDelta !== 0 && (
-            <ReceiptRow
-              label="Pago de deuda anterior"
-              value={`${receipt.oldDebtDelta > 0 ? '+' : '−'} ${formatARS(Math.abs(receipt.oldDebtDelta))}`}
-            />
+      resultClassName={owes ? 'border border-amber-500/30 bg-amber-500/10' : `border ${successNoticeClass}`}
+      result={
+        <>
+          <p className={`text-xs font-semibold uppercase tracking-wide ${owes ? 'text-amber-700' : 'text-success'}`}>
+            {storeLabel}
+          </p>
+          <p className={`mt-1 text-2xl font-bold ${owes ? 'text-amber-600' : 'text-success'}`}>
+            {after == null ? 'Sin dato' : providerBalanceLabel(after)}
+          </p>
+          {receipt.balanceBefore != null && receipt.balanceBefore !== after && (
+            <p className="mt-1 text-[11px] text-muted">Antes: {providerBalanceLabel(receipt.balanceBefore)}</p>
           )}
-          <p className="pt-1 text-xs text-muted">{cashLabel(receipt.cashDelta)}</p>
+        </>
+      }
+    >
+      <div className="space-y-2 text-sm">
+        <div className="flex items-baseline justify-between gap-2">
+          <span className="text-muted">Total de la visita</span>
+          <span className="shrink-0 tabular-nums">
+            <span className="text-subtle line-through">{formatARS(receipt.totalBefore)}</span>{' '}
+            <span className="font-semibold text-ink">{voided ? 'Anulada' : formatARS(receipt.totalAfter)}</span>
+          </span>
         </div>
-        <div className="space-y-1 rounded-xl border border-line bg-raised px-3 py-2">
-          <p className="text-xs text-muted">Saldo con el proveedor en este local</p>
-          <ReceiptRow label="Antes" value={balance(receipt.balanceBefore)} />
-          <ReceiptRow label="Ahora" value={balance(receipt.balanceAfter)} strong />
+        {!voided && (
+          <div className="flex justify-between gap-2">
+            <span className="text-muted">Entregado por la mercadería</span>
+            <span className="font-semibold tabular-nums text-ink">{formatARS(receipt.handed)}</span>
+          </div>
+        )}
+        {!voided && receipt.debtAmount > 0 && (
+          <div className="flex justify-between gap-2">
+            <span className="text-muted">Quedó debiendo de esta visita</span>
+            <span className="font-semibold tabular-nums text-ink">{formatARS(receipt.debtAmount)}</span>
+          </div>
+        )}
+        {receipt.oldDebtDelta !== 0 && (
+          <div className="flex justify-between gap-2">
+            <span className="text-muted">Pago de deuda anterior</span>
+            <span className="font-semibold tabular-nums text-ink">
+              {receipt.oldDebtDelta > 0 ? '+' : '−'} {formatARS(Math.abs(receipt.oldDebtDelta))}
+            </span>
+          </div>
+        )}
+        <div className="flex justify-between gap-2 border-t border-line pt-2">
+          <span className="font-medium text-muted">Caja</span>
+          <span className="min-w-0 text-right font-semibold text-ink">{cashLabel(receipt.cashDelta)}</span>
         </div>
       </div>
-    </Modal>
+    </PaymentReceipt>
   )
 }
 
@@ -143,14 +176,23 @@ export default function MerchVisitCorrectionModal({ intakeId, mode, onClose, onD
   const [balanceBefore, setBalanceBefore] = useState<number | null>(null)
   /** Comprobante después de guardar: cómo quedó la visita, la caja y el saldo. */
   const [receipt, setReceipt] = useState<CorrectionReceipt | null>(null)
+  const [businessName, setBusinessName] = useState('')
+  const [storeName, setStoreName] = useState<string | null>(null)
 
   const catalog = useVisitCatalog(storeId)
   const memory = usePurchaseMemory(visit?.providerId ?? null)
 
   useEffect(() => {
     let alive = true
-    void window.hw.getUserOpenShift().then(r => {
-      if (alive && r.ok && r.data) setStoreId(r.data.storeId)
+    void window.hw.getUserOpenShift().then(async r => {
+      if (!alive || !r.ok || !r.data) return
+      const id = r.data.storeId
+      setStoreId(id)
+      const stores = await window.hw.getStores()
+      if (alive && stores.ok) setStoreName(stores.data.find(store => store.id === id)?.name ?? null)
+    })
+    void window.hw.getInitStatus().then(r => {
+      if (alive && r.ok) setBusinessName(r.data.businessName)
     })
     void findVisit(intakeId).then(row => {
       if (!alive) return
@@ -232,6 +274,7 @@ export default function MerchVisitCorrectionModal({ intakeId, mode, onClose, onD
     }
     setSaving(false)
     setReceipt({
+      date: new Date().toISOString(),
       totalBefore: beforeTotal,
       totalAfter: newTotal ?? 0,
       handed: r.data.paidAmount + r.data.overpaidAmount,
@@ -240,6 +283,7 @@ export default function MerchVisitCorrectionModal({ intakeId, mode, onClose, onD
       cashDelta: r.data.cashDelta,
       balanceBefore,
       balanceAfter,
+      items: !voiding && resolved?.ok ? merchVisitReceiptItems(resolved.drafts) : [],
     })
   }
 
@@ -249,8 +293,9 @@ export default function MerchVisitCorrectionModal({ intakeId, mode, onClose, onD
   if (receipt) {
     return (
       <CorrectionReceiptModal
-        title={voiding ? 'Comprobante de la anulación' : 'Comprobante de la corrección'}
+        businessName={businessName}
         providerName={providerName}
+        storeName={storeName}
         voided={voiding}
         receipt={receipt}
         onClose={onDone}
