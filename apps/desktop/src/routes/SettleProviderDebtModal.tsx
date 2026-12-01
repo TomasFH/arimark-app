@@ -405,11 +405,6 @@ export default function SettleProviderDebtModal({ onClose, onSaved }: Props) {
           {providersLoaded && providers.length === 0 && (
             <p className="mt-1 text-[11px] text-muted">No se le debe nada a ningún proveedor.</p>
           )}
-          {providersLoaded && providers.length > 0 && ownOwed.length === 0 && !searching && !selected && (
-            <p className="mt-1 text-[11px] text-muted">
-              Este local no le debe a ningún proveedor. Para pagar una deuda de otro local, escribí el nombre.
-            </p>
-          )}
           {providersLoaded && providers.length > 0 && !selected && providerInput.trim() && filtered.length === 0 && (
             <p className="mt-1 text-[11px] text-muted">A ese proveedor no se le debe nada.</p>
           )}
@@ -453,6 +448,13 @@ export default function SettleProviderDebtModal({ onClose, onSaved }: Props) {
             </div>
           )}
 
+          {providersLoaded && providers.length > 0 && ownOwed.length === 0 && !searching && !selected && (
+            <div className="rounded-xl border border-line-strong bg-hover px-4 py-6 text-center">
+              <p className="text-sm font-semibold text-ink">Este local no le debe a ningún proveedor.</p>
+              <p className="mt-1 text-xs text-muted">Para pagar una deuda de otro local, escribí el nombre del proveedor arriba.</p>
+            </div>
+          )}
+
           {loading && <p className="text-sm text-muted">Consultando saldos…</p>}
 
           {!loading && selected && rows.length > 0 && (
@@ -477,7 +479,7 @@ export default function SettleProviderDebtModal({ onClose, onSaved }: Props) {
                 <button
                   type="button"
                   onClick={fillAllDebts}
-                  className="w-full py-2 rounded-lg border border-line text-success text-xs font-medium hover:bg-hover"
+                  className="w-full py-2 rounded-lg border border-line bg-hover text-success text-xs font-medium hover:border-line-strong"
                 >
                   Pagar todo (todos los locales)
                 </button>
