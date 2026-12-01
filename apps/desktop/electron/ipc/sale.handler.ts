@@ -2,7 +2,7 @@ import { ipcMain } from 'electron'
 import { z } from 'zod'
 import { v4 as uuidv4 } from 'uuid'
 import log from 'electron-log'
-import { eq, and, desc, inArray, ne } from 'drizzle-orm'
+import { eq, and, desc, gt, inArray, isNull, ne } from 'drizzle-orm'
 import { IPC } from './channels'
 import { getDb } from '../db/client'
 import { sales, saleItems, salePayments, orders, products, stores, shifts, debtEvents, customers, providers, providerDebtEvents } from '../db/schema'
@@ -613,6 +613,18 @@ export function cancelConfirmedSale(
     )).get()
     : undefined
 
+  // Si después del fiado la deuda del cliente se canceló desde Fiados, ese fiado
+  // ya quedó en cero: anular la venta no lo vuelve a descontar (si no, quedaría a favor).
+  const cancelledInFiados = createdDebt
+    ? db.select({ id: debtEvents.id }).from(debtEvents).where(and(
+      eq(debtEvents.customerId, createdDebt.customerId),
+      eq(debtEvents.storeId, createdDebt.storeId),
+      eq(debtEvents.eventType, 'cancelled'),
+      isNull(debtEvents.saleId),
+      gt(debtEvents.createdAt, createdDebt.createdAt),
+    )).get()
+    : undefined
+
   if (sale.isDebt && fiadoHasLaterCollection(db, sale.id)) {
     return {
       ok: false,
@@ -646,7 +658,7 @@ export function cancelConfirmedSale(
         syncedAt: null,
       }).run()
     }
-    if (!createdDebt) return
+    if (!createdDebt || cancelledInFiados) return
     const already = db.select({ id: debtEvents.id }).from(debtEvents).where(and(
       eq(debtEvents.saleId, sale.id),
       eq(debtEvents.eventType, 'cancelled'),
@@ -675,7 +687,9 @@ export function cancelConfirmedSale(
     schedulePush('pushUnsyncedDebtEvents', tenantId => pushUnsyncedDebtEvents(tenantId))
   }
   schedulePush('pushUnsyncedSales', tenantId => pushUnsyncedSales(tenantId))
-  log.info('[ipc:cancel-sale] Venta cancelada', { saleId, isDebt: sale.isDebt, by: actor.userId })
+  log.info('[ipc:cancel-sale] Venta cancelada', {
+    saleId, isDebt: sale.isDebt, by: actor.userId, debtAlreadyCancelled: Boolean(cancelledInFiados),
+  })
   return { ok: true, data: undefined }
 }
 

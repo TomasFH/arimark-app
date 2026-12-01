@@ -151,6 +151,22 @@ describe('correcciones de un turno cerrado', () => {
     expect(back?.notes).toContain('No se llevó nada')
   })
 
+  it('si la deuda ya se canceló desde Fiados, anular el fiado no la deja a favor', () => {
+    // Primero se cancela la deuda en Fiados (sin venta), después se anula la venta.
+    db.insert(debtEvents).values({
+      id: 'cancelada-en-fiados', customerId: 'cli-1', saleId: null, storeId: 'store-001', eventType: 'cancelled',
+      amount: -10_000, notes: 'Se acordó con el cliente', createdAt: new Date().toISOString(), createdBy: 'user-002',
+    }).run()
+    const result = getHandler('ipc:void-closed-shift-sale')(null, {
+      shiftId: 'shift-cerrado', saleId: FIADO_ID, reason: 'No se llevó nada',
+    })
+    expect(result).toMatchObject({ ok: true })
+    expect(db.select().from(sales).where(eq(sales.id, FIADO_ID)).get()?.status).toBe('cancelled')
+    const balance = db.select().from(debtEvents).where(eq(debtEvents.customerId, 'cli-1')).all()
+      .reduce((sum, ev) => sum + ev.amount, 0)
+    expect(balance).toBe(0)
+  })
+
   it('agregar un gasto olvidado lo suma al turno y queda anotado', () => {
     const result = getHandler('ipc:add-closed-shift-expense')(null, {
       shiftId: 'shift-cerrado', concept: 'Bolsas', amount: 3000, reason: 'Se olvidó de cargarlo',

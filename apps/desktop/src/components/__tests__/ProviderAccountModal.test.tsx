@@ -48,6 +48,6 @@ describe('ProviderAccountModal', () => {
     render(<ProviderAccountModal total={1_200_000} onConfirm={() => {}} onClose={() => {}} />)
     await user.type(screen.getByLabelText(/Proveedor/), 'oso')
     await user.click(await screen.findByRole('button', { name: 'Oso' }))
-    expect(await screen.findByText(/Nos debe \$\s?200\.000/)).toBeInTheDocument()
+    expect(await screen.findByText(/Saldo a favor \$\s?200\.000/)).toBeInTheDocument()
   })
 })

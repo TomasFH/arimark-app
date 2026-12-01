@@ -46,13 +46,18 @@ describe('MerchVisitCorrectionModal', () => {
 
   function install(row: MerchandiseIntakeRow) {
     correctMerchVisit = vi.fn().mockResolvedValue({
-      ok: true, data: { intakeId: row.id, paidAmount: 0, debtAmount: 0, cashDelta: 0, debtDelta: 0 },
+      ok: true,
+      data: { intakeId: row.id, paidAmount: 0, debtAmount: 0, overpaidAmount: 0, oldDebtDelta: 0, cashDelta: -800_000, debtDelta: -200_000 },
     })
     window.hw = {
       listShiftMerch: vi.fn().mockResolvedValue({ ok: true, data: [row] }),
       getUserOpenShift: vi.fn().mockResolvedValue({ ok: true, data: { storeId: 'store-001' } }),
       getAllProducts: vi.fn().mockResolvedValue({ ok: true, data: [] }),
       getProviderPurchasePrices: vi.fn().mockResolvedValue({ ok: true, data: [] }),
+      // Antes se le debían $250.000 en este local; después de anular, $50.000.
+      getProviderDebt: vi.fn()
+        .mockResolvedValueOnce({ ok: true, data: { provider: 'Oso', providerId: 'oso', balance: 250_000, lastEventAt: '' } })
+        .mockResolvedValue({ ok: true, data: { provider: 'Oso', providerId: 'oso', balance: 50_000, lastEventAt: '' } }),
       correctMerchVisit,
     } as unknown as typeof window.hw
   }
@@ -76,6 +81,13 @@ describe('MerchVisitCorrectionModal', () => {
     await waitFor(() => expect(correctMerchVisit).toHaveBeenCalledWith({
       intakeId: 'visita-1', reason: 'Se cargó dos veces', void: true, lines: [], paidAmount: 0,
     }))
+    // Al guardar sale el comprobante con cómo quedó todo; recién al cerrarlo vuelve.
+    expect(await screen.findByText('Comprobante de la anulación')).toBeInTheDocument()
+    expect(screen.getByText(/Vuelven \$\s?800\.000 a la caja/)).toBeInTheDocument()
+    expect(screen.getByText(/Le debemos \$\s?250\.000/)).toBeInTheDocument()
+    expect(screen.getByText(/Le debemos \$\s?50\.000/)).toBeInTheDocument()
+    expect(onDone).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Cerrar comprobante' }))
     expect(onDone).toHaveBeenCalled()
   })
 

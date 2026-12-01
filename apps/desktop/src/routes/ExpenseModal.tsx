@@ -1354,6 +1354,11 @@ export default function ExpenseModal({ onRegistered, onSaved, onCancel, onDraftC
 
         <CollapseReveal open={kind === 'simple'}>
         <div className="space-y-4">
+        {!isEditing && (
+          <p className="text-xs text-muted">
+            Otros es lo que se paga entero. Si a alguien se le queda debiendo (por ejemplo, el que arregla la sierra), cargalo en Proveedor: ahí queda la deuda.
+          </p>
+        )}
         <div className="space-y-1">
           <label className="text-sm text-muted">Qué se pagó</label>
           <input

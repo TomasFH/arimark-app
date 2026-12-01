@@ -21,10 +21,83 @@ import { Button, Modal } from '../components/ui'
 import { formatARS } from '../lib/datetime'
 import { formatNumericInputValue, parseNumericInput } from '../lib/numericInput'
 import { usePurchaseMemory, useVisitCatalog } from '../lib/useVisitCatalog'
+import { providerBalanceLabel } from '../lib/providerBalance'
 import type { MerchandiseIntakeRow } from '../types/hw-api'
 import ProviderVisitMerchBlock from './ProviderVisitMerchBlock'
 
 export type MerchVisitCorrectionMode = 'correct' | 'void'
+
+interface CorrectionReceipt {
+  totalBefore: number
+  totalAfter: number
+  /** Entregado por la mercadería después de corregir (pagado + de más). */
+  handed: number
+  /** Quedó debiendo de esta visita. */
+  debtAmount: number
+  oldDebtDelta: number
+  cashDelta: number
+  balanceBefore: number | null
+  balanceAfter: number | null
+}
+
+function ReceiptRow({ label, value, strong = false }: { label: string; value: string; strong?: boolean }) {
+  return (
+    <div className="flex items-center justify-between gap-2">
+      <span className={strong ? 'font-semibold text-ink' : 'text-muted'}>{label}</span>
+      <span className={`tabular-nums ${strong ? 'font-semibold text-ink' : 'text-ink'}`}>{value}</span>
+    </div>
+  )
+}
+
+/** Cómo quedó todo después de corregir o anular: la visita, la caja y el saldo con el proveedor. */
+function CorrectionReceiptModal({
+  title,
+  providerName,
+  voided,
+  receipt,
+  onClose,
+}: {
+  title: string
+  providerName: string
+  voided: boolean
+  receipt: CorrectionReceipt
+  onClose: () => void
+}) {
+  const balance = (value: number | null) => (value == null ? 'sin dato' : providerBalanceLabel(value))
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      size="md"
+      title={title}
+      footer={<Button className="ml-auto" onClick={onClose}>Cerrar comprobante</Button>}
+    >
+      <div className="space-y-4 text-sm">
+        <p className="min-w-0 truncate text-center text-base font-semibold text-ink" title={providerName}>{providerName}</p>
+        <div className="space-y-1 rounded-xl border border-line bg-raised px-3 py-2">
+          <ReceiptRow
+            label="Total de la visita"
+            value={voided ? `${formatARS(receipt.totalBefore)} → Anulada` : `${formatARS(receipt.totalBefore)} → ${formatARS(receipt.totalAfter)}`}
+          />
+          {!voided && <ReceiptRow label="Entregado por la mercadería" value={formatARS(receipt.handed)} />}
+          {!voided && <ReceiptRow label="Quedó debiendo de esta visita" value={formatARS(receipt.debtAmount)} />}
+          {receipt.oldDebtDelta !== 0 && (
+            <ReceiptRow
+              label="Pago de deuda anterior"
+              value={`${receipt.oldDebtDelta > 0 ? '+' : '−'} ${formatARS(Math.abs(receipt.oldDebtDelta))}`}
+            />
+          )}
+          <p className="pt-1 text-xs text-muted">{cashLabel(receipt.cashDelta)}</p>
+        </div>
+        <div className="space-y-1 rounded-xl border border-line bg-raised px-3 py-2">
+          <p className="text-xs text-muted">Saldo con el proveedor en este local</p>
+          <ReceiptRow label="Antes" value={balance(receipt.balanceBefore)} />
+          <ReceiptRow label="Ahora" value={balance(receipt.balanceAfter)} strong />
+        </div>
+      </div>
+    </Modal>
+  )
+}
 
 interface Props {
   intakeId: string
@@ -66,6 +139,10 @@ export default function MerchVisitCorrectionModal({ intakeId, mode, onClose, onD
   /** Se tocó guardar con el motivo vacío: el campo se marca en rojo. */
   const [reasonMissing, setReasonMissing] = useState(false)
   const reasonRef = useRef<HTMLInputElement>(null)
+  /** Saldo con el proveedor en este local antes de corregir. Null si no se pudo leer. */
+  const [balanceBefore, setBalanceBefore] = useState<number | null>(null)
+  /** Comprobante después de guardar: cómo quedó la visita, la caja y el saldo. */
+  const [receipt, setReceipt] = useState<CorrectionReceipt | null>(null)
 
   const catalog = useVisitCatalog(storeId)
   const memory = usePurchaseMemory(visit?.providerId ?? null)
@@ -86,6 +163,11 @@ export default function MerchVisitCorrectionModal({ intakeId, mode, onClose, onD
         return
       }
       setVisit(row)
+      if (row.providerId) {
+        void window.hw.getProviderDebt({ providerId: row.providerId }).then(debt => {
+          if (alive && debt.ok) setBalanceBefore(debt.data?.balance ?? 0)
+        })
+      }
       setLines(row.lines.map(merchSnapshotToFormLine))
       setPaidRaw(formatNumericInputValue(String(row.paidAmount + row.overpaidAmount)))
       setOldDebtRaw(row.oldDebtPaid > 0 ? formatNumericInputValue(String(row.oldDebtPaid)) : '')
@@ -138,16 +220,43 @@ export default function MerchVisitCorrectionModal({ intakeId, mode, onClose, onD
       ...(newOldDebtPaid !== undefined ? { paysOldDebt: newOldDebtPaid } : {}),
       ...(voiding ? {} : { notes }),
     })
-    setSaving(false)
     if (!r.ok) {
+      setSaving(false)
       setError(r.error ?? 'No se pudo guardar.')
       return
     }
-    onDone()
+    let balanceAfter: number | null = null
+    if (visit.providerId) {
+      const debt = await window.hw.getProviderDebt({ providerId: visit.providerId })
+      if (debt.ok) balanceAfter = debt.data?.balance ?? 0
+    }
+    setSaving(false)
+    setReceipt({
+      totalBefore: beforeTotal,
+      totalAfter: newTotal ?? 0,
+      handed: r.data.paidAmount + r.data.overpaidAmount,
+      debtAmount: r.data.debtAmount,
+      oldDebtDelta: r.data.oldDebtDelta,
+      cashDelta: r.data.cashDelta,
+      balanceBefore,
+      balanceAfter,
+    })
   }
 
   const title = voiding ? 'Anular visita' : 'Corregir visita'
   const providerName = visit?.providerName ?? 'Proveedor'
+
+  if (receipt) {
+    return (
+      <CorrectionReceiptModal
+        title={voiding ? 'Comprobante de la anulación' : 'Comprobante de la corrección'}
+        providerName={providerName}
+        voided={voiding}
+        receipt={receipt}
+        onClose={onDone}
+      />
+    )
+  }
 
   return (
     <Modal

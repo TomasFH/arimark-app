@@ -6,6 +6,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { normalizeCatalogSearch } from '@carniceria/shared'
 import { formatARS } from '../lib/datetime'
+import { providerBalanceLabel } from '../lib/providerBalance'
 import type { ProviderRow } from '../types/hw-api'
 import { Button, Modal } from './ui'
 
@@ -18,12 +19,6 @@ interface Props {
   onClose: () => void
 }
 
-/** Lo que el local le debe al proveedor. Negativo: el proveedor le debe al local. */
-function balanceLabel(balance: number): string {
-  if (balance > 0) return `Le debemos ${formatARS(balance)}`
-  if (balance < 0) return `Nos debe ${formatARS(-balance)}`
-  return 'Sin deuda'
-}
 
 export default function ProviderAccountModal({ total, loading = false, error = null, onConfirm, onClose }: Props) {
   const [providers, setProviders] = useState<ProviderRow[]>([])
@@ -145,7 +140,7 @@ export default function ProviderAccountModal({ total, loading = false, error = n
             <div className="flex items-center justify-between gap-2">
               <span className="text-muted">Saldo anterior</span>
               <span className="tabular-nums text-ink">
-                {balanceError ?? (balance == null ? 'Leyendo…' : balanceLabel(balance))}
+                {balanceError ?? (balance == null ? 'Leyendo…' : providerBalanceLabel(balance))}
               </span>
             </div>
             <div className="flex items-center justify-between gap-2">
@@ -155,7 +150,7 @@ export default function ProviderAccountModal({ total, loading = false, error = n
             <div className="flex items-center justify-between gap-2 border-t border-line pt-1">
               <span className="font-semibold text-ink">Saldo nuevo</span>
               <span className="tabular-nums font-semibold text-ink">
-                {after == null ? '—' : balanceLabel(after)}
+                {after == null ? '—' : providerBalanceLabel(after)}
               </span>
             </div>
           </div>
