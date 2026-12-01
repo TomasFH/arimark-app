@@ -6,9 +6,11 @@
  */
 import { useState, useEffect, useCallback, useRef } from 'react'
 import CashHandoverAuditCard from '../components/CashHandoverAuditCard'
+import { Button } from '../components/ui'
 import HistoryStoreSelect from '../components/HistoryStoreSelect'
 import ShiftCloseCorrection from '../components/ShiftCloseCorrection'
-import ShiftCorrectionsPanel from '../components/ShiftCorrectionsPanel'
+import { ShiftCorrectionModal, ShiftRevisionsCard, type ShiftCorrectionAction } from '../components/ShiftCorrectionsPanel'
+import MerchVisitCorrectionModal, { type MerchVisitCorrectionMode } from './MerchVisitCorrectionModal'
 import { AdminSectionHeader } from '../components/AdminSectionHeader'
 import { formatARS, formatKg, toLocalDate, toLocalDateTime, toLocalTime, toVisitDayLabel, todayLocalYmd, addDaysYmd, utcToLocalYmd } from '../lib/datetime'
 import { getCachedHistoryDetail, rememberHistoryDetail } from '../lib/historyDetailCache'
@@ -533,6 +535,20 @@ function ShiftDetail({
   const end = shift.closedAt ? toLocalDateTime(shift.closedAt) : '—'
   const collections = collectionFacts(summary)
   const drawer = drawerFacts(summary, shift)
+  // Turno cerrado de esta semana o la anterior: se corrige desde cada pestaña.
+  const canCorrect = Boolean(shift.closedAt) && isShiftCorrectable(shift)
+  const [selectedSaleId, setSelectedSaleId] = useState<string | null>(null)
+  const [correction, setCorrection] = useState<{ action: ShiftCorrectionAction; target?: { id: string; label: string } } | null>(null)
+  const [visitCorrection, setVisitCorrection] = useState<{ intakeId: string; mode: MerchVisitCorrectionMode } | null>(null)
+  const [revisionVersion, setRevisionVersion] = useState(0)
+
+  function correctionDone() {
+    setCorrection(null)
+    setVisitCorrection(null)
+    setSelectedSaleId(null)
+    setRevisionVersion(value => value + 1)
+    onCorrected()
+  }
 
   return (
     <div className="p-4 space-y-4">
@@ -641,13 +657,24 @@ function ShiftDetail({
       {detail.cashHandover && <CashHandoverAuditCard key={shift.id} audit={detail.cashHandover} />}
 
       {shift.closedAt && (
-        <ShiftCorrectionsPanel
-          key={`correcciones-${shift.id}`}
+        <ShiftRevisionsCard key={`correcciones-${shift.id}`} shiftId={shift.id} version={revisionVersion} />
+      )}
+
+      {correction && (
+        <ShiftCorrectionModal
+          action={correction.action}
           shiftId={shift.id}
-          sales={sales}
-          expenses={expenses}
-          canCorrect={isShiftCorrectable(shift)}
-          onChanged={onCorrected}
+          target={correction.target}
+          onClose={() => setCorrection(null)}
+          onDone={correctionDone}
+        />
+      )}
+      {visitCorrection && (
+        <MerchVisitCorrectionModal
+          intakeId={visitCorrection.intakeId}
+          mode={visitCorrection.mode}
+          onClose={() => setVisitCorrection(null)}
+          onDone={correctionDone}
         />
       )}
 
@@ -681,6 +708,13 @@ function ShiftDetail({
       {/* Tab contents */}
       {activeTab === 'sales' && (
         <div className="space-y-2">
+          {canCorrect && (
+            <div className="flex justify-end">
+              <Button size="sm" variant="secondary" onClick={() => setCorrection({ action: 'add_sale' })}>
+                Agregar venta olvidada
+              </Button>
+            </div>
+          )}
           {sales.length === 0 && <p className="text-muted text-sm py-4 text-center">Sin ventas en este turno.</p>}
           {sales.map(sale => {
             const apartLabel = sale.discountException
@@ -690,15 +724,33 @@ function ShiftDetail({
             const listPrice = discountAmount > 0 ? sale.total + discountAmount : null
             const slices = (sale.payments ?? []).filter(pay => pay.amount > 0)
             const showSliceAmount = slices.length > 1
+            const selectable = canCorrect && sale.status === 'confirmed'
+            const selected = selectable && selectedSaleId === sale.id
+            const saleMethods = (slices.length > 0 ? slices.map(pay => pay.method) : sale.paymentMethods)
+              .map(method => PAYMENT_METHOD_LABELS[method] ?? method).join(' + ') || 'Fiado'
             return (
             <div
               key={sale.id}
-              className={`rounded-lg border p-3 text-sm ${
+              className={`overflow-hidden rounded-lg border text-sm ${
                 sale.status === 'cancelled'
                   ? 'border-line bg-panel opacity-50'
-                  : 'border-line bg-panel'
+                  : selected ? 'border-line-accent bg-panel' : 'border-line bg-panel'
               }`}
             >
+              <div
+                role={selectable ? 'button' : undefined}
+                tabIndex={selectable ? 0 : undefined}
+                aria-expanded={selectable ? selected : undefined}
+                aria-label={selectable ? `Venta de las ${toLocalTime(sale.createdAt)} por ${formatARS(sale.total)}` : undefined}
+                onClick={selectable ? () => setSelectedSaleId(selected ? null : sale.id) : undefined}
+                onKeyDown={selectable ? event => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault()
+                    setSelectedSaleId(selected ? null : sale.id)
+                  }
+                } : undefined}
+                className={`p-3 ${selectable ? 'cursor-pointer hover:bg-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40' : ''}`}
+              >
               <div className="flex items-center justify-between gap-2">
                 <div className="min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
@@ -754,6 +806,21 @@ function ShiftDetail({
                   ))}
                 </div>
               )}
+              </div>
+              {selected && (
+                <div className="flex justify-end border-t border-line px-3 py-2">
+                  <Button
+                    size="sm"
+                    variant="danger"
+                    onClick={() => setCorrection({
+                      action: 'void_sale',
+                      target: { id: sale.id, label: `${toLocalTime(sale.createdAt)} · ${formatARS(sale.total)} · ${saleMethods}` },
+                    })}
+                  >
+                    Anular venta
+                  </Button>
+                </div>
+              )}
             </div>
             )
           })}
@@ -762,6 +829,13 @@ function ShiftDetail({
 
       {(activeTab === 'expenses' || activeTab === 'injects' || activeTab === 'sobres') && (
         <div className="space-y-2">
+          {canCorrect && activeTab === 'expenses' && (
+            <div className="flex justify-end">
+              <Button size="sm" variant="secondary" onClick={() => setCorrection({ action: 'add_expense' })}>
+                Agregar gasto olvidado
+              </Button>
+            </div>
+          )}
           {(activeTab === 'sobres'
             ? expenses.filter(row => isSobreAparte(row.injectReason))
             : activeTab === 'injects'
@@ -860,6 +934,31 @@ function ShiftDetail({
                     >
                       Ver visita
                     </button>
+                  )}
+                  {canCorrect && !voided && (
+                    <div className="flex flex-wrap justify-end gap-2 pt-1">
+                      {exp.intakeId ? (
+                        <>
+                          <Button size="sm" variant="secondary" onClick={() => setVisitCorrection({ intakeId: exp.intakeId!, mode: 'correct' })}>
+                            Corregir visita
+                          </Button>
+                          <Button size="sm" variant="danger" onClick={() => setVisitCorrection({ intakeId: exp.intakeId!, mode: 'void' })}>
+                            Anular visita
+                          </Button>
+                        </>
+                      ) : (
+                        <Button
+                          size="sm"
+                          variant="danger"
+                          onClick={() => setCorrection({
+                            action: 'void_expense',
+                            target: { id: exp.id, label: `${toLocalTime(exp.createdAt)} · ${title || 'Gasto'} · ${formatARS(exp.amount)}` },
+                          })}
+                        >
+                          {isInject ? 'Anular ingreso' : 'Anular gasto'}
+                        </Button>
+                      )}
+                    </div>
                   )}
                 </div>
               )}

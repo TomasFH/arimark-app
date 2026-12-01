@@ -360,7 +360,7 @@ service cloud.firestore {
       allow read: if isActiveMember(licenseKey);
       allow create: if isActiveMember(licenseKey)
         && request.resource.data.createdBy == request.auth.uid
-        && request.resource.data.kind in ['close', 'void_sale', 'add_expense', 'void_expense', 'visit']
+        && request.resource.data.kind in ['close', 'void_sale', 'add_sale', 'add_expense', 'void_expense', 'visit']
         && request.resource.data.reason is string
         && request.resource.data.reason.size() >= 3
         && request.resource.data.shiftId is string;

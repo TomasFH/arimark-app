@@ -1763,6 +1763,13 @@ export interface HwApi {
   /** Correcciones de un turno cerrado: quién, cuándo, motivo, antes y después. */
   listShiftRevisions: (payload: { shiftId: string }) => Promise<IpcResult<ShiftRevisionView[]>>
   voidClosedShiftSale: (payload: { shiftId: string; saleId: string; reason: string }) => Promise<IpcResult>
+  /** Venta olvidada: un ticket que no se cargó. Entra al final del turno, sin productos. */
+  addClosedShiftSale: (payload: {
+    shiftId: string
+    amount: number
+    method: 'cash' | 'debit' | 'wallet' | 'credit'
+    reason: string
+  }) => Promise<IpcResult<{ id: string }>>
   addClosedShiftExpense: (payload: { shiftId: string; concept: string; amount: number; reason: string }) => Promise<IpcResult<{ id: string }>>
   voidClosedShiftExpense: (payload: { shiftId: string; expenseId: string; reason: string }) => Promise<IpcResult>
 

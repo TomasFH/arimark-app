@@ -1,0 +1,56 @@
+/**
+ * La cuenta de la plata que tiene que haber en la caja ahora: cambio inicial,
+ * más lo que entró en efectivo, menos los gastos. Lo digital no está en la caja.
+ * El sobre aparte tampoco: se ve aparte, al lado de la caja.
+ */
+import { formatARS } from '../lib/datetime'
+import type { ShiftSummary } from '../types/hw-api'
+import { Button, Modal } from './ui'
+
+export type CashInHandSummary = Pick<
+  ShiftSummary,
+  'openingCash' | 'totalCashSales' | 'totalCashDebtPayments' | 'totalCashDeposits' | 'totalCashInjects' | 'totalExpenses' | 'cashInHand'
+>
+
+function Row({ label, value, sign }: { label: string; value: number; sign?: '+' | '−' }) {
+  return (
+    <div className="flex items-baseline justify-between gap-3">
+      <span className="min-w-0 truncate text-muted" title={label}>{label}</span>
+      <span className="shrink-0 tabular-nums text-ink">
+        {sign ? `${sign} ` : ''}{formatARS(value)}
+      </span>
+    </div>
+  )
+}
+
+export default function CashInHandModal({ summary, onClose }: { summary: CashInHandSummary; onClose: () => void }) {
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      size="sm"
+      title="Plata en la caja"
+      footer={<Button className="ml-auto" onClick={onClose}>Cerrar</Button>}
+    >
+      <div className="space-y-2 text-sm">
+        <Row label="Cambio inicial" value={summary.openingCash} />
+        <Row label="Ventas en efectivo" value={summary.totalCashSales} sign="+" />
+        {summary.totalCashDebtPayments > 0 && (
+          <Row label="Cobros de fiado en efectivo" value={summary.totalCashDebtPayments} sign="+" />
+        )}
+        {summary.totalCashDeposits > 0 && (
+          <Row label="Señas en efectivo" value={summary.totalCashDeposits} sign="+" />
+        )}
+        {summary.totalCashInjects > 0 && (
+          <Row label="Ingresos de efectivo" value={summary.totalCashInjects} sign="+" />
+        )}
+        <Row label="Gastos" value={summary.totalExpenses} sign="−" />
+        <div className="flex items-baseline justify-between gap-3 border-t border-line pt-2">
+          <span className="font-semibold text-ink">Tiene que haber en la caja</span>
+          <span className="shrink-0 text-lg font-bold tabular-nums text-success">{formatARS(summary.cashInHand)}</span>
+        </div>
+        <p className="text-xs text-muted">Lo cobrado con débito, billetera o crédito no está en la caja.</p>
+      </div>
+    </Modal>
+  )
+}

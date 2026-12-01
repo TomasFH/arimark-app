@@ -7,6 +7,7 @@ import CatalogAssignField from '../components/CatalogAssignField'
 import BagsPanel from '../components/BagsPanel'
 import ProductsListModal from '../components/ProductsListModal'
 import ExpenseModal from './ExpenseModal'
+import CashInHandModal, { type CashInHandSummary } from '../components/CashInHandModal'
 import CashInjectModal from './CashInjectModal'
 import CashDiscountModal from './CashDiscountModal'
 import CeboModal from './CeboModal'
@@ -566,8 +567,9 @@ export default function CashierScreen({
   const [lastSaleId, setLastSaleId] = useState<string | null>(null)
   const [cashInHand, setCashInHand] = useState<number | null>(null)
   const [sobreAparte, setSobreAparte] = useState(0)
-  /** Con cuánto arrancó la caja al abrir el turno. */
-  const [openingCash, setOpeningCash] = useState<number | null>(null)
+  /** La cuenta de la caja en vivo, para el detalle al tocar «en caja». */
+  const [cashSummary, setCashSummary] = useState<CashInHandSummary | null>(null)
+  const [showCashDetail, setShowCashDetail] = useState(false)
   const [scanFlash, setScanFlash] = useState<string | null>(null)
   const [openPriceScan, setOpenPriceScan] = useState<OpenPriceRequest | null>(null)
 
@@ -705,7 +707,7 @@ export default function CashierScreen({
       if (r.ok) {
         setCashInHand(r.data.cashInHand)
         setSobreAparte(r.data.sobreAparteTotal ?? 0)
-        setOpeningCash(r.data.openingCash)
+        setCashSummary(r.data)
       }
     })
   }
@@ -1217,19 +1219,20 @@ export default function CashierScreen({
             <>
               {cashInHand !== null && (
                 <span className="flex items-center gap-3 shrink-0">
-                  {openingCash !== null && (
-                    <span className="font-mono text-xs tabular-nums text-muted" title="Con cuánto arrancó la caja al abrir el turno">
-                      Cambio inicial {formatARS(openingCash)}
-                    </span>
-                  )}
                   {sobreAparte > 0 && (
                     <span className="font-mono text-xs tabular-nums text-ink" title="Sobre aparte. No entra en la caja.">
                       {formatARS(sobreAparte)} sobre
                     </span>
                   )}
-                  <span className="font-mono text-xs tabular-nums text-success" title="Efectivo estimado en caja">
+                  <button
+                    type="button"
+                    onClick={() => setShowCashDetail(true)}
+                    disabled={!cashSummary}
+                    className="rounded-md px-1.5 py-0.5 font-mono text-xs tabular-nums text-success hover:bg-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+                    title="Ver la cuenta de la caja"
+                  >
                     {formatARS(cashInHand)} en caja
-                  </span>
+                  </button>
                 </span>
               )}
               {hasMerchVisitDraft && (
@@ -1784,6 +1787,9 @@ export default function CashierScreen({
         />
       )}
 
+      {showCashDetail && cashSummary && (
+        <CashInHandModal summary={cashSummary} onClose={() => setShowCashDetail(false)} />
+      )}
       {showExpenseModal && (
         <ExpenseModal
           onSaved={refreshBalance}

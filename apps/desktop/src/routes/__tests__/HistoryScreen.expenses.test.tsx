@@ -158,20 +158,39 @@ describe('HistoryScreen — gastos del turno', () => {
     expect(window.hw.getHistoryShifts).toHaveBeenCalledWith(expect.objectContaining({ storeIdFilter: 'all' }))
   })
 
-  it('la cajera corrige un turno cerrado de esta semana y ve el panel de correcciones', async () => {
+  it('la cajera corrige un turno cerrado de esta semana desde cada pestaña', async () => {
+    window.hw.listShiftRevisions = vi.fn().mockResolvedValue({ ok: true, data: [] })
     window.hw.getHistoryShiftDetail = vi.fn().mockResolvedValue({
       ok: true,
       data: {
         ...DETAIL,
         shift: { ...DETAIL.shift, closedAt: `${day}T23:59:00.000Z` },
+        sales: [{
+          id: 'venta-1', createdAt: ROW.startedAt, total: 5000, status: 'confirmed', cashAmount: 5000, digitalAmount: 0,
+          paymentMethods: ['cash'], payments: [{ method: 'cash', amount: 5000 }], isDebt: false, manualEntry: false, items: [],
+        }],
       },
     })
     const user = userEvent.setup()
     render(<HistoryScreen onBack={vi.fn()} onLogout={vi.fn()} limitedToRecentWeeks />)
     await user.click(await screen.findByRole('button', { name: /Ana/ }))
     expect(await screen.findByRole('button', { name: 'Corregir cierre' })).toBeInTheDocument()
-    expect(await screen.findByText('Correcciones')).toBeInTheDocument()
+    // Sin correcciones no hay bloque aparte.
+    expect(screen.queryByText(/Correcciones/)).not.toBeInTheDocument()
+
+    // Ventas: agregar arriba; «Anular venta» aparece una sola vez, al tocar la venta.
+    expect(screen.getByRole('button', { name: 'Agregar venta olvidada' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Anular venta' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Venta de las .* por/ }))
+    expect(screen.getAllByRole('button', { name: 'Anular venta' })).toHaveLength(1)
+
+    // Gastos: agregar arriba; corregir o anular la visita al abrir la fila.
+    await user.click(screen.getByRole('button', { name: /Gastos \(1\)/ }))
     expect(screen.getByRole('button', { name: 'Agregar gasto olvidado' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Corregir visita' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Guido/ }))
+    expect(screen.getByRole('button', { name: 'Corregir visita' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Anular visita' })).toBeInTheDocument()
   })
 
   it('la cajera no ve el formulario de corrección de un turno cerrado', async () => {

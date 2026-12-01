@@ -21,7 +21,7 @@ import {
 } from '@carniceria/shared'
 import { IPC } from './channels'
 import { getDb } from '../db/client'
-import { expenses, merchandiseIntakes, providerDebtEvents, sales, shiftRevisions, shifts } from '../db/schema'
+import { expenses, merchandiseIntakes, providerDebtEvents, salePayments, sales, shiftRevisions, shifts } from '../db/schema'
 import { getActiveSession, type ActiveSession } from '../activeSession'
 import { getBusinessConfig } from '../businessConfig'
 import { sessionAuthorName } from '../lib/sessionAuthor'
@@ -29,6 +29,7 @@ import { invalidateSummaryWeek } from '../summary/summaryWeekCache'
 import { pullShiftRevisions, pushUnsyncedShiftRevisions } from '../licensing/shiftRevisionSync'
 import { pushUnsyncedExpenses } from '../licensing/expenseSync'
 import { pushUnsyncedDebtEvents } from '../licensing/providerSync'
+import { pushUnsyncedSales } from '../licensing/saleSync'
 import { isFirebaseAvailable } from '../licensing/firebase'
 import { cancelConfirmedSale } from './sale.handler'
 import { formatARS } from '../../src/lib/datetime'
@@ -41,6 +42,19 @@ const reasonSchema = z.string().trim().min(SHIFT_REVISION_REASON_MIN).max(SHIFT_
 
 const listSchema = z.object({ shiftId: z.string().min(1).max(128) })
 const voidSaleSchema = z.object({ shiftId: z.string().min(1).max(128), saleId: z.string().uuid(), reason: reasonSchema })
+const addSaleSchema = z.object({
+  shiftId: z.string().min(1).max(128),
+  amount: z.number().int().positive().max(999_999_999),
+  method: z.enum(['cash', 'debit', 'wallet', 'credit']),
+  reason: reasonSchema,
+})
+
+const SALE_METHOD_LABEL: Record<z.infer<typeof addSaleSchema>['method'], string> = {
+  cash: 'efectivo',
+  debit: 'débito',
+  wallet: 'billetera',
+  credit: 'crédito',
+}
 const addExpenseSchema = z.object({
   shiftId: z.string().min(1).max(128),
   concept: z.string().trim().min(1).max(80),
@@ -104,10 +118,11 @@ export function recordShiftRevision(
 }
 
 /** Sube en segundo plano. Un fallo no deshace lo guardado. */
-export function scheduleRevisionPushes(opts: { expenses?: boolean; debts?: boolean } = {}): void {
+export function scheduleRevisionPushes(opts: { expenses?: boolean; debts?: boolean; sales?: boolean } = {}): void {
   try {
     const tenant = getBusinessConfig().tenant_id
     pushUnsyncedShiftRevisions(tenant).catch(err => log.warn('[shiftRevision] subir correcciones falló', err))
+    if (opts.sales) pushUnsyncedSales(tenant).catch(err => log.warn('[shiftRevision] subir ventas falló', err))
     if (opts.expenses) pushUnsyncedExpenses(tenant).catch(err => log.warn('[shiftRevision] subir gastos falló', err))
     if (opts.debts) pushUnsyncedDebtEvents(tenant).catch(err => log.warn('[shiftRevision] subir deudas falló', err))
   } catch (err) {
@@ -191,6 +206,63 @@ export function registerShiftRevisionHandlers(): void {
     } catch (err) {
       log.error('[ipc:void-closed-shift-sale] Error inesperado', err)
       return { ok: false, error: 'No se pudo anular la venta.' }
+    }
+  })
+
+  ipcMain.handle(IPC.ADD_CLOSED_SHIFT_SALE, (_event, payload: unknown): IpcResult<{ id: string }> => {
+    const parsed = addSaleSchema.safeParse(payload)
+    if (!parsed.success) return invalid(parsed.error, 'add-closed-shift-sale')
+    const session = getActiveSession()
+    if (!session) return { ok: false, error: 'No hay sesión activa.', code: 'NO_SESSION' }
+    try {
+      const db = getDb()
+      const found = correctableShift(db, parsed.data.shiftId)
+      if (!found.ok) return found
+      const { amount, method, reason } = parsed.data
+      const id = uuidv4()
+      const at = new Date().toISOString()
+      // Entra con la hora del cierre: el turno y el día no cambian. Cuándo se cargó, en la corrección.
+      const saleAt = found.shift.closedAt ?? at
+      db.transaction(tx => {
+        tx.insert(sales).values({
+          id,
+          storeId: found.shift.storeId,
+          shiftId: found.shift.id,
+          total: amount,
+          isDebt: false,
+          status: 'confirmed',
+          manualEntry: true,
+          notes: `Venta olvidada, agregada al corregir el turno: ${reason}`.slice(0, 500),
+          createdAt: saleAt,
+          createdBy: session.userId,
+          syncedAt: null,
+        }).run()
+        tx.insert(salePayments).values({
+          id: uuidv4(),
+          saleId: id,
+          paymentMethod: method,
+          amount,
+          createdAt: saleAt,
+          createdBy: session.userId,
+        }).run()
+        recordShiftRevision(tx, {
+          shift: found.shift,
+          kind: 'add_sale',
+          reason,
+          beforeText: null,
+          afterText: `Venta de ${formatARS(amount)} en ${SALE_METHOD_LABEL[method]}`,
+          refId: id,
+          session,
+          at,
+        })
+      })
+      invalidateSummaryWeek(db, found.shift.storeId, found.shift.startedAt)
+      scheduleRevisionPushes({ sales: true })
+      log.info('[ipc:add-closed-shift-sale] Venta agregada a un turno cerrado', { id, shiftId: found.shift.id, method })
+      return { ok: true, data: { id } }
+    } catch (err) {
+      log.error('[ipc:add-closed-shift-sale] Error inesperado', err)
+      return { ok: false, error: 'No se pudo agregar la venta.' }
     }
   })
 

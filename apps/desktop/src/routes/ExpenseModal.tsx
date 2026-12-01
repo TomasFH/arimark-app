@@ -1355,14 +1355,9 @@ export default function ExpenseModal({ onRegistered, onSaved, onCancel, onDraftC
         <CollapseReveal open={kind === 'simple'}>
         <div className="space-y-4">
         {!isEditing && (
-          <div className="space-y-1 text-xs text-muted">
-            <p>
-              Otros es lo que se paga entero. Si a alguien se le puede quedar debiendo (bolsas, limpieza, el que arregla la sierra), es un proveedor: cargalo en Proveedor y ahí queda la deuda.
-            </p>
-            <p>
-              Una devolución a un cliente de una venta de otro turno también va acá: anotá a quién se le devolvió. Si la venta es de este turno, anulala desde las ventas del turno y la caja se acomoda sola.
-            </p>
-          </div>
+          <p className="text-xs text-muted">
+            Otros es lo que se paga entero. Si se le puede quedar debiendo, cargalo en Proveedor. Una devolución de una venta de otro turno va acá; si es de este turno, anulá la venta.
+          </p>
         )}
         <div className="space-y-1">
           <label className="text-sm text-muted">Qué se pagó</label>

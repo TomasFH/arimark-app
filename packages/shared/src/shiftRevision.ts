@@ -7,7 +7,7 @@
  */
 import { mondayWeekRange } from './weekRange'
 
-export const SHIFT_REVISION_KINDS = ['close', 'void_sale', 'add_expense', 'void_expense', 'visit'] as const
+export const SHIFT_REVISION_KINDS = ['close', 'void_sale', 'add_sale', 'add_expense', 'void_expense', 'visit'] as const
 export type ShiftRevisionKind = (typeof SHIFT_REVISION_KINDS)[number]
 
 export const SHIFT_REVISION_REASON_MIN = 3
@@ -17,6 +17,7 @@ export const SHIFT_REVISION_REASON_MAX = 500
 export const SHIFT_REVISION_LABELS: Record<ShiftRevisionKind, string> = {
   close: 'Corrigió el cierre',
   void_sale: 'Anuló una venta',
+  add_sale: 'Agregó una venta olvidada',
   add_expense: 'Agregó un gasto olvidado',
   void_expense: 'Anuló un gasto',
   visit: 'Corrigió una visita',

@@ -34,6 +34,7 @@ export const IPC = {
   CORRECT_SHIFT_CLOSE: 'ipc:correct-shift-close',
   LIST_SHIFT_REVISIONS: 'ipc:list-shift-revisions',
   VOID_CLOSED_SHIFT_SALE: 'ipc:void-closed-shift-sale',
+  ADD_CLOSED_SHIFT_SALE: 'ipc:add-closed-shift-sale',
   ADD_CLOSED_SHIFT_EXPENSE: 'ipc:add-closed-shift-expense',
   VOID_CLOSED_SHIFT_EXPENSE: 'ipc:void-closed-shift-expense',
   SHIFT_INACTIVITY_WARNING: 'ipc:shift-inactivity-warning',   // push main → renderer

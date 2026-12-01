@@ -141,6 +141,35 @@ describe('correcciones de un turno cerrado', () => {
     expect(list.data[0]!.before).toMatch(/5\.000/)
   })
 
+  it('agregar una venta olvidada la suma al turno con la hora del cierre y anota quién y por qué', async () => {
+    const result = getHandler('ipc:add-closed-shift-sale')(null, {
+      shiftId: 'shift-cerrado', amount: 12_500, method: 'debit', reason: 'No se cargó el ticket',
+    }) as { ok: boolean; data: { id: string } }
+    expect(result.ok).toBe(true)
+    const sale = db.select().from(sales).where(eq(sales.id, result.data.id)).get()
+    expect(sale).toMatchObject({
+      shiftId: 'shift-cerrado', total: 12_500, status: 'confirmed', manualEntry: true, createdAt: closedAt, syncedAt: null,
+    })
+    expect(db.select().from(salePayments).where(eq(salePayments.saleId, result.data.id)).all())
+      .toEqual([expect.objectContaining({ paymentMethod: 'debit', amount: 12_500, createdBy: 'user-002' })])
+    // La ficha sellada no se toca.
+    expect(sealedSold()).toBe(15_000)
+    const list = await getHandler('ipc:list-shift-revisions')(null, { shiftId: 'shift-cerrado' }) as {
+      ok: boolean; data: Array<{ kind: string; after: string; createdByName: string }>
+    }
+    expect(list.data).toEqual([expect.objectContaining({ kind: 'add_sale', createdByName: 'Beto' })])
+    expect(list.data[0]!.after).toMatch(/12\.500 en débito/)
+  })
+
+  it('no agrega una venta sin motivo ni a un turno viejo', () => {
+    expect(getHandler('ipc:add-closed-shift-sale')(null, {
+      shiftId: 'shift-cerrado', amount: 1000, method: 'cash', reason: '',
+    })).toMatchObject({ ok: false, code: 'REASON_REQUIRED' })
+    expect(getHandler('ipc:add-closed-shift-sale')(null, {
+      shiftId: 'shift-viejo', amount: 1000, method: 'cash', reason: 'Se olvidó',
+    })).toMatchObject({ ok: false, code: 'TOO_OLD' })
+  })
+
   it('anular un fiado devuelve la deuda del cliente', () => {
     const result = getHandler('ipc:void-closed-shift-sale')(null, {
       shiftId: 'shift-cerrado', saleId: FIADO_ID, reason: 'No se llevó nada',

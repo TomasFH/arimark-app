@@ -1208,7 +1208,7 @@ export const shiftRevisions = sqliteTable(
     id: text('id').primaryKey(),
     shiftId: text('shift_id').notNull(),
     storeId: text('store_id').notNull(),
-    kind: text('kind', { enum: ['close', 'void_sale', 'add_expense', 'void_expense', 'visit'] }).notNull(),
+    kind: text('kind', { enum: ['close', 'void_sale', 'add_sale', 'add_expense', 'void_expense', 'visit'] }).notNull(),
     reason: text('reason').notNull(),
     /** Cómo estaba, en un texto corto. Null si no aplica (un gasto agregado). */
     beforeText: text('before_text'),
