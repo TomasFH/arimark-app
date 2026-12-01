@@ -9,7 +9,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { formatARS, toLocalDateTime, utcToLocalYmd } from '../lib/datetime'
 import { formatIntegerWithDots, parseNumericInput } from '../lib/numericInput'
 import NumericInput from '../components/NumericInput'
-import { isAdminAdjustNote, formatAdminAdjustNote } from '../lib/providerLedgerNotes'
+import { isAdminAdjustNote, formatAdminAdjustNote, providerAccountSaleLabel } from '../lib/providerLedgerNotes'
 import { normalizeProviderAccount } from '../lib/providerAccount'
 import type { ProviderWithDebtRow, ProviderRow, ProviderAccountHistory, ProviderDebtEventRow, StoreRow } from '../types/hw-api'
 import { formatPhoneInput, parsePhoneNumber, digitsOnly } from '../lib/phoneInput'
@@ -893,6 +893,8 @@ function ProviderDebtHistoryModal({ provider, initialStoreId, onClose, onSettled
                 const isCargo = evt.role === 'cargo'
                 const isMoved = evt.role === 'debt-moved'
                 const isDebt = evt.type === 'debt'
+                // Venta cobrada a cuenta del proveedor (o su anulación): se dice qué fue.
+                const saleLabel = providerAccountSaleLabel(evt.notes)
                 const balanceColor =
                   evt.runningBalance > 0
                     ? 'text-orange-400'
@@ -907,7 +909,9 @@ function ProviderDebtHistoryModal({ provider, initialStoreId, onClose, onSettled
                       : 'Saldado'
                 const typeLabel = isAdjust
                   ? 'Ajuste'
-                  : isCargo
+                  : saleLabel
+                    ? saleLabel
+                    : isCargo
                     ? 'Cargo'
                     : isMoved
                       ? 'Deuda en otro local'

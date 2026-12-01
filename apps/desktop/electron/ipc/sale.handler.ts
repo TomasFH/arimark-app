@@ -26,6 +26,7 @@ import {
   weekdayInTimeZone,
 } from '@carniceria/shared'
 import type { IpcResult, SaleResult, ShiftSaleRow } from '../../src/types/hw-api'
+import { PROVIDER_ACCOUNT_SALE_NOTE, PROVIDER_ACCOUNT_VOID_NOTE } from '../../src/lib/providerLedgerNotes'
 
 // ---------------------------------------------------------------------------
 // Schemas de validación
@@ -49,9 +50,6 @@ const salePaymentSchema = z.object({
   path: ['providerId'],
 })
 
-/** Nota del movimiento de deuda de una venta a cuenta de proveedor. */
-const PROVIDER_ACCOUNT_NOTE = 'Venta a cuenta de proveedor'
-const PROVIDER_ACCOUNT_VOID_NOTE = 'Venta a cuenta anulada en la caja: vuelve la deuda'
 
 const createSaleSchema = z
   .object({
@@ -343,7 +341,7 @@ export function registerSaleHandlers(): void {
               shiftId: session.shiftId!,
               createdAt: confirmAt,
               createdBy: session.userId,
-              notes: PROVIDER_ACCOUNT_NOTE,
+              notes: PROVIDER_ACCOUNT_SALE_NOTE,
               syncedAt: null,
             }).run()
           }

@@ -2,6 +2,9 @@ import { describe, it, expect } from 'vitest'
 import {
   formatAdminAdjustNote,
   isAdminAdjustNote,
+  providerAccountSaleLabel,
+  PROVIDER_ACCOUNT_SALE_NOTE,
+  PROVIDER_ACCOUNT_VOID_NOTE,
   stampAdminAdjustAuthor,
 } from '../providerLedgerNotes'
 
@@ -29,5 +32,11 @@ describe('providerLedgerNotes', () => {
       stampAdminAdjustAuthor('Ajuste de admin (Admin Prueba): dejó la deuda en $ 10.000', 'Otro'),
     ).toBe('Ajuste de admin (Admin Prueba): dejó la deuda en $ 10.000')
     expect(stampAdminAdjustAuthor('Pago de deuda', 'Admin')).toBe('Pago de deuda')
+  })
+  it('reconoce la venta a cuenta de proveedor y su anulación', () => {
+    expect(providerAccountSaleLabel(PROVIDER_ACCOUNT_SALE_NOTE)).toBe('Venta a cuenta')
+    expect(providerAccountSaleLabel(PROVIDER_ACCOUNT_VOID_NOTE)).toBe('Venta a cuenta anulada')
+    expect(providerAccountSaleLabel('Pago de deuda')).toBeNull()
+    expect(providerAccountSaleLabel(null)).toBeNull()
   })
 })

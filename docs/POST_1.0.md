@@ -16,6 +16,18 @@ Esta es la única lista de lo que queda para más adelante. Si hay que decidir q
 
 - **Carnicero, cajera y admin en el celu (2026-11-20).** Las reglas nuevas ya están en la nube: un carnicero no entra a los datos operativos y la cajera y el admin sí. No se probó en un teléfono. Hay que revisarlo porque el celu lee Firestore directo, sin pasar por la PC. Si el carnicero sigue viendo Pedidos, la regla no lo está frenando. Si la cajera o el admin, con la sesión que ya tenían abierta, dejan de cargar Pedidos o Fiados, la regla les cerró la puerta y hay que volver a las del 19. En la PC de los dueños el Resumen sí se probó ese día: fiado del período en 0 y «No hay transferencias pendientes.»
 
+## El celu (decidido 2026-12-01)
+
+La 1.0 es la PC. El celu queda para después de la 1.0, y quizás para más adelante que la 1.1. Mientras tanto no se trabaja en el celu. Lo que se hizo en la PC y algún día va a tener que llegar al celu:
+
+- **Corregir un turno cerrado.** En la PC el historial del turno muestra «Correcciones (N)»: corregir el cierre, anular ventas, agregar una venta olvidada, gastos y visitas. El celu no las muestra. Como mínimo, que las lea.
+- **Fiados con quién y por qué.** En la PC cada movimiento dice quién lo hizo, y cancelar una deuda pide motivo. Revisar que el celu muestre las dos cosas y que también pida el motivo.
+- **Saldar deuda.** En la PC se ve de entrada a quién le debe el local, y al escribir se busca en todos los locales.
+- **Caja en vivo.** En la PC la caja dice «$… en caja» y al tocarla muestra la cuenta. Los ingresos son solo Aporte y Efectivo por digital (ver «Sobre aparte en el celu»).
+- **Comprobantes al corregir o anular una visita**, con el saldo con el proveedor antes y ahora.
+- **Fiados del Resumen**, con el diseño nuevo que se haga en la PC.
+- **A cuenta de proveedor** y **visitas corregidas**: ya anotados más abajo.
+
 ## Caja y celu
 
 - **La misma caja en la PC y en el celu (DT-06).** Si se corta la luz con el turno abierto en la PC, el celu sigue ese turno. Al volver la luz, la PC retoma esas ventas y no abre otra caja. Hoy son dos turnos. El cómo está en `PLAN.md`, sección DT-06.
