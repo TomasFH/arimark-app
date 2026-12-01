@@ -825,9 +825,24 @@ describe('expense.handler', () => {
       const result = getHandler('ipc:list-owed-providers')(null) as { ok: boolean; data: Array<{ id: string; debt: number }> }
       expect(result.ok).toBe(true)
       expect(result.data).toEqual([
-        { id: 'p-debe', name: 'Debe', debt: 30_000 },
-        { id: 'p-mixto', name: 'Mixto', debt: 20_000 },
+        { id: 'p-debe', name: 'Debe', debt: 30_000, ownDebt: 30_000, others: [] },
+        { id: 'p-mixto', name: 'Mixto', debt: 20_000, ownDebt: 20_000, others: [] },
       ])
+    })
+
+    it('separa lo que debe este local de lo que deben los otros', () => {
+      const now = new Date().toISOString()
+      db.insert(stores).values({ id: 'store-002', name: 'Camarones', createdAt: now }).run()
+      db.insert(providers).values({ id: 'p-oso', name: 'Oso', nameKey: 'oso', createdAt: now }).run()
+      db.insert(providerDebtEvents).values({
+        id: 'e-oso', storeId: 'store-002', providerId: 'p-oso', provider: 'Oso', type: 'debt',
+        amount: 1_439_950, createdAt: now, createdBy: 'user-001',
+      }).run()
+      const result = getHandler('ipc:list-owed-providers')(null) as { ok: boolean; data: unknown[] }
+      expect(result.data).toEqual([{
+        id: 'p-oso', name: 'Oso', debt: 1_439_950, ownDebt: 0,
+        others: [{ storeId: 'store-002', storeName: 'Camarones', debt: 1_439_950 }],
+      }])
     })
   })
 

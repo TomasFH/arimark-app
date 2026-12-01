@@ -1,7 +1,8 @@
 /**
  * Cajera con turno: paga deuda de un proveedor (este local u otros)
  * sin registrar una visita de mercadería. El efectivo sale de esta caja.
- * Debajo del campo se ve, de entrada, a quién se le debe; escribir filtra esa lista.
+ * Debajo del campo se ve, de entrada, a quién le debe este local. Al escribir se
+ * busca entre todos los proveedores con deuda, también de los otros locales.
  * Se maneja con flechas y Enter, como Gastos.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -108,8 +109,10 @@ export default function SettleProviderDebtModal({ onClose, onSaved }: Props) {
     void loadBalances(selected, stores)
   }, [selected, stores, loadBalances])
 
-  const suggestions = namedSuggest(providers, providerInput, p => p.name)
-  const filtered = suggestions.listed
+  const searching = providerInput.trim().length > 0
+  // Sin escribir: solo lo de este local. Escribiendo: todos los locales.
+  const ownOwed = providers.filter(p => p.ownDebt > 0)
+  const filtered = searching ? namedSuggest(providers, providerInput, p => p.name).listed : ownOwed
   // La lista está a la vista mientras no se eligió un proveedor.
   const listOpen = !selected && filtered.length > 0
   const marked = markedIndex(highlight, filtered.length)
@@ -402,6 +405,11 @@ export default function SettleProviderDebtModal({ onClose, onSaved }: Props) {
           {providersLoaded && providers.length === 0 && (
             <p className="mt-1 text-[11px] text-muted">No se le debe nada a ningún proveedor.</p>
           )}
+          {providersLoaded && providers.length > 0 && ownOwed.length === 0 && !searching && !selected && (
+            <p className="mt-1 text-[11px] text-muted">
+              Este local no le debe a ningún proveedor. Para pagar una deuda de otro local, escribí el nombre.
+            </p>
+          )}
           {providersLoaded && providers.length > 0 && !selected && providerInput.trim() && filtered.length === 0 && (
             <p className="mt-1 text-[11px] text-muted">A ese proveedor no se le debe nada.</p>
           )}
@@ -410,7 +418,7 @@ export default function SettleProviderDebtModal({ onClose, onSaved }: Props) {
         <div className="flex-1 overflow-y-auto px-4 py-2 space-y-4 min-h-0">
           {listOpen && (
             <div className="space-y-1">
-              <p className="text-xs text-muted">Se les debe</p>
+              <p className="text-xs text-muted">{searching ? 'Se les debe (todos los locales)' : 'Este local les debe'}</p>
               <ul
                 ref={listRef}
                 aria-label="Proveedores con deuda"
@@ -425,8 +433,19 @@ export default function SettleProviderDebtModal({ onClose, onSaved }: Props) {
                     className={`flex cursor-pointer items-center gap-2 px-3 py-2 text-sm ${index === marked ? 'bg-accent-soft' : 'hover:bg-hover'}`}
                   >
                     <span className="min-w-0 flex-1 truncate text-ink" title={p.name}>{p.name}</span>
-                    <span className="shrink-0 text-xs tabular-nums text-muted" title={`Se le debe ${formatARS(p.debt)}`}>
-                      {formatARS(p.debt)}
+                    <span className="min-w-0 shrink-0 text-right text-xs tabular-nums text-muted">
+                      {p.ownDebt > 0 && (
+                        <span className="block" title={`Este local le debe ${formatARS(p.ownDebt)}`}>{formatARS(p.ownDebt)}</span>
+                      )}
+                      {searching && p.others.map(other => (
+                        <span
+                          key={other.storeId}
+                          className="block max-w-[14rem] truncate text-subtle"
+                          title={`${other.storeName} le debe ${formatARS(other.debt)}`}
+                        >
+                          {other.storeName} · {formatARS(other.debt)}
+                        </span>
+                      ))}
                     </span>
                   </li>
                 ))}
@@ -439,7 +458,7 @@ export default function SettleProviderDebtModal({ onClose, onSaved }: Props) {
           {!loading && selected && rows.length > 0 && (
             <div className="space-y-2">
               {hasMixed && (
-                <label className="flex items-start gap-2 cursor-pointer select-none rounded-xl border border-success/30 bg-success/10 px-3 py-2">
+                <label className={`flex items-start gap-2 cursor-pointer select-none rounded-xl border px-3 py-2 ${successNoticeClass}`}>
                   <input
                     type="checkbox"
                     checked={useCredit}
@@ -458,7 +477,7 @@ export default function SettleProviderDebtModal({ onClose, onSaved }: Props) {
                 <button
                   type="button"
                   onClick={fillAllDebts}
-                  className="w-full py-2 rounded-lg border border-success/30 text-success text-xs font-medium hover:bg-success/10"
+                  className="w-full py-2 rounded-lg border border-line text-success text-xs font-medium hover:bg-hover"
                 >
                   Pagar todo (todos los locales)
                 </button>

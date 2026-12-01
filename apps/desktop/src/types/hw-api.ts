@@ -1004,6 +1004,10 @@ export interface OwedProviderRow {
   id: string
   name: string
   debt: number
+  /** Lo que le debe el local de la sesión. 0 si no le debe. */
+  ownDebt: number
+  /** Lo que le deben los otros locales, solo los que deben. */
+  others: Array<{ storeId: string; storeName: string; debt: number }>
 }
 
 export interface ProviderWithDebtRow {

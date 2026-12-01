@@ -750,9 +750,8 @@ export function registerExpenseHandlers(): void {
       const providerRows = db.select({ id: providers.id, name: providers.name, archivedAt: providers.archivedAt })
         .from(providers).all()
         .filter(row => !row.archivedAt)
-      const storeIds = db.select({ id: stores.id, archivedAt: stores.archivedAt }).from(stores).all()
+      const storeRows = db.select({ id: stores.id, name: stores.name, archivedAt: stores.archivedAt }).from(stores).all()
         .filter(row => !row.archivedAt)
-        .map(row => row.id)
       const eventRows = db.select({
         providerId: providerDebtEvents.providerId,
         storeId: providerDebtEvents.storeId,
@@ -771,17 +770,21 @@ export function registerExpenseHandlers(): void {
       const firebaseOn = isFirebaseAvailable()
       const owed: OwedProviderRow[] = []
       for (const provider of providerRows) {
-        let debt = 0
-        for (const storeId of storeIds) {
+        let ownDebt = 0
+        const others: OwedProviderRow['others'] = []
+        for (const store of storeRows) {
           const balance = providerBalanceFromSources({
             firebaseOn,
-            liveBalance: firebaseOn ? getLiveDebtBalance('provider', provider.id, storeId) : null,
+            liveBalance: firebaseOn ? getLiveDebtBalance('provider', provider.id, store.id) : null,
             remoteBalance: null,
-            events: eventsByPair.get(`${provider.id}::${storeId}`) ?? [],
+            events: eventsByPair.get(`${provider.id}::${store.id}`) ?? [],
           })
-          if (balance > 0) debt += balance
+          if (balance <= 0) continue
+          if (store.id === session.storeId) ownDebt = Math.round(balance)
+          else others.push({ storeId: store.id, storeName: store.name, debt: Math.round(balance) })
         }
-        if (debt > 0) owed.push({ id: provider.id, name: provider.name, debt: Math.round(debt) })
+        const debt = ownDebt + others.reduce((sum, row) => sum + row.debt, 0)
+        if (debt > 0) owed.push({ id: provider.id, name: provider.name, debt, ownDebt, others })
       }
       owed.sort((a, b) => a.name.localeCompare(b.name, 'es-AR'))
       return { ok: true, data: owed }
