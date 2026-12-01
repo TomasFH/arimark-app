@@ -483,9 +483,14 @@ export function registerDebtHandlers(): void {
     },
   )
 
-  // GET_DEBTS — un renglón por cliente y local, con corte + cola
+  // GET_DEBTS — un renglón por cliente y local, con corte + cola.
+  // includeSettled: también los que están al día, para poder buscarlos en Fiados.
+  // Sale de lo que ya está en esta PC: no agrega lecturas de la nube.
   ipcMain.handle(IPC.GET_DEBTS, async (_event, payload: unknown): Promise<IpcResult<CustomerDebtSummary[]>> => {
-    const parsed = z.object({ storeIdFilter: z.string().optional() }).optional().safeParse(payload ?? {})
+    const parsed = z.object({
+      storeIdFilter: z.string().optional(),
+      includeSettled: z.boolean().optional(),
+    }).optional().safeParse(payload ?? {})
     const session = getActiveSession()
     if (!session) return { ok: false, error: 'No hay sesión activa.', code: 'NO_SESSION' }
 
@@ -499,8 +504,24 @@ export function registerDebtHandlers(): void {
 
     try {
       const db = getDb()
+      const includeSettled = filter.includeSettled === true
       const ledgers = await loadCustomerLedgers(effectiveStoreId)
-      const open = ledgers.filter(ledger => isOpenCustomerBalance(ledger.balance))
+      const open = includeSettled
+        ? [...ledgers]
+        : ledgers.filter(ledger => isOpenCustomerBalance(ledger.balance))
+
+      if (includeSettled) {
+        // Clientes sin ningún movimiento en este local: al día, sin historial.
+        const listed = new Set(open.map(ledger => `${ledger.customerId} ${ledger.storeId}`))
+        const scoped = db.select({ id: customers.id, storeId: customers.storeId })
+          .from(customers)
+          .where(effectiveStoreId !== null ? eq(customers.storeId, effectiveStoreId) : undefined)
+          .all()
+        for (const row of scoped) {
+          if (!row.storeId || listed.has(`${row.id} ${row.storeId}`)) continue
+          open.push({ customerId: row.id, storeId: row.storeId, openingBalance: 0, balance: 0, events: [] })
+        }
+      }
       if (open.length === 0) return { ok: true, data: [] }
 
       const customerIds = [...new Set(open.map(ledger => ledger.customerId))]

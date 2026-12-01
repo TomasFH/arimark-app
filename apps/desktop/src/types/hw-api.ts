@@ -1797,13 +1797,6 @@ export interface HwApi {
     endIso: string
   }) => Promise<IpcResult<PeriodFiadoAccount>>
 
-  /** Clientes que ya están en la PC, para el local visible. Solo admin. */
-  getSummaryCustomers: (payload: { storeIds: string[] }) => Promise<IpcResult<Array<{
-    id: string
-    name: string
-    storeId: string
-  }>>>
-
   /** Una página del historial de un cliente. more sigue después de la página anterior. Solo admin. */
   getCustomerDebtHistory: (payload: {
     customerId: string
@@ -2263,7 +2256,7 @@ export interface HwApi {
     payload: CreateCustomerWithInitialDebtPayload,
   ) => Promise<IpcResult<CreateCustomerWithInitialDebtResult>>
   /** Lista de cuentas con saldo. Una fila por cliente y local. Cero no entra. */
-  getDebts: (payload?: { storeIdFilter?: string }) => Promise<IpcResult<CustomerDebtSummary[]>>
+  getDebts: (payload?: { storeIdFilter?: string; includeSettled?: boolean }) => Promise<IpcResult<CustomerDebtSummary[]>>
   /** Saldo y ledger completo de un cliente */
   getCustomerBalance: (payload: { customerId: string }) => Promise<IpcResult<CustomerDebtSummary>>
   /** Registra un pago parcial o total */

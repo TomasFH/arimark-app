@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import DebtsScreen from '../DebtsScreen'
 import type { CustomerDebtSummary } from '../../types/hw-api'
@@ -67,7 +67,8 @@ describe('DebtsScreen — cancelar una deuda', () => {
   async function openCancelModal() {
     const user = userEvent.setup()
     render(<DebtsScreen />)
-    await screen.findByText('Cliente Fiado')
+    // Las acciones están en la ficha: primero se elige al cliente.
+    await user.click(await screen.findByRole('button', { name: 'Cliente Fiado' }))
     await user.click(screen.getByRole('button', { name: 'Más acciones' }))
     await user.click(await screen.findByRole('menuitem', { name: 'Cancelar deuda' }))
     return user
@@ -99,9 +100,10 @@ describe('DebtsScreen — cancelar una deuda', () => {
   it('muestra quién hizo cada movimiento y no la PC', async () => {
     const user = userEvent.setup()
     render(<DebtsScreen />)
-    await user.click(await screen.findByText('Cliente Fiado'))
-    expect(await screen.findByText(/· Ana$/)).toBeInTheDocument()
-    expect(screen.getByText(/· Usuario desconocido$/)).toBeInTheDocument()
+    await user.click(await screen.findByRole('button', { name: 'Cliente Fiado' }))
+    const panel = await screen.findByRole('region', { name: 'Cuenta de Cliente Fiado' })
+    expect(within(panel).getByText('Ana')).toBeInTheDocument()
+    expect(within(panel).getByText('Usuario desconocido')).toBeInTheDocument()
     expect(screen.queryByText(/CAJA-LOCAL-A/)).not.toBeInTheDocument()
   })
 })

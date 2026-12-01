@@ -54,7 +54,7 @@ type AppState =
   | { screen: 'admin'; session: SessionInfo; initStatus: InitStatus; fromCashier?: ShiftInfo }
   | { screen: 'staff'; session: SessionInfo; initStatus: InitStatus }
   | { screen: 'store-management'; session: SessionInfo; initStatus: InitStatus }
-  | { screen: 'debts'; session: SessionInfo; initStatus: InitStatus; fromCashier?: ShiftInfo }
+  | { screen: 'debts'; session: SessionInfo; initStatus: InitStatus; fromCashier?: ShiftInfo; fromSummary?: boolean; initialStoreId?: string }
   | { screen: 'special-customers'; session: SessionInfo; initStatus: InitStatus; fromCashier?: ShiftInfo }
   | { screen: 'orders'; session: SessionInfo; initStatus: InitStatus; fromCashier?: ShiftInfo }
   | { screen: 'history'; session: SessionInfo; initStatus: InitStatus; fromCashier?: ShiftInfo; resumeAfterVisit?: boolean }
@@ -636,9 +636,12 @@ export default function App() {
         <Page>
           <DebtsScreen
             isAdmin={state.session.role === 'admin'}
+            initialStoreId={state.initialStoreId}
             onLogout={handleLogout}
             onBack={() => {
-              if (state.fromCashier) {
+              if (state.fromSummary) {
+                setState({ screen: 'summary', session: state.session, initStatus: state.initStatus })
+              } else if (state.fromCashier) {
                 setState({ screen: 'cashier', session: state.session, shift: state.fromCashier, initStatus: state.initStatus })
               } else {
                 handleReturnToAdminHub()
@@ -720,7 +723,17 @@ export default function App() {
 
       {state.screen === 'summary' && (
         <Page>
-          <SummaryScreen onBack={handleReturnToAdminHub} onLogout={handleLogout} />
+          <SummaryScreen
+            onBack={handleReturnToAdminHub}
+            onLogout={handleLogout}
+            onOpenDebts={storeId => setState({
+              screen: 'debts',
+              session: state.session,
+              initStatus: state.initStatus,
+              fromSummary: true,
+              initialStoreId: storeId,
+            })}
+          />
         </Page>
       )}
 

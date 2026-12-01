@@ -412,59 +412,33 @@ describe('SummaryScreen', () => {
     expect(screen.getByText('Fiado nuevo').parentElement?.textContent?.replace(/\D/g, '')).toBe('')
   })
 
-  it('el historial no se pide hasta expandir, y ver más no repite la primera página', async () => {
+  it('Fiados muestra los 5 que más deben y lleva a Fiados con el mismo local', async () => {
     const user = userEvent.setup()
-    window.hw.getSummaryCustomers = vi.fn().mockResolvedValue({
+    const row = (name: string, balance: number, storeName = 'Local Norte') => ({
+      customerId: `id-${name}`, customerName: name, customerDni: null, customerPhone: null,
+      storeId: storeName === 'Local Norte' ? 'norte' : 'sur', storeName, balance, openingBalance: 0,
+      lastEventAt: '2026-11-20T12:00:00.000Z', events: [],
+    })
+    window.hw.getDebts = vi.fn().mockResolvedValue({
       ok: true,
       data: [
-        { id: 'c1', name: 'Juan Pérez', storeId: 'norte' },
-        { id: 'c2', name: 'Ana Gómez', storeId: 'sur' },
+        row('Ana', 1_000), row('Beto', 9_000), row('Caro', 5_000, 'Local Sur'), row('Dani', 7_000),
+        row('Eli', 3_000), row('Fede', 2_000), row('Al día', 0), row('A favor', -500),
       ],
     })
-    window.hw.getCustomerDebtHistory = vi.fn()
-      .mockResolvedValueOnce({
-        ok: true,
-        data: {
-          moves: [{ id: 'm1', eventType: 'created', amount: 4500, createdAt: '2026-11-15T22:00:00.000-03:00', shiftId: 'turno', createdBy: 'u1', createdByName: 'Ana', notes: null }],
-          hasMore: true,
-        },
-      })
-      .mockResolvedValueOnce({
-        ok: true,
-        data: {
-          moves: [{ id: 'm2', eventType: 'paid', amount: 800, createdAt: '2026-11-10T12:00:00.000-03:00', shiftId: null, createdBy: 'u2', createdByName: null, notes: 'Pagó en efectivo' }],
-          hasMore: false,
-        },
-      })
-    render(<SummaryScreen onBack={vi.fn()} />)
+    const onOpenDebts = vi.fn()
+    render(<SummaryScreen onBack={vi.fn()} onOpenDebts={onOpenDebts} />)
+    await waitFor(() => expect(window.hw.getAdminSummary).toHaveBeenCalled())
+    // Solo se lee al abrir la pestaña.
+    expect(window.hw.getDebts).not.toHaveBeenCalled()
     await openSummaryTab('Fiados')
-    expect(await screen.findByText(/Juan Pérez/)).toBeInTheDocument()
-    expect(screen.getByText(/Ana Gómez/)).toBeInTheDocument()
-    await waitFor(() => expect(window.hw.getSummaryCustomers).toHaveBeenCalledTimes(1))
-    expect(window.hw.getSummaryCustomers).toHaveBeenCalledWith({ storeIds: ['norte', 'sur'] })
-    expect(window.hw.getCustomerDebtHistory).not.toHaveBeenCalled()
-
-    await user.click(screen.getByRole('button', { name: 'Ver historial de Juan Pérez' }))
-    expect(await screen.findByText(/Deuda registrada/)).toBeInTheDocument()
-    expect(screen.getByText(/4\.500/)).toBeInTheDocument()
-    expect(window.hw.getCustomerDebtHistory).toHaveBeenCalledTimes(1)
-    expect(window.hw.getCustomerDebtHistory).toHaveBeenCalledWith({
-      customerId: 'c1',
-      storeId: 'norte',
-      more: false,
-    })
-
-    await user.click(screen.getByRole('button', { name: 'Ver más' }))
-    expect(await screen.findByText(/Pago total/)).toBeInTheDocument()
-    expect(screen.getByText(/Deuda registrada/)).toBeInTheDocument()
-    // Cada movimiento dice quién lo hizo y, si lo tiene, el motivo.
-    expect(screen.getByText(/Deuda registrada .* · Ana$/)).toBeInTheDocument()
-    expect(screen.getByText(/Pago total .* · Usuario desconocido$/)).toBeInTheDocument()
-    expect(screen.getByText('Pagó en efectivo')).toBeInTheDocument()
-    const calls = vi.mocked(window.hw.getCustomerDebtHistory).mock.calls
-    expect(calls).toHaveLength(2)
-    expect(calls.filter(call => call[0].more === false)).toHaveLength(1)
-    expect(calls[1]?.[0]).toEqual({ customerId: 'c1', storeId: 'norte', more: true })
+    const list = await screen.findByRole('list', { name: 'Los que más deben' })
+    const names = within(list).getAllByRole('listitem').map(item => item.firstElementChild?.textContent)
+    expect(names).toEqual(['Beto', 'Dani', 'Caro', 'Eli', 'Fede'])
+    expect(list).toHaveTextContent('Local Sur')
+    expect(window.hw.getDebts).toHaveBeenCalledWith({ storeIdFilter: 'all' })
+    await user.click(screen.getByRole('button', { name: 'Ver todos en Fiados' }))
+    expect(onOpenDebts).toHaveBeenCalledWith('all')
   })
 
   it('el modo de prueba no se consulta apagado y no llama al resumen encendido', async () => {

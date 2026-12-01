@@ -122,12 +122,6 @@ function getPeriodFiadoHandler(): HandlerFn {
   return call[1] as HandlerFn
 }
 
-function getSummaryCustomersHandler(): HandlerFn {
-  const call = vi.mocked(ipcMain.handle).mock.calls.find(c => c[0] === 'ipc:get-summary-customers')
-  if (!call) throw new Error('Handler de clientes del resumen no registrado')
-  return call[1] as HandlerFn
-}
-
 function getCustomerHistoryHandler(): HandlerFn {
   const call = vi.mocked(ipcMain.handle).mock.calls.find(c => c[0] === 'ipc:get-customer-debt-history')
   if (!call) throw new Error('Handler de historial de fiado no registrado')
@@ -1312,52 +1306,6 @@ describe('summary.handler', () => {
       startIso: week.startIso,
       endIso: week.endIso,
     })
-  })
-
-  it('los nombres salen de la PC y el historial no se pide al listarlos', async () => {
-    const now = '2026-01-01T00:00:00.000Z'
-    db.insert(customers).values({
-      id: 'cust-b',
-      storeId: STORE_ID,
-      name: 'Berta',
-      active: true,
-      createdAt: now,
-      createdBy: USER_ID,
-    }).run()
-    db.insert(customers).values({
-      id: 'cust-a',
-      storeId: STORE_ID,
-      name: 'Ana',
-      active: true,
-      createdAt: now,
-      createdBy: USER_ID,
-    }).run()
-    db.insert(customers).values({
-      id: 'cust-otro-local',
-      storeId: OTHER_STORE,
-      name: 'Zoe',
-      active: true,
-      createdAt: now,
-      createdBy: USER_ID,
-    }).run()
-
-    const malformed = await getSummaryCustomersHandler()(null, { storeIds: [] })
-    expect(malformed.ok).toBe(false)
-    expect(malformed.code).toBe('INVALID_PAYLOAD')
-
-    vi.mocked(getActiveSession).mockReturnValue({ ...ADMIN, role: 'cashier' } as unknown as ReturnType<typeof getActiveSession>)
-    const forbidden = await getSummaryCustomersHandler()(null, { storeIds: [STORE_ID] })
-    expect(forbidden.ok).toBe(false)
-    expect(forbidden.code).toBe('FORBIDDEN')
-
-    vi.mocked(getActiveSession).mockReturnValue(ADMIN as unknown as ReturnType<typeof getActiveSession>)
-    const listed = await getSummaryCustomersHandler()(null, { storeIds: [STORE_ID] })
-    expect(listed.ok).toBe(true)
-    expect(listed.data).toEqual([
-      { id: 'cust-a', name: 'Ana', storeId: STORE_ID },
-      { id: 'cust-b', name: 'Berta', storeId: STORE_ID },
-    ])
-    expect(loadCustomerHistory).not.toHaveBeenCalled()
   })
 
   it('el historial valida el payload, rechaza a la cajera y no lee un cliente que no está en la PC', async () => {

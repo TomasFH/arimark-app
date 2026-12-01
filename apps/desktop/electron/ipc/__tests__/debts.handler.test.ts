@@ -357,6 +357,35 @@ describe('debts.handler', () => {
       expect(result.data).toHaveLength(0)
     })
 
+    it('con includeSettled trae también a los que están al día, con y sin movimientos, solo del local de la cajera', async () => {
+      const now = new Date().toISOString()
+      db.insert(stores).values({ id: 'store-002', name: 'Otro local', createdAt: now }).run()
+      db.insert(customers).values([
+        { id: CUST_ID_2, storeId: 'store-001', name: 'Cliente Pagado', active: true, createdAt: now, createdBy: 'user-001' },
+        { id: CUST_NO_DEBT_ID, storeId: 'store-001', name: 'Cliente Nuevo', active: true, createdAt: now, createdBy: 'user-001' },
+        { id: CUST_DUP_ID, storeId: 'store-002', name: 'De otro local', active: true, createdAt: now, createdBy: 'user-001' },
+      ]).run()
+      db.insert(debtEvents).values([
+        { id: 'de-s-001', customerId: CUST_ID_2, saleId: SALE_ID, storeId: 'store-001', eventType: 'created', amount: 10000, createdAt: now, createdBy: 'user-001' },
+        { id: 'de-s-002', customerId: CUST_ID_2, saleId: null, storeId: 'store-001', eventType: 'paid', amount: -10000, createdAt: now, createdBy: 'user-001' },
+      ]).run()
+
+      const result = await getHandler('ipc:get-debts')(null, { includeSettled: true }) as {
+        ok: boolean
+        data: Array<{ customerName: string; balance: number; events: unknown[] }>
+      }
+      expect(result.ok).toBe(true)
+      const byName = new Map(result.data.map(row => [row.customerName, row]))
+      expect(byName.get('Cliente Pagado')?.balance).toBe(0)
+      expect(byName.get('Cliente Pagado')?.events).toHaveLength(2)
+      expect(byName.get('Cliente Nuevo')?.balance).toBe(0)
+      expect(byName.get('Cliente Nuevo')?.events).toHaveLength(0)
+      expect(byName.has('De otro local')).toBe(false)
+      // Sin pedirlo, la lista sigue siendo solo la de quien debe o tiene a favor.
+      const plain = await getHandler('ipc:get-debts')(null) as { data: unknown[] }
+      expect(plain.data).toHaveLength(0)
+    })
+
     it('muestra el saldo a favor y no lo netea con otro local', async () => {
       const now = new Date().toISOString()
       const STORE_2 = 'store-002'

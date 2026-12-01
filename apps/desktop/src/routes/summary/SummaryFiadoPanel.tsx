@@ -1,26 +1,14 @@
-import type { CustomerHistoryMove } from '@carniceria/shared'
 import { formatARS } from '../../lib/datetime'
 import { MoneyRow } from './SummaryMoney'
 
-function historyMoveLabel(eventType: string): string {
-  if (eventType === 'created' || eventType === 'debt') return 'Deuda registrada'
-  if (eventType === 'partial_payment') return 'Pago parcial'
-  if (eventType === 'paid') return 'Pago total'
-  if (eventType === 'cancelled') return 'Deuda cancelada'
-  if (eventType === 'reopened') return 'Deuda reabierta'
-  return 'Movimiento'
-}
+/** Cuántos deudores se muestran en el Resumen. El resto está en Fiados. */
+export const SUMMARY_TOP_DEBTORS = 5
 
-function historyMoveWhen(iso: string): string {
-  const time = Date.parse(iso)
-  if (!Number.isFinite(time)) return ''
-  return new Date(time).toLocaleString('es-AR', {
-    timeZone: 'America/Argentina/Buenos_Aires',
-    day: '2-digit',
-    month: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-  })
+export interface SummaryDebtor {
+  key: string
+  name: string
+  storeName: string
+  balance: number
 }
 
 export function SummaryFiadoPanel({
@@ -33,16 +21,11 @@ export function SummaryFiadoPanel({
   periodIncomplete,
   note,
   debtNow,
-  showCustomers,
-  customerError,
-  customersListed,
-  customers,
-  storeId,
-  storeName,
-  openCustomerId,
-  histories,
-  onToggleCustomer,
-  onLoadMore,
+  showDebtors,
+  debtors,
+  debtorsError,
+  showStoreName,
+  onOpenDebts,
 }: {
   previewOn: boolean
   periodLoading: boolean
@@ -53,21 +36,12 @@ export function SummaryFiadoPanel({
   periodIncomplete: boolean
   note: string | null
   debtNow: number | null
-  showCustomers: boolean
-  customerError: string | null
-  customersListed: boolean
-  customers: Array<{ id: string; name: string; storeId: string }>
-  storeId: string
-  storeName: (id: string) => string
-  openCustomerId: string | null
-  histories: Record<string, {
-    moves: CustomerHistoryMove[]
-    hasMore: boolean
-    loading: boolean
-    error: string | null
-  }>
-  onToggleCustomer: (row: { id: string; storeId: string }) => void
-  onLoadMore: (row: { id: string; storeId: string }) => void
+  showDebtors: boolean
+  /** Null mientras se lee. */
+  debtors: SummaryDebtor[] | null
+  debtorsError: string | null
+  showStoreName: boolean
+  onOpenDebts?: () => void
 }) {
   return (
     <div className="grid items-start gap-4 [grid-template-columns:repeat(auto-fill,minmax(320px,1fr))]">
@@ -109,75 +83,38 @@ export function SummaryFiadoPanel({
           </div>
         </div>
       </section>
-      {showCustomers && (
+      {showDebtors && (
         <section className="min-w-0 space-y-2 rounded-xl border border-line bg-panel p-4">
-          <h2 className="text-sm font-semibold text-ink">Clientes</h2>
-          {customerError && (
-            <p className="min-w-0 truncate text-sm text-danger" title={customerError}>{customerError}</p>
+          <div className="flex min-w-0 items-center justify-between gap-3">
+            <h2 className="min-w-0 flex-1 truncate text-sm font-semibold text-ink">Los que más deben</h2>
+            {onOpenDebts && (
+              <button
+                type="button"
+                onClick={onOpenDebts}
+                className="shrink-0 rounded-lg border border-line px-2 py-1 text-xs text-ink hover:bg-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+              >
+                Ver todos en Fiados
+              </button>
+            )}
+          </div>
+          {debtorsError && (
+            <p className="min-w-0 truncate text-sm text-danger" title={debtorsError}>{debtorsError}</p>
           )}
-          {customersListed && customers.length === 0 && !customerError && (
-            <p className="text-sm text-muted">No hay clientes en este local.</p>
-          )}
-          <ul className="space-y-2">
-            {customers.map(row => {
-              const history = histories[row.id]
-              const open = openCustomerId === row.id
-              const who = storeId === 'all'
-                ? `${row.name} · ${storeName(row.storeId)}`
-                : row.name
-              return (
-                <li key={row.id} className="min-w-0">
-                  <button
-                    type="button"
-                    aria-expanded={open}
-                    aria-label={open ? `Ocultar historial de ${row.name}` : `Ver historial de ${row.name}`}
-                    onClick={() => onToggleCustomer(row)}
-                    className="flex w-full min-w-0 items-center gap-2 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
-                  >
-                    <span className="min-w-0 flex-1 truncate text-sm text-ink" title={who}>{who}</span>
-                  </button>
-                  {open && (
-                    <div className="mt-1 space-y-1">
-                      {history?.error && (
-                        <p className="min-w-0 truncate text-sm text-danger" title={history.error}>{history.error}</p>
-                      )}
-                      {history && history.moves.length === 0 && !history.loading && !history.error && (
-                        <p className="text-sm text-muted">No hay movimientos.</p>
-                      )}
-                      <ul className="space-y-1">
-                        {(history?.moves ?? []).map(move => {
-                          const label = historyMoveLabel(move.eventType)
-                          const when = historyMoveWhen(move.createdAt)
-                          const who = move.createdByName ?? 'Usuario desconocido'
-                          const line = [label, formatARS(move.amount), when, who].filter(Boolean).join(' · ')
-                          return (
-                            <li key={move.id} className="min-w-0">
-                              <span className="block min-w-0 truncate text-sm text-ink" title={line}>{line}</span>
-                              {move.notes && (
-                                <span className="block min-w-0 truncate text-xs text-muted" title={move.notes}>
-                                  {move.notes}
-                                </span>
-                              )}
-                            </li>
-                          )
-                        })}
-                      </ul>
-                      {history?.hasMore && (
-                        <button
-                          type="button"
-                          onClick={() => onLoadMore(row)}
-                          disabled={history.loading}
-                          className="rounded-lg border border-line px-2 py-1 text-xs text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 disabled:opacity-50"
-                        >
-                          {history.loading ? 'Leyendo…' : 'Ver más'}
-                        </button>
-                      )}
-                    </div>
+          {!debtorsError && debtors === null && <p className="text-sm text-muted">Leyendo…</p>}
+          {!debtorsError && debtors?.length === 0 && <p className="text-sm text-muted">Nadie debe.</p>}
+          {debtors && debtors.length > 0 && (
+            <ul aria-label="Los que más deben" className="mt-3 border-t border-line">
+              {debtors.map(row => (
+                <li key={row.key} className="flex min-w-0 items-baseline gap-3 border-b border-line py-2">
+                  <span className="min-w-0 flex-1 truncate text-sm text-ink" title={row.name}>{row.name}</span>
+                  {showStoreName && (
+                    <span className="max-w-[40%] shrink-0 truncate text-xs text-muted" title={row.storeName}>{row.storeName}</span>
                   )}
+                  <span className="shrink-0 font-mono text-sm tabular-nums text-ink">{formatARS(row.balance)}</span>
                 </li>
-              )
-            })}
-          </ul>
+              ))}
+            </ul>
+          )}
         </section>
       )}
     </div>

@@ -49,13 +49,13 @@ import { AdminSectionHeader } from '../components/AdminSectionHeader'
 import { Button } from '../components/ui'
 import { formatARS } from '../lib/datetime'
 import { SummaryExpensesPanel } from './summary/SummaryExpensesPanel'
-import { SummaryFiadoPanel } from './summary/SummaryFiadoPanel'
+import { SUMMARY_TOP_DEBTORS, SummaryFiadoPanel, type SummaryDebtor } from './summary/SummaryFiadoPanel'
+import { accountKey, owes } from '../lib/debtsBoard'
 import { SummaryGlance } from './summary/SummaryGlance'
 import { SummaryMerchandisePanel } from './summary/SummaryMerchandisePanel'
 import { SummaryNav, type SummarySectionId } from './summary/SummaryNav'
 import { SummarySalesPanel } from './summary/SummarySalesPanel'
 import type { AdminSummaryResult, StoreRow, StoreTransferRow } from '../types/hw-api'
-import type { CustomerHistoryMove } from '@carniceria/shared'
 
 /** Oculto hasta post 1.0. El bloque y la cuenta siguen en el código. Ver docs/POST_1.0.md. */
 const SHOW_SUMMARY_BOXES = false
@@ -63,6 +63,8 @@ const SHOW_SUMMARY_BOXES = false
 interface Props {
   onBack: () => void
   onLogout?: () => void
+  /** Abre Fiados con el local elegido acá. */
+  onOpenDebts?: (storeId: string) => void
 }
 
 const PERIOD_OPTIONS: { id: SummaryPeriod; label: string }[] = [
@@ -77,7 +79,7 @@ function devPreviewEnabled(): boolean {
   return import.meta.env.VITE_APP_ENV === 'dev'
 }
 
-export default function SummaryScreen({ onBack, onLogout }: Props) {
+export default function SummaryScreen({ onBack, onLogout, onOpenDebts }: Props) {
   const [stores, setStores] = useState<StoreRow[]>([])
   const [storesReady, setStoresReady] = useState(false)
   const [storesAttempt, setStoresAttempt] = useState(0)
@@ -94,17 +96,8 @@ export default function SummaryScreen({ onBack, onLogout }: Props) {
   const [periodFiado, setPeriodFiado] = useState<PeriodFiadoAccount | null>(null)
   const [periodFiadoLoading, setPeriodFiadoLoading] = useState(false)
   const [periodFiadoError, setPeriodFiadoError] = useState<string | null>(null)
-  const [summaryCustomers, setSummaryCustomers] = useState<Array<{ id: string; name: string; storeId: string }>>([])
-  const [customersListed, setCustomersListed] = useState(false)
-  const [customerListError, setCustomerListError] = useState<string | null>(null)
-  const [openCustomerId, setOpenCustomerId] = useState<string | null>(null)
-  const [customerHistories, setCustomerHistories] = useState<Record<string, {
-    moves: CustomerHistoryMove[]
-    hasMore: boolean
-    loading: boolean
-    error: string | null
-  }>>({})
-  const historyEpoch = useRef(0)
+  const [debtors, setDebtors] = useState<SummaryDebtor[] | null>(null)
+  const [debtorsError, setDebtorsError] = useState<string | null>(null)
   const transferRefreshRef = useRef(false)
   const transferWeeksRef = useRef(new Set<string>())
   const transferRowsRef = useRef(new Map<string, StoreTransferRow[]>())
@@ -336,43 +329,37 @@ export default function SummaryScreen({ onBack, onLogout }: Props) {
     return () => { cancelled = true }
   }, [previewOn, storesReady, storesError, dates.startYmd, dates.endYmd, refreshToken])
 
+  // Los que más deben: de lo que ya calcula esta PC, solo al abrir Fiados.
   useEffect(() => {
-    historyEpoch.current += 1
-    setCustomerHistories({})
-    setOpenCustomerId(null)
-    setCustomerListError(null)
-    setCustomersListed(false)
-    if (previewOn || !storesReady || storesError) {
-      setSummaryCustomers([])
-      return
-    }
-    const list = window.hw.getSummaryCustomers
-    if (!list) return
-    const ids = (storeId === 'all' ? stores : stores.filter(store => store.id === storeId)).map(store => store.id)
-    if (ids.length === 0) {
-      setSummaryCustomers([])
-      setCustomersListed(true)
-      return
-    }
+    setDebtors(null)
+    setDebtorsError(null)
+    if (section !== 'fiados' || previewOn || !storesReady || storesError) return
+    const read = window.hw.getDebts
+    if (!read) return
     let cancelled = false
-    void list({ storeIds: ids }).then(result => {
+    void read({ storeIdFilter: storeId }).then(result => {
       if (cancelled) return
       if (!result.ok) {
-        setSummaryCustomers([])
-        setCustomerListError(result.error ?? 'No se pudieron leer los clientes.')
-        setCustomersListed(true)
+        setDebtorsError(result.error ?? 'No se pudieron leer los fiados.')
         return
       }
-      setSummaryCustomers(result.data)
-      setCustomersListed(true)
+      setDebtors(
+        result.data
+          .filter(owes)
+          .sort((x, y) => y.balance - x.balance || x.customerName.localeCompare(y.customerName, 'es'))
+          .slice(0, SUMMARY_TOP_DEBTORS)
+          .map(row => ({
+            key: accountKey(row),
+            name: row.customerName,
+            storeName: row.storeName,
+            balance: row.balance,
+          })),
+      )
     }).catch(() => {
-      if (!cancelled) {
-        setCustomerListError('No se pudieron leer los clientes.')
-        setCustomersListed(true)
-      }
+      if (!cancelled) setDebtorsError('No se pudieron leer los fiados.')
     })
     return () => { cancelled = true }
-  }, [previewOn, storesReady, storesError, stores, storeId])
+  }, [section, previewOn, storesReady, storesError, storeId, refreshToken])
   const storeOptions: StoreRow[] = previewPack
     ? previewPack.stores.map(store => ({ id: store.id, name: store.name }))
     : stores
@@ -525,66 +512,6 @@ export default function SummaryScreen({ onBack, onLogout }: Props) {
     }
   }
 
-  async function loadCustomerHistory(row: { id: string; storeId: string }, more: boolean): Promise<void> {
-    const read = window.hw.getCustomerDebtHistory
-    if (!read) return
-    const epoch = historyEpoch.current
-    setCustomerHistories(prev => ({
-      ...prev,
-      [row.id]: {
-        moves: prev[row.id]?.moves ?? [],
-        hasMore: prev[row.id]?.hasMore ?? false,
-        loading: true,
-        error: null,
-      },
-    }))
-    try {
-      const result = await read({ customerId: row.id, storeId: row.storeId, more })
-      if (epoch !== historyEpoch.current) return
-      if (!result.ok) {
-        setCustomerHistories(prev => ({
-          ...prev,
-          [row.id]: {
-            moves: prev[row.id]?.moves ?? [],
-            hasMore: prev[row.id]?.hasMore ?? false,
-            loading: false,
-            error: result.error ?? 'No se pudo leer el historial.',
-          },
-        }))
-        return
-      }
-      setCustomerHistories(prev => ({
-        ...prev,
-        [row.id]: {
-          moves: more ? [...(prev[row.id]?.moves ?? []), ...result.data.moves] : result.data.moves,
-          hasMore: result.data.hasMore,
-          loading: false,
-          error: null,
-        },
-      }))
-    } catch {
-      if (epoch !== historyEpoch.current) return
-      setCustomerHistories(prev => ({
-        ...prev,
-        [row.id]: {
-          moves: prev[row.id]?.moves ?? [],
-          hasMore: prev[row.id]?.hasMore ?? false,
-          loading: false,
-          error: 'No se pudo leer el historial.',
-        },
-      }))
-    }
-  }
-
-  function toggleCustomerHistory(row: { id: string; storeId: string }): void {
-    if (openCustomerId === row.id) {
-      setOpenCustomerId(null)
-      return
-    }
-    setOpenCustomerId(row.id)
-    if (customerHistories[row.id]) return
-    void loadCustomerHistory(row, false)
-  }
   const shown = summaryShownAmounts(money)
   const soldDays = useMemo(
     () => summarySoldByDay(shownShifts, dates.startYmd, dates.endYmd),
@@ -815,16 +742,11 @@ export default function SummaryScreen({ onBack, onLogout }: Props) {
                   periodIncomplete={periodIncomplete}
                   note={note}
                   debtNow={fiado.debtNow}
-                  showCustomers={!previewOn}
-                  customerError={customerListError}
-                  customersListed={customersListed}
-                  customers={summaryCustomers}
-                  storeId={storeId}
-                  storeName={id => stores.find(store => store.id === id)?.name ?? ''}
-                  openCustomerId={openCustomerId}
-                  histories={customerHistories}
-                  onToggleCustomer={toggleCustomerHistory}
-                  onLoadMore={row => { void loadCustomerHistory(row, true) }}
+                  showDebtors={!previewOn}
+                  debtors={debtors}
+                  debtorsError={debtorsError}
+                  showStoreName={storeId === 'all'}
+                  onOpenDebts={onOpenDebts ? () => onOpenDebts(storeId) : undefined}
                 />
               )}
             </>

@@ -1,199 +1,44 @@
 /**
- * Pantalla de deudas pendientes.
- * Muestra las cuentas con saldo de cada cliente en un local.
- * El saldo sale del corte más los eventos posteriores. Un saldo negativo
- * es saldo a favor y se muestra. Cero no entra en la lista.
+ * Fiados: tablero de cuentas corrientes.
+ * A la izquierda, una fila por cliente y local; a la derecha, la ficha del
+ * elegido con sus movimientos. De entrada se ve a quién le debe; el buscador
+ * encuentra también a los que están al día. Todo sale de esta PC: solo los
+ * movimientos más viejos de un cliente se piden a la nube, y a mano.
  *
- * Accesible desde el panel de cajera (botón "📒 Fiados") y desde el Admin Hub.
+ * Accesible desde el panel de cajera (botón "Fiados") y desde el Admin Hub.
  */
 import { useState, useEffect, useCallback, useRef } from 'react'
 import {
-  civilDayFromStoredDue,
   customerDueState,
   DEBT_CANCEL_REASON_MAX,
-  dueRelativeLabel,
   isDebtCancelReasonValid,
 } from '@carniceria/shared'
-import { formatARS, formatYmd } from '../lib/datetime'
-import { ActionMenu, Button, Modal } from '../components/ui'
+import { Button, Modal } from '../components/ui'
 import { AdminSectionHeader } from '../components/AdminSectionHeader'
 import type { CustomerDebtSummary, DebtEventRow, StoreRow } from '../types/hw-api'
 import NumericInput from '../components/NumericInput'
 import { parseNumericInput, formatIntegerWithDots } from '../lib/numericInput'
+import { formatARS } from '../lib/datetime'
 import HistoryStoreSelect from '../components/HistoryStoreSelect'
-
-/** Un movimiento viejo de una cajera que esta PC no conoce. */
-const UNKNOWN_AUTHOR = 'Usuario desconocido'
+import {
+  accountKey,
+  DEFAULT_DEBTS_SORT,
+  filterCounts,
+  nextSort,
+  owes,
+  sortAccounts,
+  visibleAccounts,
+  type DebtsFilter,
+  type DebtsSort,
+} from '../lib/debtsBoard'
+import { DebtsTable } from './debts/DebtsTable'
+import { DebtAccountPanel } from './debts/DebtAccountPanel'
 
 const PAYMENT_METHOD_LABELS: Record<NonNullable<DebtEventRow['paymentMethod']>, string> = {
   cash: 'Efectivo',
   debit: 'Débito',
   wallet: 'Billetera Virtual',
   credit: 'Crédito',
-}
-
-// ---------------------------------------------------------------------------
-// Sub-componente: ledger de eventos de un cliente
-// ---------------------------------------------------------------------------
-
-function DebtLedger({
-  events,
-  openingBalance,
-  labeledEventIds,
-  now,
-}: {
-  events: DebtEventRow[]
-  openingBalance: number
-  labeledEventIds: ReadonlySet<string>
-  now: Date
-}) {
-  const eventLabels: Record<DebtEventRow['eventType'], string> = {
-    created: 'Deuda registrada',
-    partial_payment: 'Pago parcial',
-    paid: 'Pago total',
-    cancelled: 'Deuda cancelada',
-    reopened: 'Deuda reabierta',
-  }
-  const eventColors: Record<DebtEventRow['eventType'], string> = {
-    created: 'text-muted',
-    partial_payment: 'text-ink',
-    paid: 'text-success',
-    cancelled: 'text-subtle',
-    reopened: 'text-muted',
-  }
-
-  return (
-    <ul className="mt-2 divide-y divide-line text-xs">
-      {[...events].reverse().map(e => (
-        <li key={e.id} className="flex items-start justify-between gap-2 py-2">
-          <div className="flex-1 min-w-0">
-            <span className={`font-medium ${eventColors[e.eventType]}`}>
-              {eventLabels[e.eventType]}
-            </span>
-            {e.paymentMethod && (
-              <span className="ml-1.5 text-muted">
-                · {PAYMENT_METHOD_LABELS[e.paymentMethod]}
-              </span>
-            )}
-            {e.notes && (
-              <span className="ml-1.5 text-muted truncate" title={e.notes}>— {e.notes}</span>
-            )}
-            {labeledEventIds.has(e.id) && civilDayFromStoredDue(e.dueDate) && (
-              <span className="ml-1.5 text-amber-600/70">
-                · vence {dueRelativeLabel(civilDayFromStoredDue(e.dueDate)!, now)}
-              </span>
-            )}
-            <span className="block truncate text-subtle text-[10px]" title={e.createdByName ?? UNKNOWN_AUTHOR}>
-              {new Date(e.createdAt).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' })}
-              {` · ${e.createdByName ?? UNKNOWN_AUTHOR}`}
-            </span>
-          </div>
-          <span className={`shrink-0 font-semibold font-mono ${e.amount > 0 ? 'text-danger' : 'text-success'}`}>
-            {e.amount > 0 ? '+' : ''}{formatARS(Math.abs(e.amount))}
-          </span>
-        </li>
-      ))}
-      {openingBalance !== 0 && (
-        <li className="flex items-start justify-between gap-2 py-2">
-          <span className="font-medium text-muted">Deuda anterior</span>
-          <span className={`shrink-0 font-mono font-semibold ${openingBalance > 0 ? 'text-danger' : 'text-success'}`}>
-            {openingBalance > 0 ? '+' : ''}{formatARS(Math.abs(openingBalance))}
-          </span>
-        </li>
-      )}
-    </ul>
-  )
-}
-
-// ---------------------------------------------------------------------------
-// Sub-componente: tarjeta de un cliente con deuda
-// ---------------------------------------------------------------------------
-
-interface DebtCardProps {
-  summary: CustomerDebtSummary
-  onPayment: () => void
-  onCancel: () => void
-}
-
-function DebtCard({ summary, onPayment, onCancel }: DebtCardProps) {
-  const [expanded, setExpanded] = useState(false)
-
-  const now = new Date()
-  const due = customerDueState({
-    events: summary.events,
-    openingBalance: summary.openingBalance,
-    balance: summary.balance,
-    now,
-  })
-  const isDue = due.overdue
-
-  return (
-    <div className="overflow-hidden rounded-2xl border border-line-strong bg-panel">
-      <button
-        type="button"
-        onClick={() => setExpanded(p => !p)}
-        className="flex w-full min-w-0 items-start gap-3 px-4 py-3 text-left hover:bg-hover"
-        aria-expanded={expanded}
-        title={expanded ? 'Ocultar historial' : 'Ver historial'}
-      >
-        <div className="min-w-0 flex-1">
-          <div className="flex min-w-0 items-center gap-2">
-            <span className="min-w-0 truncate text-sm font-semibold text-ink" title={summary.customerName}>{summary.customerName}</span>
-            {isDue && (
-              <span className="shrink-0 rounded border border-line-strong bg-raised px-1.5 py-0.5 text-[10px] text-danger">
-                Vencida
-              </span>
-            )}
-          </div>
-          {(summary.customerDni || summary.customerPhone) && (
-            <p className="mt-0.5 truncate text-xs text-muted">
-              {[summary.customerDni, summary.customerPhone].filter(Boolean).join(' · ')}
-            </p>
-          )}
-          <p className="mt-0.5 truncate text-xs text-muted" title={summary.storeName}>{summary.storeName}</p>
-          {due.nextDueDay && (
-            <p className={`mt-0.5 text-xs ${isDue ? 'text-danger' : 'text-amber-600'}`}>
-              Fecha acordada: {formatYmd(due.nextDueDay)}
-            </p>
-          )}
-        </div>
-        <div className="shrink-0 text-right">
-          <p className={`font-mono text-lg font-bold ${summary.balance < 0 ? 'text-success' : 'text-ink'}`}>
-            {formatARS(Math.abs(summary.balance))}
-          </p>
-          <p className="text-[10px] text-subtle">{summary.balance < 0 ? 'saldo a favor' : 'saldo pendiente'}</p>
-        </div>
-        <svg
-          className={`mt-1 h-4 w-4 shrink-0 text-subtle transition-transform ${expanded ? 'rotate-180' : ''}`}
-          fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}
-          aria-hidden
-        >
-          <path strokeLinecap="round" strokeLinejoin="round" d="m6 9 6 6 6-6" />
-        </svg>
-      </button>
-
-      {summary.balance > 0.01 && (
-        <div className="flex items-center gap-2 px-4 py-3">
-          <Button size="sm" onClick={onPayment}>Registrar pago</Button>
-          <ActionMenu
-            items={[{ id: 'cancel', label: 'Cancelar deuda', danger: true, onSelect: onCancel }]}
-          />
-        </div>
-      )}
-
-      {expanded && (
-        <div className="border-t border-line px-4 pb-3">
-          <p className="mb-1 mt-2 text-[10px] text-subtle">Historial de eventos</p>
-          <DebtLedger
-            events={summary.events}
-            openingBalance={summary.openingBalance}
-            labeledEventIds={due.labeledEventIds}
-            now={now}
-          />
-        </div>
-      )}
-    </div>
-  )
 }
 
 // ---------------------------------------------------------------------------
@@ -437,22 +282,34 @@ function CreateCustomerModal({
   )
 }
 
+
 // ---------------------------------------------------------------------------
-// Pantalla principal
+// Pantalla principal: tablero con la lista a la izquierda y la ficha a la derecha
 // ---------------------------------------------------------------------------
 
 interface Props {
   onBack?: () => void
   onLogout?: () => void
   isAdmin?: boolean
+  /** Local con el que abre (por ejemplo, el elegido en el Resumen). */
+  initialStoreId?: string
 }
 
-export default function DebtsScreen({ onBack, onLogout, isAdmin = false }: Props) {
-  const [debts, setDebts] = useState<CustomerDebtSummary[]>([])
+const FILTER_LABELS: Record<DebtsFilter, string> = {
+  owe: 'Deben',
+  credit: 'A favor',
+  all: 'Todos',
+}
+
+export default function DebtsScreen({ onBack, onLogout, isAdmin = false, initialStoreId = 'all' }: Props) {
+  const [accounts, setAccounts] = useState<CustomerDebtSummary[]>([])
   const [loadingList, setLoadingList] = useState(true)
   const [listError, setListError] = useState<string | null>(null)
   const [search, setSearch] = useState('')
-  const [storeIdFilter, setStoreIdFilter] = useState<string>('all')
+  const [filter, setFilter] = useState<DebtsFilter>('owe')
+  const [sort, setSort] = useState<DebtsSort>(DEFAULT_DEBTS_SORT)
+  const [selectedKey, setSelectedKey] = useState<string | null>(null)
+  const [storeIdFilter, setStoreIdFilter] = useState<string>(initialStoreId)
   const [availableStores, setAvailableStores] = useState<StoreRow[]>([])
 
   // Estado para modal de pago
@@ -460,13 +317,12 @@ export default function DebtsScreen({ onBack, onLogout, isAdmin = false }: Props
   const [payLoading, setPayLoading] = useState(false)
   const [payError, setPayError] = useState<string | null>(null)
 
-  // Estado para cancelación con doble confirmación
+  // Estado para modal de cancelación
   const [cancelTarget, setCancelTarget] = useState<CustomerDebtSummary | null>(null)
-  const [cancelConfirm, setCancelConfirm] = useState(false)
   const [cancelLoading, setCancelLoading] = useState(false)
   const [cancelError, setCancelError] = useState<string | null>(null)
+  const [cancelConfirm, setCancelConfirm] = useState(false)
   const [cancelReason, setCancelReason] = useState('')
-  /** Se tocó cancelar con el motivo vacío: el campo se marca en rojo. */
   const [cancelReasonMissing, setCancelReasonMissing] = useState(false)
   const cancelReasonRef = useRef<HTMLInputElement>(null)
 
@@ -490,20 +346,23 @@ export default function DebtsScreen({ onBack, onLogout, isAdmin = false }: Props
     })
   }, [isAdmin])
 
-  const loadDebts = useCallback(async (opts?: { silent?: boolean }) => {
+  const loadAccounts = useCallback(async (opts?: { silent?: boolean }) => {
     if (!opts?.silent) setLoadingList(true)
     setListError(null)
-    const res = await window.hw.getDebts(isAdmin ? { storeIdFilter } : undefined)
+    const res = await window.hw.getDebts({
+      ...(isAdmin ? { storeIdFilter } : {}),
+      includeSettled: true,
+    })
     setLoadingList(false)
-    if (res.ok) setDebts(res.data)
-    else setListError(res.error ?? 'Error al cargar deudas.')
+    if (res.ok) setAccounts(res.data)
+    else setListError(res.error ?? 'No se pudieron cargar los fiados.')
   }, [isAdmin, storeIdFilter])
 
-  useEffect(() => { void loadDebts() }, [loadDebts])
+  useEffect(() => { void loadAccounts() }, [loadAccounts])
 
   useEffect(() => {
-    return window.hw.onDebtSyncUpdated(() => { void loadDebts({ silent: true }) })
-  }, [loadDebts])
+    return window.hw.onDebtSyncUpdated(() => { void loadAccounts({ silent: true }) })
+  }, [loadAccounts])
 
   async function handlePayment(
     amount: number,
@@ -526,7 +385,7 @@ export default function DebtsScreen({ onBack, onLogout, isAdmin = false }: Props
       return
     }
     setPayTarget(null)
-    loadDebts()
+    void loadAccounts({ silent: true })
   }
 
   async function handleCancelDebt() {
@@ -546,30 +405,33 @@ export default function DebtsScreen({ onBack, onLogout, isAdmin = false }: Props
     setCancelTarget(null)
     setCancelConfirm(false)
     setCancelReason('')
-    loadDebts()
+    void loadAccounts({ silent: true })
   }
 
-  // Alertas de vencimiento: deudas vencidas o que vencen hoy
   const dueNow = new Date()
-  const dueSoonDebts = debts.filter(d => customerDueState({
-    events: d.events,
-    openingBalance: d.openingBalance,
-    balance: d.balance,
+  const overdueAccounts = accounts.filter(account => owes(account) && customerDueState({
+    events: account.events,
+    openingBalance: account.openingBalance,
+    balance: account.balance,
     now: dueNow,
   }).overdue)
+  const overdueKeys = new Set(overdueAccounts.map(accountKey))
 
-  const normalizeStr = (s: string) =>
-    s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  const counts = filterCounts(accounts)
+  const searching = search.trim().length > 0
+  const rows = sortAccounts(visibleAccounts(accounts, filter, search), sort)
+  const selected = accounts.find(account => accountKey(account) === selectedKey) ?? null
+  const showStore = isAdmin && storeIdFilter === 'all'
 
-  const filteredDebts = search.trim()
-    ? debts.filter(d => normalizeStr(d.customerName).includes(normalizeStr(search.trim())))
-    : debts
+  const subtitle = counts.owe === 0
+    ? 'Nadie debe'
+    : `${counts.owe} ${counts.owe === 1 ? 'cuenta debe' : 'cuentas deben'}`
 
   return (
     <div className="flex h-full flex-1 flex-col bg-app text-ink">
       <AdminSectionHeader
         title="Fiados / Cuentas corrientes"
-        subtitle={debts.length === 0 ? 'Sin deudas pendientes' : `${debts.length} cuenta${debts.length > 1 ? 's' : ''} con saldo`}
+        subtitle={loadingList ? undefined : subtitle}
         onBack={onBack}
         onLogout={onLogout}
         actions={
@@ -579,7 +441,7 @@ export default function DebtsScreen({ onBack, onLogout, isAdmin = false }: Props
                 <HistoryStoreSelect
                   stores={availableStores}
                   value={storeIdFilter}
-                  onChange={v => setStoreIdFilter(v)}
+                  onChange={v => { setStoreIdFilter(v); setSelectedKey(null) }}
                 />
               </div>
             )}
@@ -596,60 +458,123 @@ export default function DebtsScreen({ onBack, onLogout, isAdmin = false }: Props
         </div>
       )}
 
-      {/* Alerta de vencimientos */}
-      {dueSoonDebts.length > 0 && (
+      {overdueAccounts.length > 0 && (
         <div className="border-b border-line bg-panel px-6 py-2.5">
-          <p className="text-xs text-muted">
-            {dueSoonDebts.length} deuda{dueSoonDebts.length > 1 ? 's' : ''} vencida{dueSoonDebts.length > 1 ? 's' : ''}: {dueSoonDebts.map(d => d.customerName).join(', ')}
+          <p className="min-w-0 truncate text-xs text-muted" title={overdueAccounts.map(a => a.customerName).join(', ')}>
+            <span className="font-medium text-danger">
+              {overdueAccounts.length} {overdueAccounts.length === 1 ? 'deuda vencida' : 'deudas vencidas'}:
+            </span>{' '}
+            {overdueAccounts.map(a => a.customerName).join(', ')}
           </p>
         </div>
       )}
 
-      {/* Buscador */}
-      {!loadingList && debts.length > 0 && (
-        <div className="px-6 pt-4">
-          <input
-            type="text"
-            value={search}
-            onChange={e => setSearch(e.target.value)}
-            placeholder="Filtrar por nombre de cliente..."
-            className="w-full rounded-lg border border-line bg-input px-4 py-2.5 text-sm text-ink placeholder:text-muted focus:border-line-accent focus:outline-none"
-          />
-        </div>
-      )}
-
-      {/* Contenido */}
-      <div className="flex-1 overflow-y-auto p-6 space-y-3">
-        {loadingList && (
-          <p className="text-sm text-muted text-center mt-12">Cargando...</p>
-        )}
-        {listError && (
-          <p className="text-sm text-danger text-center mt-12">{listError}</p>
-        )}
-        {!loadingList && !listError && debts.length === 0 && (
-          <div className="mt-12 space-y-2 text-center">
-            <p className="text-sm text-muted">No hay deudas pendientes.</p>
+      <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(24rem,34rem)]">
+        {/* Lista */}
+        <div className="flex min-h-0 flex-col border-line bg-panel lg:border-r">
+          <div className="shrink-0 space-y-3 border-b border-line px-6 py-4">
+            <div className="relative">
+              <svg
+                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted"
+                viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden
+              >
+                <circle cx="11" cy="11" r="7" />
+                <path d="m20 20-3.5-3.5" strokeLinecap="round" />
+              </svg>
+              <input
+                type="search"
+                value={search}
+                onChange={e => setSearch(e.target.value)}
+                aria-label="Buscar cliente"
+                placeholder="Buscar por nombre, teléfono o DNI"
+                className="w-full rounded-lg border border-line bg-input py-2 pl-9 pr-3 text-sm text-ink placeholder:text-muted focus:border-line-accent focus:outline-none"
+              />
+            </div>
+            {searching ? (
+              <p className="text-xs text-muted" aria-live="polite">
+                {rows.length === 1 ? '1 cliente' : `${rows.length} clientes`}, también los que están al día
+              </p>
+            ) : (
+              <div role="radiogroup" aria-label="Qué cuentas mostrar" className="inline-flex rounded-lg border border-line bg-app p-0.5">
+                {(Object.keys(FILTER_LABELS) as DebtsFilter[]).map(id => {
+                  const active = filter === id
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      onClick={() => setFilter(id)}
+                      className={`rounded-md px-3 py-1 text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 ${
+                        active ? 'bg-panel font-medium text-ink shadow-sm' : 'text-muted hover:text-ink'
+                      }`}
+                    >
+                      {FILTER_LABELS[id]} <span className="tabular-nums text-subtle">{counts[id]}</span>
+                    </button>
+                  )
+                })}
+              </div>
+            )}
           </div>
-        )}
-        {!loadingList && !listError && debts.length > 0 && filteredDebts.length === 0 && (
-          <p className="text-sm text-muted text-center mt-8">
-            Ningún cliente coincide con "<span className="text-ink">{search}</span>".
-          </p>
-        )}
-        {filteredDebts.map(d => (
-          <DebtCard
-            key={d.customerId}
-            summary={d}
-            onPayment={() => { setPayTarget(d); setPayError(null) }}
-            onCancel={() => {
-              setCancelTarget(d)
-              setCancelConfirm(false)
-              setCancelError(null)
-              setCancelReason('')
-              setCancelReasonMissing(false)
-            }}
-          />
-        ))}
+
+          <div className="min-h-0 flex-1 overflow-y-auto">
+            {loadingList && <p className="px-6 py-8 text-sm text-muted">Cargando…</p>}
+            {listError && <p className="px-6 py-8 text-sm text-danger">{listError}</p>}
+            {!loadingList && !listError && rows.length === 0 && (
+              <div className="px-6 py-10">
+                {searching ? (
+                  <p className="text-sm text-muted">
+                    Nadie se llama «<span className="text-ink">{search.trim()}</span>». Si es un cliente nuevo, cargalo con «Nuevo cliente».
+                  </p>
+                ) : filter === 'owe' ? (
+                  <p className="text-sm text-muted">Nadie debe. Los clientes al día están en «Todos».</p>
+                ) : filter === 'credit' ? (
+                  <p className="text-sm text-muted">Nadie tiene saldo a favor.</p>
+                ) : (
+                  <p className="text-sm text-muted">Todavía no hay clientes. Se cargan al fiar o con «Nuevo cliente».</p>
+                )}
+              </div>
+            )}
+            {!loadingList && !listError && rows.length > 0 && (
+              <DebtsTable
+                rows={rows}
+                showStore={showStore}
+                sort={sort}
+                onSort={key => setSort(prev => nextSort(prev, key))}
+                selectedKey={selectedKey}
+                onSelect={row => setSelectedKey(accountKey(row))}
+                overdueKeys={overdueKeys}
+              />
+            )}
+          </div>
+        </div>
+
+        {/* Ficha */}
+        <div className="flex min-h-0 flex-col border-t border-line bg-panel lg:border-t-0">
+          {selected ? (
+            <DebtAccountPanel
+              key={accountKey(selected)}
+              account={selected}
+              showStore={isAdmin}
+              canReadOlder={isAdmin}
+              onPayment={() => { setPayTarget(selected); setPayError(null) }}
+              onCancel={() => {
+                setCancelTarget(selected)
+                setCancelConfirm(false)
+                setCancelError(null)
+                setCancelReason('')
+                setCancelReasonMissing(false)
+              }}
+            />
+          ) : (
+            <div className="flex flex-1 flex-col justify-center px-10 py-12">
+              <p className="text-sm font-medium text-ink">Elegí un cliente de la lista</p>
+              <p className="mt-1 max-w-xs text-sm text-muted">
+                Acá se ven su saldo y cada movimiento, con quién lo hizo y por qué. Con ↑ y ↓ pasás de uno a otro.
+              </p>
+            </div>
+          )}
+        </div>
       </div>
 
       {showCreate && (
@@ -663,9 +588,9 @@ export default function DebtsScreen({ onBack, onLogout, isAdmin = false }: Props
             setNotice(
               initialDebt > 0
                 ? 'Cliente creado con deuda inicial.'
-                : 'Cliente creado. Sin deuda no aparece en esta lista.',
+                : 'Cliente creado. Como no debe, está en «Todos».',
             )
-            void loadDebts()
+            void loadAccounts({ silent: true })
           }}
         />
       )}

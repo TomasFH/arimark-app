@@ -25,7 +25,7 @@ La 1.0 es la PC. El celu queda para después de la 1.0, y quizás para más adel
 - **Saldar deuda.** En la PC se ve de entrada a quién le debe el local, y al escribir se busca en todos los locales.
 - **Caja en vivo.** En la PC la caja dice «$… en caja» y al tocarla muestra la cuenta. Los ingresos son solo Aporte y Efectivo por digital (ver «Sobre aparte en el celu»).
 - **Comprobantes al corregir o anular una visita**, con el saldo con el proveedor antes y ahora.
-- **Fiados del Resumen**, con el diseño nuevo que se haga en la PC.
+- **Fiados como tablero.** En la PC, Fiados es una tabla con filtros Deben, A favor y Todos, un buscador que encuentra también a los que están al día, y la ficha del cliente al lado. El Resumen muestra los 5 que más deben y lleva a Fiados.
 - **A cuenta de proveedor** y **visitas corregidas**: ya anotados más abajo.
 
 ## Caja y celu
@@ -63,8 +63,6 @@ No la ve la cajera. Hace más fácil que un error nuevo pase sin aviso. En orden
 5. **Los tests escriben en el log de la app instalada.** Las pruebas de copias de seguridad dejan renglones `carniceria-backup-test` en `%APPDATA%\@carniceria\desktop\logs\main.log`, que es el log de producción de la PC. Que en los tests `electron-log` escriba en otro lado.
 
 ## Fiados entre locales (pasado de la tanda B2, 2026-11-29)
-
-- **Buscar en Fiados a los clientes al día (pasado el 2026-12-01).** Fiados lista solo a quien debe; un cliente en $0 sale de la lista y la cajera no ve sus movimientos (el admin sí, en Resumen → Fiados). Idea acordada: un buscador por nombre que incluya a los que deben $0, sin mostrar a nadie hasta que se escribe y con un tope de unos 20 resultados. Así la lista no crece con los años. Los clientes ya están en la PC: no gasta lecturas de la nube. Al abrir uno se cargan solo sus movimientos, con el mismo tope de siempre.
 
 - **Ver los fiados de los dos locales y cobrar en uno la deuda del otro.** Es posible, pero muy raro. El diseño está en `PLAN.md`, «Plan de la tanda B2», pasos 3 y 4: la cajera elige la cuenta, la plata entra en su caja, la deuda baja en el local del cliente y el Resumen suma el cobro donde entró la plata. La columna `debt_events.cash_store_id` ya existe (migración `0066`) y queda vacía hasta entonces. Hasta ese momento, un cobro guarda el local de la cuenta y el turno de la caja, como hoy.
 
