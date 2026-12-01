@@ -52,6 +52,8 @@ No la ve la cajera. Hace más fácil que un error nuevo pase sin aviso. En orden
 
 ## Fiados entre locales (pasado de la tanda B2, 2026-11-29)
 
+- **Buscar en Fiados a los clientes al día (pasado el 2026-12-01).** Fiados lista solo a quien debe; un cliente en $0 sale de la lista y la cajera no ve sus movimientos (el admin sí, en Resumen → Fiados). Idea acordada: un buscador por nombre que incluya a los que deben $0, sin mostrar a nadie hasta que se escribe y con un tope de unos 20 resultados. Así la lista no crece con los años. Los clientes ya están en la PC: no gasta lecturas de la nube. Al abrir uno se cargan solo sus movimientos, con el mismo tope de siempre.
+
 - **Ver los fiados de los dos locales y cobrar en uno la deuda del otro.** Es posible, pero muy raro. El diseño está en `PLAN.md`, «Plan de la tanda B2», pasos 3 y 4: la cajera elige la cuenta, la plata entra en su caja, la deuda baja en el local del cliente y el Resumen suma el cobro donde entró la plata. La columna `debt_events.cash_store_id` ya existe (migración `0066`) y queda vacía hasta entonces. Hasta ese momento, un cobro guarda el local de la cuenta y el turno de la caja, como hoy.
 
 ## Visitas corregidas en el celu (2026-11-29)
