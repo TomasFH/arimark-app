@@ -134,7 +134,7 @@ export function buildCloseShiftRecapLines(input: CloseRecapInput): CloseRecapLin
     })
   }
   if ((input.sobreAparteTotal ?? 0) > 0) {
-    lines.push({ label: 'Sobre aparte', value: formatRecapMoney(input.sobreAparteTotal ?? 0) })
+    lines.push({ label: 'Efectivo por digital', value: formatRecapMoney(input.sobreAparteTotal ?? 0) })
     lines.push({
       label: 'Total a los dueños',
       value: formatRecapMoney(input.deliveredAmount + (input.sobreAparteTotal ?? 0)),

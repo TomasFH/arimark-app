@@ -107,8 +107,9 @@ export function SummarySalesPanel({
           <MoneyRow label="Entró en efectivo" amount={efectivo} />
           <MoneyRow label="Tarjeta y billetera" amount={tarjeta} />
           <MoneyRow label="Gastos" amount={gastos} />
-          <MoneyRow label="Efectivo por digital" amount={digital} />
-          <MoneyRow label="Sobre aparte" amount={sobre} empty="sin dato" />
+          <MoneyRow label="Efectivo por digital" amount={sobre} empty="sin dato" />
+          {/* El viejo, que entraba a la caja. Ya no se carga en la PC: solo si hubo. */}
+          {(digital ?? 0) > 0 && <MoneyRow label="Efectivo por digital (a la caja)" amount={digital} />}
           <MoneyRow label="A cuenta de proveedor" amount={proveedor} empty="sin dato" />
           <MoneyRow label="Efectivo" amount={efectivo} />
           <MoneyRow label="Débito" amount={payment.debit} empty="sin dato" />

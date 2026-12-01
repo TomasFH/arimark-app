@@ -357,7 +357,7 @@ export default function CloseShiftScreen({ onConfirmed, onCancel }: Props) {
                   <Stat label="A cuenta de proveedor" value={fmt(summary.totalProviderAccountSales ?? 0)} />
                 )}
                 {(summary.sobreAparteTotal ?? 0) > 0 && (
-                  <Stat label="Sobre aparte" value={fmt(summary.sobreAparteTotal ?? 0)} />
+                  <Stat label="Efectivo por digital" value={fmt(summary.sobreAparteTotal ?? 0)} />
                 )}
                 {summary.totalCashDebtPayments > 0 && (
                   <Stat label="Fiados cobrados (efectivo)" value={fmt(summary.totalCashDebtPayments)} />
@@ -445,7 +445,7 @@ export default function CloseShiftScreen({ onConfirmed, onCancel }: Props) {
             {(summary?.sobreAparteTotal ?? 0) > 0 && (
               <div className="space-y-2 text-sm">
                 <div className="flex items-baseline justify-between gap-3">
-                  <span className="min-w-0 truncate text-muted" title="Sobre aparte">Sobre aparte</span>
+                  <span className="min-w-0 truncate text-muted" title="Efectivo por digital">Efectivo por digital</span>
                   <span className="shrink-0 tabular-nums text-ink">{fmt(summary?.sobreAparteTotal ?? 0)}</span>
                 </div>
                 <div className="flex items-baseline justify-between gap-3">
@@ -613,7 +613,7 @@ export default function CloseShiftScreen({ onConfirmed, onCancel }: Props) {
             {(summary.sobreAparteTotal ?? 0) > 0 && (
               <>
                 <div className="flex justify-between gap-3">
-                  <span className="min-w-0 truncate text-muted" title="Sobre aparte">Sobre aparte</span>
+                  <span className="min-w-0 truncate text-muted" title="Efectivo por digital">Efectivo por digital</span>
                   <span className="shrink-0 text-ink">{fmt(summary.sobreAparteTotal ?? 0)}</span>
                 </div>
                 <div className="flex justify-between gap-3">

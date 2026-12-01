@@ -203,9 +203,9 @@ describe('summaryMoneyView', () => {
     ])
     expect(view.lines.every(line => line.amount === 0)).toBe(true)
     expect(view.separate.map(line => line.label)).toEqual([
-      'Aportes', 'Efectivo por digital', 'Sobre aparte', 'A cuenta de proveedor',
+      'Aportes', 'Efectivo por digital (a la caja)', 'Efectivo por digital', 'A cuenta de proveedor',
     ])
-    expect(view.separate.find(line => line.label === 'Sobre aparte')?.amount).toBe(0)
+    expect(view.separate.find(line => line.label === 'Efectivo por digital')?.amount).toBe(0)
     expect(view.separate.find(line => line.label === 'A cuenta de proveedor')?.amount).toBe(0)
     expect(view.pendingCount).toBe(0)
   })
@@ -222,7 +222,7 @@ describe('summaryMoneyView', () => {
       walletCashTotal: 0,
       moneySnapshottedAt: '2026-10-26T20:00:00.000Z',
     })])
-    expect(view.separate.find(line => line.label === 'Sobre aparte')?.amount).toBeNull()
+    expect(view.separate.find(line => line.label === 'Efectivo por digital')?.amount).toBeNull()
     expect(view.separate.find(line => line.label === 'A cuenta de proveedor')?.amount).toBeNull()
   })
 

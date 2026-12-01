@@ -5,12 +5,12 @@
  * sumaba a la caja (`wallet_cash`) ya no se ofrece; lo cargado antes se sigue leyendo.
  */
 import { useEffect, useRef, useState } from 'react'
-
-/** Cómo se lee en esta ventana. Se guarda igual que antes: `sobre_aparte`. */
-const SOBRE_LABEL = 'Efectivo por digital'
 import NumericInput from '../components/NumericInput'
 import { parseNumericInput } from '../lib/numericInput'
-import { INJECT_REASON_LABELS, type InjectReason } from '@carniceria/shared'
+import { INJECT_REASON_DISPLAY, type InjectReason } from '@carniceria/shared'
+
+/** Se guarda igual que antes: `sobre_aparte`. */
+const SOBRE_LABEL = INJECT_REASON_DISPLAY.sobre_aparte
 import { Button, Modal } from '../components/ui'
 
 interface Props {
@@ -100,7 +100,7 @@ export default function CashInjectModal({ onCancel, onSaved }: Props) {
             className="mt-1 accent-[var(--accent)]"
           />
           <span className="min-w-0">
-            <span className="block text-sm text-ink">{INJECT_REASON_LABELS.aporte}</span>
+            <span className="block text-sm text-ink">{INJECT_REASON_DISPLAY.aporte}</span>
             <span className="block text-xs text-muted">Plata que mandan los admin.</span>
           </span>
         </label>

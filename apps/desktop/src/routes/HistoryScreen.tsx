@@ -685,7 +685,7 @@ function ShiftDetail({
           { key: 'expenses' as const, label: `Gastos (${expenses.filter(row => row.kind !== 'inject').length})` },
           { key: 'injects' as const, label: `Ingresos (${expenses.filter(row => row.kind === 'inject' && !isSobreAparte(row.injectReason)).length})` },
           ...(expenses.some(row => isSobreAparte(row.injectReason))
-            ? [{ key: 'sobres' as const, label: `Sobre aparte (${expenses.filter(row => isSobreAparte(row.injectReason)).length})` }]
+            ? [{ key: 'sobres' as const, label: `Efectivo por digital (${expenses.filter(row => isSobreAparte(row.injectReason)).length})` }]
             : []),
           { key: 'debts' as const, label: `Fiados (${debts.length})` },
           { key: 'deposits' as const, label: `Señas (${deposits.length})` },
@@ -843,7 +843,7 @@ function ShiftDetail({
               : expenses.filter(row => row.kind !== 'inject')).length === 0 && (
             <p className="text-muted text-sm py-4 text-center">
               {activeTab === 'sobres'
-                ? 'No hay sobres en este turno.'
+                ? 'Sin efectivo por digital en este turno.'
                 : activeTab === 'injects'
                   ? 'Sin ingresos en este turno.'
                   : 'Sin gastos en este turno.'}
@@ -1065,7 +1065,7 @@ function drawerFacts(summary: HistoryShiftDetail['summary'], shift: HistoryShift
   if (summary.totalExpenses > 0) items.push({ label: 'Gastos', value: `- ${formatARS(summary.totalExpenses)}`, tone: 'muted' })
   if (summary.totalCashInjects > 0) items.push({ label: 'Ingresos', value: formatARS(summary.totalCashInjects) })
   items.push({
-    label: 'Sobre aparte',
+    label: 'Efectivo por digital',
     value: shift.sobreAparteTotal == null ? 'sin dato' : formatARS(shift.sobreAparteTotal),
   })
   if ((shift.providerAccountTotal ?? 0) > 0) {

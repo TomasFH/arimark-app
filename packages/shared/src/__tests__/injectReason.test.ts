@@ -22,11 +22,13 @@ describe('injectReason', () => {
   })
 
   it('etiqueta historial por reason o concept legado', () => {
-    expect(injectHistoryLabel('wallet_cash')).toBe('Efectivo por digital')
+    expect(injectHistoryLabel('wallet_cash')).toBe('Efectivo por digital (a la caja)')
     expect(injectHistoryLabel('aporte', 'Aporte')).toBe('Aporte')
-    expect(injectHistoryLabel(undefined, 'Efectivo por digital')).toBe('Efectivo por digital')
+    expect(injectHistoryLabel(undefined, 'Efectivo por digital')).toBe('Efectivo por digital (a la caja)')
     expect(injectHistoryLabel(undefined, 'Aporte')).toBe('Aporte')
-    expect(injectHistoryLabel('sobre_aparte')).toBe('Sobre aparte')
+    expect(injectHistoryLabel('sobre_aparte')).toBe('Efectivo por digital')
+    // Lo que se guarda no cambia: así se siguen reconociendo los movimientos viejos.
+    expect(injectConceptForReason('sobre_aparte')).toBe('Sobre aparte')
   })
 
   it('sin número sellado y sin sobres no inventa un cero', () => {

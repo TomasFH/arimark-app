@@ -51,6 +51,7 @@ export type {
 export {
   INJECT_REASONS,
   INJECT_REASON_LABELS,
+  INJECT_REASON_DISPLAY,
   coerceInjectReason,
   injectConceptForReason,
   injectHistoryLabel,

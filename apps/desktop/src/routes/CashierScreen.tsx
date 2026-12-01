@@ -1220,8 +1220,8 @@ export default function CashierScreen({
               {cashInHand !== null && (
                 <span className="flex items-center gap-3 shrink-0">
                   {sobreAparte > 0 && (
-                    <span className="font-mono text-xs tabular-nums text-ink" title="Sobre aparte. No entra en la caja.">
-                      {formatARS(sobreAparte)} sobre
+                    <span className="font-mono text-xs tabular-nums text-ink" title="Efectivo por digital: va en el sobre y no entra en la caja.">
+                      {formatARS(sobreAparte)} por digital
                     </span>
                   )}
                   <button

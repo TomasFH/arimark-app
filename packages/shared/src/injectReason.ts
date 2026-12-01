@@ -2,10 +2,26 @@ export const INJECT_REASONS = ['aporte', 'wallet_cash', 'sobre_aparte'] as const
 
 export type InjectReason = (typeof INJECT_REASONS)[number]
 
+/**
+ * Concepto que se guarda con cada ingreso. No cambiar: los movimientos viejos
+ * sin motivo se reconocen por este texto (por ejemplo, el efectivo por digital
+ * viejo que entraba a la caja). Para mostrar, usar INJECT_REASON_DISPLAY.
+ */
 export const INJECT_REASON_LABELS: Record<InjectReason, string> = {
   aporte: 'Aporte',
   wallet_cash: 'Efectivo por digital',
   sobre_aparte: 'Sobre aparte',
+}
+
+/**
+ * Cómo se lee cada motivo en pantalla. Desde el 1/12, «Efectivo por digital» es
+ * lo que va en el sobre (no entra en la caja). El viejo, que entraba a la caja,
+ * lleva «(a la caja)» para no confundirlos.
+ */
+export const INJECT_REASON_DISPLAY: Record<InjectReason, string> = {
+  aporte: 'Aporte',
+  wallet_cash: 'Efectivo por digital (a la caja)',
+  sobre_aparte: 'Efectivo por digital',
 }
 
 export function coerceInjectReason(value: unknown): InjectReason {
@@ -27,12 +43,12 @@ export function injectHistoryLabel(
   concept?: string | null,
 ): string {
   if (isSobreAparte(reason) || concept === INJECT_REASON_LABELS.sobre_aparte) {
-    return INJECT_REASON_LABELS.sobre_aparte
+    return INJECT_REASON_DISPLAY.sobre_aparte
   }
   if (reason === 'wallet_cash' || concept === INJECT_REASON_LABELS.wallet_cash) {
-    return INJECT_REASON_LABELS.wallet_cash
+    return INJECT_REASON_DISPLAY.wallet_cash
   }
-  return INJECT_REASON_LABELS.aporte
+  return INJECT_REASON_DISPLAY.aporte
 }
 
 /**

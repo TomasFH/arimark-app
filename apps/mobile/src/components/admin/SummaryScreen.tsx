@@ -283,7 +283,7 @@ export function SummaryScreen({ onBack, stores }: Props) {
                 <MoneyRow label="Entró en efectivo" amount={shown.efectivo} />
                 <MoneyRow label="Tarjeta y billetera" amount={shown.tarjeta} />
                 <MoneyRow label="Gastos" amount={shown.gastos} />
-                <MoneyRow label="Efectivo por digital" amount={shown.digital} />
+                <MoneyRow label="Efectivo por digital (a la caja)" amount={shown.digital} />
               </div>
               <SaleSplitChart pending={!moneyReady} cash={shown.efectivo ?? 0} card={shown.tarjeta ?? 0} />
             </section>

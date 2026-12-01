@@ -400,9 +400,9 @@ export function summaryMoneyView(cards: SummaryShiftCard[]): SummaryMoneyView {
     ],
     separate: [
       { label: 'Aportes', amount: amount(totals.contributionTotal) },
-      { label: 'Efectivo por digital', amount: amount(totals.walletCashTotal) },
+      { label: 'Efectivo por digital (a la caja)', amount: amount(totals.walletCashTotal) },
       {
-        label: 'Sobre aparte',
+        label: 'Efectivo por digital',
         amount: cards.length === 0 ? 0 : arrived === 0 || sobreMissing ? null : sobreSum,
       },
       {
