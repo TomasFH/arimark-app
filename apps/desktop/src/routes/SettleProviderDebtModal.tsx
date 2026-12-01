@@ -1,16 +1,21 @@
 /**
  * Cajera con turno: paga deuda de un proveedor (este local u otros)
  * sin registrar una visita de mercadería. El efectivo sale de esta caja.
+ * La lista muestra solo a quién se le debe; se maneja con flechas y Enter, como Gastos.
  */
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import NumericInput from '../components/NumericInput'
 import PaymentReceipt from '../components/PaymentReceipt'
-import { ModalCloseButton, ModalLayer } from '../components/ui'
+import { ModalCloseButton, ModalLayer, SuggestLayer, SuggestPopover } from '../components/ui'
 import { formatIntegerWithDots, parseNumericInput } from '../lib/numericInput'
 import { formatARS } from '../lib/datetime'
 import { isAdminAdjustNote } from '../lib/providerLedgerNotes'
 import { previewCompensatedBalances } from '../lib/providerCompensation'
-import type { ProviderRow, StoreRow } from '../types/hw-api'
+import { namedSuggest } from '../lib/namedSuggest'
+import { markedIndex, moveSuggest } from '../lib/suggestKeys'
+import type { OwedProviderRow, StoreRow } from '../types/hw-api'
+
+type PickedProvider = Pick<OwedProviderRow, 'id' | 'name'>
 
 interface Props {
   onClose: () => void
@@ -46,11 +51,16 @@ const successNoticeClass =
   'border-line-strong bg-[color-mix(in_srgb,var(--success)_12%,transparent)]'
 
 export default function SettleProviderDebtModal({ onClose, onSaved }: Props) {
-  const [providers, setProviders] = useState<ProviderRow[]>([])
+  const [providers, setProviders] = useState<OwedProviderRow[]>([])
+  const [providersLoaded, setProvidersLoaded] = useState(false)
   const [stores, setStores] = useState<StoreRow[]>([])
   const [providerInput, setProviderInput] = useState('')
-  const [selected, setSelected] = useState<ProviderRow | null>(null)
+  const [selected, setSelected] = useState<PickedProvider | null>(null)
   const [showSuggestions, setShowSuggestions] = useState(false)
+  const [highlight, setHighlight] = useState(0)
+  const providerInputRef = useRef<HTMLInputElement>(null)
+  /** Como en Gastos: el foco solo no abre la lista; un clic, una flecha o tipear sí. */
+  const interactedRef = useRef(false)
   const [rows, setRows] = useState<StoreBalance[]>([])
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -60,7 +70,10 @@ export default function SettleProviderDebtModal({ onClose, onSaved }: Props) {
   const [receipt, setReceipt] = useState<SettleReceipt | null>(null)
 
   useEffect(() => {
-    void window.hw.listProviders().then(r => { if (r.ok) setProviders(r.data) })
+    void window.hw.listOwedProviders()
+      .then(r => { if (r.ok) setProviders(r.data) })
+      .finally(() => setProvidersLoaded(true))
+    providerInputRef.current?.focus()
     void window.hw.getStores().then(r => {
       if (r.ok) setStores(r.data.filter(s => !s.archivedAt))
     })
@@ -69,7 +82,7 @@ export default function SettleProviderDebtModal({ onClose, onSaved }: Props) {
     })
   }, [])
 
-  const loadBalances = useCallback(async (provider: ProviderRow, storeList: StoreRow[]) => {
+  const loadBalances = useCallback(async (provider: PickedProvider, storeList: StoreRow[]) => {
     setLoading(true)
     setError(null)
     try {
@@ -96,11 +109,27 @@ export default function SettleProviderDebtModal({ onClose, onSaved }: Props) {
     void loadBalances(selected, stores)
   }, [selected, stores, loadBalances])
 
-  const filtered = providerInput.trim().length === 0
-    ? providers
-    : providers.filter(p => p.name.toLowerCase().includes(providerInput.toLowerCase()))
+  const suggestions = namedSuggest(providers, providerInput, p => p.name)
+  const filtered = suggestions.listed
+  const listOpen = showSuggestions && !selected && filtered.length > 0
+  const marked = markedIndex(highlight, filtered.length)
 
-  function selectProvider(p: ProviderRow) {
+  function changeProviderInput(value: string) {
+    setProviderInput(value)
+    setRows([])
+    setUseCredit(false)
+    interactedRef.current = true
+    const exact = namedSuggest(providers, value, p => p.name).exact
+    if (exact) {
+      selectProvider(exact)
+      return
+    }
+    setSelected(null)
+    setHighlight(0)
+    setShowSuggestions(true)
+  }
+
+  function selectProvider(p: PickedProvider) {
     setSelected(p)
     setProviderInput(p.name)
     setShowSuggestions(false)
@@ -336,39 +365,59 @@ export default function SettleProviderDebtModal({ onClose, onSaved }: Props) {
           <ModalCloseButton onClick={onClose} />
         </div>
 
+        <SuggestLayer className="flex-1">
         <div className="shrink-0 px-4 pt-4 pb-2 relative">
-          <label className="text-sm text-muted">Proveedor</label>
+          <label htmlFor="settle-provider" className="text-sm text-muted">Proveedor</label>
           <input
+            id="settle-provider"
+            ref={providerInputRef}
             type="text"
             value={providerInput}
             maxLength={100}
-            onChange={e => {
-              setProviderInput(e.target.value)
-              setSelected(null)
-              setRows([])
-              setUseCredit(false)
-              setShowSuggestions(true)
-            }}
-            onFocus={() => setShowSuggestions(true)}
+            autoComplete="off"
+            onChange={e => changeProviderInput(e.target.value)}
+            onKeyDownCapture={event => moveSuggest(
+              event,
+              listOpen,
+              filtered.length,
+              highlight,
+              setHighlight,
+              () => { interactedRef.current = true; setShowSuggestions(true) },
+              () => setShowSuggestions(false),
+              index => {
+                const provider = filtered[index]
+                if (provider) selectProvider(provider)
+              },
+            )}
+            onFocus={() => { if (interactedRef.current) setShowSuggestions(true) }}
+            onClick={() => { interactedRef.current = true; setShowSuggestions(true) }}
             onBlur={() => setTimeout(() => setShowSuggestions(false), 150)}
-            placeholder="Nombre del proveedor"
-            className="mt-1 w-full rounded-lg border border-line bg-input px-3 py-2 text-ink placeholder:text-subtle focus:outline-none focus:border-success/40"
+            placeholder="Nombre del proveedor…"
+            className="mt-1 w-full rounded-lg border border-line bg-input px-3 py-2 text-ink placeholder:text-subtle focus:outline-none focus:border-line-accent"
           />
-          {showSuggestions && filtered.length > 0 && (
-            <ul className="absolute z-20 left-4 right-4 bg-raised border border-line rounded-lg mt-1 max-h-56 overflow-y-auto shadow-lg">
-              {filtered.map(p => (
-                <li key={p.id}>
-                  <button
-                    type="button"
-                    className="w-full text-left px-3 py-2 text-sm hover:bg-hover truncate"
-                    title={p.name}
-                    onMouseDown={() => selectProvider(p)}
-                  >
-                    {p.name}
-                  </button>
+          <SuggestPopover anchorRef={providerInputRef} open={listOpen}>
+            <ul aria-label="Proveedores con deuda">
+              {filtered.map((p, index) => (
+                <li
+                  key={p.id}
+                  data-suggest-marked={listOpen && index === marked ? 'true' : undefined}
+                  onMouseDown={e => { e.preventDefault(); selectProvider(p) }}
+                  onMouseEnter={() => setHighlight(index)}
+                  className={`flex cursor-pointer items-center gap-2 px-3 py-2 text-sm ${listOpen && index === marked ? 'bg-accent-soft' : 'hover:bg-hover'}`}
+                >
+                  <span className="min-w-0 flex-1 truncate" title={p.name}>{p.name}</span>
+                  <span className="shrink-0 text-xs tabular-nums text-muted" title={`Se le debe ${formatARS(p.debt)}`}>
+                    {formatARS(p.debt)}
+                  </span>
                 </li>
               ))}
             </ul>
+          </SuggestPopover>
+          {providersLoaded && providers.length === 0 && (
+            <p className="mt-1 text-[11px] text-muted">No se le debe nada a ningún proveedor.</p>
+          )}
+          {providersLoaded && providers.length > 0 && !selected && providerInput.trim() && filtered.length === 0 && (
+            <p className="mt-1 text-[11px] text-muted">A ese proveedor no se le debe nada.</p>
           )}
         </div>
 
@@ -490,6 +539,7 @@ export default function SettleProviderDebtModal({ onClose, onSaved }: Props) {
 
           {error && <p className="text-sm text-danger">{error}</p>}
         </div>
+        </SuggestLayer>
 
         <div className="shrink-0 flex gap-2 px-4 py-3 border-t border-line">
           <button

@@ -152,6 +152,8 @@ export const IPC = {
 
   // Gastos del turno — deuda a proveedores
   GET_PROVIDER_DEBT: 'ipc:get-provider-debt',
+  /** Proveedores a los que algún local les debe. Cajera y admin. Sin leer la nube. */
+  LIST_OWED_PROVIDERS: 'ipc:list-owed-providers',
   GET_PROVIDER_NAMES: 'ipc:get-provider-names',
 
   // Proveedores (entidades globales sincronizadas — Fase S1)

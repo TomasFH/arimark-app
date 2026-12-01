@@ -1,8 +1,13 @@
 /**
- * Modal para registrar un ingreso de efectivo a caja durante el turno activo.
- * El monto entra a caja (suma en cashInHand); no se lista junto a los gastos.
+ * Modal para registrar un ingreso de efectivo durante el turno activo.
+ * Aporte: entra a la caja. Efectivo por digital: va en el sobre aparte y no
+ * entra en la caja (se guarda como `sobre_aparte`). La opción vieja que lo
+ * sumaba a la caja (`wallet_cash`) ya no se ofrece; lo cargado antes se sigue leyendo.
  */
 import { useEffect, useRef, useState } from 'react'
+
+/** Cómo se lee en esta ventana. Se guarda igual que antes: `sobre_aparte`. */
+const SOBRE_LABEL = 'Efectivo por digital'
 import NumericInput from '../components/NumericInput'
 import { parseNumericInput } from '../lib/numericInput'
 import { INJECT_REASON_LABELS, type InjectReason } from '@carniceria/shared'
@@ -65,7 +70,7 @@ export default function CashInjectModal({ onCancel, onSaved }: Props) {
       onClose={onCancel}
       closeOnOverlay={!saving}
       closeOnEscape={!saving}
-      title={injectReason === 'sobre_aparte' ? 'Sobre aparte' : 'Ingreso de efectivo'}
+      title={injectReason === 'sobre_aparte' ? SOBRE_LABEL : 'Ingreso de efectivo'}
       size="sm"
       footer={(
         <>
@@ -81,7 +86,7 @@ export default function CashInjectModal({ onCancel, onSaved }: Props) {
       <p className="mb-4 text-sm text-muted">
         {injectReason === 'sobre_aparte'
           ? 'No entra en la caja ni en el conteo. Queda anotado para los dueños.'
-          : 'Suma el monto a la caja del turno. La acreditación digital se hace afuera de la app.'}
+          : 'Suma el monto a la caja del turno.'}
       </p>
 
       <fieldset className="mb-4 space-y-2">
@@ -99,19 +104,6 @@ export default function CashInjectModal({ onCancel, onSaved }: Props) {
             <span className="block text-xs text-muted">Plata que mandan los admin.</span>
           </span>
         </label>
-        <label className={reasonOptionClass(injectReason === 'wallet_cash')}>
-          <input
-            type="radio"
-            name="inject-reason"
-            checked={injectReason === 'wallet_cash'}
-            onChange={() => setInjectReason('wallet_cash')}
-            className="mt-1 accent-[var(--accent)]"
-          />
-          <span className="min-w-0">
-            <span className="block text-sm text-ink">{INJECT_REASON_LABELS.wallet_cash}</span>
-            <span className="block text-xs text-muted">El cliente deja efectivo; la acreditación es afuera.</span>
-          </span>
-        </label>
         <label className={reasonOptionClass(injectReason === 'sobre_aparte')}>
           <input
             type="radio"
@@ -121,8 +113,8 @@ export default function CashInjectModal({ onCancel, onSaved }: Props) {
             className="mt-1 accent-[var(--accent)]"
           />
           <span className="min-w-0">
-            <span className="block text-sm text-ink">{INJECT_REASON_LABELS.sobre_aparte}</span>
-            <span className="block text-xs text-muted">El efectivo se va en el sobre y no entra en la caja.</span>
+            <span className="block text-sm text-ink">{SOBRE_LABEL}</span>
+            <span className="block text-xs text-muted">El cliente deja efectivo y la acreditación es afuera. El efectivo se va en el sobre y no entra en la caja.</span>
           </span>
         </label>
       </fieldset>
@@ -146,10 +138,8 @@ export default function CashInjectModal({ onCancel, onSaved }: Props) {
           onChange={e => setNotes(e.target.value)}
           placeholder={
             injectReason === 'sobre_aparte'
-              ? 'Nota (opcional)'
-              : injectReason === 'wallet_cash'
-                ? 'Nombre del cliente (opcional)'
-                : 'Quién aportó, motivo…'
+              ? 'Nombre del cliente (opcional)'
+              : 'Quién aportó, motivo…'
           }
           maxLength={200}
           className={fieldClass}

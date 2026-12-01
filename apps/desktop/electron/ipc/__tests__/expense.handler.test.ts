@@ -799,6 +799,38 @@ describe('expense.handler', () => {
     })
   })
 
+  describe('LIST_OWED_PROVIDERS (ipc:list-owed-providers)', () => {
+    it('lista solo a quién se le debe, sin los que están al día o con saldo a favor', () => {
+      const now = new Date().toISOString()
+      db.insert(stores).values({ id: 'store-002', name: 'Local 2', createdAt: now }).run()
+      db.insert(providers).values([
+        { id: 'p-debe', name: 'Debe', nameKey: 'debe', createdAt: now },
+        { id: 'p-favor', name: 'A favor', nameKey: 'a favor', createdAt: now },
+        { id: 'p-dia', name: 'Al día', nameKey: 'al dia', createdAt: now },
+        { id: 'p-mixto', name: 'Mixto', nameKey: 'mixto', createdAt: now },
+      ]).run()
+      const ev = (id: string, providerId: string, storeId: string, type: 'debt' | 'payment', amount: number) => ({
+        id, storeId, providerId, provider: providerId, type, amount, createdAt: now, createdBy: 'user-001',
+      })
+      db.insert(providerDebtEvents).values([
+        ev('e1', 'p-debe', 'store-001', 'debt', 30_000),
+        ev('e2', 'p-favor', 'store-001', 'payment', 10_000),
+        ev('e3', 'p-dia', 'store-001', 'debt', 5_000),
+        ev('e4', 'p-dia', 'store-001', 'payment', 5_000),
+        // Un local le debe y el otro tiene saldo a favor: igual aparece con lo que se debe.
+        ev('e5', 'p-mixto', 'store-001', 'debt', 20_000),
+        ev('e6', 'p-mixto', 'store-002', 'payment', 50_000),
+      ]).run()
+
+      const result = getHandler('ipc:list-owed-providers')(null) as { ok: boolean; data: Array<{ id: string; debt: number }> }
+      expect(result.ok).toBe(true)
+      expect(result.data).toEqual([
+        { id: 'p-debe', name: 'Debe', debt: 30_000 },
+        { id: 'p-mixto', name: 'Mixto', debt: 20_000 },
+      ])
+    })
+  })
+
   describe('GET_PROVIDER_DEBT (ipc:get-provider-debt)', () => {
     it('devuelve null si no hay deuda registrada para el proveedor', async () => {
       const pid = providerIdFromName('proveedor inexistente')

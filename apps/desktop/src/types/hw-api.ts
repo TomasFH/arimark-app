@@ -999,6 +999,13 @@ export interface ProviderRow {
   supplyConcept?: string | null
 }
 
+/** Un proveedor al que algún local le debe. `debt` suma lo que deben los locales. */
+export interface OwedProviderRow {
+  id: string
+  name: string
+  debt: number
+}
+
 export interface ProviderWithDebtRow {
   id: string
   name: string
@@ -1964,6 +1971,8 @@ export interface HwApi {
   /** Devuelve el saldo de deuda actual hacia un proveedor (por providerId).
    *  storeId opcional: si se provee, consulta ese local en lugar del local de sesión. */
   getProviderDebt: (payload: { providerId: string; storeId?: string }) => Promise<IpcResult<ProviderDebtRow | null>>
+  /** Proveedores a los que algún local les debe, con cuánto. Para Saldar deuda. */
+  listOwedProviders: () => Promise<IpcResult<OwedProviderRow[]>>
 
   /** Devuelve los nombres de proveedores desde la cache (legacy; preferir listProviders) */
   getProviderNames: () => Promise<IpcResult<string[]>>

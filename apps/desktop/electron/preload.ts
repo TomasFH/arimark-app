@@ -211,6 +211,7 @@ const hw: HwApi = {
   unarchiveMerchRubro: payload => ipcRenderer.invoke(IPC.UNARCHIVE_MERCH_RUBRO, payload),
 
   getProviderDebt: payload => ipcRenderer.invoke(IPC.GET_PROVIDER_DEBT, payload),
+  listOwedProviders: () => ipcRenderer.invoke(IPC.LIST_OWED_PROVIDERS),
 
   getProviderNames: () => ipcRenderer.invoke(IPC.GET_PROVIDER_NAMES),
 

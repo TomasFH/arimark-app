@@ -20,7 +20,7 @@ Esta es la única lista de lo que queda para más adelante. Si hay que decidir q
 
 - **La misma caja en la PC y en el celu (DT-06).** Si se corta la luz con el turno abierto en la PC, el celu sigue ese turno. Al volver la luz, la PC retoma esas ventas y no abre otra caja. Hoy son dos turnos. El cómo está en `PLAN.md`, sección DT-06.
 - **POS del celu, más viejo que el de la PC.** Funciona. El rediseño es visual, con Impeccable, sobre las pantallas del celu. No clonar la PC.
-- **Sobre aparte en el celu.** En la PC el motivo `sobre_aparte` no entra en la caja. El celu sigue leyendo un motivo desconocido como aporte (`adminFirestore` y `CashInjectModal`). Tratarlo con el resto del celu para que no lo sume como si hubiera entrado.
+- **Sobre aparte en el celu.** En la PC el motivo `sobre_aparte` no entra en la caja. El celu sigue leyendo un motivo desconocido como aporte (`adminFirestore` y `CashInjectModal`). Tratarlo con el resto del celu para que no lo sume como si hubiera entrado. Además, desde el 1/12 la PC ya no ofrece el «Efectivo por digital» viejo que entraba a la caja: ese nombre ahora es el sobre aparte. El celu todavía lo ofrece y lo suma a la caja; alinearlo cuando se trabaje el celu.
 - **Fiar el resto.** En un cobro en efectivo que no cubre el total, un botón chico abre el fiado con ese pago ya cargado. No tiene que salir solo por tipear de menos.
 - **Varios tickets en una venta.** La venta no cuenta cuántos tickets físicos entraron al carrito. Más adelante, un entero `ticketCount`, 1 si no se indica otra cosa. No hace falta el control en la caja todavía.
 - **Cliente especial en el cobro.** El selector está oculto. Los acuerdos se ven en el menú. Mostrarlo en el POS queda para después.

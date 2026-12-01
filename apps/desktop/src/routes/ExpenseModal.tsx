@@ -9,7 +9,8 @@
  * Autocomplete de proveedores (LIST_PROVIDERS). Nombre nuevo se crea al guardar.
  * Deuda pendiente: el exceso entregado se aplica solo. Comprobante al confirmar.
  */
-import { useEffect, useRef, useState, useCallback, type KeyboardEvent } from 'react'
+import { useEffect, useRef, useState, useCallback } from 'react'
+import { markedIndex, moveSuggest } from '../lib/suggestKeys'
 import NumericInput from '../components/NumericInput'
 import { parseNumericInput } from '../lib/numericInput'
 import { formatARS } from '../lib/datetime'
@@ -58,11 +59,6 @@ const FIELD =
 /** border-success/30 cae a currentColor (blanco en oscuro). El borde es el gris del sistema. */
 const successNoticeClass =
   'border-line-strong bg-[color-mix(in_srgb,var(--success)_12%,transparent)]'
-
-function markedIndex(index: number, count: number): number {
-  if (count <= 0) return 0
-  return ((index % count) + count) % count
-}
 
 function kindFromExpense(expense: ExpenseRow | undefined): ExpenseKind {
   if (!expense) return 'provider'
@@ -318,41 +314,6 @@ export default function ExpenseModal({ onRegistered, onSaved, onCancel, onDraftC
     setConcept('')
     setProviderHighlight(0)
     setShowProviderSuggestions(true)
-  }
-
-  function moveSuggest(
-    event: KeyboardEvent<HTMLInputElement>,
-    open: boolean,
-    count: number,
-    highlight: number,
-    setHighlight: (index: number) => void,
-    openList: () => void,
-    closeList: () => void,
-    pick: (index: number) => void,
-  ) {
-    if (event.altKey || event.ctrlKey || event.metaKey) return
-    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-      event.preventDefault()
-      if (!open || count <= 0) {
-        openList()
-        setHighlight(0)
-        return
-      }
-      const step = event.key === 'ArrowDown' ? 1 : -1
-      setHighlight(markedIndex(highlight + step, count))
-      return
-    }
-    if (!open || count <= 0) return
-    if (event.key === 'Enter') {
-      event.preventDefault()
-      pick(markedIndex(highlight, count))
-      return
-    }
-    if (event.key === 'Escape') {
-      event.preventDefault()
-      event.stopPropagation()
-      closeList()
-    }
   }
 
   useEffect(() => {

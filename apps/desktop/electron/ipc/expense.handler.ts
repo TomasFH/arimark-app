@@ -17,7 +17,7 @@ import { isFirebaseAvailable } from '../licensing/firebase'
 import { getLiveDebtBalance } from '../licensing/debtBalanceLive'
 import { readProviderCheckpointBalance } from '../licensing/providerCheckpointRead'
 import { providerBalanceFromSources } from '../licensing/providerStoreBalance'
-import type { IpcResult, ExpenseRow, ProviderDebtRow } from '../../src/types/hw-api'
+import type { IpcResult, ExpenseRow, OwedProviderRow, ProviderDebtRow } from '../../src/types/hw-api'
 
 /** Conceptos predefinidos que se sugieren si el local aún no tiene historial */
 const DEFAULT_CONCEPTS = ['Insumos', 'Limpieza', 'Servicios', 'Otros']
@@ -736,6 +736,58 @@ export function registerExpenseHandlers(): void {
     } catch (err) {
       log.error('[ipc:get-expense-categories] Error inesperado', err)
       return { ok: false, error: 'Error al obtener los conceptos.' }
+    }
+  })
+
+  // LIST_OWED_PROVIDERS — a quién le debe algún local, para Saldar deuda.
+  //   Con el saldo que ya está en memoria (o los movimientos de esta PC):
+  //   no lee la nube. Un local con saldo a favor no compensa a otro que debe.
+  ipcMain.handle(IPC.LIST_OWED_PROVIDERS, (): IpcResult<OwedProviderRow[]> => {
+    const session = getActiveSession()
+    if (!session) return { ok: false, error: 'No hay sesión activa.', code: 'NO_SESSION' }
+    try {
+      const db = getDb()
+      const providerRows = db.select({ id: providers.id, name: providers.name, archivedAt: providers.archivedAt })
+        .from(providers).all()
+        .filter(row => !row.archivedAt)
+      const storeIds = db.select({ id: stores.id, archivedAt: stores.archivedAt }).from(stores).all()
+        .filter(row => !row.archivedAt)
+        .map(row => row.id)
+      const eventRows = db.select({
+        providerId: providerDebtEvents.providerId,
+        storeId: providerDebtEvents.storeId,
+        type: providerDebtEvents.type,
+        amount: providerDebtEvents.amount,
+        syncedAt: providerDebtEvents.syncedAt,
+      }).from(providerDebtEvents).all()
+      const eventsByPair = new Map<string, typeof eventRows>()
+      for (const ev of eventRows) {
+        if (!ev.providerId) continue
+        const key = `${ev.providerId}::${ev.storeId}`
+        const list = eventsByPair.get(key) ?? []
+        list.push(ev)
+        eventsByPair.set(key, list)
+      }
+      const firebaseOn = isFirebaseAvailable()
+      const owed: OwedProviderRow[] = []
+      for (const provider of providerRows) {
+        let debt = 0
+        for (const storeId of storeIds) {
+          const balance = providerBalanceFromSources({
+            firebaseOn,
+            liveBalance: firebaseOn ? getLiveDebtBalance('provider', provider.id, storeId) : null,
+            remoteBalance: null,
+            events: eventsByPair.get(`${provider.id}::${storeId}`) ?? [],
+          })
+          if (balance > 0) debt += balance
+        }
+        if (debt > 0) owed.push({ id: provider.id, name: provider.name, debt: Math.round(debt) })
+      }
+      owed.sort((a, b) => a.name.localeCompare(b.name, 'es-AR'))
+      return { ok: true, data: owed }
+    } catch (err) {
+      log.error('[ipc:list-owed-providers] Error inesperado', err)
+      return { ok: false, error: 'No se pudo leer a quién se le debe.' }
     }
   })
 
