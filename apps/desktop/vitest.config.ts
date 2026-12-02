@@ -26,6 +26,7 @@ export default defineConfig({
         'electron/licensing/firebase.ts',
         'electron/licensing/installation.ts',
         'electron/hardware/kretz/kretzDriver.interface.ts',
+        'electron/hardware/scaleDriver.ts',
       ],
       thresholds: {
         lines: 80,
