@@ -169,6 +169,12 @@ const hw: HwApi = {
 
   devGenerateSales: payload => ipcRenderer.invoke(IPC.DEV_GENERATE_SALES, payload),
 
+  systelListPorts: () => ipcRenderer.invoke(IPC.SYSTEL_LIST_PORTS),
+  systelReadSignature: payload => ipcRenderer.invoke(IPC.SYSTEL_READ_SIGNATURE, payload),
+  systelReadConfig: payload => ipcRenderer.invoke(IPC.SYSTEL_READ_CONFIG, payload),
+  systelReadPlu: payload => ipcRenderer.invoke(IPC.SYSTEL_READ_PLU, payload),
+  systelTestPlu: payload => ipcRenderer.invoke(IPC.SYSTEL_TEST_PLU, payload),
+
   registerExpense: payload => ipcRenderer.invoke(IPC.REGISTER_EXPENSE, payload),
 
   registerCashInject: payload => ipcRenderer.invoke(IPC.REGISTER_CASH_INJECT, payload),

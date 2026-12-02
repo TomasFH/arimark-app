@@ -28,6 +28,7 @@ import { registerHistoryHandlers } from './history.handler'
 import { registerSummaryHandlers } from './summary.handler'
 import { registerStoresHandlers } from './stores.handler'
 import { registerDevSeedHandlers } from './devSeed.handler'
+import { registerSystelToolHandlers } from './systelTool.handler'
 import { registerProvidersHandlers } from './providers.handler'
 import { registerEmployeesHandlers } from './employees.handler'
 import { registerAttendanceHandlers } from './attendance.handler'
@@ -80,5 +81,6 @@ export function registerAllHandlers(manager: HardwareManager): void {
   // Herramientas de desarrollo — nunca en producción.
   if ((process.env['APP_ENV'] ?? 'dev') !== 'production') {
     registerDevSeedHandlers()
+    registerSystelToolHandlers()
   }
 }

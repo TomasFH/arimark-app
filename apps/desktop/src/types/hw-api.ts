@@ -28,6 +28,66 @@ export interface IpcError {
 export type IpcResult<T = void> = IpcResponse<T> | IpcError
 
 // ---------------------------------------------------------------------------
+// Prueba de la balanza Systel (solo modo dev)
+// ---------------------------------------------------------------------------
+
+/** Igual que IpcResult, pero siempre trae el registro de lo que se habló con la balanza. */
+export type SystelToolResult<T> =
+  | { ok: true; data: T; log: string[] }
+  | { ok: false; error: string; log: string[] }
+
+export interface SystelConnection {
+  port: string
+  /** Dirección de la balanza. En el local respondió como 20. */
+  address: number
+}
+
+export interface SystelPortsInfo {
+  ports: { path: string; label: string }[]
+  /** Archivo donde queda el registro completo. */
+  logFile: string
+}
+
+export interface SystelSignatureInfo {
+  protocol: string
+  priceDecimals: number
+  maxPlus: number
+  capacityGrams: number
+}
+
+export interface SystelConfigInfo {
+  raw: string
+  weighedFormat: string | null
+  unitFormat: string | null
+}
+
+export interface SystelPluFieldsInfo {
+  pluNumber: number
+  management: string
+  name: string
+  price1: number
+  price2: number
+  pluCode: number
+  sector: number
+  expiryDays: number
+  saleType: string
+  tareGrams: number
+  eanType: number
+  eanFormat: string
+}
+
+export interface SystelTestPluPayload extends SystelConnection {
+  sector: number
+  plu: { pluNumber: number; name: string; price: number; pluCode: number; saleType: 'weighed' | 'unit' }
+}
+
+export interface SystelPluTestInfo {
+  sent: Omit<SystelPluFieldsInfo, 'management'>
+  read: SystelPluFieldsInfo | null
+  differences: string[]
+}
+
+// ---------------------------------------------------------------------------
 // App info
 // ---------------------------------------------------------------------------
 export interface AppInfo {
@@ -1945,6 +2005,13 @@ export interface HwApi {
    * APP_ENV=dev; en producción el handler no se registra.
    */
   devGenerateSales: (payload: DevGenerateSalesPayload) => Promise<IpcResult<{ created: number }>>
+
+  // ---- Prueba de la balanza Systel (solo APP_ENV=dev; en producción no hay handler) ----
+  systelListPorts: () => Promise<SystelToolResult<SystelPortsInfo>>
+  systelReadSignature: (payload: SystelConnection) => Promise<SystelToolResult<SystelSignatureInfo>>
+  systelReadConfig: (payload: SystelConnection) => Promise<SystelToolResult<SystelConfigInfo>>
+  systelReadPlu: (payload: SystelConnection & { pluNumber: number }) => Promise<SystelToolResult<SystelPluFieldsInfo | null>>
+  systelTestPlu: (payload: SystelTestPluPayload) => Promise<SystelToolResult<SystelPluTestInfo>>
 
   /** Registra un gasto durante el turno activo */
   registerExpense: (payload: RegisterExpensePayload) => Promise<IpcResult<{ id: string }>>

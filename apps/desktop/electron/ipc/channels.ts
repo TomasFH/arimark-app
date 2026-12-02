@@ -75,6 +75,12 @@ export const IPC = {
 
   // Herramientas de desarrollo (solo APP_ENV=dev)
   DEV_GENERATE_SALES: 'ipc:dev-generate-sales',
+  // Prueba de la balanza Systel (solo APP_ENV=dev)
+  SYSTEL_LIST_PORTS: 'ipc:systel-list-ports',
+  SYSTEL_READ_SIGNATURE: 'ipc:systel-read-signature',
+  SYSTEL_READ_CONFIG: 'ipc:systel-read-config',
+  SYSTEL_READ_PLU: 'ipc:systel-read-plu',
+  SYSTEL_TEST_PLU: 'ipc:systel-test-plu',
 
   // Gastos del turno
   REGISTER_EXPENSE: 'ipc:register-expense',
