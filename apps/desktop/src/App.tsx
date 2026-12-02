@@ -76,6 +76,12 @@ type AppState =
 
 export default function App() {
   const [state, setState] = useState<AppState>({ screen: 'loading' })
+
+  // El título de la ventana sale del nombre del negocio de config/business.json.
+  const businessName = 'initStatus' in state ? state.initStatus.businessName : null
+  useEffect(() => {
+    if (businessName) document.title = businessName
+  }, [businessName])
   const [showInactivityWarning, setShowInactivityWarning] = useState(false)
   const [showQuitConfirm, setShowQuitConfirm] = useState(false)
   const [inactivityCountdown, setInactivityCountdown] = useState(INACTIVITY_COUNTDOWN_SECONDS)
