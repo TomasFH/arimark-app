@@ -4,7 +4,7 @@ Para seguir en Claude Code. No publica reglas ni arma instalador.
 
 ## Estado al 2026-12-01 (manda sobre lo de abajo)
 
-- Versión **0.7.0** (`fe1cc6d`, subida a `origin/rediseno-informacion`). Instalador: `apps/desktop/release/Arimark App Setup 0.7.0.exe`. No se llama 1.0 todavía, por decisión del desarrollador.
+- Versión **0.7.1** (nombre del negocio desde `business_name` de `config/business.json`; el título de la ventana también). Instalador: `apps/desktop/release/Arimark App Setup 0.7.1.exe`. No se llama 1.0 todavía, por decisión del desarrollador.
 - Reglas: el deploy del 2026-12-01 dijo que la nube ya tenía las de `firebase/firestore.rules` (incluye `shiftRevisions` y `providerAccountTotal`). `firebase/firestore.rules.backup-2026-12-01` son las de la 0.6.20, por si hay que volver a esa versión.
 - Para correr `pnpm test:rules` en esta PC, Java necesita `JAVA_TOOL_OPTIONS=-Djdk.net.unixdomain.tmpdir=<una carpeta temporal corta>`; sin eso el emulador se cae al arrancar.
 - `main` sigue sin moverse hasta que el desarrollador confirme la 0.7 instalada y probada.
