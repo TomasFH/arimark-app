@@ -1,5 +1,6 @@
 export {
   parseKretzBarcode,
+  ean13CheckDigit,
   verifyEan13CheckDigit,
   centsToARS,
   floorTicketPesos,
@@ -7,6 +8,13 @@ export {
   KRETZ_BARCODE_LENGTH,
 } from './kretzBarcode'
 export type { KretzTicketBarcode } from './kretzBarcode'
+export {
+  parseSystelBarcode,
+  SYSTEL_SUM_PREFIX,
+  SYSTEL_UNIT_PREFIX,
+  SYSTEL_WEIGHED_PREFIX,
+} from './systelBarcode'
+export type { SystelTicketBarcode } from './systelBarcode'
 export {
   isOnHomeRoster,
   isVisibleForAttendance,

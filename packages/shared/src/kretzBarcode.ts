@@ -46,23 +46,27 @@ export function parseKretzBarcode(rawInput: string): KretzTicketBarcode | null {
 }
 
 /**
- * Verifica el dígito de control EAN-13 estándar.
+ * Dígito de control EAN-13 estándar de los primeros 12 dígitos.
  *
  * Algoritmo:
  *   - Posiciones impares (1,3,5,...,11) × 1
  *   - Posiciones pares  (2,4,6,...,12) × 3
  *   - check = (10 − (suma mod 10)) mod 10
  */
-export function verifyEan13CheckDigit(digits: string): boolean {
-  if (digits.length !== KRETZ_BARCODE_LENGTH) return false
-
+export function ean13CheckDigit(first12: string): number {
+  if (!/^\d{12}$/.test(first12)) throw new Error(`EAN-13 necesita 12 dígitos: "${first12}"`)
   let sum = 0
   for (let i = 0; i < 12; i++) {
-    const d = parseInt(digits[i]!, 10)
+    const d = parseInt(first12[i]!, 10)
     sum += i % 2 === 0 ? d : d * 3
   }
-  const computed = (10 - (sum % 10)) % 10
-  return computed === parseInt(digits[12]!, 10)
+  return (10 - (sum % 10)) % 10
+}
+
+/** Verifica el dígito de control EAN-13 de un código de 13 dígitos. */
+export function verifyEan13CheckDigit(digits: string): boolean {
+  if (!/^\d{13}$/.test(digits)) return false
+  return ean13CheckDigit(digits.slice(0, 12)) === parseInt(digits[12]!, 10)
 }
 
 /**
