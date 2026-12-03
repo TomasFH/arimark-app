@@ -46,6 +46,7 @@ La 1.0 es la PC. El celu queda para después de la 1.0, y quizás para más adel
 - **Editar el catálogo en el celu.**
 - **Rollback masivo de precios (FEAT-CAT-03).** El historial de un precio ya existe. Volver atrás una lista entera, no.
 - **Aviso de balanza conectada.** La detección en caliente ya está. Un indicador visible, o un reintento en el modal de cargar el catálogo del instalador, queda para después. No rehacer la detección.
+- **Modal de configuración de balanza.** El prefijo de las etiquetas Systel se cambia en el programa oficial. El puerto, la dirección y el sector quedan en un archivo de esa PC. Un modal de admin para ver y cambiar eso queda para después. No hace falta para mandar los PLUs ni para cobrar el ticket.
 
 ## Plata que no es una pantalla nueva
 
