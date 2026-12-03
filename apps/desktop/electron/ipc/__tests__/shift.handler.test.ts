@@ -14,6 +14,14 @@ vi.mock('../../db/client', () => ({
   getDb: vi.fn(),
 }))
 
+// Estas pruebas simulan la base a mano: sin entregas parciales.
+// Las entregas parciales tienen su propio archivo con base real.
+vi.mock('../../db/partialDeliveries', async importOriginal => ({
+  ...(await importOriginal<typeof import('../../db/partialDeliveries')>()),
+  listPartialDeliveries: vi.fn(() => []),
+  partialDeliveredTotal: vi.fn(() => 0),
+}))
+
 vi.mock('../../activeSession', () => ({
   getActiveSession: vi.fn(),
   updateActiveShift: vi.fn(),

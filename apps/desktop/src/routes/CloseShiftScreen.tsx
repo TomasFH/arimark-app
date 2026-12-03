@@ -177,6 +177,11 @@ export default function CloseShiftScreen({ onConfirmed, onCancel }: Props) {
 
   /** Efectivo esperado en la registradora = esperado del turno − entrega. */
   const expectedRegister = summary ? Math.max(0, summary.cashInHand - deliveredAmount) : 0
+  /** Ya entregado durante el turno. cashInHand ya lo tiene restado. */
+  const partialDelivered = summary?.partialDeliveredTotal ?? 0
+  const sobreAparte = summary?.sobreAparteTotal ?? 0
+  const totalToOwners = deliveredAmount + partialDelivered + sobreAparte
+  const showOwnersTotal = partialDelivered > 0 || sobreAparte > 0
 
   /** Diferencia: lo declarado que queda, contra el efectivo esperado menos la entrega. */
   const diff = declaredLeft === null ? 0 : declaredLeft - expectedRegister
@@ -278,6 +283,7 @@ export default function CloseShiftScreen({ onConfirmed, onCancel }: Props) {
         cashInHand: summary.cashInHand,
         sobreAparteTotal: summary.sobreAparteTotal ?? 0,
         totalProviderAccountSales: summary.totalProviderAccountSales ?? 0,
+        partialDeliveredTotal: summary.partialDeliveredTotal ?? 0,
         deliveredAmount: closedSummary.deliveredAmount,
         deliveredTo: closedSummary.deliveredTo,
         countedRegister: closedSummary.countedRegister,
@@ -358,6 +364,9 @@ export default function CloseShiftScreen({ onConfirmed, onCancel }: Props) {
                 )}
                 {(summary.sobreAparteTotal ?? 0) > 0 && (
                   <Stat label="Efectivo por digital" value={fmt(summary.sobreAparteTotal ?? 0)} />
+                )}
+                {(summary.partialDeliveredTotal ?? 0) > 0 && (
+                  <Stat label="Entregas parciales" value={fmt(summary.partialDeliveredTotal ?? 0)} />
                 )}
                 {summary.totalCashDebtPayments > 0 && (
                   <Stat label="Fiados cobrados (efectivo)" value={fmt(summary.totalCashDebtPayments)} />
@@ -442,16 +451,24 @@ export default function CloseShiftScreen({ onConfirmed, onCancel }: Props) {
               />
             </Field>
 
-            {(summary?.sobreAparteTotal ?? 0) > 0 && (
+            {showOwnersTotal && (
               <div className="space-y-2 text-sm">
+                {partialDelivered > 0 && (
+                  <div className="flex items-baseline justify-between gap-3">
+                    <span className="min-w-0 truncate text-muted" title="Ya entregado durante el turno">Entregas parciales</span>
+                    <span className="shrink-0 tabular-nums text-ink">{fmt(partialDelivered)}</span>
+                  </div>
+                )}
+                {sobreAparte > 0 && (
+                  <div className="flex items-baseline justify-between gap-3">
+                    <span className="min-w-0 truncate text-muted" title="Efectivo por digital">Efectivo por digital</span>
+                    <span className="shrink-0 tabular-nums text-ink">{fmt(sobreAparte)}</span>
+                  </div>
+                )}
                 <div className="flex items-baseline justify-between gap-3">
-                  <span className="min-w-0 truncate text-muted" title="Efectivo por digital">Efectivo por digital</span>
-                  <span className="shrink-0 tabular-nums text-ink">{fmt(summary?.sobreAparteTotal ?? 0)}</span>
-                </div>
-                <div className="flex items-baseline justify-between gap-3">
-                  <span className="min-w-0 truncate text-ink" title="Lo que sale del cajón más el sobre">Total a los dueños</span>
+                  <span className="min-w-0 truncate text-ink" title="Lo que se entrega ahora, más lo entregado durante el turno, más el sobre">Total a los dueños</span>
                   <span className="shrink-0 font-semibold tabular-nums text-ink">
-                    {fmt(deliveredAmount + (summary?.sobreAparteTotal ?? 0))}
+                    {fmt(totalToOwners)}
                   </span>
                 </div>
               </div>
@@ -610,16 +627,24 @@ export default function CloseShiftScreen({ onConfirmed, onCancel }: Props) {
                 <span className="shrink-0 text-ink">{fmt(deliveredAmount)}</span>
               </div>
             )}
-            {(summary.sobreAparteTotal ?? 0) > 0 && (
+            {showOwnersTotal && (
               <>
-                <div className="flex justify-between gap-3">
-                  <span className="min-w-0 truncate text-muted" title="Efectivo por digital">Efectivo por digital</span>
-                  <span className="shrink-0 text-ink">{fmt(summary.sobreAparteTotal ?? 0)}</span>
-                </div>
+                {partialDelivered > 0 && (
+                  <div className="flex justify-between gap-3">
+                    <span className="min-w-0 truncate text-muted" title="Ya entregado durante el turno">Entregas parciales</span>
+                    <span className="shrink-0 text-ink">{fmt(partialDelivered)}</span>
+                  </div>
+                )}
+                {sobreAparte > 0 && (
+                  <div className="flex justify-between gap-3">
+                    <span className="min-w-0 truncate text-muted" title="Efectivo por digital">Efectivo por digital</span>
+                    <span className="shrink-0 text-ink">{fmt(sobreAparte)}</span>
+                  </div>
+                )}
                 <div className="flex justify-between gap-3">
                   <span className="min-w-0 truncate text-ink">Total a los dueños</span>
                   <span className="shrink-0 font-semibold text-ink">
-                    {fmt(deliveredAmount + (summary.sobreAparteTotal ?? 0))}
+                    {fmt(totalToOwners)}
                   </span>
                 </div>
               </>

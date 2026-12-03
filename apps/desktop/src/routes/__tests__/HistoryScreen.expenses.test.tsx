@@ -101,6 +101,7 @@ describe('HistoryScreen — gastos del turno', () => {
   })
 
   afterEach(() => {
+    vi.useRealTimers()
     vi.restoreAllMocks()
   })
 
@@ -263,6 +264,8 @@ describe('HistoryScreen — gastos del turno', () => {
   })
 
   it('agrupa por día y muestra el local sin cortar el texto', async () => {
+    // Los títulos de día dependen de hoy: se fija la fecha para que no venza.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-27T15:00:00.000Z') })
     window.hw.getStores = vi.fn().mockResolvedValue({
       ok: true,
       data: [

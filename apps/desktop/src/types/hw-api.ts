@@ -177,6 +177,10 @@ export interface ShiftSummary {
   totalCashInjects: number
   /** Sobre aparte. No entra en la caja ni en el conteo. 0 si no hubo. */
   sobreAparteTotal?: number
+  /** Entregas parciales a los dueños durante el turno (sin anuladas). Ya están restadas de cashInHand. */
+  partialDeliveredTotal?: number
+  /** Entregas parciales del turno, anuladas incluidas. */
+  partialDeliveries?: PartialDeliveryRow[]
   /** Ventas cobradas a cuenta de proveedor. No entran en la caja. 0 si no hubo. */
   totalProviderAccountSales?: number
   /**
@@ -203,6 +207,30 @@ export interface ShiftSummary {
   totalDigitalDeposits: number
   /** Cantidad de pedidos con seña en este turno */
   depositsCount: number
+}
+
+/** Entrega parcial: plata que un jefe retira de la caja antes del cierre. */
+export interface PartialDeliveryRow {
+  id: string
+  amount: number
+  /** A quién se le entregó o aclaración. Opcional. */
+  notes: string | null
+  /** Quién la registró. */
+  createdByName: string | null
+  createdAt: string
+  voidedAt: string | null
+  voidedByName: string | null
+  voidedReason: string | null
+}
+
+export interface AddPartialDeliveryPayload {
+  amount: number
+  notes?: string
+}
+
+export interface VoidPartialDeliveryPayload {
+  id: string
+  reason: string
 }
 
 export interface CloseShiftPayload {
@@ -1538,6 +1566,11 @@ export interface HistoryShiftDetail {
     sobreAparteTotal?: number | null
     /** Ventas a cuenta de proveedor selladas. Null = la ficha no lo tiene. */
     providerAccountTotal?: number | null
+    /**
+     * Entregas parciales del turno (anuladas incluidas). Ya están sumadas en
+     * deliveredAmount y closingCash. Ausente en detalles viejos en caché.
+     */
+    partialDeliveries?: PartialDeliveryRow[]
     notes: string | null
     source?: 'desktop' | 'mobile'
   }
@@ -1753,6 +1786,15 @@ export interface HwApi {
 
   /** Cierra el turno activo con datos de arqueo */
   closeShift: (payload: CloseShiftPayload) => Promise<IpcResult>
+
+  /** Entrega parcial: un jefe retira plata de la caja durante el turno activo. */
+  addPartialDelivery: (payload: AddPartialDeliveryPayload) => Promise<IpcResult<PartialDeliveryRow>>
+
+  /** Entregas parciales del turno activo (anuladas incluidas). */
+  listPartialDeliveries: () => Promise<IpcResult<PartialDeliveryRow[]>>
+
+  /** Anula una entrega parcial del turno activo. Motivo obligatorio. */
+  voidPartialDelivery: (payload: VoidPartialDeliveryPayload) => Promise<IpcResult>
 
   /**
    * Cierra un turno abierto (propio o ajeno) sin arqueo. Solo admin.

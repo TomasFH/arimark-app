@@ -9,6 +9,7 @@ import ProductsListModal from '../components/ProductsListModal'
 import ExpenseModal from './ExpenseModal'
 import CashInHandModal, { type CashInHandSummary } from '../components/CashInHandModal'
 import CashInjectModal from './CashInjectModal'
+import PartialDeliveryModal from './PartialDeliveryModal'
 import CashDiscountModal from './CashDiscountModal'
 import CeboModal from './CeboModal'
 import ExpenseListModal from './ExpenseListModal'
@@ -140,6 +141,14 @@ const IconSettle = () => (
 const IconCashInject = () => (
   <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
     <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v9m0 0-3.75-3.75M12 13.5l3.75-3.75M3.75 19.5h16.5" />
+    <path strokeLinecap="round" strokeLinejoin="round" d="M5.25 16.5h13.5v2.25a.75.75 0 0 1-.75.75H6a.75.75 0 0 1-.75-.75V16.5Z" />
+  </svg>
+)
+
+/** Plata que sale de la caja: flecha hacia arriba. */
+const IconPartialDelivery = () => (
+  <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+    <path strokeLinecap="round" strokeLinejoin="round" d="M12 13.5v-9m0 0L8.25 8.25M12 4.5l3.75 3.75M3.75 19.5h16.5" />
     <path strokeLinecap="round" strokeLinejoin="round" d="M5.25 16.5h13.5v2.25a.75.75 0 0 1-.75.75H6a.75.75 0 0 1-.75-.75V16.5Z" />
   </svg>
 )
@@ -538,6 +547,7 @@ export default function CashierScreen({
   const [showOrderForm, setShowOrderForm] = useState(false)
   const [showExpenseModal, setShowExpenseModal] = useState(false)
   const [showCashInjectModal, setShowCashInjectModal] = useState(false)
+  const [showPartialDeliveryModal, setShowPartialDeliveryModal] = useState(false)
   const [showCeboModal, setShowCeboModal] = useState(false)
   const [hasMerchVisitDraft, setHasMerchVisitDraft] = useState(false)
   const [showCashDiscountModal, setShowCashDiscountModal] = useState(false)
@@ -766,7 +776,7 @@ export default function CashierScreen({
 
   const railPanelOpen = showValesModal || showExpenseModal || showSalesModal
   const anyModalOpen = showPaymentModal || showProductsModal || showOrderForm
-    || showCashInjectModal || showCeboModal || showCashDiscountModal
+    || showCashInjectModal || showPartialDeliveryModal || showCeboModal || showCashDiscountModal
     || railPanelOpen
     || openPriceScan != null
   const saleOverlayOpen = anyModalOpen
@@ -1559,6 +1569,12 @@ export default function CashierScreen({
                       />
                       <ListRow
                         dense
+                        title="Entrega parcial"
+                        leading={menuLeading(<IconPartialDelivery />)}
+                        onClick={() => { setShowPartialDeliveryModal(true); closeMenu() }}
+                      />
+                      <ListRow
+                        dense
                         title="Sebo"
                         leading={menuLeading(<IconCebo />)}
                         onClick={() => { setShowCeboModal(true); closeMenu() }}
@@ -1803,6 +1819,13 @@ export default function CashierScreen({
         <CashInjectModal
           onSaved={refreshBalance}
           onCancel={() => setShowCashInjectModal(false)}
+        />
+      )}
+
+      {showPartialDeliveryModal && (
+        <PartialDeliveryModal
+          onSaved={refreshBalance}
+          onCancel={() => setShowPartialDeliveryModal(false)}
         />
       )}
 

@@ -2,6 +2,7 @@
  * La cuenta de la plata que tiene que haber en la caja ahora: cambio inicial,
  * más lo que entró en efectivo, menos los gastos. Lo digital no está en la caja.
  * El sobre aparte tampoco: se ve aparte, al lado de la caja.
+ * Las entregas parciales a los dueños ya salieron: se restan.
  */
 import { formatARS } from '../lib/datetime'
 import type { ShiftSummary } from '../types/hw-api'
@@ -10,7 +11,7 @@ import { Button, Modal } from './ui'
 export type CashInHandSummary = Pick<
   ShiftSummary,
   'openingCash' | 'totalCashSales' | 'totalCashDebtPayments' | 'totalCashDeposits' | 'totalCashInjects' | 'totalExpenses' | 'cashInHand'
->
+> & Partial<Pick<ShiftSummary, 'partialDeliveredTotal'>>
 
 function Row({ label, value, sign }: { label: string; value: number; sign?: '+' | '−' }) {
   return (
@@ -45,6 +46,9 @@ export default function CashInHandModal({ summary, onClose }: { summary: CashInH
           <Row label="Ingresos de efectivo" value={summary.totalCashInjects} sign="+" />
         )}
         <Row label="Gastos" value={summary.totalExpenses} sign="−" />
+        {(summary.partialDeliveredTotal ?? 0) > 0 && (
+          <Row label="Entregas parciales" value={summary.partialDeliveredTotal ?? 0} sign="−" />
+        )}
         <div className="flex items-baseline justify-between gap-3 border-t border-line pt-2">
           <span className="font-semibold text-ink">Tiene que haber en la caja</span>
           <span className="shrink-0 text-lg font-bold tabular-nums text-success">{formatARS(summary.cashInHand)}</span>

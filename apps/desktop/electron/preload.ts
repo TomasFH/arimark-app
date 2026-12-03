@@ -57,6 +57,12 @@ const hw: HwApi = {
 
   closeShift: payload => ipcRenderer.invoke(IPC.CLOSE_SHIFT, payload),
 
+  addPartialDelivery: payload => ipcRenderer.invoke(IPC.ADD_PARTIAL_DELIVERY, payload),
+
+  listPartialDeliveries: () => ipcRenderer.invoke(IPC.LIST_PARTIAL_DELIVERIES),
+
+  voidPartialDelivery: payload => ipcRenderer.invoke(IPC.VOID_PARTIAL_DELIVERY, payload),
+
   forceCloseOpenShift: payload => ipcRenderer.invoke(IPC.FORCE_CLOSE_OPEN_SHIFT, payload),
 
   closeOtherShift: payload => ipcRenderer.invoke(IPC.CLOSE_OTHER_SHIFT, payload),

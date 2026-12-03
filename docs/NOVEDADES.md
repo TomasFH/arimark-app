@@ -8,7 +8,12 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 
 ## En preparación (después de la 0.7.1, todavía sin instalar)
 
-Por ahora, nada nuevo para las cajeras.
+- **Nuevo: «Entrega parcial».**
+  Antes, si un jefe se llevaba plata de la caja en medio del turno, no había dónde anotarlo y al cerrar la caja daba de menos. Ahora, en el menú → Caja → **Entrega parcial**, se escribe cuánto se lleva y, si se quiere, a quién se le dio.
+  - La caja de arriba («$… en caja») baja en ese momento.
+  - En el cierre aparece «Entregas parciales» y se suma a «Total a los dueños».
+  - Si se cargó mal, se anula desde la misma ventana, con motivo, mientras el turno siga abierto.
+  - En el historial del turno se ve cada entrega con su hora y su aclaración.
 
 - **Balanza Systel (en prueba, aparte):** la app ya sabe hablarle a la Systel y leer sus tickets (los que empiezan con 23 o 21). Se está probando en modo pruebas, en una rama aparte. Todavía no va en el instalador.
 

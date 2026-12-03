@@ -23,7 +23,7 @@ import {
 } from '../lib/historyVisitReturn'
 import { clampHistoryRange, planHistoryFetch, type HistorySpan } from '../lib/historyRange'
 import { cashierHistoryWindow, displayedCashLeft, exceptionalDiscountLabel, injectHistoryLabel, isShiftCorrectable, isSobreAparte } from '@carniceria/shared'
-import type { HistoryShiftRow, HistoryShiftDetail, HistoryOrderRow, GetHistoryShiftsPayload, StoreRow } from '../types/hw-api'
+import type { HistoryShiftRow, HistoryShiftDetail, HistoryOrderRow, GetHistoryShiftsPayload, StoreRow, PartialDeliveryRow } from '../types/hw-api'
 
 const SHIFT_TYPE_LABEL = { morning: 'Mañana', evening: 'Tarde' }
 
@@ -527,6 +527,7 @@ function ShiftDetail({
   onOpenVisit?: (visit: { id: string; createdAt: string }) => void
 }) {
   const { shift, sales, expenses, debts, deposits, summary } = detail
+  const shiftPartialTotal = activePartialTotal(shift.partialDeliveries)
   const vales = detail.vales ?? []
   const unpaidArrivals = detail.unpaidArrivals ?? []
 
@@ -643,9 +644,13 @@ function ShiftDetail({
               key={`${shift.id}:${shift.cashLeft ?? ''}:${shift.deliveredAmount ?? ''}:${shift.closingCash ?? ''}`}
               cashLeft={shift.cashLeft ?? null}
               shownCashLeft={displayedCashLeft(shift)}
-              withdrawn={shift.deliveredAmount ?? null}
+              withdrawn={shift.deliveredAmount != null ? shift.deliveredAmount - shiftPartialTotal : null}
               onSubmit={async (patch, reason) => {
-                const r = await window.hw.correctShiftClose({ shiftId: shift.id, ...patch, reason })
+                // «Se retiró» es lo del cierre; las entregas parciales se vuelven a sumar.
+                const withPartials = patch.withdrawn !== undefined && shiftPartialTotal > 0
+                  ? { ...patch, withdrawn: patch.withdrawn + shiftPartialTotal }
+                  : patch
+                const r = await window.hw.correctShiftClose({ shiftId: shift.id, ...withPartials, reason })
                 if (!r.ok) throw new Error(r.error ?? 'No se pudo corregir.')
                 onCorrected()
               }}
@@ -1059,6 +1064,11 @@ function collectionFacts(summary: HistoryShiftDetail['summary']): FactItem[] {
   return items
 }
 
+/** Suma de las entregas parciales que no se anularon. */
+function activePartialTotal(rows: readonly PartialDeliveryRow[] | null | undefined): number {
+  return (rows ?? []).filter(d => !d.voidedAt).reduce((acc, d) => acc + d.amount, 0)
+}
+
 function drawerFacts(summary: HistoryShiftDetail['summary'], shift: HistoryShiftDetail['shift']): FactItem[] {
   const items: FactItem[] = []
   items.push({ label: 'Efectivo al iniciar', value: formatARS(shift.openingCash) })
@@ -1070,15 +1080,33 @@ function drawerFacts(summary: HistoryShiftDetail['summary'], shift: HistoryShift
   })
   if (summary.cashDeposits > 0) items.push({ label: 'Señas en efectivo', value: formatARS(summary.cashDeposits) })
   if (summary.digitalDeposits > 0) items.push({ label: 'Señas digitales', value: formatARS(summary.digitalDeposits) })
-  items.push({ label: 'Efectivo esperado', value: formatARS(summary.cashInHand) })
+  // Entregas parciales: ya salieron de la caja. Guardadas sumadas en lo entregado
+  // y en el efectivo al cerrar; acá se muestran separadas.
+  const partials = (shift.partialDeliveries ?? []).filter(d => !d.voidedAt)
+  const partialTotal = activePartialTotal(shift.partialDeliveries)
+  for (const d of partials) {
+    const note = d.notes?.trim()
+    items.push({
+      label: `Entrega parcial ${toLocalTime(d.createdAt)}${note ? ` · ${note}` : ''}`,
+      value: `- ${formatARS(d.amount)}`,
+      tone: 'muted',
+    })
+  }
+  items.push({ label: 'Efectivo esperado', value: formatARS(summary.cashInHand - partialTotal) })
   const left = displayedCashLeft(shift)
   if (left != null) items.push({ label: 'Quedó en la caja', value: formatARS(left) })
-  if (shift.deliveredAmount != null && shift.deliveredAmount > 0) {
+  const finalDelivered = shift.deliveredAmount != null ? shift.deliveredAmount - partialTotal : null
+  if (finalDelivered != null && finalDelivered > 0) {
     const who = shift.deliveredTo?.trim()
-    items.push({ label: who ? `Entregó a ${who}` : 'Entregó', value: formatARS(shift.deliveredAmount) })
+    const base = partialTotal > 0 ? 'Entregó al cerrar' : 'Entregó'
+    items.push({ label: who ? `${base} a ${who}` : base, value: formatARS(finalDelivered) })
   }
-  if (shift.closingCash != null && shift.closingCash !== shift.deliveredAmount) {
-    items.push({ label: 'Efectivo al cerrar', value: formatARS(shift.closingCash) })
+  if (partialTotal > 0 && shift.deliveredAmount != null) {
+    items.push({ label: 'Entregado en total', value: formatARS(shift.deliveredAmount) })
+  }
+  const closingShown = shift.closingCash != null ? shift.closingCash - partialTotal : null
+  if (closingShown != null && closingShown !== finalDelivered) {
+    items.push({ label: 'Efectivo al cerrar', value: formatARS(closingShown) })
   }
   return items
 }

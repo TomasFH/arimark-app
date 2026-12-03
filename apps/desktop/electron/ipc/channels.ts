@@ -37,6 +37,10 @@ export const IPC = {
   ADD_CLOSED_SHIFT_SALE: 'ipc:add-closed-shift-sale',
   ADD_CLOSED_SHIFT_EXPENSE: 'ipc:add-closed-shift-expense',
   VOID_CLOSED_SHIFT_EXPENSE: 'ipc:void-closed-shift-expense',
+  /** Entrega parcial: un jefe retira plata de la caja durante el turno. */
+  ADD_PARTIAL_DELIVERY: 'ipc:add-partial-delivery',
+  LIST_PARTIAL_DELIVERIES: 'ipc:list-partial-deliveries',
+  VOID_PARTIAL_DELIVERY: 'ipc:void-partial-delivery',
   SHIFT_INACTIVITY_WARNING: 'ipc:shift-inactivity-warning',   // push main → renderer
   /** Sesión offline revalidada con Firebase (push main → renderer). */
   OFFLINE_SESSION_UPGRADED: 'ipc:offline-session-upgraded',

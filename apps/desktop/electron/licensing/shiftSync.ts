@@ -32,6 +32,7 @@ import {
   type BillLine,
 } from '@carniceria/shared'
 import { getDb } from '../db/client'
+import { listPartialDeliveries } from '../db/partialDeliveries'
 import { shifts, users, stores } from '../db/schema'
 import {
   declaredCashLeft,
@@ -294,6 +295,8 @@ function shiftPushPayload(
   const expectedBills = billsForPush(bills.handoverExpectedBills, remote?.handoverExpectedBills)
   const openingCounted = flagForPush(bills.openingBillsCounted, remote?.openingBillsCounted)
   const closingCounted = flagForPush(bills.closingBillsCounted, remote?.closingBillsCounted)
+  // Entregas parciales: viajan dentro del turno. Si esta PC no las tiene, no pisa las de la nube.
+  const partials = listPartialDeliveries(getDb(), row.id)
 
   return {
     id: row.id,
@@ -338,6 +341,7 @@ function shiftPushPayload(
       handoverExpectedBills: expectedBills,
       openingBillsCounted: openingCounted,
       closingBillsCounted: closingCounted,
+      partialDeliveries: partials.length > 0 ? partials : undefined,
       handoverFromShiftId: textForPush(row.handoverFromShiftId, remote?.handoverFromShiftId),
       handoverFromCashierName: textForPush(row.handoverFromCashierName, remote?.handoverFromCashierName),
       handoverFromClosedAt: textForPush(row.handoverFromClosedAt, remote?.handoverFromClosedAt),

@@ -1224,6 +1224,29 @@ export const shiftRevisions = sqliteTable(
   table => [index('idx_shift_revisions_shift').on(table.shiftId, table.createdAt)],
 )
 
+/**
+ * Entrega parcial: plata que un jefe retira de la caja durante el turno,
+ * antes del cierre. Baja el efectivo en caja; al cerrar se suma a lo entregado.
+ */
+export const shiftCashDeliveries = sqliteTable(
+  'shift_cash_deliveries',
+  {
+    id: text('id').primaryKey(),
+    shiftId: text('shift_id').notNull(),
+    storeId: text('store_id').notNull(),
+    amount: real('amount').notNull(),
+    /** A quién se le entregó o por qué. Opcional. */
+    notes: text('notes'),
+    createdBy: text('created_by').notNull(),
+    createdByName: text('created_by_name'),
+    createdAt: text('created_at').notNull(),
+    voidedAt: text('voided_at'),
+    voidedByName: text('voided_by_name'),
+    voidedReason: text('voided_reason'),
+  },
+  table => [index('idx_shift_cash_deliveries_shift').on(table.shiftId, table.createdAt)],
+)
+
 export const storeTransfers = sqliteTable(
   'store_transfers',
   {

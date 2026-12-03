@@ -17,6 +17,7 @@ import { invalidateSummaryWeek } from '../summary/summaryWeekCache'
 import { getActiveSession, updateActiveShift } from '../activeSession'
 import { startDaemon, stopDaemon, dismissWarning } from './inactivityDaemon'
 import { getBusinessConfig } from '../businessConfig'
+import { activePartialTotal, listPartialDeliveries, partialDeliveredTotal } from '../db/partialDeliveries'
 import { loadCashHandoverForStore, pushUnsyncedShifts, reconcileStoreShifts } from '../licensing/shiftSync'
 import type { CashHandoverSnapshot, IpcResult, ShiftInfo, ShiftSummary } from '../../src/types/hw-api'
 import { addDepositToTotals, emptyDepositTotals } from '../lib/depositPayments'
@@ -470,7 +471,10 @@ export function registerShiftHandlers(): void {
         .all()
       const totalCashDebtPayments = cashDebtRows.reduce((acc, r) => acc + Math.abs(Number(r.amount)), 0)
 
-      const cashInHand = shift.openingCash + totalCashSales + totalCashDeposits + totalCashDebtPayments + totalCashInjects - totalExpenses
+      // Las entregas parciales ya salieron de la caja.
+      const partialDeliveries = listPartialDeliveries(db, session.shiftId)
+      const partialTotal = activePartialTotal(partialDeliveries)
+      const cashInHand = shift.openingCash + totalCashSales + totalCashDeposits + totalCashDebtPayments + totalCashInjects - totalExpenses - partialTotal
 
       // Fiados del turno: eventos 'created' cuya venta pertenece a este turno
       const [debtStats] = db
@@ -509,6 +513,8 @@ export function registerShiftHandlers(): void {
           totalCashInjects,
           sobreAparteTotal,
           totalProviderAccountSales,
+          partialDeliveredTotal: partialTotal,
+          partialDeliveries,
           cashInHand,
           debtsCount: debtStats?.debtsCount ?? 0,
           totalDebts: Number(debtStats?.totalDebts ?? 0),
@@ -589,15 +595,23 @@ export function registerShiftHandlers(): void {
         ? billsMatchDeclared
         : denoms !== undefined || confirmEmptyRegister === true
 
+      // Las entregas parciales se suman a lo entregado y al efectivo al cerrar:
+      // la ficha queda igual que si se hubiera entregado todo junto al final.
+      const partials = partialDeliveredTotal(db, session.shiftId)
+      const storedClosingCash = closingCash !== undefined ? closingCash + partials : null
+      const storedDelivered = deliveredAmount !== undefined || partials > 0
+        ? (deliveredAmount ?? 0) + partials
+        : null
+
       db.transaction(tx => {
         const t = tx as unknown as ReturnType<typeof getDb>
         t.update(shifts)
           .set({
             closedAt: now,
-            closingCash: closingCash ?? null,
+            closingCash: storedClosingCash,
             cashLeft: declaredLeft,
             safeAmount: safeAmount ?? null,
-            deliveredAmount: deliveredAmount ?? null,
+            deliveredAmount: storedDelivered,
             deliveredTo: deliveredTo ?? null,
             notes: notes ?? null,
             closingCounted,
@@ -778,9 +792,11 @@ export function registerShiftHandlers(): void {
 
       const now = new Date().toISOString()
       const closer = closerIdentity(session.userId)
+      const partials = partialDeliveredTotal(db, shiftId)
       db.update(shifts)
         .set({
           closedAt: now,
+          ...(partials > 0 ? { deliveredAmount: partials } : {}),
           notes: shift.notes ?? 'Cerrado por administrador',
           closedByUserId: closer.closedByUserId,
           closedByName: closer.closedByName,
@@ -842,7 +858,9 @@ export function registerShiftHandlers(): void {
       }
 
       const cashLeft = cashLeftInput ?? null
-      const withdrawn = withdrawnInput ?? null
+      // «Se retiró» es lo del cierre; las entregas parciales del turno se suman.
+      const partials = partialDeliveredTotal(db, shiftId)
+      const withdrawn = withdrawnInput !== undefined || partials > 0 ? (withdrawnInput ?? 0) + partials : null
       const now = new Date().toISOString()
       const closer = closerIdentity(session.userId, session.displayName)
       const money = snapshotShiftMoney(db, shift, now)

@@ -32,6 +32,13 @@ function base(over: Partial<CloseRecapInput> = {}): CloseRecapInput {
 }
 
 describe('buildCloseShiftRecapLines', () => {
+  it('suma las entregas parciales al total a los dueños', () => {
+    expect(buildCloseShiftRecapLines(base()).some(l => l.label === 'Entregas parciales')).toBe(false)
+    const lines = buildCloseShiftRecapLines(base({ partialDeliveredTotal: 3_000, deliveredAmount: 2_000, sobreAparteTotal: 500 }))
+    expect(lines.find(l => l.label === 'Entregas parciales')?.value).toBe(formatRecapMoney(3_000))
+    expect(lines.find(l => l.label === 'Total a los dueños')?.value).toBe(formatRecapMoney(5_500))
+  })
+
   it('muestra lo vendido a cuenta de proveedor en su línea, solo si hubo', () => {
     expect(buildCloseShiftRecapLines(base()).some(l => l.label === 'A cuenta de proveedor')).toBe(false)
     const lines = buildCloseShiftRecapLines(base({ totalProviderAccountSales: 200_000 }))

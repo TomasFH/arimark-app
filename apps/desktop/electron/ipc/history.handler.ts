@@ -32,6 +32,7 @@ import type {
 import { cashAmountFromDeposit, digitalAmountFromDeposit } from '../lib/depositPayments'
 import { argentinaEndOfDayIso, argentinaMidnightIso, buildCashHandoverAudit, cashierHistoryWindow, civilYmd, coerceInjectReason, isSobreAparte, sobreAparteShown } from '@carniceria/shared'
 import { merchDbLineToSnapshot } from '../licensing/merchIntakeDb'
+import { listPartialDeliveries } from '../db/partialDeliveries'
 import { historyListRowFromFicha } from '../licensing/historyListRow'
 import { historyVisitLinesFromSnapshots, unpaidArrivalFromIntake, type HistoryUnpaidArrival } from '../licensing/historyVisitLines'
 
@@ -553,6 +554,7 @@ export function registerHistoryHandlers(): void {
           deliveredTo: shift.deliveredTo,
           sobreAparteTotal: sobreAparteShown(shift.sobreAparteTotal, historyExpenses),
           providerAccountTotal: shift.providerAccountTotal ?? null,
+          partialDeliveries: listPartialDeliveries(db, shift.id),
           notes: shift.notes,
           source: shift.source === 'mobile' ? 'mobile' : 'desktop',
         },

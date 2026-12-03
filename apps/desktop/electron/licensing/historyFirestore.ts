@@ -22,6 +22,7 @@ import {
 } from '../lib/depositPayments'
 import { argentinaCivilDay, argentinaEndOfDayIso, argentinaMidnightIso, buildCashHandoverAudit, coerceInjectReason, isSobreAparte, parseBillLines, parseMerchLinesFromUnknown, sobreAparteShown } from '@carniceria/shared'
 import { historyListRowFromFicha } from './historyListRow'
+import { parsePartialDeliveries } from '../db/partialDeliveries'
 import { historyVisitLinesFromSnapshots, unpaidArrivalFromIntake } from './historyVisitLines'
 import type {
   HistoryShiftRow,
@@ -68,6 +69,7 @@ interface FsShift {
   moneySnapshottedAt?: string | null
   sobreAparteTotal?: number | null
   providerAccountTotal?: number | null
+  partialDeliveries?: unknown
 }
 
 interface FsSaleItem {
@@ -336,6 +338,10 @@ export function mergeHistoryShiftDetails(
     ...chosen,
     sobreAparteTotal: chosen.sobreAparteTotal ?? local.shift.sobreAparteTotal ?? remote.shift.sobreAparteTotal ?? null,
     providerAccountTotal: chosen.providerAccountTotal ?? local.shift.providerAccountTotal ?? remote.shift.providerAccountTotal ?? null,
+    // La PC que abrió el turno tiene la lista; si esta no, vale la de la nube.
+    partialDeliveries: local.shift.partialDeliveries?.length
+      ? local.shift.partialDeliveries
+      : remote.shift.partialDeliveries ?? [],
   }
 
   const confirmed = sales.filter(s => s.status === 'confirmed')
@@ -676,6 +682,7 @@ export async function fetchHistoryShiftDetailFromFirestore(
         deliveredTo: shift.deliveredTo,
         sobreAparteTotal: sobreAparteShown(shift.sobreAparteTotal, historyExpenses),
         providerAccountTotal: shift.providerAccountTotal ?? null,
+        partialDeliveries: parsePartialDeliveries(shift.partialDeliveries),
         notes: shift.notes,
         source: shift.source === 'mobile' ? 'mobile' : 'desktop',
       },

@@ -50,6 +50,9 @@ export interface CloseRecapInput {
   sobreAparteTotal?: number
   /** Ventas a cuenta de proveedor. No entran en el efectivo esperado. */
   totalProviderAccountSales?: number
+  /** Entregas parciales durante el turno. Ya están restadas del efectivo esperado. */
+  partialDeliveredTotal?: number
+  /** Lo entregado al cerrar (sin las parciales). */
   deliveredAmount: number
   deliveredTo: string
   countedRegister: number
@@ -133,11 +136,18 @@ export function buildCloseShiftRecapLines(input: CloseRecapInput): CloseRecapLin
       value: formatRecapMoney(input.deliveredAmount),
     })
   }
-  if ((input.sobreAparteTotal ?? 0) > 0) {
-    lines.push({ label: 'Efectivo por digital', value: formatRecapMoney(input.sobreAparteTotal ?? 0) })
+  const partial = input.partialDeliveredTotal ?? 0
+  const sobre = input.sobreAparteTotal ?? 0
+  if (partial > 0) {
+    lines.push({ label: 'Entregas parciales', value: formatRecapMoney(partial) })
+  }
+  if (sobre > 0) {
+    lines.push({ label: 'Efectivo por digital', value: formatRecapMoney(sobre) })
+  }
+  if (partial > 0 || sobre > 0) {
     lines.push({
       label: 'Total a los dueños',
-      value: formatRecapMoney(input.deliveredAmount + (input.sobreAparteTotal ?? 0)),
+      value: formatRecapMoney(input.deliveredAmount + partial + sobre),
     })
   }
   lines.push({ label: 'Queda en la caja', value: formatRecapMoney(input.countedRegister) })
