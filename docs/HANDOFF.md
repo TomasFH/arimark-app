@@ -61,6 +61,10 @@ No están codeados. Están escritos en `PLAN.md`:
 - B3 (anotado 2026-11-29): corregir un turno cerrado (venta, gasto, cierre) con motivo, quién y cuándo, colección `shiftRevisions`, sin reescribir la plata sellada; «a cuenta de proveedor»; índice `employeeVales` por `storeId` + `createdAt`.
 - Pulir después, sin hacerlo en la publicación: en el historial de un turno cerrado, «Quedó en la caja» sale dos veces (línea de Caja y junto a «Corregir cierre»).
 - El caché de la lista del historial queda fuera de las tandas B.
+- **Deuda (anotada 2026-12-03): anular un ingreso con el turno abierto.** Hoy no se puede anular un ingreso de efectivo, ni el «Efectivo por digital» (sobre aparte), mientras el turno sigue abierto. La lista de Gastos del turno no muestra ingresos (`GET_SHIFT_EXPENSES` filtra `kind !== 'inject'`) y no hay otro botón. Solo se puede con el turno cerrado: Historial → turno → pestaña «Ingresos» o «Efectivo por digital» → «Anular ingreso» (con motivo; esta semana y la anterior). Falta:
+  - una lista de ingresos del turno abierto (o sumarlos a la de Gastos), con «Anular» y motivo, igual que la entrega parcial;
+  - que, al anular, baje la caja o el sobre en vivo y se re-suba el turno;
+  - verificar que anular un `sobre_aparte` en un turno cerrado actualice `sobreAparteTotal` sellado. No se probó.
 
 `docs/POST_1.0.md` es lo de después del corte. Ahí está que el celu copia `dueDate` y lo manda en `null`, y que un motivo de ingreso desconocido (incluido `sobre_aparte`) lo trata como aporte.
 
