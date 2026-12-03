@@ -1,0 +1,120 @@
+# Novedades de la app
+
+Qué cambió para las cajeras y los admins, versión por versión. No es documentación técnica: es «antes pasaba esto, ahora se puede esto otro».
+
+Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado se anota en «En preparación». Cuando se arma el instalador, esa sección pasa a ser la versión nueva.
+
+---
+
+## En preparación (después de la 0.7.1, todavía sin instalar)
+
+Por ahora, nada nuevo para las cajeras.
+
+- **Balanza Systel (en prueba, aparte):** la app ya sabe hablarle a la Systel y leer sus tickets (los que empiezan con 23 o 21). Se está probando en modo pruebas, en una rama aparte. Todavía no va en el instalador.
+
+---
+
+## 0.7.1 — aprobada el 2 de diciembre de 2026
+
+Instalada en Camarones. El 2/12 se trabajó una jornada completa sin problemas.
+
+Acá está todo lo que cambió desde la **0.6.9** hasta la **0.7.1**.
+
+### En la caja (cajeras)
+
+- **El cambio inicial se ve siempre.**
+  Antes no se veía con cuánta plata había arrancado el turno. Ahora aparece arriba de la caja, en el cierre y como primera línea del historial del turno.
+
+- **Cuánta plata hay en la caja, en vivo.**
+  Arriba dice «$… en caja». Al tocarlo muestra la cuenta: el cambio inicial, más lo cobrado en efectivo, menos los gastos.
+
+- **Efectivo por digital ya no descuadra la caja.**
+  Antes, al cargarlo, se sumaba a la caja y en el cierre parecía que sobraba plata. Ahora esa plata va a un **sobre aparte**: arriba de la caja dice «$… en sobre» y en el cierre aparece en «Total a los dueños», junto con lo que se entrega.
+  ⚠️ Es solo para plata que **entra**: alguien les da efectivo y ustedes le transfieren. Si **sale** efectivo de la caja porque alguien les transfirió, todavía no hay un botón para eso, y la caja va a dar de menos por ese monto.
+
+- **Nuevo: venta «A cuenta de proveedor».**
+  Antes no existía. Ahora, en el cobro, si un proveedor se lleva mercadería, se puede cobrar contra lo que el local le debe. Muestra el saldo de antes, lo que se descuenta y el saldo nuevo. No entra en la caja. Si se anula la venta, la deuda vuelve.
+
+- **Saldar deuda con proveedores, más fácil.**
+  Antes había que buscar al proveedor sin saber a quién se le debía. Ahora, al abrir la ventana, aparece la lista de proveedores a los que este local les debe, con cuánto. Si escribís, busca también en los otros locales y muestra de qué local es cada deuda. Se maneja con flechas, Enter y Escape, igual que Gastos.
+
+- **El gasto de una visita no se borra desde Gastos.**
+  Antes se podía borrar y quedaba la deuda descuadrada. Ahora se corrige desde la visita.
+
+### Visitas de proveedores (ingreso de mercadería)
+
+- **Nuevo: corregir o anular una visita con el turno abierto.**
+  Antes, si se cargaba mal, no había cómo arreglarlo. Ahora se puede corregir o anular, siempre con un motivo. Sale un comprobante igual al de Gastos. Lo de antes queda gris y tachado, para que se vea qué cambió.
+
+- **Si se le pagó de más, queda saldo a favor.**
+  Al corregir una visita, si sobra plata pagada, queda como saldo a favor con ese proveedor.
+
+- **El pago de la visita y el de deuda anterior van separados.**
+  Antes se mezclaban en un solo número. Ahora se ve cuánto se pagó por la mercadería de hoy y cuánto por deuda vieja, y los dos se pueden corregir.
+
+- **Los insumos que no se venden se recuerdan.**
+  Bolsas, bandejas y cosas así: antes había que escribirlos cada vez. Ahora la app recuerda el nombre, la forma de pago y el último precio de cada proveedor, sin crearlos como productos de venta. Se comparte entre los dos locales.
+
+### Fiados
+
+- **Fiados es un tablero nuevo.**
+  Antes era una lista que crecía sin fin, con el texto cortado. Ahora es una tabla:
+  - Filtros **Deben · A favor · Todos**.
+  - Se ordena por nombre, por último movimiento o por saldo.
+  - Al tocar un cliente, a la derecha aparece su ficha con el saldo y cada movimiento.
+  - Con las flechas ↑ ↓ se pasa de un cliente a otro.
+
+- **El buscador encuentra a todos.**
+  Antes, los clientes que estaban al día no aparecían. Ahora se busca por nombre, teléfono o DNI, y aparecen también los que no deben nada.
+
+- **Cada movimiento dice quién lo hizo y por qué.**
+  Antes decía la PC. Ahora dice la cajera o el admin que lo hizo, y el motivo si lo hay.
+
+- **Cancelar una deuda pide motivo.**
+  Antes se cancelaba sin explicación. Ahora hay que escribir por qué, y queda anotado.
+
+- **Se ve el saldo a favor.**
+  Si un cliente pagó de más, ahora aparece «a favor» en vez de quedar escondido.
+
+- **Anular un fiado devuelve bien la deuda.**
+  Antes podía quedar mal la cuenta del cliente. Ahora:
+  - El aviso dice exactamente qué le pasa a la deuda.
+  - Si había una seña en el mismo ticket, se anula también.
+  - Si el cliente ya pagó algo después, avisa antes de confirmar.
+
+- **Las fechas de vencimiento son las de Argentina.**
+  Antes, a veces se veía un día corrido.
+
+### Turnos cerrados (historial)
+
+- **Nuevo: corregir un turno ya cerrado.**
+  Antes, un turno cerrado no se podía tocar. Ahora, en los turnos de esta semana y la anterior, la cajera y el admin pueden:
+  - Corregir el cierre.
+  - Anular una venta. Si era fiado o a cuenta de proveedor, la deuda vuelve.
+  - Agregar una venta olvidada (total, cómo se cobró y motivo).
+  - Agregar un gasto olvidado o anular un gasto.
+  - Corregir o anular una visita de proveedor.
+
+  Siempre con motivo. Queda anotado quién lo hizo, cuándo, y cómo estaba antes y después, en «Correcciones» dentro del turno. Lo que se cerró originalmente no se borra.
+
+- **El filtro «hasta» del historial incluye todo el día.**
+  Antes dejaba afuera lo de la noche del último día.
+
+### Para el admin
+
+- **Resumen → Fiados, más corto.**
+  Antes listaba a todos los clientes con todos sus movimientos. Ahora muestra los totales y los 5 que más deben, con un botón «Ver todos en Fiados».
+
+- **Cuenta de cada proveedor, completa.**
+  Se ve cada visita y cada pago. La cajera también la puede ver, sin poder cambiar nada. El historial abre en el local que se está consultando.
+
+- **«A cuenta de proveedor» se ve donde corresponde.**
+  Aparece en el historial de ese proveedor, no mezclado en el Resumen.
+
+- **La ventana dice «Arimark».**
+
+### Arreglos que no se ven, pero importan
+
+- El cierre guarda bien cuánto quedó en la caja para el turno siguiente.
+- La plata de un turno ya cerrado no la puede pisar nadie por error, ni siquiera el admin.
+- Una PC que no abrió un turno no cambia sus números.

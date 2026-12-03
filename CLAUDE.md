@@ -6,6 +6,7 @@ Antes de trabajar, leer en este orden:
 2. `docs/HANDOFF.md` — estado actual: ramas, qué falta publicar, cómo correr, credenciales (solo nombres).
 3. `PLAN.md` — roadmap, deuda técnica y tandas pendientes (B2, B3).
 4. `SECURITY_CHECKLIST.md` — revisar las secciones que apliquen al cerrar un módulo.
+5. `docs/NOVEDADES.md` — qué cambió para cajeras y admins. Cada cambio visible se anota en «En preparación», en lenguaje simple («antes / ahora»). Al armar el instalador, esa sección pasa a ser la versión nueva.
 
 ## Elegir el modelo antes de cada tarea
 
