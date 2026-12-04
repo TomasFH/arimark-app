@@ -1005,6 +1005,8 @@ export default function CashierScreen({
     setDebtLoading(true)
     setDebtError(null)
     try {
+      // Pedido: la venta queda unida al pedido y la seña se descuenta de la deuda.
+      // El cliente NO sale del pedido: la cajera lo elige o lo crea en el fiado.
       const saleResult = await window.hw.createSale({
         items,
         payments: payload.paymentMethods,
@@ -1012,6 +1014,8 @@ export default function CashierScreen({
         customerId: payload.customerId,
         manualEntry: hasManualItems,
         notes: payload.notes,
+        orderId: activeOrder?.orderId,
+        depositCredit: activeOrder?.depositAmount && activeOrder.depositAmount > 0 ? activeOrder.depositAmount : undefined,
       })
       if (!saleResult.ok) {
         setDebtError(saleResult.error ?? 'Error al registrar la venta.')
@@ -1029,8 +1033,10 @@ export default function CashierScreen({
         setDebtError(debtResult.error ?? 'Error al registrar la deuda.')
         return
       }
+      if (activeOrder?.orderId) clearOrderChargeDraft(activeOrder.orderId)
       setShowDebtModal(false)
       setCart([])
+      setActiveOrder(null)
       refreshBalance()
     } catch {
       setDebtError('Error de comunicación. Reintentar.')
@@ -1528,7 +1534,7 @@ export default function CashierScreen({
                     size="lg"
                     loading={loading}
                     disabled={cart.length === 0 || pendingCatalog}
-                    onClick={openPaymentModal}
+                    onClick={() => openPaymentModal()}
                     className="!h-14 w-full text-lg"
                   >
                     Cobrar
@@ -1752,7 +1758,7 @@ export default function CashierScreen({
           onAddBag={addBag}
           onRemoveBag={removeBag}
           onConfirm={handleConfirmSale}
-          onFiado={activeOrder ? undefined : handleOpenFiado}
+          onFiado={cartNetTotal > 0 ? handleOpenFiado : undefined}
           onProviderAccount={activeOrder ? undefined : handleOpenProviderAccount}
           onClose={() => {
             setShowPaymentModal(false)
@@ -1773,7 +1779,8 @@ export default function CashierScreen({
 
       {showDebtModal && cart.length > 0 && (
         <DebtModal
-          total={cartTotal}
+          total={cartNetTotal}
+          depositAmount={activeOrder?.depositAmount ?? 0}
           onConfirm={handleConfirmFiado}
           onClose={handleCloseDebtModal}
           loading={debtLoading}

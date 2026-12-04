@@ -65,6 +65,7 @@ const createSaleSchema = z
     /**
      * Crédito de seña pre-pagada al crear el pedido. Se descuenta del total de ítems.
      * sale.total = itemTotal − depositCredit. Los pagos cubren ese neto.
+     * En un fiado también: la deuda es ese neto menos lo que pague ahora.
      */
     depositCredit: z.number().min(0).optional(),
     /** Solo esta venta. No escribe la regla del local. */
@@ -246,9 +247,13 @@ export function registerSaleHandlers(): void {
       }
     }
 
+    // Fiado de un pedido con seña: la seña ya entró cuando se anotó el pedido.
     const total = isDebt
-      ? itemTotal
+      ? Math.round((itemTotal - depositAmount) * 100) / 100
       : saleTotalFromQuote(quote, itemTotal, depositAmount)
+    if (isDebt && total <= 0) {
+      return { ok: false, error: 'La seña ya cubre todo el pedido: no queda nada para fiar.', code: 'NOTHING_TO_FIAR' }
+    }
     const discountAmount = quote.eligible ? quote.discountAmount : 0
     const discountPercent = quote.eligible ? quote.discountPercent : 0
     const saleId = uuidv4()

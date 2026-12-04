@@ -20,7 +20,10 @@ import type { PaymentMethod } from '../lib/paymentMethod'
 import { Button, Modal, ModalCloseButton } from './ui'
 
 interface Props {
+  /** Lo que se fía, ya sin la seña si viene de un pedido. */
   total: number
+  /** Seña del pedido, ya descontada de `total`. 0 si no hay. */
+  depositAmount?: number
   onConfirm: (payload: {
     customerId?: string
     newCustomer?: { name: string; phone?: string }
@@ -46,7 +49,7 @@ const METHOD_ICONS: Record<PaymentMethod, string> = {
 const fieldClass =
   'w-full rounded-xl border border-line bg-input px-3 py-2 text-sm text-ink placeholder:text-subtle focus:outline-none focus:border-line-accent'
 
-export default function DebtModal({ total, onConfirm, onClose, loading = false, error }: Props) {
+export default function DebtModal({ total, depositAmount = 0, onConfirm, onClose, loading = false, error }: Props) {
   const [selectedCustomer, setSelectedCustomer] = useState<CustomerRow | null>(null)
   const [pendingNewCustomer, setPendingNewCustomer] = useState<{ name: string; phone?: string } | null>(null)
   const [initialPaymentRaw, setInitialPaymentRaw] = useState('0')
@@ -171,6 +174,9 @@ export default function DebtModal({ total, onConfirm, onClose, loading = false, 
               Cobro diferido (fiado)
             </h2>
             <p className="text-2xl font-bold tabular-nums text-ink">{formatARS(total)}</p>
+            {depositAmount > 0 && (
+              <p className="text-xs text-muted">Ya descontada la seña de {formatARS(depositAmount)}</p>
+            )}
           </div>
           <ModalCloseButton onClick={onClose} disabled={loading} />
         </div>

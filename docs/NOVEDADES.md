@@ -13,6 +13,9 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 - **Ingresos más fáciles de leer, en «en caja» y «en sobre».**
   Antes, la lista mostraba todo abierto y pegado, y el motivo de una anulación ocupaba mucho lugar. Ahora cada ingreso es un renglón cerrado, separado del siguiente por una línea fina, con una etiqueta «Corregido» o «Anulado» si corresponde. Al tocarlo se abre su historia: el importe de antes tachado, con el motivo y quién lo cambió, y el que vale ahora. **Corregir** y **Anular** abren una ventana chica al frente.
 
+- **Fiar un pedido al cobrarlo.**
+  Antes, al pasar un pedido a la caja y tocar Cobrar, no aparecía «Fiado». Ahora sí. Si el pedido tenía seña, la seña ya viene descontada: se fía solo lo que falta, y la ventana lo aclara («Ya descontada la seña de $…»). El cliente no se completa solo con el nombre del pedido: se elige o se crea, como en cualquier fiado. El pedido queda cobrado igual que con un cobro normal.
+
 - **Balanza Systel (en prueba, aparte):** la app ya sabe hablarle a la Systel y leer sus tickets (los que empiezan con 23 o 21). Se está probando en modo pruebas, en una rama aparte. Todavía no va en el instalador.
 
 ---

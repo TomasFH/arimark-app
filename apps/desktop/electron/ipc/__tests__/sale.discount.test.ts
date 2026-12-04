@@ -381,4 +381,50 @@ describe('sale.handler — descuento efectivo', () => {
     expect(result.data.total).toBe(80000)
     expect(db.select().from(sales).all()[0]?.discountPercent).toBe(20)
   })
+
+  describe('fiado de un pedido con seña', () => {
+    const ORDER_ID = '33333333-3333-4333-8333-333333333333'
+    beforeEach(() => {
+      db.insert(orders).values({
+        id: ORDER_ID,
+        storeId: 'store-001',
+        customerName: 'Juan',
+        items: 'Asado',
+        pickupDate: '2026-12-04',
+        status: 'ready',
+        depositAmount: 20000,
+        depositMethod: 'cash',
+        createdAt: now,
+        createdBy: 'user-001',
+      }).run()
+    })
+
+    it('la venta fiada descuenta la seña y deja el pedido entregado', async () => {
+      const result = await getHandler('ipc:create-sale')({}, {
+        items,
+        payments: [],
+        isDebt: true,
+        orderId: ORDER_ID,
+        depositCredit: 20000,
+      }) as { ok: boolean; data: { total: number } }
+      expect(result.ok).toBe(true)
+      expect(result.data.total).toBe(80000)
+      const saved = db.select().from(sales).all()[0]
+      expect(saved).toMatchObject({ total: 80000, isDebt: true, discountAmount: 0 })
+      expect(db.select().from(orders).where(eq(orders.id, ORDER_ID)).get()?.status).toBe('delivered')
+    })
+
+    it('si la seña cubre todo, no deja fiar', async () => {
+      const result = await getHandler('ipc:create-sale')({}, {
+        items: [{ productId: 'prod-001', quantity: 1, unitPrice: 20000, subtotal: 20000 }],
+        payments: [],
+        isDebt: true,
+        orderId: ORDER_ID,
+        depositCredit: 20000,
+      }) as { ok: boolean; code?: string }
+      expect(result).toMatchObject({ ok: false, code: 'NOTHING_TO_FIAR' })
+      expect(db.select().from(sales).all()).toHaveLength(0)
+      expect(db.select().from(orders).where(eq(orders.id, ORDER_ID)).get()?.status).toBe('ready')
+    })
+  })
 })

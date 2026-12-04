@@ -359,3 +359,14 @@ describe('CashierScreen — atajos de cobro', () => {
     expect(screen.queryByLabelText('PLU o nombre')).not.toBeInTheDocument()
   })
 })
+
+describe('CashierScreen — fiado al cobrar un pedido', () => {
+  it('el cobro de un pedido ofrece Fiado y no completa el cliente del pedido', async () => {
+    await openCashier([line('Asado', 'p1')])
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: 'Cobrar' }))
+    await user.click(await screen.findByRole('button', { name: 'Fiado' }))
+    expect(await screen.findByRole('heading', { name: 'Cobro diferido (fiado)' })).toBeInTheDocument()
+    expect(screen.queryByDisplayValue('Cliente')).not.toBeInTheDocument()
+  })
+})
