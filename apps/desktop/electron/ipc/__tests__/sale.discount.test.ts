@@ -167,7 +167,8 @@ describe('sale.handler — descuento efectivo', () => {
       depositCredit: 20000,
     }) as { ok: boolean; data: { total: number } }
     expect(ok.ok).toBe(true)
-    expect(ok.data.total).toBe(80000)
+    // Cobra 80000, pero la venta vale 100000: la seña va adentro.
+    expect(ok.data.total).toBe(100000)
     expect(db.select().from(sales).all()[0]?.discountAmount).toBe(0)
   })
 
@@ -399,7 +400,7 @@ describe('sale.handler — descuento efectivo', () => {
       }).run()
     })
 
-    it('la venta fiada descuenta la seña y deja el pedido entregado', async () => {
+    it('la venta fiada guarda el valor entero y deja el pedido entregado', async () => {
       const result = await getHandler('ipc:create-sale')({}, {
         items,
         payments: [],
@@ -408,9 +409,9 @@ describe('sale.handler — descuento efectivo', () => {
         depositCredit: 20000,
       }) as { ok: boolean; data: { total: number } }
       expect(result.ok).toBe(true)
-      expect(result.data.total).toBe(80000)
+      expect(result.data.total).toBe(100000)
       const saved = db.select().from(sales).all()[0]
-      expect(saved).toMatchObject({ total: 80000, isDebt: true, discountAmount: 0 })
+      expect(saved).toMatchObject({ total: 100000, isDebt: true, discountAmount: 0 })
       expect(db.select().from(orders).where(eq(orders.id, ORDER_ID)).get()?.status).toBe('delivered')
     })
 

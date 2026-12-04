@@ -1,11 +1,11 @@
 import { ipcMain } from 'electron'
 import { z } from 'zod'
-import { eq, inArray } from 'drizzle-orm'
+import { and, eq, inArray } from 'drizzle-orm'
 import { v4 as uuidv4 } from 'uuid'
 import log from 'electron-log'
 import { IPC } from './channels'
 import { getDb } from '../db/client'
-import { customers, debtEvents, sales, stores } from '../db/schema'
+import { customers, debtEvents, orders, sales, stores } from '../db/schema'
 import { insertCustomerRecord, type CustomerRow } from './customers.handler'
 import { getActiveSession } from '../activeSession'
 import { getDeviceHint } from '../lib/deviceHint'
@@ -57,6 +57,8 @@ const createDebtSchema = z.object({
    * 0 (o ausente) significa que no pagÃ³ nada ahora.
    */
   initialPayment: z.number().min(0).optional(),
+  /** Pedido cobrado con este fiado: su seña ya entró y se resta de la deuda. */
+  orderId: z.string().uuid().optional(),
   dueDate: z.string().datetime({ offset: true }).optional(),
   notes: z.string().max(500).optional(),
 })
@@ -265,7 +267,7 @@ export function registerDebtHandlers(): void {
     const session = getActiveSession()
     if (!session) return { ok: false, error: 'No hay sesiÃ³n activa.', code: 'NO_SESSION' }
 
-    const { saleId, customerId: existingCustomerId, newCustomer, dueDate, notes, initialPayment = 0 } = parsed.data
+    const { saleId, customerId: existingCustomerId, newCustomer, dueDate, notes, initialPayment = 0, orderId } = parsed.data
 
     try {
       const db = getDb()
@@ -287,6 +289,15 @@ export function registerDebtHandlers(): void {
         .get()
       if (registeredDebt) {
         return { ok: false, error: 'Esta venta ya tiene una deuda registrada.', code: 'ALREADY_DEBT' }
+      }
+
+      // Seña del pedido: se lee de la base, no se confía en lo que manda la pantalla.
+      const deposit = orderId
+        ? Math.max(0, Math.round(Number(db.select({ depositAmount: orders.depositAmount }).from(orders)
+          .where(and(eq(orders.id, orderId), eq(orders.storeId, session.storeId))).get()?.depositAmount ?? 0)))
+        : 0
+      if (deposit > 0 && sale.total - deposit - initialPayment <= 0) {
+        return { ok: false, error: 'No queda nada para fiar: la seña y lo que paga ahora cubren todo.', code: 'NOTHING_TO_FIAR' }
       }
 
       let customerId = existingCustomerId
@@ -328,7 +339,8 @@ export function registerDebtHandlers(): void {
           .run()
 
         // Monto a deber = total venta menos lo que pagÃ³ ahora
-        const debtAmount = Math.round((sale.total - initialPayment) * 100) / 100
+        // La seña del pedido ya entró: se resta.
+        const debtAmount = Math.round((sale.total - deposit - initialPayment) * 100) / 100
 
         // Crear evento de deuda
         const eventId = uuidv4()

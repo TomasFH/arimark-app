@@ -529,8 +529,8 @@ export interface CreateSalePayload {
   /** Si se pasa, marca el pedido como entregado al confirmar la venta */
   orderId?: string
   /**
-   * Crédito de seña pre-pagada. sale.total = itemTotal − depositCredit.
-   * Los pagos deben cubrir ese neto. Si el neto es 0, payments puede estar vacío.
+   * Seña pagada al anotar el pedido. Los pagos cubren itemTotal − depositCredit
+   * (si es 0, payments puede estar vacío). sale.total guarda el valor entero.
    */
   depositCredit?: number
   /**
@@ -782,8 +782,10 @@ export interface CreateDebtPayload {
   saleId: string
   customerId?: string
   newCustomer?: { name: string; phone?: string }
-  /** Monto que el cliente pagó al momento del fiado. La deuda = total − initialPayment. */
+  /** Monto que el cliente pagó al momento del fiado. La deuda = total − seña − initialPayment. */
   initialPayment?: number
+  /** Pedido cobrado con este fiado: su seña se resta de la deuda. */
+  orderId?: string
   dueDate?: string
   notes?: string
 }

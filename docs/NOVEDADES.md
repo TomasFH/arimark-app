@@ -8,7 +8,12 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 
 ## En preparación (después de la 0.7.4, todavía sin instalar)
 
-Por ahora, nada nuevo para las cajeras.
+Para las cajeras no cambia nada a la vista.
+
+### Para el admin
+
+- **«Vendió» cuenta la seña de los pedidos.**
+  Antes, un pedido de $100.000 con $20.000 de seña figuraba como vendido por $80.000 (salvo que se cobrara con descuento por efectivo). La seña aparecía en lo que entró, pero nunca en «Vendió». Ahora la venta figura por su valor entero, $100.000. Lo que entró en efectivo y en tarjeta no cambia. Las ventas de antes quedan como estaban.
 
 - **Balanza Systel (en prueba, aparte):** la app ya sabe hablarle a la Systel y leer sus tickets (los que empiezan con 23 o 21). Se está probando en modo pruebas, en una rama aparte. Todavía no va en el instalador.
 

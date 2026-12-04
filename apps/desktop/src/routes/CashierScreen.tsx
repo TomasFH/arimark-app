@@ -1026,6 +1026,7 @@ export default function CashierScreen({
         customerId: payload.customerId,
         newCustomer: payload.newCustomer,
         initialPayment: payload.initialPayment,
+        orderId: activeOrder?.orderId,
         dueDate: payload.dueDate ? argentinaMidnightIso(payload.dueDate) ?? undefined : undefined,
         notes: payload.notes,
       })

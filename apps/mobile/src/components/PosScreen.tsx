@@ -313,7 +313,7 @@ export function PosScreen({ shift, catalog, storeName, viewerRole, viewerName, o
     })
     const saleTotal = opts.isDebt
       ? total
-      : saleTotalFromQuote(quote, total, 0)
+      : saleTotalFromQuote(quote, total)
 
     const saleId = uuidv4()
     try {

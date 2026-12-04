@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { eq } from 'drizzle-orm'
 import { createInMemoryDb } from '../../db/__tests__/helpers/inMemoryDb'
-import { stores, users, shifts, sales, salePayments, customers, debtEvents } from '../../db/schema'
+import { stores, users, shifts, sales, salePayments, customers, debtEvents, orders } from '../../db/schema'
 
 vi.mock('electron', () => ({
   ipcMain: { handle: vi.fn() },
@@ -126,6 +126,41 @@ describe('debts.handler', () => {
       expect(row?.shiftId).toBe('shift-001')
       expect(row?.deviceHint).toBe('CAJA-TEST/win32/x64')
       expect(row?.createdByName).toBe('Cajera Test')
+    })
+
+    it('fiado de un pedido: la deuda resta la seña y lo que paga ahora', () => {
+      const now = new Date().toISOString()
+      const ORDER_ID = '33333333-3333-4333-8333-333333333333'
+      db.insert(orders).values({
+        id: ORDER_ID, storeId: 'store-001', customerName: 'Juan', items: 'Asado',
+        pickupDate: '2026-12-04', status: 'delivered', depositAmount: 4000, depositMethod: 'cash',
+        createdAt: now, createdBy: 'user-001',
+      }).run()
+      db.insert(customers).values({
+        id: CUST_ID, storeId: 'store-001', name: 'Restaurante Test',
+        active: true, createdAt: now, createdBy: 'user-001',
+      }).run()
+      const handler = getHandler('ipc:create-debt')
+      const result = handler(null, { saleId: SALE_ID, customerId: CUST_ID, orderId: ORDER_ID, initialPayment: 1000 }) as {
+        ok: boolean; data: { amount: number }
+      }
+      expect(result.ok).toBe(true)
+      expect(result.data.amount).toBe(10000)
+    })
+
+    it('fiado de un pedido: si la seña y el pago cubren todo, no fía', () => {
+      const now = new Date().toISOString()
+      const ORDER_ID = '44444444-4444-4444-8444-444444444444'
+      db.insert(orders).values({
+        id: ORDER_ID, storeId: 'store-001', customerName: 'Juan', items: 'Asado',
+        pickupDate: '2026-12-04', status: 'delivered', depositAmount: 10000, depositMethod: 'cash',
+        createdAt: now, createdBy: 'user-001',
+      }).run()
+      const result = getHandler('ipc:create-debt')(null, {
+        saleId: SALE_ID, newCustomer: { name: 'Nuevo' }, orderId: ORDER_ID, initialPayment: 5000,
+      }) as { ok: boolean; code?: string }
+      expect(result).toMatchObject({ ok: false, code: 'NOTHING_TO_FIAR' })
+      expect(db.select().from(debtEvents).all()).toHaveLength(0)
     })
 
     it('crea deuda con cliente nuevo inline', () => {

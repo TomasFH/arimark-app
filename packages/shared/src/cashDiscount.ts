@@ -151,14 +151,15 @@ export function exceptionalDiscountLabel(percent: number): string {
   return `descuento aparte ${pct}%`
 }
 
-/** `sale.total` persistido: con descuento es el total de ítems ya descontado; si no, ítems − seña. */
-export function saleTotalFromQuote(
-  quote: CashDiscountQuote,
-  itemTotal: number,
-  depositAmount: number,
-): number {
+/**
+ * `sale.total` persistido: lo que valió la venta. Con descuento, ítems ya
+ * descontados; si no, ítems. La seña de un pedido va adentro (desde 2026-12-04):
+ * es la clienta pagando por adelantado esta misma venta. Lo que se cobra ahora
+ * es `quote.amountDue`, que sí resta la seña.
+ */
+export function saleTotalFromQuote(quote: CashDiscountQuote, itemTotal: number): number {
   if (quote.eligible) return quote.discountedTotal
-  return Math.max(0, Math.round(itemTotal) - Math.max(0, Math.round(depositAmount)))
+  return Math.max(0, Math.round(itemTotal))
 }
 
 function uniqueSortedDays(days: Weekday[]): Weekday[] {

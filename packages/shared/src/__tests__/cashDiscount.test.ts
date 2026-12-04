@@ -43,7 +43,7 @@ describe('quoteCashDiscount — ejemplo acordado', () => {
     expect(quote.discountAmount).toBe(10000)
     expect(quote.discountedTotal).toBe(90000)
     expect(quote.amountDue).toBe(70000)
-    expect(saleTotalFromQuote(quote, 100000, 20000)).toBe(90000)
+    expect(saleTotalFromQuote(quote, 100000)).toBe(90000)
   })
 
   it('seña digital anula el descuento: cobra 80000', () => {
@@ -56,7 +56,7 @@ describe('quoteCashDiscount — ejemplo acordado', () => {
     })
     expect(quote.eligible).toBe(false)
     expect(quote.amountDue).toBe(80000)
-    expect(saleTotalFromQuote(quote, 100000, 20000)).toBe(80000)
+    expect(saleTotalFromQuote(quote, 100000)).toBe(100000)
   })
 
   it('saldo 100% digital no aplica', () => {
@@ -138,7 +138,7 @@ describe('quoteCashDiscount — descuento forzado', () => {
     expect(quote.discountPercent).toBe(10)
     expect(quote.discountedTotal).toBe(36000)
     expect(quote.amountDue).toBe(36000)
-    expect(saleTotalFromQuote(quote, 40000, 0)).toBe(36000)
+    expect(saleTotalFromQuote(quote, 40000)).toBe(36000)
   })
 
   it('aplica aunque la seña sea digital', () => {
@@ -153,7 +153,7 @@ describe('quoteCashDiscount — descuento forzado', () => {
     expect(quote.eligible).toBe(true)
     expect(quote.discountAmount).toBe(10000)
     expect(quote.amountDue).toBe(70000)
-    expect(saleTotalFromQuote(quote, 100000, 20000)).toBe(90000)
+    expect(saleTotalFromQuote(quote, 100000)).toBe(90000)
   })
 
   it('sin force sigue exigiendo mínimo y efectivo', () => {
