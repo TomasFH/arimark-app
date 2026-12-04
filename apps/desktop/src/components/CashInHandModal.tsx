@@ -61,7 +61,7 @@ export default function CashInHandModal({
           onChanged={onChanged}
           empty={injectsRow}
           renderHeader={total => <Row label="Ingresos de efectivo" value={total} sign="+" />}
-          listClassName="mt-1.5 ml-1 border-l border-line pl-3"
+          listClassName="my-1 ml-3 border-y border-line"
         />
         <Row label="Gastos" value={summary.totalExpenses} sign="−" />
         {(summary.partialDeliveredTotal ?? 0) > 0 && (

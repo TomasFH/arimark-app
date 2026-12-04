@@ -25,7 +25,7 @@ export default function SobreModal({ total, onClose, onChanged }: Props) {
     >
       <div className="space-y-3 text-sm">
         <p className="text-xs text-muted">Va en el sobre aparte. No entra en la caja.</p>
-        <ShiftInjectList kind="sobre" onChanged={onChanged} />
+        <ShiftInjectList kind="sobre" onChanged={onChanged} listClassName="border-t border-line" />
         <div className="flex items-baseline justify-between gap-3 border-t border-line pt-2">
           <span className="font-semibold text-ink">En el sobre</span>
           <span className="shrink-0 text-lg font-bold tabular-nums text-ink">{formatARS(total)}</span>

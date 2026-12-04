@@ -1,20 +1,21 @@
 /**
- * Ingresos del turno abierto, con «Corregir» (importe) y «Anular».
+ * Ingresos del turno abierto, uno por renglón.
  *
  * - `caja`: aportes. Va dentro de «Plata en la caja», en la línea
  *   «Ingresos de efectivo».
  * - `sobre`: Efectivo por digital. Va en la ventana que se abre al tocar
  *   «en sobre».
  *
- * Corregir deja el original tachado y suma uno nuevo con el importe correcto.
- * Los dos piden motivo.
+ * Cada movimiento empieza cerrado. Al tocarlo se abre su mini historial: lo
+ * anulado con su motivo y quién, y el importe que vale ahora. Ahí están
+ * «Corregir» y «Anular», que abren una ventana chica al frente.
  */
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
-import { SHIFT_REVISION_REASON_MIN, isSobreAparte } from '@carniceria/shared'
-import NumericInput from './NumericInput'
-import { parseNumericInput } from '../lib/numericInput'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { isSobreAparte } from '@carniceria/shared'
 import { formatARS, toLocalTime } from '../lib/datetime'
-import { Button } from './ui'
+import { buildInjectChains, isCorrection, voidReasonText, type InjectChain } from '../lib/injectChains'
+import { Button, CollapseReveal } from './ui'
+import InjectFixModal, { type InjectFixMode } from './InjectFixModal'
 import type { ShiftInjectRow } from '../types/hw-api'
 
 export type ShiftInjectKind = 'caja' | 'sobre'
@@ -34,197 +35,137 @@ interface Props {
   empty?: ReactNode
 }
 
-type Editing = { id: string; mode: 'correct' | 'void' }
-
-function fieldClass(invalid: boolean): string {
-  return [
-    'w-full rounded-lg border bg-input px-2.5 py-1.5 text-sm text-ink placeholder:text-subtle focus:outline-none',
-    invalid ? 'border-danger focus:border-danger' : 'border-line focus:border-line-accent',
-  ].join(' ')
-}
-
 function ofKind(kind: ShiftInjectKind) {
   return (row: ShiftInjectRow) => (kind === 'sobre') === isSobreAparte(row.injectReason)
 }
 
+function Chevron({ open }: { open: boolean }) {
+  return (
+    <svg
+      className={`h-4 w-4 shrink-0 text-muted transition-transform duration-200 ${open ? 'rotate-180' : ''}`}
+      viewBox="0 0 20 20"
+      fill="none"
+      aria-hidden
+    >
+      <path d="M5 8l5 5 5-5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  )
+}
+
+function statusOf(chain: InjectChain): 'Anulado' | 'Corregido' | null {
+  if (chain.current.voidedAt) return 'Anulado'
+  return chain.entries.length > 1 ? 'Corregido' : null
+}
+
+/** Un paso del mini historial. */
+function HistoryEntry({ row, isCurrent }: { row: ShiftInjectRow; isCurrent: boolean }) {
+  const voided = Boolean(row.voidedAt)
+  const who = row.voidedByName ? ` por ${row.voidedByName}` : ''
+  const reason = voidReasonText(row)
+  return (
+    <li className="border-l border-line pl-3">
+      <div className="flex items-baseline justify-between gap-3">
+        <span className="tabular-nums text-muted">{toLocalTime(row.createdAt)}</span>
+        <span className={`tabular-nums ${voided ? 'text-subtle line-through' : 'text-ink'}`}>{formatARS(row.amount)}</span>
+      </div>
+      {voided ? (
+        <p className="mt-0.5 text-subtle">
+          {isCorrection(row) ? 'Corregido' : 'Anulado'}{who}{reason ? `: ${reason}` : ''}
+        </p>
+      ) : isCurrent ? (
+        <p className="mt-0.5 text-muted">Vale este importe</p>
+      ) : null}
+    </li>
+  )
+}
+
 export default function ShiftInjectList({ kind, onChanged, renderHeader, listClassName, empty = null }: Props) {
   const [rows, setRows] = useState<ShiftInjectRow[] | null>(null)
-  const [editing, setEditing] = useState<Editing | null>(null)
-  const [amountRaw, setAmountRaw] = useState('')
-  const [reason, setReason] = useState('')
-  const [amountError, setAmountError] = useState<string | null>(null)
-  const [reasonError, setReasonError] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
-  const amountRef = useRef<HTMLInputElement>(null)
-  const reasonRef = useRef<HTMLInputElement>(null)
+  const [openKey, setOpenKey] = useState<string | null>(null)
+  const [fixing, setFixing] = useState<{ row: ShiftInjectRow; mode: InjectFixMode } | null>(null)
 
   useEffect(() => { void load() }, [])
-
-  useEffect(() => {
-    if (!editing) return
-    if (editing.mode === 'correct') amountRef.current?.focus()
-    else reasonRef.current?.focus()
-  }, [editing])
 
   async function load() {
     const r = await window.hw.listShiftInjects()
     if (r.ok) setRows(r.data.filter(ofKind(kind)))
   }
 
-  function start(id: string, mode: Editing['mode']) {
-    setEditing({ id, mode })
-    setAmountRaw('')
-    setReason('')
-    setAmountError(null)
-    setReasonError(null)
-  }
+  const chains = useMemo(() => buildInjectChains(rows ?? []), [rows])
 
-  function cancelOnEscape(e: KeyboardEvent) {
-    if (e.key !== 'Escape') return
-    e.stopPropagation()
-    setEditing(null)
-  }
-
-  async function confirm() {
-    if (!editing || !rows) return
-    const row = rows.find(r => r.id === editing.id)
-    if (!row) return
-    let amount = 0
-    if (editing.mode === 'correct') {
-      amount = Math.round(parseNumericInput(amountRaw) ?? 0)
-      if (amount <= 0) {
-        setAmountError('Escribí el importe que entró de verdad. Tiene que ser más que cero. Si no entró nada, usá «Anular».')
-        amountRef.current?.focus()
-        return
-      }
-      if (amount === row.amount) {
-        setAmountError('Es el mismo importe que ya estaba.')
-        amountRef.current?.focus()
-        return
-      }
-    }
-    if (reason.trim().length < SHIFT_REVISION_REASON_MIN) {
-      setReasonError(`Escribí por qué (al menos ${SHIFT_REVISION_REASON_MIN} letras). Queda anotado.`)
-      reasonRef.current?.focus()
-      return
-    }
-    setBusy(true)
-    const r = editing.mode === 'correct'
-      ? await window.hw.correctShiftInject({ id: row.id, amount, reason: reason.trim() })
-      : await window.hw.voidShiftInject({ id: row.id, reason: reason.trim() })
-    setBusy(false)
-    if (!r.ok) {
-      setReasonError(r.error)
-      reasonRef.current?.focus()
-      return
-    }
-    setEditing(null)
-    await load()
-    onChanged()
-  }
-
-  if (rows === null) return <>{empty}</>
-  if (rows.length === 0) return <>{empty}</>
+  if (rows === null || rows.length === 0) return <>{empty}</>
 
   const activeTotal = rows.reduce((sum, r) => (r.voidedAt ? sum : sum + r.amount), 0)
 
   return (
     <div>
       {renderHeader?.(activeTotal)}
-      <ul className={listClassName ? `space-y-1.5 ${listClassName}` : 'space-y-1.5'}>
-        {rows.map(row => {
-          const voided = Boolean(row.voidedAt)
-          const isEditing = editing?.id === row.id
+      <ul className={['divide-y divide-line', listClassName].filter(Boolean).join(' ')}>
+        {chains.map(chain => {
+          const open = openKey === chain.key
+          const { current } = chain
+          const voided = Boolean(current.voidedAt)
+          const status = statusOf(chain)
+          const note = current.notes ?? chain.entries[0].notes
+          const detailId = `inject-detail-${chain.key}`
           return (
-            <li key={row.id} className="text-xs">
-              <div className="flex items-center gap-2">
-                <span className="shrink-0 tabular-nums text-muted">{toLocalTime(row.createdAt)}</span>
-                <span
-                  className={`min-w-0 flex-1 truncate ${voided ? 'text-subtle line-through' : 'text-muted'}`}
-                  title={row.notes ?? undefined}
-                >
-                  {row.notes ?? ''}
-                </span>
+            <li key={chain.key} className="text-xs">
+              <button
+                type="button"
+                onClick={() => setOpenKey(open ? null : chain.key)}
+                aria-expanded={open}
+                aria-controls={detailId}
+                className="-mx-2 flex w-[calc(100%+1rem)] items-center gap-2 rounded-lg px-2 py-2 text-left hover:bg-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+              >
+                <span className="shrink-0 tabular-nums text-muted">{toLocalTime(chain.entries[0].createdAt)}</span>
+                <span className="min-w-0 flex-1 truncate text-muted" title={note ?? undefined}>{note ?? ''}</span>
+                {status && (
+                  <span className={`shrink-0 rounded-full px-1.5 py-px text-[10px] font-medium ${voided ? 'bg-hover text-subtle' : 'bg-accent-soft text-accent'}`}>
+                    {status}
+                  </span>
+                )}
                 <span className={`shrink-0 tabular-nums ${voided ? 'text-subtle line-through' : 'text-ink'}`}>
-                  {formatARS(row.amount)}
+                  {formatARS(current.amount)}
                 </span>
-              </div>
-              {voided && (
-                <p className="mt-0.5 text-subtle">
-                  Anulado{row.voidedByName ? ` por ${row.voidedByName}` : ''}{row.voidedReason ? `: ${row.voidedReason}` : ''}
-                </p>
-              )}
-              {!voided && !isEditing && (
-                <div className="mt-0.5 flex justify-end gap-1">
-                  <Button variant="ghost" size="sm" onClick={() => start(row.id, 'correct')} disabled={busy}>
-                    Corregir
-                  </Button>
-                  <Button variant="ghost" size="sm" onClick={() => start(row.id, 'void')} disabled={busy}>
-                    Anular
-                  </Button>
-                </div>
-              )}
-              {isEditing && (
-                <div className="mt-2 space-y-2 rounded-lg border border-line bg-raised p-2.5">
-                  {editing.mode === 'correct' && (
-                    <div className="space-y-1">
-                      <label className="text-muted" htmlFor={`inject-amount-${row.id}`}>Importe correcto ($)</label>
-                      <NumericInput
-                        id={`inject-amount-${row.id}`}
-                        ref={amountRef}
-                        value={amountRaw}
-                        onChange={v => { setAmountRaw(v); setAmountError(null) }}
-                        onKeyDown={e => {
-                          if (e.key === 'Enter') void confirm()
-                          cancelOnEscape(e)
-                        }}
-                        placeholder="0"
-                        className={fieldClass(Boolean(amountError))}
-                        aria-invalid={Boolean(amountError)}
-                      />
-                      {amountError && <p className="text-danger">{amountError}</p>}
+                <Chevron open={open} />
+              </button>
+              <CollapseReveal open={open}>
+                <div id={detailId} className="space-y-2.5 pb-2.5 pt-0.5">
+                  {chain.entries.length > 1 || voided ? (
+                    <ol className="space-y-2">
+                      {chain.entries.map((row, i) => (
+                        <HistoryEntry key={row.id} row={row} isCurrent={i === chain.entries.length - 1} />
+                      ))}
+                    </ol>
+                  ) : null}
+                  {!voided && (
+                    <div className="flex justify-end gap-2">
+                      <Button variant="secondary" size="sm" onClick={() => setFixing({ row: current, mode: 'correct' })}>
+                        Corregir
+                      </Button>
+                      <Button variant="secondary" size="sm" onClick={() => setFixing({ row: current, mode: 'void' })}>
+                        Anular
+                      </Button>
                     </div>
                   )}
-                  <div className="space-y-1">
-                    <label className="text-muted" htmlFor={`inject-reason-${row.id}`}>
-                      {editing.mode === 'correct' ? 'Motivo de la corrección' : 'Motivo de la anulación'}
-                    </label>
-                    <input
-                      id={`inject-reason-${row.id}`}
-                      ref={reasonRef}
-                      type="text"
-                      value={reason}
-                      onChange={e => { setReason(e.target.value); setReasonError(null) }}
-                      onKeyDown={e => {
-                        if (e.key === 'Enter') void confirm()
-                        cancelOnEscape(e)
-                      }}
-                      placeholder={editing.mode === 'correct' ? 'Ej.: solo pudo transferir $100.000' : 'Ej.: lo cargué dos veces'}
-                      maxLength={200}
-                      className={fieldClass(Boolean(reasonError))}
-                      aria-invalid={Boolean(reasonError)}
-                    />
-                    {reasonError && <p className="text-danger">{reasonError}</p>}
-                  </div>
-                  <div className="flex justify-end gap-2">
-                    <Button variant="secondary" size="sm" onClick={() => setEditing(null)} disabled={busy}>
-                      Volver
-                    </Button>
-                    <Button
-                      variant={editing.mode === 'correct' ? 'primary' : 'danger'}
-                      size="sm"
-                      onClick={() => void confirm()}
-                      loading={busy}
-                    >
-                      {editing.mode === 'correct' ? 'Guardar importe' : 'Anular ingreso'}
-                    </Button>
-                  </div>
                 </div>
-              )}
+              </CollapseReveal>
             </li>
           )
         })}
       </ul>
+      {fixing && (
+        <InjectFixModal
+          row={fixing.row}
+          mode={fixing.mode}
+          onClose={() => setFixing(null)}
+          onDone={() => {
+            setFixing(null)
+            void load()
+            onChanged()
+          }}
+        />
+      )}
     </div>
   )
 }
