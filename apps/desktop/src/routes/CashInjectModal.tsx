@@ -12,7 +12,6 @@ import { INJECT_REASON_DISPLAY, type InjectReason } from '@carniceria/shared'
 /** Se guarda igual que antes: `sobre_aparte`. */
 const SOBRE_LABEL = INJECT_REASON_DISPLAY.sobre_aparte
 import { Button, Modal } from '../components/ui'
-import ShiftInjectList from '../components/ShiftInjectList'
 
 interface Props {
   onCancel: () => void
@@ -148,8 +147,6 @@ export default function CashInjectModal({ onCancel, onSaved }: Props) {
       </div>
 
       {error && <p className="mt-3 text-sm text-danger">{error}</p>}
-
-      <ShiftInjectList onChanged={onSaved} />
     </Modal>
   )
 }

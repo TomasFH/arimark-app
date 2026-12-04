@@ -3,10 +3,12 @@
  * más lo que entró en efectivo, menos los gastos. Lo digital no está en la caja.
  * El sobre aparte tampoco: se ve aparte, al lado de la caja.
  * Las entregas parciales a los dueños ya salieron: se restan.
+ * Los aportes se ven uno por uno, con Corregir y Anular.
  */
 import { formatARS } from '../lib/datetime'
 import type { ShiftSummary } from '../types/hw-api'
 import { Button, Modal } from './ui'
+import ShiftInjectList from './ShiftInjectList'
 
 export type CashInHandSummary = Pick<
   ShiftSummary,
@@ -24,7 +26,19 @@ function Row({ label, value, sign }: { label: string; value: number; sign?: '+' 
   )
 }
 
-export default function CashInHandModal({ summary, onClose }: { summary: CashInHandSummary; onClose: () => void }) {
+export default function CashInHandModal({
+  summary,
+  onClose,
+  onChanged,
+}: {
+  summary: CashInHandSummary
+  onClose: () => void
+  /** Tras corregir o anular un aporte: refresca la caja. */
+  onChanged: () => void
+}) {
+  const injectsRow = summary.totalCashInjects > 0
+    ? <Row label="Ingresos de efectivo" value={summary.totalCashInjects} sign="+" />
+    : null
   return (
     <Modal
       open
@@ -42,9 +56,13 @@ export default function CashInHandModal({ summary, onClose }: { summary: CashInH
         {summary.totalCashDeposits > 0 && (
           <Row label="Señas en efectivo" value={summary.totalCashDeposits} sign="+" />
         )}
-        {summary.totalCashInjects > 0 && (
-          <Row label="Ingresos de efectivo" value={summary.totalCashInjects} sign="+" />
-        )}
+        <ShiftInjectList
+          kind="caja"
+          onChanged={onChanged}
+          empty={injectsRow}
+          renderHeader={total => <Row label="Ingresos de efectivo" value={total} sign="+" />}
+          listClassName="mt-1.5 ml-1 border-l border-line pl-3"
+        />
         <Row label="Gastos" value={summary.totalExpenses} sign="−" />
         {(summary.partialDeliveredTotal ?? 0) > 0 && (
           <Row label="Entregas parciales" value={summary.partialDeliveredTotal ?? 0} sign="−" />

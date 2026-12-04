@@ -8,6 +8,7 @@ import BagsPanel from '../components/BagsPanel'
 import ProductsListModal from '../components/ProductsListModal'
 import ExpenseModal from './ExpenseModal'
 import CashInHandModal, { type CashInHandSummary } from '../components/CashInHandModal'
+import SobreModal from '../components/SobreModal'
 import CashInjectModal from './CashInjectModal'
 import PartialDeliveryModal from './PartialDeliveryModal'
 import CashDiscountModal from './CashDiscountModal'
@@ -291,10 +292,10 @@ const SHORTCUT_GROUPS: { title: string; rows: [string, string][] }[] = [
       ['Ctrl+F', 'Buscar en el catálogo'],
       ['Supr', 'Quitar la línea marcada'],
       ['Alt+1', 'Venta'],
-      ['Alt+2', 'Pedido'],
-      ['Alt+3', 'Vales'],
-      ['Alt+4', 'Gastos'],
-      ['Alt+5', 'Turno'],
+      ['Alt+2', 'Registrar pedido'],
+      ['Alt+3', 'Registrar vale'],
+      ['Alt+4', 'Registrar gasto'],
+      ['Alt+5', 'Consultar turno'],
       ['Alt+I', 'Ingreso'],
     ],
   },
@@ -343,12 +344,16 @@ function ShortcutList() {
   )
 }
 
+/** «Registrar gasto» → «Registrar» arriba y «gasto» abajo. Una palabra queda en una línea. */
 function SidebarBtn({ icon, label, onClick, active }: SidebarBtnProps) {
+  const space = label.indexOf(' ')
+  const lines = space < 0 ? [label] : [label.slice(0, space), label.slice(space + 1)]
   return (
     <button
       type="button"
       onClick={onClick}
       title={label}
+      aria-label={label}
       aria-current={active ? 'page' : undefined}
       className={cx(
         'w-full flex flex-col items-center justify-center gap-1 py-2.5 rounded-xl transition-colors duration-150 select-none',
@@ -358,7 +363,13 @@ function SidebarBtn({ icon, label, onClick, active }: SidebarBtnProps) {
       )}
     >
       <span className="flex h-5 w-5 items-center justify-center">{icon}</span>
-      <span className="text-[11px] font-medium leading-none">{label}</span>
+      {lines.length === 1 ? (
+        <span className="text-[11px] font-medium leading-none">{label}</span>
+      ) : (
+        <span className="flex flex-col items-center text-[10px] font-medium leading-[1.15]">
+          {lines.map(line => <span key={line}>{line}</span>)}
+        </span>
+      )}
     </button>
   )
 }
@@ -580,6 +591,7 @@ export default function CashierScreen({
   /** La cuenta de la caja en vivo, para el detalle al tocar «en caja». */
   const [cashSummary, setCashSummary] = useState<CashInHandSummary | null>(null)
   const [showCashDetail, setShowCashDetail] = useState(false)
+  const [showSobreDetail, setShowSobreDetail] = useState(false)
   const [scanFlash, setScanFlash] = useState<string | null>(null)
   const [openPriceScan, setOpenPriceScan] = useState<OpenPriceRequest | null>(null)
 
@@ -1172,7 +1184,7 @@ export default function CashierScreen({
         />
         <SidebarBtn
           icon={<IconOrder />}
-          label="Pedido"
+          label="Registrar pedido"
           onClick={() => {
             setShowMenuPanel(false)
             seedOrderCreateDraft(session.storeId ?? '')
@@ -1182,19 +1194,19 @@ export default function CashierScreen({
         />
         <SidebarBtn
           icon={<IconBanknote />}
-          label="Vales"
+          label="Registrar vale"
           onClick={() => { setShowMenuPanel(false); setShowValesModal(true) }}
           active={railActive === 'vales'}
         />
         <SidebarBtn
           icon={<IconReceipt />}
-          label="Gastos"
+          label="Registrar gasto"
           onClick={() => { setShowMenuPanel(false); setShowExpenseModal(true) }}
           active={railActive === 'gastos'}
         />
         <SidebarBtn
           icon={<IconClock />}
-          label="Turno"
+          label="Consultar turno"
           onClick={() => { setShowMenuPanel(false); setShowSalesModal(true) }}
           active={railActive === 'turno'}
         />
@@ -1230,9 +1242,14 @@ export default function CashierScreen({
               {cashInHand !== null && (
                 <span className="flex items-center gap-3 shrink-0">
                   {sobreAparte > 0 && (
-                    <span className="font-mono text-xs tabular-nums text-ink" title="Efectivo por digital: va en el sobre y no entra en la caja.">
+                    <button
+                      type="button"
+                      onClick={() => setShowSobreDetail(true)}
+                      className="rounded-md px-1.5 py-0.5 font-mono text-xs tabular-nums text-ink hover:bg-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+                      title="Efectivo por digital: va en el sobre y no entra en la caja. Tocá para verlo."
+                    >
                       {formatARS(sobreAparte)} en sobre
-                    </span>
+                    </button>
                   )}
                   <button
                     type="button"
@@ -1804,7 +1821,10 @@ export default function CashierScreen({
       )}
 
       {showCashDetail && cashSummary && (
-        <CashInHandModal summary={cashSummary} onClose={() => setShowCashDetail(false)} />
+        <CashInHandModal summary={cashSummary} onClose={() => setShowCashDetail(false)} onChanged={refreshBalance} />
+      )}
+      {showSobreDetail && (
+        <SobreModal total={sobreAparte} onClose={() => setShowSobreDetail(false)} onChanged={refreshBalance} />
       )}
       {showExpenseModal && (
         <ExpenseModal

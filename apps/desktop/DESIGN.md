@@ -44,7 +44,7 @@ Campos enteros: `NumericInput` (`type="text"` + `inputMode="numeric"`, sin `patt
 
 Una acción primaria por contexto; el resto en hamburguesa o `ActionMenu`.
 
-Caja — riel: Menú, Venta, Vales, Gastos, Turno. Hamburguesa: Ingreso, Cebo, Saldar + consultas/operación/apariencia/sesión.
+Caja — riel: Menú, Venta, Registrar pedido, Registrar vale, Registrar gasto, Consultar turno. Dos palabras van en dos líneas centradas (10px); una palabra, en una línea (11px). Hamburguesa: Ingreso, Cebo, Saldar + consultas/operación/apariencia/sesión.
 
 Tema: `UiSettings.colorScheme` (`light` default), `applyColorScheme` al boot.
 

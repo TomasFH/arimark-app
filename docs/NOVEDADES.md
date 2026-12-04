@@ -11,9 +11,13 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 ### En la caja (cajeras)
 
 - **Corregir o anular un ingreso con el turno abierto.**
-  Antes, si se cargaba mal un ingreso o un «Efectivo por digital» (por ejemplo, la clienta iba a dejar $570.000 y al final solo transfirió $100.000), no había cómo arreglarlo. Ahora, en Menú → Caja → **Ingreso**, abajo aparecen los ingresos del turno:
-  - **Corregir:** se escribe el importe que entró de verdad y el motivo. El de antes queda tachado y la caja o el sobre se actualizan en el momento.
-  - **Anular:** con motivo, si no entró nada.
+  Antes, si se cargaba mal un ingreso o un «Efectivo por digital» (por ejemplo, la clienta iba a dejar $570.000 y al final solo transfirió $100.000), no había cómo arreglarlo. Ahora se revisan tocando el número de arriba de la caja:
+  - **«$… en caja»** abre «Plata en la caja». En «Ingresos de efectivo» aparece cada aporte.
+  - **«$… en sobre»** (solo aparece si hubo Efectivo por digital) abre la lista de lo que va en el sobre.
+  - En cada uno: **Corregir** (se escribe el importe que entró de verdad y el motivo; el de antes queda tachado) o **Anular** (con motivo, si no entró nada). La caja o el sobre se actualizan en el momento.
+
+- **Botones de la barra de la izquierda, con nombre más claro.**
+  Antes decían «Pedido», «Vales», «Gastos» y «Turno», y «Gastos» se podía confundir con los gastos del turno. Ahora dicen **Registrar pedido**, **Registrar vale**, **Registrar gasto** y **Consultar turno**, en dos renglones. Los atajos (Alt+2 a Alt+5) siguen iguales.
 
 - **Media res y delantero, en la misma pestaña.**
   Antes, el delantero estaba escondido en la pestaña «Entró y no se pagó acá». Ahora todo va en **Mercadería**, con los botones **Media res** y **Delantero**. Se cargan unidades y kilos de cada pieza, a $0. La pestaña «Entró y no se pagó acá» ya no está.
