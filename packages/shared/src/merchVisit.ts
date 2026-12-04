@@ -792,9 +792,9 @@ export function merchFormLineToDraft(line: MerchVisitFormLine): MerchVisitLineDr
   const pieceLump = isPieces && (
     pieceKey === merchNameKey(MEDIA_RES_VISIT_NAME) || pieceKey === merchNameKey(DELANTERO_VISIT_NAME)
   )
-  const mediaResLump = pieceLump && pieceKey === merchNameKey(MEDIA_RES_VISIT_NAME)
+  // Media res y delantero: sin precio por kilo; a lo sumo, lo pagado por la entrega.
   let deliveryPaid: number | null | undefined
-  if (mediaResLump) {
+  if (pieceLump) {
     const paid = parsePesosRaw(line.deliveryPaidRaw ?? '')
     deliveryPaid = paid != null && paid > 0 ? paid : null
   } else if (isPieces) {
@@ -845,7 +845,7 @@ export function merchFormLineToDraft(line: MerchVisitFormLine): MerchVisitLineDr
     moneyRole: pieceLump
       ? (deliveryPaid != null && deliveryPaid > 0 ? 'informed' : 'none')
       : (isPieces ? (moneyRole ?? (unitCost > 0 ? 'informed' : 'none')) : (moneyRole ?? 'payable')),
-    ...(mediaResLump ? { deliveryPaid } : {}),
+    ...(pieceLump ? { deliveryPaid } : {}),
     notForSale: line.notForSale === true,
   }
 }

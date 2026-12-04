@@ -57,16 +57,12 @@ export function injectHistoryLabel(
  */
 export function sobreAparteShown(
   sealed: number | null | undefined,
-  rows: Array<{ kind?: string | null; injectReason?: unknown; amount: number }>,
+  rows: Array<{ kind?: string | null; injectReason?: unknown; amount: number; voidedAt?: string | null }>,
 ): number | null {
-  if (typeof sealed === 'number' && Number.isFinite(sealed)) return sealed
-  let sum = 0
-  let found = false
-  for (const row of rows) {
-    if (row.kind === 'inject' && isSobreAparte(row.injectReason)) {
-      found = true
-      sum += Number(row.amount) || 0
-    }
-  }
-  return found ? sum : null
+  const sobres = rows.filter(row => row.kind === 'inject' && isSobreAparte(row.injectReason))
+  // Si se anuló o corrigió un sobre después de sellar, manda lo que quedó vigente.
+  const corrected = sobres.some(row => row.voidedAt)
+  if (!corrected && typeof sealed === 'number' && Number.isFinite(sealed)) return sealed
+  if (sobres.length === 0) return null
+  return sobres.filter(row => !row.voidedAt).reduce((sum, row) => sum + (Number(row.amount) || 0), 0)
 }

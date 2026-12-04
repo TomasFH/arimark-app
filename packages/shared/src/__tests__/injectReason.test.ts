@@ -39,4 +39,14 @@ describe('injectReason', () => {
       { kind: 'inject', injectReason: 'aporte', amount: 20 },
     ])).toBe(80)
   })
+
+  it('un sobre corregido después de sellar manda lo vigente', () => {
+    const rows = [
+      { kind: 'inject', injectReason: 'sobre_aparte', amount: 570_000, voidedAt: '2026-12-03T15:00:00.000Z' },
+      { kind: 'inject', injectReason: 'sobre_aparte', amount: 100_000, voidedAt: null },
+    ]
+    expect(sobreAparteShown(570_000, rows)).toBe(100_000)
+    expect(sobreAparteShown(570_000, [{ ...rows[0]! }])).toBe(0)
+    expect(sobreAparteShown(570_000, [{ ...rows[0]!, voidedAt: null }])).toBe(570_000)
+  })
 })

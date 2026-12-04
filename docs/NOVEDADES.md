@@ -8,7 +8,25 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 
 ## En preparación (después de la 0.7.2, todavía sin instalar)
 
-Por ahora, nada nuevo para las cajeras.
+### En la caja (cajeras)
+
+- **Corregir o anular un ingreso con el turno abierto.**
+  Antes, si se cargaba mal un ingreso o un «Efectivo por digital» (por ejemplo, la clienta iba a dejar $570.000 y al final solo transfirió $100.000), no había cómo arreglarlo. Ahora, en Menú → Caja → **Ingreso**, abajo aparecen los ingresos del turno:
+  - **Corregir:** se escribe el importe que entró de verdad y el motivo. El de antes queda tachado y la caja o el sobre se actualizan en el momento.
+  - **Anular:** con motivo, si no entró nada.
+
+- **Media res y delantero, en la misma pestaña.**
+  Antes, el delantero estaba escondido en la pestaña «Entró y no se pagó acá». Ahora todo va en **Mercadería**, con los botones **Media res** y **Delantero**. Se cargan unidades y kilos de cada pieza, a $0. La pestaña «Entró y no se pagó acá» ya no está.
+
+### Turnos cerrados (historial)
+
+- **Corregir el importe de un ingreso.**
+  Antes solo se podía anular entero. Ahora, en el turno cerrado (esta semana y la anterior), junto a «Anular ingreso» está **«Corregir importe»**. Queda anotado en «Correcciones», con el motivo y quién lo hizo.
+
+### Para el admin
+
+- **Precio del delantero.**
+  Antes, en Mercadería recibida solo se le podía poner precio a la media res. Ahora también al delantero, cada uno con su monto. La cajera no ve esos montos.
 
 - **Balanza Systel (en prueba, aparte):** la app ya sabe hablarle a la Systel y leer sus tickets (los que empiezan con 23 o 21). Se está probando en modo pruebas, en una rama aparte. Todavía no va en el instalador.
 

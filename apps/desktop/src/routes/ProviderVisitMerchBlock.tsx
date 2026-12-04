@@ -10,14 +10,14 @@ import { formatARS } from '../lib/datetime'
 import {
   MERCH_INTAKE_MAX_LINES,
   MERCH_INTAKE_NAME_MAX,
+  emptyDelanteroFormLine,
   emptyMediaResFormLine,
   emptyMerchVisitFormLine,
   formatPurchaseUnitCost,
   formatPurchaseUnitCostInput,
+  isPieceArrivalFormLine,
   matchVisitMerchProducts,
-  MEDIA_RES_VISIT_NAME,
   merchFormLineToDraft,
-  merchNameKey,
   merchProductKey,
   normalizeCatalogSearch,
   resizeWeightInputs,
@@ -387,6 +387,9 @@ export default function ProviderVisitMerchBlock({ products, memory, lines, onCha
         <button type="button" className={chipClass} onClick={() => pushLine(emptyMediaResFormLine())}>
           Media res
         </button>
+        <button type="button" className={chipClass} onClick={() => pushLine(emptyDelanteroFormLine())}>
+          Delantero
+        </button>
       </div>
 
       <div className="space-y-3">
@@ -605,7 +608,7 @@ function VisitLineEditor({
       )}
 
       <label className="block space-y-1">
-        {mode === 'pieces' && merchNameKey(line.name) === merchNameKey(MEDIA_RES_VISIT_NAME) ? (
+        {mode === 'pieces' && isPieceArrivalFormLine(line) ? (
           <>
             <span className="text-xs text-muted">Monto pagado por la entrega</span>
             <NumericInput
@@ -641,7 +644,7 @@ function VisitLineEditor({
       </label>
 
       {mode === 'pieces'
-        && merchNameKey(line.name) !== merchNameKey(MEDIA_RES_VISIT_NAME)
+        && !isPieceArrivalFormLine(line)
         && line.unitCostRaw.trim() && (
         <button
           type="button"

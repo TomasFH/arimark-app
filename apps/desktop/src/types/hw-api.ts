@@ -209,6 +209,18 @@ export interface ShiftSummary {
   depositsCount: number
 }
 
+/** Un ingreso de efectivo del turno (aporte o «Efectivo por digital»). */
+export interface ShiftInjectRow {
+  id: string
+  amount: number
+  injectReason: 'aporte' | 'wallet_cash' | 'sobre_aparte'
+  notes: string | null
+  createdAt: string
+  voidedAt: string | null
+  voidedByName: string | null
+  voidedReason: string | null
+}
+
 /** Entrega parcial: plata que un jefe retira de la caja antes del cierre. */
 export interface PartialDeliveryRow {
   id: string
@@ -1825,6 +1837,14 @@ export interface HwApi {
   }) => Promise<IpcResult<{ id: string }>>
   addClosedShiftExpense: (payload: { shiftId: string; concept: string; amount: number; reason: string }) => Promise<IpcResult<{ id: string }>>
   voidClosedShiftExpense: (payload: { shiftId: string; expenseId: string; reason: string }) => Promise<IpcResult>
+  /** Corrige el importe de un ingreso de un turno cerrado. Motivo obligatorio. */
+  correctClosedShiftInject: (payload: { shiftId: string; expenseId: string; amount: number; reason: string }) => Promise<IpcResult<{ id: string }>>
+  /** Ingresos del turno abierto (anulados incluidos). */
+  listShiftInjects: () => Promise<IpcResult<ShiftInjectRow[]>>
+  /** Anula un ingreso del turno abierto. Motivo obligatorio. */
+  voidShiftInject: (payload: { id: string; reason: string }) => Promise<IpcResult>
+  /** Corrige el importe de un ingreso del turno abierto. Motivo obligatorio. */
+  correctShiftInject: (payload: { id: string; amount: number; reason: string }) => Promise<IpcResult<{ id: string }>>
 
   /** Plata y medias reses de un solo local, en el rango pedido. Solo admin. */
   getAdminSummary: (payload: { storeId: string; startIso: string; endIso: string }) => Promise<IpcResult<AdminSummaryResult>>

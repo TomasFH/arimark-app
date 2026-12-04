@@ -1,4 +1,4 @@
-import { formatMerchVisitQty, isDelanteroLine, isMediaResLine, type MerchIntakeLineSnapshot } from '@carniceria/shared'
+import { formatMerchVisitQty, isAdminPricedPieceLine, isDelanteroLine, isMediaResLine, type MerchIntakeLineSnapshot } from '@carniceria/shared'
 
 export interface HistoryVisitLineView {
   name: string
@@ -17,7 +17,7 @@ export function historyVisitLinesFromSnapshots(
     .flatMap(line => {
       const name = line.rubroName.trim()
       if (!name) return []
-      const hide = hideMediaResPrice && isMediaResLine(line)
+      const hide = hideMediaResPrice && isAdminPricedPieceLine(line)
       return [{
         name,
         quantityLabel: formatMerchVisitQty(line),

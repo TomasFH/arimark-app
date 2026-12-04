@@ -72,7 +72,9 @@ describe('ExpenseModal — teclado de las listas', () => {
     await waitFor(() => expect(onCancel).toHaveBeenCalledTimes(1))
   })
 
-  it('la mercadería que no se pagó acá pide piezas y kilos, no plata', async () => {
+  it('media res y delantero se cargan en Mercadería, sin pestaña aparte', async () => {
+    // jsdom no tiene scrollIntoView y el renglón nuevo se muestra con eso.
+    Element.prototype.scrollIntoView = vi.fn()
     const user = userEvent.setup()
     render(<ExpenseModal onRegistered={vi.fn()} onCancel={onCancel} />)
     const field = await screen.findByPlaceholderText('Nombre del proveedor…')
@@ -80,10 +82,10 @@ describe('ExpenseModal — teclado de las listas', () => {
     expect(await screen.findByText('Guido')).toBeInTheDocument()
     fireEvent.keyDown(field, { key: 'Enter' })
 
-    await user.click(await screen.findByRole('tab', { name: 'Entró y no se pagó acá' }))
-    expect(screen.getByText('Unidades')).toBeInTheDocument()
-    expect(screen.queryByText('Entregado al proveedor ($)')).not.toBeInTheDocument()
-    expect(screen.queryByText(/Total de la visita/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('tab', { name: 'Entró y no se pagó acá' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Delantero' }))
+    expect(screen.getByText('Monto pagado por la entrega')).toBeInTheDocument()
+    expect(screen.queryByText('Precio (opcional, $/kg)')).not.toBeInTheDocument()
   })
 
   it('elige el concepto de Otros con el teclado', async () => {

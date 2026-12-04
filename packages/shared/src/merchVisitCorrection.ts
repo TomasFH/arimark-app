@@ -73,7 +73,7 @@ export function merchSnapshotToFormLine(line: MerchIntakeLineSnapshot): MerchVis
       countRaw: countInput(line.count),
       weightRaws: line.weightsKg.map(kg => kgInput(kg)),
       unitCostRaw: mediaRes || delantero ? '' : costInput(line.unitCost),
-      deliveryPaidRaw: mediaRes && line.costTotal > 0 ? String(line.costTotal) : '',
+      deliveryPaidRaw: (mediaRes || delantero) && line.costTotal > 0 ? String(line.costTotal) : '',
       costUnit: null,
       moneyRole: mediaRes || delantero ? null : line.moneyRole,
     })

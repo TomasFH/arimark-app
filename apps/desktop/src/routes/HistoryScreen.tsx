@@ -952,6 +952,19 @@ function ShiftDetail({
                           </Button>
                         </>
                       ) : (
+                        <>
+                        {isInject && (
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            onClick={() => setCorrection({
+                              action: 'correct_inject',
+                              target: { id: exp.id, label: `${toLocalTime(exp.createdAt)} · ${title || 'Ingreso'} · ${formatARS(exp.amount)}` },
+                            })}
+                          >
+                            Corregir importe
+                          </Button>
+                        )}
                         <Button
                           size="sm"
                           variant="danger"
@@ -962,6 +975,7 @@ function ShiftDetail({
                         >
                           {isInject ? 'Anular ingreso' : 'Anular gasto'}
                         </Button>
+                        </>
                       )}
                     </div>
                   )}

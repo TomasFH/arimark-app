@@ -101,6 +101,11 @@ export function isDelanteroLine(line: MediaResLineInput): boolean {
   return (key === 'delantero' || key === 'delanteros') && measuredInPieces(line)
 }
 
+/** Media res o delantero: el admin anota el precio; la cajera no lo ve. */
+export function isAdminPricedPieceLine(line: MediaResLineInput): boolean {
+  return isMediaResLine(line) || isDelanteroLine(line)
+}
+
 export function isMediaResLine(line: MediaResLineInput): boolean {
   if (isDelanteroLine(line)) return false
   if (line.rubroId === MEDIA_RES_RUBRO_ID || line.rubroId === MEDIA_RES_CUSTOM_RUBRO_ID) return true

@@ -427,7 +427,8 @@ export function registerShiftHandlers(): void {
           sobreAparte: sql<number>`coalesce(sum(case when ${expenses.kind} = 'inject' and ${expenses.injectReason} = 'sobre_aparte' then ${expenses.amount} else 0 end), 0)`,
         })
         .from(expenses)
-        .where(eq(expenses.shiftId, session.shiftId))
+        // Un ingreso anulado o corregido no suma.
+        .where(and(eq(expenses.shiftId, session.shiftId), isNull(expenses.voidedAt)))
         .all()
 
       const totalCashSales = Number(cashStats?.totalCash ?? 0)

@@ -332,6 +332,7 @@ export {
   MEDIA_RES_RUBRO_ID,
   delanteroVisits,
   filterMediaResProvider,
+  isAdminPricedPieceLine,
   isDelanteroLine,
   isMediaResLine,
   groupMediaResByDay,

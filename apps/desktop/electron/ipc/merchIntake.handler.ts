@@ -61,7 +61,7 @@ import {
   resolveMerchVisitLines,
   visitOldDebtByStore,
   visitOldDebtTotal,
-  isMediaResLine,
+  isAdminPricedPieceLine,
   type MerchIntakeLineSnapshot,
   type MerchVisitFormLine,
   type MerchVisitLineDraft,
@@ -631,7 +631,7 @@ export function registerMerchIntakeHandlers(): void {
         return { ok: false, error: MERCH_WEEK_NO_COPY }
       }
       const data = session.role === 'cashier'
-        ? redactMerchWeekBook(loaded, isMediaResLine)
+        ? redactMerchWeekBook(loaded, isAdminPricedPieceLine)
         : loaded
       if (refreshFailed) data.warning = MERCH_WEEK_STALE_WARNING
       return { ok: true, data }
@@ -1140,13 +1140,13 @@ export function registerMerchIntakeHandlers(): void {
       const db = getDb()
       const line = db.select().from(merchandiseIntakeLines)
         .where(eq(merchandiseIntakeLines.id, parsed.data.lineId)).get()
-      if (!line) return { ok: false, error: 'No se encontró la media res.', code: 'NOT_FOUND' }
+      if (!line) return { ok: false, error: 'No se encontró ese renglón.', code: 'NOT_FOUND' }
       const intake = db.select().from(merchandiseIntakes)
         .where(eq(merchandiseIntakes.id, line.intakeId)).get()
       if (!intake || intake.status !== 'confirmed') {
         return { ok: false, error: 'La entrega no está confirmada.', code: 'NOT_CONFIRMED' }
       }
-      if (!isMediaResLine({
+      if (!isAdminPricedPieceLine({
         rubroId: line.rubroId,
         rubroName: line.rubroName,
         nameKey: line.nameKey,
@@ -1155,7 +1155,7 @@ export function registerMerchIntakeHandlers(): void {
         netKg: line.netKg,
         weightsKg: [],
       })) {
-        return { ok: false, error: 'Ese renglón no es una media res.', code: 'NOT_MEDIA_RES' }
+        return { ok: false, error: 'Ese renglón no es una media res ni un delantero.', code: 'NOT_MEDIA_RES' }
       }
       const amount = parsed.data.amount != null && parsed.data.amount > 0 ? parsed.data.amount : 0
       const moneyRole = amount > 0 ? 'informed' : 'none'

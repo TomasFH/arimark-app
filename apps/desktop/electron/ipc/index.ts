@@ -14,6 +14,7 @@ import { registerMerchIntakeHandlers } from './merchIntake.handler'
 import { registerMerchVisitCorrectionHandlers } from './merchVisitCorrection.handler'
 import { registerShiftRevisionHandlers } from './shiftRevision.handler'
 import { registerPartialDeliveryHandlers } from './partialDelivery.handler'
+import { registerInjectCorrectionHandlers } from './injectCorrection.handler'
 import { registerStoreTransferHandlers } from './storeTransfer.handler'
 import { registerKretzPluHandlers } from './kretzPlu.handler'
 import { registerKretzSyncHandler } from './kretzSync.handler'
@@ -56,6 +57,7 @@ export function registerAllHandlers(manager: HardwareManager): void {
   registerMerchVisitCorrectionHandlers()
   registerShiftRevisionHandlers()
   registerPartialDeliveryHandlers()
+  registerInjectCorrectionHandlers()
   registerStoreTransferHandlers()
   registerKretzPluHandlers(manager)
   registerKretzSyncHandler(manager)

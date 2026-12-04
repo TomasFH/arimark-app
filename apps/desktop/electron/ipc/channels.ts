@@ -37,6 +37,12 @@ export const IPC = {
   ADD_CLOSED_SHIFT_SALE: 'ipc:add-closed-shift-sale',
   ADD_CLOSED_SHIFT_EXPENSE: 'ipc:add-closed-shift-expense',
   VOID_CLOSED_SHIFT_EXPENSE: 'ipc:void-closed-shift-expense',
+  /** Corrige el importe de un ingreso de un turno cerrado (anula el original y crea el corregido). */
+  CORRECT_CLOSED_SHIFT_INJECT: 'ipc:correct-closed-shift-inject',
+  /** Ingresos del turno abierto, para corregirlos o anularlos. */
+  LIST_SHIFT_INJECTS: 'ipc:list-shift-injects',
+  VOID_SHIFT_INJECT: 'ipc:void-shift-inject',
+  CORRECT_SHIFT_INJECT: 'ipc:correct-shift-inject',
   /** Entrega parcial: un jefe retira plata de la caja durante el turno. */
   ADD_PARTIAL_DELIVERY: 'ipc:add-partial-delivery',
   LIST_PARTIAL_DELIVERIES: 'ipc:list-partial-deliveries',

@@ -8,7 +8,7 @@ import {
   formatMerchCostUnit,
   formatMerchVisitQty,
   formatWeekRangeLabel,
-  isMediaResLine,
+  isAdminPricedPieceLine,
   mondayWeekContaining,
   merchVisitLineChanges,
   mondayWeekRange,
@@ -546,7 +546,7 @@ export default function IngresosScreen({ onBack, onLogout, canPriceMediaRes, foc
                                     <span className="min-w-0 truncate text-sm tabular-nums text-muted" title={qty || '—'}>{qty || '—'}</span>
                                     <span className={`min-w-0 truncate text-right text-sm tabular-nums ${line.unitCost > 0 ? 'text-ink' : 'text-muted'}`} title={unit}>{unit}</span>
                                     <span className={`min-w-0 truncate text-right text-sm tabular-nums ${line.costTotal > 0 ? 'text-ink' : 'text-muted'}`} title={subtotal}>{subtotal}</span>
-                                    {canPriceMediaRes && isMediaResLine(line) && (
+                                    {canPriceMediaRes && isAdminPricedPieceLine(line) && (
                                       <div className="col-span-4 pt-1">
                                         <MediaResPaidEditor line={line} onSaved={() => setRevision(value => value + 1)} />
                                       </div>

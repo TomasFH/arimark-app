@@ -4,7 +4,8 @@
  * Tres modos excluyentes:
  *   - Otros: qué se pagó + monto. Sin proveedor ni mercadería.
  *   - Proveedor: quién trajo mercadería, renglones, entregado / deuda.
- *   - Entró y no se pagó acá: piezas y kilos, fuera del total de caja.
+ *   Media res y delantero van en Mercadería: a $0 no tocan caja ni deuda
+ *   (el admin anota el precio después, en Mercadería recibida).
  * El concepto no se pide en una visita: el proveedor identifica el registro.
  * Autocomplete de proveedores (LIST_PROVIDERS). Nombre nuevo se crea al guardar.
  * Deuda pendiente: el exceso entregado se aplica solo. Comprobante al confirmar.
@@ -23,7 +24,6 @@ import type { ExpenseRow, ProviderDebtRow, ProviderRow, StoreRow } from '../type
 import ProviderVisitMerchBlock from './ProviderVisitMerchBlock'
 import {
   emptyMediaResFormLine,
-  isPieceArrivalFormLine,
   formatPurchaseUnitCost,
   formatRecallCostUnit,
   formatWeighMode,
@@ -36,7 +36,6 @@ import {
   type MerchVisitReceiptItem,
   type PurchaseRecallChange,
 } from '@carniceria/shared'
-import { MediaResVisitForm } from './ProviderVisitKindUi'
 import { usePurchaseMemory, useVisitCatalog } from '../lib/useVisitCatalog'
 
 interface Props {
@@ -63,10 +62,6 @@ const successNoticeClass =
 function kindFromExpense(expense: ExpenseRow | undefined): ExpenseKind {
   if (!expense) return 'provider'
   return expense.providerId || expense.provider ? 'provider' : 'simple'
-}
-
-function isUnpaidPieceLine(line: MerchVisitFormLine): boolean {
-  return isPieceArrivalFormLine(line)
 }
 
 interface ReceiptData {
@@ -149,7 +144,6 @@ export default function ExpenseModal({ onRegistered, onSaved, onCancel, onDraftC
   const [confirmStep, setConfirmStep] = useState<'prices' | 'summary' | null>(null)
   const [recallChanges, setRecallChanges] = useState<PurchaseRecallChange[]>([])
   const [suppliesOnly, setSuppliesOnly] = useState(false)
-  const [unpaidArrival, setUnpaidArrival] = useState(false)
   const [paymentChannel, setPaymentChannel] = useState<'cash' | 'digital'>('cash')
   const [draftHydrated, setDraftHydrated] = useState(!!editingExpense)
   const acceptPriceUpdatesRef = useRef(true)
@@ -206,7 +200,6 @@ export default function ExpenseModal({ onRegistered, onSaved, onCancel, onDraftC
         if (r.data.providerId) setSelectedProviderId(r.data.providerId)
         if (r.data.notes) setNotes(r.data.notes)
         setMerchLines(r.data.lines)
-        if (r.data.lines.length > 0 && r.data.lines.every(isUnpaidPieceLine)) setUnpaidArrival(true)
         setDraftHydrated(true)
       })
     } else {
@@ -288,12 +281,11 @@ export default function ExpenseModal({ onRegistered, onSaved, onCancel, onDraftC
     setProviderInput(p.name)
     if (p.id !== selectedProviderId) setProviderDebt(null)
     setSelectedProviderId(p.id)
-    const pieceVisit = p.intakeKind === 'media_res'
-      && (merchLines.length === 0 || merchLines.every(isUnpaidPieceLine))
-    setUnpaidArrival(pieceVisit)
-    setSuppliesOnly(!pieceVisit && p.intakeKind === 'insumos')
+    // Un proveedor de medias reses arranca con un renglón de media res en Mercadería.
+    const pieceVisit = p.intakeKind === 'media_res' && merchLines.length === 0
+    setSuppliesOnly(p.intakeKind === 'insumos')
     setConcept(p.intakeKind === 'insumos' ? (p.supplyConcept ?? '') : '')
-    if (pieceVisit && merchLines.length === 0) setMerchLines([emptyMediaResFormLine()])
+    if (pieceVisit) setMerchLines([emptyMediaResFormLine()])
     setShowProviderSuggestions(false)
   }
 
@@ -310,7 +302,6 @@ export default function ExpenseModal({ onRegistered, onSaved, onCancel, onDraftC
     setSelectedProviderId(null)
     setProviderDebt(null)
     setSuppliesOnly(false)
-    setUnpaidArrival(false)
     setConcept('')
     setProviderHighlight(0)
     setShowProviderSuggestions(true)
@@ -464,11 +455,10 @@ export default function ExpenseModal({ onRegistered, onSaved, onCancel, onDraftC
     setSelectedProviderId(r.data.id)
   }
 
-  function selectVisitTab(tab: 'goods' | 'supplies' | 'unpaid') {
+  function selectVisitTab(tab: 'goods' | 'supplies') {
     setPaymentChannel('cash')
     clearError()
     if (tab === 'supplies') {
-      setUnpaidArrival(false)
       setSuppliesOnly(true)
       if (!concept.trim()) {
         const current = providerSuggestions.find(p => p.id === (selectedProviderId ?? exactProvider?.id))
@@ -476,39 +466,7 @@ export default function ExpenseModal({ onRegistered, onSaved, onCancel, onDraftC
       }
       return
     }
-    if (tab === 'unpaid') {
-      setSuppliesOnly(false)
-      setUnpaidArrival(true)
-      setMerchLines(current => (
-        current.length > 0 && current.every(isUnpaidPieceLine) ? current : [emptyMediaResFormLine()]
-      ))
-      return
-    }
     setSuppliesOnly(false)
-    setUnpaidArrival(false)
-    setMerchLines(current => (current.every(isUnpaidPieceLine) ? [] : current))
-  }
-
-  async function confirmUnpaid() {
-    if (!merchResolved?.ok) return
-    setSaving(true)
-    clearError()
-    const r = await window.hw.confirmMerchVisit({
-      lines: merchResolved.drafts,
-      notes: notes.trim() || undefined,
-      providerId: selectedProviderId ?? undefined,
-      provider: selectedProviderId ? undefined : providerInput.trim(),
-      amount: 0,
-      acceptPriceUpdates: false,
-      clientRequestId: visitRequestId(),
-      paymentChannel: 'cash',
-      visitKind: 'media_res',
-    })
-    setSaving(false)
-    if (!r.ok) { showError(r.error, 'merch'); return }
-    onDraftChanged?.()
-    onSaved?.()
-    onRegistered()
   }
 
   async function confirmVisit(acceptPriceUpdates: boolean) {
@@ -576,18 +534,6 @@ export default function ExpenseModal({ onRegistered, onSaved, onCancel, onDraftC
     }
 
     if (!hasProviderName) { showError('Ingresá el proveedor.', 'provider'); return }
-
-    if (unpaidArrival) {
-      if (!merchResolved?.ok) {
-        showError(
-          merchResolved && 'error' in merchResolved ? merchResolved.error : 'Cargá el kilo de cada media res.',
-          'merch',
-        )
-        return
-      }
-      await confirmUnpaid()
-      return
-    }
 
     if (suppliesOnly) {
       if (!concept.trim()) {
@@ -976,7 +922,7 @@ export default function ExpenseModal({ onRegistered, onSaved, onCancel, onDraftC
           )}
         </div>
 
-        {showVisitFields && !unpaidArrival && hasProviderDebt && (
+        {showVisitFields && hasProviderDebt && (
           <div className="rounded-xl border border-danger/30 bg-danger/10 px-4 py-3">
             <div className="flex items-center justify-between gap-2 min-w-0">
               <p className="min-w-0 flex-1 truncate text-sm font-medium text-danger">Deuda anterior</p>
@@ -989,7 +935,7 @@ export default function ExpenseModal({ onRegistered, onSaved, onCancel, onDraftC
             )}
           </div>
         )}
-        {showVisitFields && !unpaidArrival && hasProviderCredit && (
+        {showVisitFields && hasProviderCredit && (
           <div className={`rounded-xl border ${successNoticeClass} px-4 py-3`}>
             <div className="flex items-center justify-between gap-2 min-w-0">
               <p className="min-w-0 flex-1 truncate text-sm font-medium text-success">Saldo a favor</p>
@@ -1007,14 +953,9 @@ export default function ExpenseModal({ onRegistered, onSaved, onCancel, onDraftC
           <div className="flex flex-wrap gap-2" role="tablist" aria-label="Contenido de la visita">
             {([
               { id: 'goods', label: 'Mercadería' },
-              { id: 'unpaid', label: 'Entró y no se pagó acá' },
               { id: 'supplies', label: 'Solo insumos' },
             ] as const).map(opt => {
-              const selected = opt.id === 'supplies'
-                ? suppliesOnly
-                : opt.id === 'unpaid'
-                  ? unpaidArrival
-                  : !suppliesOnly && !unpaidArrival
+              const selected = opt.id === 'supplies' ? suppliesOnly : !suppliesOnly
               return (
               <button
                 key={opt.id}
@@ -1038,14 +979,7 @@ export default function ExpenseModal({ onRegistered, onSaved, onCancel, onDraftC
           </div>
         )}
 
-        {showVisitFields && !isEditing && unpaidArrival && (
-          <MediaResVisitForm
-            lines={merchLines}
-            onChange={lines => { setMerchLines(lines); clearError() }}
-          />
-        )}
-
-        {showVisitFields && !isEditing && !suppliesOnly && !unpaidArrival && (
+        {showVisitFields && !isEditing && !suppliesOnly && (
           <ProviderVisitMerchBlock
             products={catalog}
             memory={memory}
@@ -1107,7 +1041,7 @@ export default function ExpenseModal({ onRegistered, onSaved, onCancel, onDraftC
         </div>
         )}
 
-        {showVisitFields && !unpaidArrival && (
+        {showVisitFields && (
           <div className="space-y-3 rounded-xl border border-line bg-app p-4">
             {editingVisit ? (
             <p className="text-sm text-muted">
@@ -1247,7 +1181,7 @@ export default function ExpenseModal({ onRegistered, onSaved, onCancel, onDraftC
           </div>
         )}
 
-        {showVisitFields && !unpaidArrival && currentStoreId && stores.filter(s => s.id !== currentStoreId).length > 0 && (
+        {showVisitFields && currentStoreId && stores.filter(s => s.id !== currentStoreId).length > 0 && (
           <div className="space-y-2">
             <label className="flex items-center gap-2 cursor-pointer select-none">
               <input
