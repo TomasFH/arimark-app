@@ -6,7 +6,15 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 
 ---
 
-## En preparación (después de la 0.7.3, todavía sin instalar)
+## En preparación (después de la 0.7.4, todavía sin instalar)
+
+Por ahora, nada nuevo para las cajeras.
+
+- **Balanza Systel (en prueba, aparte):** la app ya sabe hablarle a la Systel y leer sus tickets (los que empiezan con 23 o 21). Se está probando en modo pruebas, en una rama aparte. Todavía no va en el instalador.
+
+---
+
+## 0.7.4 — instalador armado el 4 de diciembre de 2026
 
 ### En la caja (cajeras)
 
@@ -15,8 +23,6 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 
 - **Fiar un pedido al cobrarlo.**
   Antes, al pasar un pedido a la caja y tocar Cobrar, no aparecía «Fiado». Ahora sí. Si el pedido tenía seña, la seña ya viene descontada: se fía solo lo que falta, y la ventana lo aclara («Ya descontada la seña de $…»). El cliente no se completa solo con el nombre del pedido: se elige o se crea, como en cualquier fiado. El pedido queda cobrado igual que con un cobro normal.
-
-- **Balanza Systel (en prueba, aparte):** la app ya sabe hablarle a la Systel y leer sus tickets (los que empiezan con 23 o 21). Se está probando en modo pruebas, en una rama aparte. Todavía no va en el instalador.
 
 ---
 
