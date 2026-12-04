@@ -53,6 +53,12 @@ La 1.0 es la PC. El celu queda para después de la 1.0, y quizás para más adel
 - **Ganancia de verdad.** No hay costo de cada corte vendido contra el precio del ticket. No mostrar un «vendió menos gastos» como si fuera ganancia. La lectura de caja y de venta está en `PLAN.md`, «Caja y ganancia».
 - **Aguinaldo.**
 
+## Pedidos del desarrollador (anotados 2026-12-04)
+
+- **Empleado eliminado que bloquea uno nuevo con el mismo nombre.** En Admin Hub → Empleados, si se eliminó a «Horacio» y se crea otro «Horacio», la app pide restaurar el viejo y no deja crear uno limpio. Eliminar hoy no borra: lo deja en «eliminados» para poder restaurarlo. La decisión se tomó con Cursor y no está claro por qué. Al retomarlo, primero leer a fondo el código (alta, baja, restaurar y el chequeo de nombre repetido), entender qué protege (historial de turnos, vales y liquidaciones que apuntan a ese empleado) y recién ahí proponer. El desarrollador quiere mantener que no haya dos empleados activos con el mismo nombre; lo que no le gusta es no poder empezar de cero.
+- **Crear la contraseña de cajeras y empleados.** Hoy el mail de invitación lleva a una página en blanco con un solo campo para la contraseña nueva. Mejor: hacerlo dentro de la app la primera vez (escribe su email, se comprueba que está invitado y elige la contraseña), o al menos que la página del link se vea cuidada (marca, explicación, repetir contraseña, aviso de error). Decidir el camino con el desarrollador antes de construir.
+- **Ver lo que se abre.** En toda la app, cuando una tarjeta, fila o bloque se estira y lo nuevo queda fuera de la pantalla, desplazar solo lo necesario para que se vea entero. Ejemplo: Admin Hub → Historial de turnos → un turno con ingresos → tocar un aporte; con cierto zoom, lo que se abre queda cortado abajo. Hacerlo una vez, junto con `CollapseReveal` (DESIGN.md, «Movimiento — estirar»), no pantalla por pantalla.
+
 ## Deuda técnica del código (anotada 2026-11-29)
 
 No la ve la cajera. Hace más fácil que un error nuevo pase sin aviso. En orden de prioridad:
