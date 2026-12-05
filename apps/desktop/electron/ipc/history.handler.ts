@@ -36,6 +36,7 @@ import { listPartialDeliveries } from '../db/partialDeliveries'
 import { historyListRowFromFicha } from '../licensing/historyListRow'
 import { historyVisitLinesFromSnapshots, unpaidArrivalFromIntake, type HistoryUnpaidArrival } from '../licensing/historyVisitLines'
 import { debtPaymentMethod } from '../lib/debtPaymentMethod'
+import { shiftDebtSummary } from '../lib/shiftDebtSummary'
 
 const getHistoryShiftsSchema = z.object({
   fromDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
@@ -387,6 +388,7 @@ export function registerHistoryHandlers(): void {
         notes: string | null
         customerId: string
         paymentMethod: string | null
+        saleId: string | null
       }
       const debtById = new Map<string, DebtRow>()
 
@@ -399,6 +401,7 @@ export function registerHistoryHandlers(): void {
           notes: debtEvents.notes,
           customerId: debtEvents.customerId,
           paymentMethod: debtEvents.paymentMethod,
+          saleId: debtEvents.saleId,
         })
         .from(debtEvents)
         .where(eq(debtEvents.shiftId, shiftId))
@@ -414,6 +417,7 @@ export function registerHistoryHandlers(): void {
           notes: debtEvents.notes,
           customerId: debtEvents.customerId,
           paymentMethod: debtEvents.paymentMethod,
+          saleId: debtEvents.saleId,
         })
         .from(debtEvents)
         .innerJoin(sales, eq(debtEvents.saleId, sales.id))
@@ -445,6 +449,7 @@ export function registerHistoryHandlers(): void {
           eventType: r.eventType as HistoryShiftDetail['debts'][number]['eventType'],
           notes: r.notes,
           paymentMethod: debtPaymentMethod(r.paymentMethod),
+          saleId: r.saleId,
         }))
 
       // ---- Señas del turno ----
@@ -602,8 +607,7 @@ export function registerHistoryHandlers(): void {
           cashDeposits,
           digitalDeposits,
           cashInHand,
-          debtsCount: historyDebts.length,
-          totalDebts: historyDebts.reduce((a, d) => a + d.amount, 0),
+          ...shiftDebtSummary(historyDebts, historySales),
         },
       }
 

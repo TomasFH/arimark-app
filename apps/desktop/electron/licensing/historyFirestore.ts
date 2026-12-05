@@ -12,6 +12,7 @@
  */
 
 import { debtPaymentMethod } from '../lib/debtPaymentMethod'
+import { shiftDebtSummary } from '../lib/shiftDebtSummary'
 import { getFirestore, collection, getDocs, doc, getDoc, query, where, orderBy } from 'firebase/firestore'
 import log from 'electron-log'
 import { getFirebaseApp, isFirebaseAvailable } from './firebase'
@@ -394,8 +395,7 @@ export function mergeHistoryShiftDetails(
       cashDeposits,
       digitalDeposits,
       cashInHand: shift.openingCash + totalCashSales + cashDeposits + cashDebtPayments + totalCashInjects - totalExpenses,
-      debtsCount: debts.length,
-      totalDebts: debts.reduce((a, d) => a + d.amount, 0),
+      ...shiftDebtSummary(debts, sales),
     },
   }
 }
@@ -617,6 +617,7 @@ export async function fetchHistoryShiftDetailFromFirestore(
           eventType,
           notes: e.notes ?? null,
           paymentMethod: debtPaymentMethod(e.paymentMethod),
+          saleId: e.saleId ?? null,
         }
       })
       .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
@@ -724,8 +725,7 @@ export async function fetchHistoryShiftDetailFromFirestore(
         cashDeposits,
         digitalDeposits,
         cashInHand: shift.openingCash + totalCashSales + cashDeposits + cashDebtPayments + totalCashInjects - totalExpenses,
-        debtsCount: historyDebts.length,
-        totalDebts: historyDebts.reduce((a, d) => a + d.amount, 0),
+        ...shiftDebtSummary(historyDebts, historySales),
       },
     }
   } catch (err) {

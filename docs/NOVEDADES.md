@@ -17,6 +17,9 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 
 ### Turnos cerrados (historial)
 
+- **La línea «Fiados» del resumen da bien.**
+  Antes sumaba todo junto: los fiados nuevos, los cobros (que restaban) y los anulados. Por ejemplo, un fiado de $30.000 y un cobro de $12.000 se veían como «Fiados (2) $18.000». Ahora cuenta solo lo que se vendió fiado en ese turno, sin las ventas anuladas: «Fiados (1) $30.000», igual que en el cierre de caja. Los cobros se ven en la pestaña Fiados, en «Cobros de fiado».
+
 - **Fiados, separados.**
   Antes, la pestaña Fiados mezclaba los fiados nuevos con los cobros. Ahora son dos partes, «Fiados creados» y «Cobros de fiado», con el medio de pago de cada cobro.
 

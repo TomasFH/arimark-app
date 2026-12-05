@@ -1483,6 +1483,8 @@ export interface HistoryDebtRow {
   notes: string | null
   /** Medio de pago de un cobro. Null en fiados creados y en datos viejos. */
   paymentMethod?: DebtPaymentMethod | null
+  /** Venta que creó el fiado. Sirve para no contar fiados de ventas anuladas. */
+  saleId?: string | null
 }
 
 export type DebtPaymentMethod = 'cash' | 'debit' | 'wallet' | 'credit'
