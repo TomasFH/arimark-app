@@ -2355,7 +2355,8 @@ export interface HwApi {
 
   // ---- Historial completo (Fase 7 — solo admin) ----
   getHistoryShifts: (payload?: GetHistoryShiftsPayload) => Promise<IpcResult<HistoryShiftRow[]>>
-  getHistoryShiftDetail: (payload: { shiftId: string }) => Promise<IpcResult<HistoryShiftDetail>>
+  /** localOnly: solo la base de esta PC, sin leer Firestore (turno abierto de esta PC). */
+  getHistoryShiftDetail: (payload: { shiftId: string; localOnly?: boolean }) => Promise<IpcResult<HistoryShiftDetail>>
   getRemoteEmployeeVales: (payload?: GetRemoteEmployeeValesPayload) => Promise<IpcResult<RemoteEmployeeValeRow[]>>
 
   // ---- Gestión de PLUs ----

@@ -1,12 +1,11 @@
 /**
  * Ventas del turno abierto, para la pestaña «Ventas» de «Consultar turno».
  *
- * - useShiftSales: trae las ventas (confirmadas y anuladas).
  * - ShiftSalesTotals: totales en efectivo, digital y vendido (va al pie).
  * - ShiftSalesTable (default): la planilla. Cada venta confirmada se puede
  *   anular, con una ventana que pide confirmación.
  */
-import { Fragment, useCallback, useEffect, useState } from 'react'
+import { Fragment, useState } from 'react'
 import { exceptionalDiscountLabel } from '@carniceria/shared'
 import type { ShiftSaleRow } from '../types/hw-api'
 import { cancelSaleNotice } from '../lib/cancelSaleNotice'
@@ -17,22 +16,6 @@ import { Button, CollapseReveal, Modal } from '../components/ui'
 
 function formatTime(iso: string): string {
   return new Date(iso).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })
-}
-
-export function useShiftSales() {
-  const [sales, setSales] = useState<ShiftSaleRow[] | null>(null)
-  const [error, setError] = useState<string | null>(null)
-
-  const reload = useCallback(() => {
-    void window.hw.getShiftSales().then(r => {
-      if (r.ok) setSales(r.data)
-      else setError(r.error)
-    })
-  }, [])
-
-  useEffect(() => { reload() }, [reload])
-
-  return { sales, error, reload }
 }
 
 /** Totales del turno. Null si no hay ventas confirmadas. */

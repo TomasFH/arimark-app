@@ -730,6 +730,26 @@ describe('history.handler', () => {
       expect(fetchHistoryShiftDetailFromFirestore).toHaveBeenCalledWith(SHIFT_ID, false)
     })
 
+    it('con localOnly no lee Firestore: «Consultar turno» usa solo la base de esta PC', async () => {
+      vi.mocked(isFirebaseAvailable).mockReturnValue(true)
+
+      const handler = getHandler('ipc:get-history-shift-detail')
+      const res = await handler(null, { shiftId: SHIFT_ID, localOnly: true }) as { ok: boolean }
+
+      expect(res.ok).toBe(true)
+      expect(fetchHistoryShiftDetailFromFirestore).not.toHaveBeenCalled()
+    })
+
+    it('con localOnly, un turno que no está en esta PC no se busca en la nube', async () => {
+      vi.mocked(isFirebaseAvailable).mockReturnValue(true)
+
+      const handler = getHandler('ipc:get-history-shift-detail')
+      const res = await handler(null, { shiftId: '00000000-0000-4000-8000-000000000999', localOnly: true }) as { ok: boolean; code?: string }
+
+      expect(res).toMatchObject({ ok: false, code: 'NOT_FOUND' })
+      expect(fetchHistoryShiftDetailFromFirestore).not.toHaveBeenCalled()
+    })
+
     it('completa las ventas desde Firestore si el turno local solo tiene un fiado', async () => {
       vi.mocked(isFirebaseAvailable).mockReturnValue(true)
       const now = '2026-07-01T11:00:00.000Z'

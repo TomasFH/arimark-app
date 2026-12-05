@@ -9,16 +9,20 @@
  *   detalle que usa el Historial (una sola consulta a la base local).
  *
  * Las pestañas vacías se muestran igual, con su (0).
+ *
+ * Los datos vienen de lo que la caja ya guardó (`shiftConsultCache`): la
+ * ventana abre con todo listo y por detrás pide lo último. Solo base local.
  */
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { isSobreAparte } from '@carniceria/shared'
 import { Modal, ModalCloseButton } from '../components/ui'
 import ShiftInjectList from '../components/ShiftInjectList'
 import { DebtBlocks, DepositList, PartialDeliveryList, ValeList } from '../components/ShiftDetailLists'
 import { buildInjectChains } from '../lib/injectChains'
-import ShiftSalesTable, { ShiftSalesTotals, useShiftSales } from './ShiftSalesPanel'
+import { refreshShiftConsult, useShiftConsult } from '../lib/shiftConsultCache'
+import ShiftSalesTable, { ShiftSalesTotals } from './ShiftSalesPanel'
 import ExpenseListPanel from './ExpenseListPanel'
-import type { HistoryShiftDetail, ShiftInjectRow } from '../types/hw-api'
+import type { HistoryShiftDetail } from '../types/hw-api'
 
 export type ShiftConsultTab =
   | 'sales' | 'expenses' | 'injects' | 'sobre' | 'debts' | 'deposits' | 'vales' | 'partials'
@@ -36,30 +40,17 @@ function Empty({ children }: { children: ReactNode }) {
 
 export default function ShiftConsultModal({ shiftId, onClose, onChanged }: Props) {
   const [tab, setTab] = useState<ShiftConsultTab>('sales')
-  const { sales, error: salesError, reload: reloadSales } = useShiftSales()
-  const [detail, setDetail] = useState<HistoryShiftDetail | null>(null)
-  const [detailError, setDetailError] = useState<string | null>(null)
-  const [injects, setInjects] = useState<ShiftInjectRow[]>([])
+  const { sales, salesError, detail, detailError, injects, expenses } = useShiftConsult(shiftId)
 
-  const reloadDetail = useCallback(() => {
-    void window.hw.getHistoryShiftDetail({ shiftId }).then(r => {
-      if (r.ok) { setDetail(r.data); setDetailError(null) } else setDetailError(r.error)
-    })
-  }, [shiftId])
-
-  const reloadInjects = useCallback(() => {
-    void window.hw.listShiftInjects().then(r => { if (r.ok) setInjects(r.data) })
-  }, [])
-
-  useEffect(() => { reloadDetail(); reloadInjects() }, [reloadDetail, reloadInjects])
+  const reload = () => { void refreshShiftConsult(shiftId) }
 
   function changed() {
-    reloadDetail()
-    reloadInjects()
+    reload()
     onChanged()
   }
 
   const injectCount = useMemo(() => {
+    if (!injects) return { caja: null, sobre: null }
     const caja = injects.filter(r => !isSobreAparte(r.injectReason))
     const sobre = injects.filter(r => isSobreAparte(r.injectReason))
     return { caja: buildInjectChains(caja).length, sobre: buildInjectChains(sobre).length }
@@ -74,7 +65,7 @@ export default function ShiftConsultModal({ shiftId, onClose, onChanged }: Props
 
   const tabs: Array<{ key: ShiftConsultTab; label: string; count: number | null }> = [
     { key: 'sales', label: 'Ventas', count: sales ? confirmedSales : null },
-    { key: 'expenses', label: 'Gastos', count: detail ? expenseCount : null },
+    { key: 'expenses', label: 'Gastos', count: expenses ? expenses.length : detail ? expenseCount : null },
     { key: 'injects', label: 'Aportes', count: injectCount.caja },
     { key: 'sobre', label: 'Efectivo por digital', count: injectCount.sobre },
     { key: 'debts', label: 'Fiados', count: detail ? debts.length : null },
@@ -130,14 +121,15 @@ export default function ShiftConsultModal({ shiftId, onClose, onChanged }: Props
           <ShiftSalesTable
             sales={sales}
             error={salesError}
-            onReload={reloadSales}
+            onReload={reload}
             onCancelled={changed}
           />
         )}
-        {tab === 'expenses' && <ExpenseListPanel onChanged={changed} />}
+        {tab === 'expenses' && <ExpenseListPanel initialExpenses={expenses} onChanged={changed} />}
         {tab === 'injects' && (
           <ShiftInjectList
             kind="caja"
+            rows={injects}
             onChanged={changed}
             empty={<Empty>Sin aportes en este turno.</Empty>}
           />
@@ -145,6 +137,7 @@ export default function ShiftConsultModal({ shiftId, onClose, onChanged }: Props
         {tab === 'sobre' && (
           <ShiftInjectList
             kind="sobre"
+            rows={injects}
             onChanged={changed}
             empty={<Empty>Sin efectivo por digital en este turno.</Empty>}
           />

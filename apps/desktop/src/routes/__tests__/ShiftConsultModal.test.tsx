@@ -1,7 +1,8 @@
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import ShiftConsultModal from '../ShiftConsultModal'
+import { clearShiftConsultCache, refreshShiftConsult } from '../../lib/shiftConsultCache'
 import type { HistoryDebtRow } from '../../types/hw-api'
 
 function debt(overrides: Partial<HistoryDebtRow> & Pick<HistoryDebtRow, 'id' | 'eventType' | 'amount'>): HistoryDebtRow {
@@ -38,6 +39,20 @@ function renderConsult() {
 }
 
 describe('Consultar turno', () => {
+  beforeEach(() => { clearShiftConsultCache() })
+
+  it('si la caja ya guardó el turno, abre con los números listos, sin «…»', async () => {
+    installHw([debt({ id: 'd1', eventType: 'created', amount: 30000 })])
+    await refreshShiftConsult('turno-1')
+
+    renderConsult()
+
+    // Sin esperar: ya está.
+    expect(screen.getByRole('tab', { name: 'Fiados (1)' })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Gastos (0)' })).toBeInTheDocument()
+    expect(screen.queryByText(/…/)).toBeNull()
+  })
+
   it('muestra las 8 pestañas en el orden del historial, vacías incluidas, y arranca en Ventas', async () => {
     installHw()
     renderConsult()
@@ -51,12 +66,12 @@ describe('Consultar turno', () => {
     expect(screen.getByText('Todavía no hay ventas en este turno.')).toBeInTheDocument()
   })
 
-  it('pide el detalle del turno abierto una sola vez', async () => {
+  it('pide el detalle una sola vez y solo a la base de esta PC, sin Firestore', async () => {
     installHw()
     renderConsult()
     await screen.findByRole('tab', { name: 'Fiados (0)' })
     expect(window.hw.getHistoryShiftDetail).toHaveBeenCalledTimes(1)
-    expect(window.hw.getHistoryShiftDetail).toHaveBeenCalledWith({ shiftId: 'turno-1' })
+    expect(window.hw.getHistoryShiftDetail).toHaveBeenCalledWith({ shiftId: 'turno-1', localOnly: true })
   })
 
   it('Fiados: separa los creados de los cobros y dice con qué se cobró', async () => {

@@ -1,12 +1,16 @@
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import ShiftConsultModal from '../ShiftConsultModal'
+import { clearShiftConsultCache } from '../../lib/shiftConsultCache'
 
 /** Lo que piden las otras pestañas de «Consultar turno». */
 const CONSULT_STUBS = {
   getHistoryShiftDetail: vi.fn().mockResolvedValue({ ok: false, error: 'sin detalle' }),
   listShiftInjects: vi.fn().mockResolvedValue({ ok: true, data: [] }),
+  getShiftExpenses: vi.fn().mockResolvedValue({ ok: true, data: [] }),
 }
+
+beforeEach(() => { clearShiftConsultCache() })
 
 function renderConsult() {
   return render(<ShiftConsultModal shiftId="turno-1" onClose={() => {}} onChanged={() => {}} />)

@@ -19,6 +19,7 @@ import ValesModal from './ValesModal'
 import SalaryPaymentModal from './SalaryPaymentModal'
 import StockCountModal from './StockCountModal'
 import ShiftConsultModal from './ShiftConsultModal'
+import { refreshShiftConsult } from '../lib/shiftConsultCache'
 import OrderFormModal from '../components/OrderFormModal'
 import { seedOrderCreateDraft } from '../lib/orderCreateDraft'
 import { clearOrderChargeDraft } from '../lib/orderChargeDraft'
@@ -717,6 +718,8 @@ export default function CashierScreen({
   }, [loadSpecialCustomers, loadSpecialPrices, specialCustomerId])
 
   function refreshBalance(): void {
+    // Lo de «Consultar turno» se actualiza junto con «en caja»: así abre con todo listo.
+    void refreshShiftConsult(shift.id)
     void window.hw.getShiftSummary().then(r => {
       if (r.ok) {
         setCashInHand(r.data.cashInHand)

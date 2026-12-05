@@ -33,6 +33,11 @@ interface Props {
   listClassName?: string
   /** Mientras carga o si no hay ingresos de este tipo. */
   empty?: ReactNode
+  /**
+   * Ingresos ya cargados por quien la usa («Consultar turno»). Si viene, la
+   * lista no los pide: tras corregir, `onChanged` se encarga de refrescarlos.
+   */
+  rows?: ShiftInjectRow[] | null
 }
 
 function ofKind(kind: ShiftInjectKind) {
@@ -79,17 +84,23 @@ function HistoryEntry({ row, isCurrent }: { row: ShiftInjectRow; isCurrent: bool
   )
 }
 
-export default function ShiftInjectList({ kind, onChanged, renderHeader, listClassName, empty = null }: Props) {
-  const [rows, setRows] = useState<ShiftInjectRow[] | null>(null)
+export default function ShiftInjectList({ kind, onChanged, renderHeader, listClassName, empty = null, rows: givenRows }: Props) {
+  const controlled = givenRows !== undefined
+  const [ownRows, setOwnRows] = useState<ShiftInjectRow[] | null>(null)
   const [openKey, setOpenKey] = useState<string | null>(null)
   const [fixing, setFixing] = useState<{ row: ShiftInjectRow; mode: InjectFixMode } | null>(null)
 
-  useEffect(() => { void load() }, [])
+  useEffect(() => { if (!controlled) void load() }, [controlled])
 
   async function load() {
     const r = await window.hw.listShiftInjects()
-    if (r.ok) setRows(r.data.filter(ofKind(kind)))
+    if (r.ok) setOwnRows(r.data)
   }
+
+  const rows = useMemo(() => {
+    const all = controlled ? givenRows : ownRows
+    return all ? all.filter(ofKind(kind)) : null
+  }, [controlled, givenRows, ownRows, kind])
 
   const chains = useMemo(() => buildInjectChains(rows ?? []), [rows])
 
@@ -161,7 +172,7 @@ export default function ShiftInjectList({ kind, onChanged, renderHeader, listCla
           onClose={() => setFixing(null)}
           onDone={() => {
             setFixing(null)
-            void load()
+            if (!controlled) void load()
             onChanged()
           }}
         />

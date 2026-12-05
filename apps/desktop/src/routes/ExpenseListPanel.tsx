@@ -12,6 +12,8 @@ import MerchVisitCorrectionModal, { type MerchVisitCorrectionMode } from './Merc
 import { Button } from '../components/ui'
 
 interface Props {
+  /** Lo que ya guardó la caja: se muestra al toque mientras llega lo último. */
+  initialExpenses?: ExpenseRow[] | null
   /** Se llama al eliminar o guardar una edición para que el POS refresque “en caja” al toque. */
   onChanged?: () => void
 }
@@ -24,8 +26,8 @@ function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: '2-digit' })
 }
 
-export default function ExpenseListPanel({ onChanged }: Props) {
-  const [expenses, setExpenses] = useState<ExpenseRow[] | null>(null)
+export default function ExpenseListPanel({ initialExpenses = null, onChanged }: Props) {
+  const [expenses, setExpenses] = useState<ExpenseRow[] | null>(initialExpenses)
   const [error, setError] = useState<string | null>(null)
   const [expandedId, setExpandedId] = useState<string | null>(null)
   const [editingExpense, setEditingExpense] = useState<ExpenseRow | null>(null)

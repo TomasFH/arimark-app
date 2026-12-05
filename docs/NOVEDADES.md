@@ -13,6 +13,7 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 - **«Consultar turno» muestra todo el turno, por pestañas.**
   Antes, «Consultar turno» solo mostraba las ventas, y un cobro de fiado no aparecía en ningún lado. Ahora tiene pestañas, en el mismo orden que el historial: **Ventas · Gastos · Aportes · Efectivo por digital · Fiados · Señas · Vales · Entregas parciales**. Arranca en Ventas. (En el historial de un turno cerrado, «Aportes» se sigue llamando «Ingresos», porque en turnos viejos ahí también aparece el «Efectivo por digital» de antes del sobre.) Cada pestaña dice cuántos hay, aunque sea (0).
   - **Fiados** tiene dos partes separadas: «Fiados creados» y «Cobros de fiado», cada cobro con cómo se pagó (efectivo, débito, etc.). Cada parte tiene su título en mayúsculas chicas con espacio entre letras, para que se note que es un título y no se confunda con las pestañas ni con los nombres de los clientes.
+  - **Abre al instante.** Los números de cada pestaña ya están listos al abrir la ventana, sin «…» de espera: la caja los va actualizando cada vez que se registra algo.
   - **Gastos** es lo que antes estaba en Menú → «Gastos del turno»: se abre, se edita, se elimina y se corrige la visita igual que antes. Ese ítem ya no está en el Menú.
 
 ### Turnos cerrados (historial)

@@ -49,6 +49,12 @@ const getHistoryShiftsSchema = z.object({
 
 const getHistoryShiftDetailSchema = z.object({
   shiftId: z.string().uuid(),
+  /**
+   * Solo la base de esta PC, sin Firestore. Lo usa «Consultar turno»: el turno
+   * abierto es de esta PC y ya tiene todo. Sin esto, cada consulta leía de la
+   * nube todas las ventas, gastos, fiados, señas y vales del turno.
+   */
+  localOnly: z.boolean().optional(),
 })
 
 const getRemoteEmployeeValesSchema = z.object({
@@ -183,7 +189,7 @@ export function registerHistoryHandlers(): void {
       return { ok: false, error: 'Solo los administradores pueden ver el historial.', code: 'FORBIDDEN' }
     }
 
-    const { shiftId } = parsed.data
+    const { shiftId, localOnly = false } = parsed.data
 
     try {
       const db = getDb()
@@ -191,7 +197,7 @@ export function registerHistoryHandlers(): void {
       const shift = db.select().from(shifts).where(eq(shifts.id, shiftId)).all()[0]
       if (!shift) {
         // PC sin SQLite del local: intentar Firestore
-        if (isFirebaseAvailable()) {
+        if (!localOnly && isFirebaseAvailable()) {
           try {
             const remoteDetail = await fetchHistoryShiftDetailFromFirestore(shiftId, session.role === 'cashier')
             if (remoteDetail && cashierShiftOutsideWindow(session.role, remoteDetail.shift.startedAt)) {
@@ -613,7 +619,7 @@ export function registerHistoryHandlers(): void {
 
       // Esta PC no es el local. Lo que falta en SQLite se completa desde Firestore
       // (ventas, gastos, fiados, señas y vales). Un dato local no tapa al resto.
-      if (isFirebaseAvailable()) {
+      if (!localOnly && isFirebaseAvailable()) {
         try {
           const remoteDetail = await fetchHistoryShiftDetailFromFirestore(shiftId, session.role === 'cashier')
           if (remoteDetail) {
