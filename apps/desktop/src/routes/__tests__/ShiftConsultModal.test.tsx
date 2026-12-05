@@ -44,7 +44,7 @@ describe('Consultar turno', () => {
 
     const tabs = await screen.findAllByRole('tab')
     expect(tabs.map(t => t.textContent?.replace(/\s*\(.*\)$/, ''))).toEqual([
-      'Ventas', 'Gastos', 'Ingresos', 'Efectivo por digital', 'Fiados', 'Señas', 'Vales', 'Entregas parciales',
+      'Ventas', 'Gastos', 'Aportes', 'Efectivo por digital', 'Fiados', 'Señas', 'Vales', 'Entregas parciales',
     ])
     expect(tabs[0]).toHaveAttribute('aria-selected', 'true')
     expect(await screen.findByRole('tab', { name: 'Fiados (0)' })).toBeInTheDocument()

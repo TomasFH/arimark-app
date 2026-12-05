@@ -4,7 +4,7 @@
  *
  * - Ventas y Gastos se pueden corregir desde acá (anular venta, editar o
  *   borrar gasto, corregir visita).
- * - Ingresos y Efectivo por digital: la misma lista de «en caja» y «en sobre».
+ * - Aportes y Efectivo por digital: la misma lista de «en caja» y «en sobre».
  * - Fiados, Señas, Vales y Entregas parciales: solo se ven. Salen del mismo
  *   detalle que usa el Historial (una sola consulta a la base local).
  *
@@ -75,7 +75,7 @@ export default function ShiftConsultModal({ shiftId, onClose, onChanged }: Props
   const tabs: Array<{ key: ShiftConsultTab; label: string; count: number | null }> = [
     { key: 'sales', label: 'Ventas', count: sales ? confirmedSales : null },
     { key: 'expenses', label: 'Gastos', count: detail ? expenseCount : null },
-    { key: 'injects', label: 'Ingresos', count: injectCount.caja },
+    { key: 'injects', label: 'Aportes', count: injectCount.caja },
     { key: 'sobre', label: 'Efectivo por digital', count: injectCount.sobre },
     { key: 'debts', label: 'Fiados', count: detail ? debts.length : null },
     { key: 'deposits', label: 'Señas', count: detail ? deposits.length : null },
@@ -139,7 +139,7 @@ export default function ShiftConsultModal({ shiftId, onClose, onChanged }: Props
           <ShiftInjectList
             kind="caja"
             onChanged={changed}
-            empty={<Empty>Sin ingresos de efectivo en este turno.</Empty>}
+            empty={<Empty>Sin aportes en este turno.</Empty>}
           />
         )}
         {tab === 'sobre' && (
