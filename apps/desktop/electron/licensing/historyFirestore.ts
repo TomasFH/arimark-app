@@ -11,6 +11,7 @@
  *   licenses/{tenantId}/employeeVales/{id}
  */
 
+import { debtPaymentMethod } from '../lib/debtPaymentMethod'
 import { getFirestore, collection, getDocs, doc, getDoc, query, where, orderBy } from 'firebase/firestore'
 import log from 'electron-log'
 import { getFirebaseApp, isFirebaseAvailable } from './firebase'
@@ -615,6 +616,7 @@ export async function fetchHistoryShiftDetailFromFirestore(
           amount: e.amount ?? 0,
           eventType,
           notes: e.notes ?? null,
+          paymentMethod: debtPaymentMethod(e.paymentMethod),
         }
       })
       .sort((a, b) => a.createdAt.localeCompare(b.createdAt))

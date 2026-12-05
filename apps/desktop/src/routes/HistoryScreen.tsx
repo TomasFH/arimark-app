@@ -12,6 +12,7 @@ import ShiftCloseCorrection from '../components/ShiftCloseCorrection'
 import { ShiftCorrectionModal, ShiftRevisionsCard, type ShiftCorrectionAction } from '../components/ShiftCorrectionsPanel'
 import MerchVisitCorrectionModal, { type MerchVisitCorrectionMode } from './MerchVisitCorrectionModal'
 import { AdminSectionHeader } from '../components/AdminSectionHeader'
+import { DebtBlocks, DepositList, ValeList } from '../components/ShiftDetailLists'
 import { formatARS, formatKg, toLocalDate, toLocalDateTime, toLocalTime, toVisitDayLabel, todayLocalYmd, addDaysYmd, utcToLocalYmd } from '../lib/datetime'
 import { getCachedHistoryDetail, rememberHistoryDetail } from '../lib/historyDetailCache'
 import {
@@ -23,7 +24,7 @@ import {
 } from '../lib/historyVisitReturn'
 import { clampHistoryRange, planHistoryFetch, type HistorySpan } from '../lib/historyRange'
 import { cashierHistoryWindow, displayedCashLeft, exceptionalDiscountLabel, injectHistoryLabel, isShiftCorrectable, isSobreAparte } from '@carniceria/shared'
-import type { HistoryShiftRow, HistoryShiftDetail, HistoryOrderRow, GetHistoryShiftsPayload, StoreRow, PartialDeliveryRow } from '../types/hw-api'
+import type { HistoryShiftRow, HistoryShiftDetail, GetHistoryShiftsPayload, StoreRow, PartialDeliveryRow } from '../types/hw-api'
 
 const SHIFT_TYPE_LABEL = { morning: 'Mañana', evening: 'Tarde' }
 
@@ -39,18 +40,6 @@ const PAYMENT_CHIP: Record<string, string> = {
   debit: 'bg-pay-debit-soft text-pay-debit',
   wallet: 'bg-pay-wallet-soft text-pay-wallet',
   credit: 'bg-pay-credit-soft text-pay-credit',
-}
-
-function depositBreakdown(dep: HistoryOrderRow): string | null {
-  const payments = dep.depositPayments && dep.depositPayments.length > 0
-    ? dep.depositPayments
-    : dep.depositMethod && dep.depositAmount > 0
-      ? [{ method: dep.depositMethod, amount: dep.depositAmount }]
-      : []
-  if (payments.length === 0) return null
-  return payments
-    .map(p => `${PAYMENT_METHOD_LABELS[p.method] ?? p.method} ${formatARS(p.amount)}`)
-    .join(' · ')
 }
 
 interface Props {
@@ -987,83 +976,11 @@ function ShiftDetail({
         </div>
       )}
 
-      {activeTab === 'debts' && (
-        <div className="space-y-2">
-          {debts.length === 0 && <p className="text-muted text-sm py-4 text-center">Sin fiados en este turno.</p>}
-          {debts.map(debt => (
-            <div key={debt.id} className="flex items-center justify-between gap-2 rounded-lg border border-line bg-panel px-3 py-2 text-sm">
-              <div className="min-w-0">
-                <p className="text-ink font-medium truncate" title={debt.customerName}>{debt.customerName}</p>
-                <div className="flex gap-3 text-xs text-muted">
-                  <span>{toLocalTime(debt.createdAt)}</span>
-                  {debt.notes && <span className="truncate" title={debt.notes}>{debt.notes}</span>}
-                </div>
-              </div>
-              <span className="text-ink font-semibold shrink-0 font-mono">{formatARS(debt.amount)}</span>
-            </div>
-          ))}
-        </div>
-      )}
+      {activeTab === 'debts' && <DebtBlocks debts={debts} />}
 
-      {activeTab === 'deposits' && (
-        <div className="space-y-2">
-          {deposits.length === 0 && <p className="text-muted text-sm py-4 text-center">Sin señas en este turno.</p>}
-          {deposits.map(dep => {
-            const breakdown = depositBreakdown(dep)
-            return (
-            <div key={dep.id} className="flex items-center justify-between gap-2 rounded-lg border border-line bg-panel px-3 py-2 text-sm">
-              <div className="min-w-0">
-                <p className="text-ink font-medium truncate" title={dep.customerName}>{dep.customerName}</p>
-                <div className="flex gap-3 text-xs text-muted min-w-0">
-                  <span className="shrink-0">{toLocalTime(dep.createdAt)}</span>
-                  <span className="truncate" title={dep.items}>{dep.items}</span>
-                </div>
-                {breakdown && (
-                  <p className="text-[10px] text-muted truncate" title={breakdown}>{breakdown}</p>
-                )}
-              </div>
-              <div className="shrink-0 text-right">
-                <p className="text-ink font-semibold font-mono">{formatARS(dep.depositAmount)}</p>
-                {dep.status === 'cancelled' && (
-                  <p className="text-[10px] text-danger">Pedido anulado</p>
-                )}
-              </div>
-            </div>
-            )
-          })}
-        </div>
-      )}
+      {activeTab === 'deposits' && <DepositList deposits={deposits} />}
 
-      {activeTab === 'vales' && (
-        <div className="space-y-2">
-          {vales.length === 0 && <p className="text-muted text-sm py-4 text-center">Sin vales en este turno.</p>}
-          {vales.map(vale => (
-            <div key={vale.id} className="flex items-center justify-between gap-2 rounded-lg border border-line bg-panel px-3 py-2 text-sm">
-              <div className="min-w-0">
-                <p className="text-ink font-medium truncate" title={vale.employeeName}>{vale.employeeName}</p>
-                <div className="flex gap-3 text-xs text-muted min-w-0">
-                  <span className="shrink-0">{toLocalTime(vale.createdAt)}</span>
-                  {vale.items && vale.items.length > 0 ? (
-                    <span className="truncate" title={vale.items.map(i => i.productName).join(', ')}>
-                      {vale.items.map(i => i.productName).join(', ')}
-                    </span>
-                  ) : vale.description ? (
-                    <span className="truncate" title={vale.description}>{vale.description}</span>
-                  ) : (
-                    <span>Adelanto en efectivo</span>
-                  )}
-                </div>
-                {vale.cancelledAt && (
-                  <p className="text-[10px] text-danger">Anulado</p>
-                )}
-              </div>
-              <span className={`text-ink font-semibold shrink-0 font-mono ${vale.cancelledAt ? 'line-through text-muted' : ''}`}>
-                {formatARS(vale.amount)}
-              </span>
-            </div>
-          ))}
-        </div>
-      )}
+      {activeTab === 'vales' && <ValeList vales={vales} />}
     </div>
   )
 }

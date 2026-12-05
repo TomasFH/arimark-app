@@ -1,7 +1,7 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import ExpenseListModal from '../ExpenseListModal'
+import ExpenseListPanel from '../ExpenseListPanel'
 import type { ExpenseRow } from '../../types/hw-api'
 
 const HIELO: ExpenseRow = {
@@ -26,7 +26,7 @@ function installHw(overrides: Record<string, unknown> = {}): void {
   } as unknown as typeof window.hw
 }
 
-describe('ExpenseListModal — aviso al efectivo en caja', () => {
+describe('ExpenseListPanel — aviso al efectivo en caja', () => {
   beforeEach(() => {
     installHw()
   })
@@ -34,7 +34,7 @@ describe('ExpenseListModal — aviso al efectivo en caja', () => {
   it('avisa al borrar un gasto', async () => {
     const user = userEvent.setup()
     const onChanged = vi.fn()
-    render(<ExpenseListModal onClose={() => {}} onChanged={onChanged} />)
+    render(<ExpenseListPanel onChanged={onChanged} />)
 
     await user.click(await screen.findByRole('button', { name: /Hielo/ }))
     await user.click(screen.getByRole('button', { name: 'Eliminar' }))
@@ -50,7 +50,7 @@ describe('ExpenseListModal — aviso al efectivo en caja', () => {
     })
     const user = userEvent.setup()
     const onChanged = vi.fn()
-    render(<ExpenseListModal onClose={() => {}} onChanged={onChanged} />)
+    render(<ExpenseListPanel onChanged={onChanged} />)
 
     await user.click(await screen.findByRole('button', { name: /Hielo/ }))
     await user.click(screen.getByRole('button', { name: 'Eliminar' }))
@@ -63,7 +63,7 @@ describe('ExpenseListModal — aviso al efectivo en caja', () => {
   it('avisa al guardar una edición', async () => {
     const user = userEvent.setup()
     const onChanged = vi.fn()
-    render(<ExpenseListModal onClose={() => {}} onChanged={onChanged} />)
+    render(<ExpenseListPanel onChanged={onChanged} />)
 
     await user.click(await screen.findByRole('button', { name: /Hielo/ }))
     await user.click(screen.getByRole('button', { name: 'Editar' }))
@@ -94,7 +94,7 @@ describe('ExpenseListModal — aviso al efectivo en caja', () => {
       getProviderDebt: vi.fn().mockResolvedValue({ ok: true, data: null }),
     })
     const user = userEvent.setup()
-    render(<ExpenseListModal onClose={() => {}} />)
+    render(<ExpenseListPanel />)
 
     await user.click(await screen.findByRole('button', { name: /Guido/ }))
 
@@ -121,7 +121,7 @@ describe('ExpenseListModal — aviso al efectivo en caja', () => {
       getProviderDebt: vi.fn().mockResolvedValue({ ok: true, data: null }),
     })
     const user = userEvent.setup()
-    render(<ExpenseListModal onClose={() => {}} />)
+    render(<ExpenseListPanel />)
 
     const name = await screen.findByText('Prueba', { selector: 'p' })
     expect(name).toHaveClass('line-through')

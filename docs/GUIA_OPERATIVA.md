@@ -55,7 +55,8 @@ Todos entran con **email y contraseña**. La misma persona puede estar logueada 
 
 Vas a ver:
 
-- A la **izquierda:** Menú, Venta, Vales, Gastos, Turno.
+- A la **izquierda:** Menú, Venta, Registrar pedido, Registrar vale, Registrar gasto y Consultar turno.
+- **Consultar turno** muestra todo lo del turno abierto, por pestañas: Ventas, Gastos (lo que ya cargaste: se edita o se elimina desde ahí), Ingresos, Efectivo por digital, Fiados (los creados y los cobrados, aparte), Señas, Vales y Entregas parciales.
 - Al **centro:** “Escaneá el ticket de la balanza” y el botón **Manual**.
 - A la **derecha:** el total y **Cobrar**.
 - Arriba: el nombre del local, el turno y cuánto hay **en caja** (estimado).
@@ -104,7 +105,6 @@ No marques un pedido como cobrado “a ojo”: el cobro tiene que pasar por la c
 | **Stock** | Conteo de kilos/unidades (en general una vez por semana) |
 | **Liquidación** | Pagar el sueldo semanal de un empleado (baja de caja) |
 | **Desc. efectivo** | Regla de descuento por pagar en efectivo (mínimo y porcentaje, por día/turno) |
-| **Gastos del turno** | Lista de lo que ya cargaste |
 | **Actualizar** | Pedir datos frescos si algo no aparece |
 | **Claro / Oscuro** | Tema de la pantalla |
 | **Cerrar caja** | Arqueo y fin de turno |

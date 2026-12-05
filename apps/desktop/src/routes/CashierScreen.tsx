@@ -13,13 +13,12 @@ import CashInjectModal from './CashInjectModal'
 import PartialDeliveryModal from './PartialDeliveryModal'
 import CashDiscountModal from './CashDiscountModal'
 import CeboModal from './CeboModal'
-import ExpenseListModal from './ExpenseListModal'
 import SettleProviderDebtModal from './SettleProviderDebtModal'
 import AttendanceModal from './AttendanceModal'
 import ValesModal from './ValesModal'
 import SalaryPaymentModal from './SalaryPaymentModal'
 import StockCountModal from './StockCountModal'
-import ShiftSalesModal from './ShiftSalesModal'
+import ShiftConsultModal from './ShiftConsultModal'
 import OrderFormModal from '../components/OrderFormModal'
 import { seedOrderCreateDraft } from '../lib/orderCreateDraft'
 import { clearOrderChargeDraft } from '../lib/orderChargeDraft'
@@ -228,12 +227,6 @@ const IconCashDiscount = () => (
     <path strokeLinecap="round" strokeLinejoin="round" d="m18.75 5.25-13.5 13.5" />
     <circle cx="7.5" cy="7.5" r="2.25" />
     <circle cx="16.5" cy="16.5" r="2.25" />
-  </svg>
-)
-
-const IconShiftExpenses = () => (
-  <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
-    <path strokeLinecap="round" strokeLinejoin="round" d="M9 14.25 15 8.25m4.5-3.493V21.75l-3.75-1.5-3.75 1.5-3.75-1.5-3.75 1.5V4.757c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 0 1 11.186 0c1.1.128 1.907 1.077 1.907 2.185Z" />
   </svg>
 )
 
@@ -574,7 +567,6 @@ export default function CashierScreen({
     [cashDiscountFallback, cashDiscountSchedule, shift.shiftType],
   )
   const [showSettleDebtModal, setShowSettleDebtModal] = useState(false)
-  const [showExpenseListModal, setShowExpenseListModal] = useState(false)
   const [showSalesModal, setShowSalesModal] = useState(false)
   const [showDebtModal, setShowDebtModal] = useState(false)
   const [showProviderAccount, setShowProviderAccount] = useState(false)
@@ -793,7 +785,7 @@ export default function CashierScreen({
     || openPriceScan != null
   const saleOverlayOpen = anyModalOpen
     || showSalaryModal || showStockCountModal || showSettleDebtModal
-    || showExpenseListModal || showDebtModal || showChangePassword
+    || showDebtModal || showChangePassword
     || showLogoutConfirm || showAttendanceModal || showShortcuts
 
   useEffect(() => {
@@ -1630,12 +1622,6 @@ export default function CashierScreen({
                         leading={menuLeading(<IconCashDiscount />)}
                         onClick={() => { setShowCashDiscountModal(true); closeMenu() }}
                       />
-                      <ListRow
-                        dense
-                        title="Gastos del turno"
-                        leading={menuLeading(<IconShiftExpenses />)}
-                        onClick={() => { setShowExpenseListModal(true); closeMenu() }}
-                      />
                       {SHOW_ATTENDANCE_UI && (
                         <ListRow
                           dense
@@ -1882,15 +1868,8 @@ export default function CashierScreen({
         />
       )}
 
-      {showExpenseListModal && (
-        <ExpenseListModal
-          onClose={() => setShowExpenseListModal(false)}
-          onChanged={refreshBalance}
-        />
-      )}
-
       {showSalesModal && (
-        <ShiftSalesModal onClose={() => setShowSalesModal(false)} onCancelled={refreshBalance} />
+        <ShiftConsultModal shiftId={shift.id} onClose={() => setShowSalesModal(false)} onChanged={refreshBalance} />
       )}
 
       {showChangePassword && (

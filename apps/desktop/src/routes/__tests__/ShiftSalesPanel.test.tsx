@@ -1,6 +1,16 @@
 import { describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, within } from '@testing-library/react'
-import ShiftSalesModal from '../ShiftSalesModal'
+import ShiftConsultModal from '../ShiftConsultModal'
+
+/** Lo que piden las otras pestañas de «Consultar turno». */
+const CONSULT_STUBS = {
+  getHistoryShiftDetail: vi.fn().mockResolvedValue({ ok: false, error: 'sin detalle' }),
+  listShiftInjects: vi.fn().mockResolvedValue({ ok: true, data: [] }),
+}
+
+function renderConsult() {
+  return render(<ShiftConsultModal shiftId="turno-1" onClose={() => {}} onChanged={() => {}} />)
+}
 import type { ShiftSaleRow } from '../../types/hw-api'
 
 function sale(overrides: Partial<ShiftSaleRow> & Pick<ShiftSaleRow, 'id' | 'total'>): ShiftSaleRow {
@@ -26,9 +36,10 @@ function sale(overrides: Partial<ShiftSaleRow> & Pick<ShiftSaleRow, 'id' | 'tota
   }
 }
 
-describe('ShiftSalesModal — precio de lista y columna digital', () => {
+describe('Consultar turno, pestaña Ventas — precio de lista y columna digital', () => {
   it('tacha el precio de lista si hubo descuento y pinta el digital con su color', async () => {
     window.hw = {
+      ...CONSULT_STUBS,
       getShiftSales: vi.fn().mockResolvedValue({
         ok: true,
         data: [
@@ -59,8 +70,8 @@ describe('ShiftSalesModal — precio de lista y columna digital', () => {
       }),
     } as unknown as typeof window.hw
 
-    render(<ShiftSalesModal onClose={() => {}} />)
-    expect(await screen.findByRole('dialog', { name: 'Ventas del turno' })).toBeInTheDocument()
+    renderConsult()
+    expect(await screen.findByRole('dialog', { name: 'Consultar turno' })).toBeInTheDocument()
 
     const listPrice = leafWithAmount(100000)
     expect(listPrice).toHaveClass('line-through', 'text-subtle')
@@ -86,6 +97,7 @@ describe('ShiftSalesModal — precio de lista y columna digital', () => {
 
   it('al anular un fiado dice quién deja de deberlo', async () => {
     window.hw = {
+      ...CONSULT_STUBS,
       getShiftSales: vi.fn().mockResolvedValue({
         ok: true,
         data: [sale({
@@ -101,7 +113,7 @@ describe('ShiftSalesModal — precio de lista y columna digital', () => {
       }),
     } as unknown as typeof window.hw
 
-    render(<ShiftSalesModal onClose={() => {}} />)
+    renderConsult()
     fireEvent.click(await screen.findByRole('button', { name: 'Anular' }))
     expect(await screen.findByText(/deja de deber/)).toHaveTextContent('María López')
     expect(screen.getByRole('button', { name: 'Volver' })).toBeInTheDocument()
@@ -109,6 +121,7 @@ describe('ShiftSalesModal — precio de lista y columna digital', () => {
 
   it('si ya hubo un cobro posterior, el cuadro avisa y no deja confirmar', async () => {
     window.hw = {
+      ...CONSULT_STUBS,
       getShiftSales: vi.fn().mockResolvedValue({
         ok: true,
         data: [sale({
@@ -123,7 +136,7 @@ describe('ShiftSalesModal — precio de lista y columna digital', () => {
       }),
     } as unknown as typeof window.hw
 
-    render(<ShiftSalesModal onClose={() => {}} />)
+    renderConsult()
     fireEvent.click(await screen.findByRole('button', { name: 'Anular' }))
     const dialog = await screen.findByRole('dialog', { name: '¿Seguro que querés anular esta venta?' })
     expect(within(dialog).getByText('Este fiado ya tuvo un pago. No se puede anular: hay que cobrar el resto.')).toBeInTheDocument()

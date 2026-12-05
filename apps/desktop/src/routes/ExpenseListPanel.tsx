@@ -1,17 +1,17 @@
 /**
- * Modal de lista de gastos del turno activo.
+ * Gastos del turno abierto, para la pestaña «Gastos» de «Consultar turno».
  * Las filas son clicables: al tocar una se expande mostrando el detalle completo.
- * Desde el detalle se puede editar o eliminar el gasto (solo si el turno está abierto).
+ * Desde el detalle se puede editar o eliminar el gasto. Editar y corregir una
+ * visita abren su ventana al frente.
  */
 import { useEffect, useState } from 'react'
 import type { ExpenseRow, ProviderDebtRow } from '../types/hw-api'
 import { formatARS } from '../lib/datetime'
 import ExpenseModal from './ExpenseModal'
 import MerchVisitCorrectionModal, { type MerchVisitCorrectionMode } from './MerchVisitCorrectionModal'
-import { Button, Modal, ModalCloseButton } from '../components/ui'
+import { Button } from '../components/ui'
 
 interface Props {
-  onClose: () => void
   /** Se llama al eliminar o guardar una edición para que el POS refresque “en caja” al toque. */
   onChanged?: () => void
 }
@@ -24,7 +24,7 @@ function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: '2-digit' })
 }
 
-export default function ExpenseListModal({ onClose, onChanged }: Props) {
+export default function ExpenseListPanel({ onChanged }: Props) {
   const [expenses, setExpenses] = useState<ExpenseRow[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [expandedId, setExpandedId] = useState<string | null>(null)
@@ -77,76 +77,29 @@ export default function ExpenseListModal({ onClose, onChanged }: Props) {
     onChanged?.()
   }
 
-  // Cuando hay un gasto en edición, mostrar solo el modal de edición.
-  // Al cerrar (guardar o cancelar), vuelve la lista con datos frescos.
-  if (editingExpense) {
-    return (
-      <ExpenseModal
-        editingExpense={editingExpense}
-        onRegistered={() => { setEditingExpense(null); void loadExpenses(); onChanged?.() }}
-        onCancel={() => setEditingExpense(null)}
-      />
-    )
-  }
-
-  if (correcting) {
-    return (
-      <MerchVisitCorrectionModal
-        intakeId={correcting.intakeId}
-        mode={correcting.mode}
-        onClose={() => setCorrecting(null)}
-        onDone={() => { setCorrecting(null); void loadExpenses(); onChanged?.() }}
-      />
-    )
-  }
-
   return (
-    <Modal
-      open
-      onClose={onClose}
-      title="Gastos del turno"
-      size="md"
-      header={
-        <div className="flex min-w-0 flex-1 items-start justify-between gap-2">
-          <div className="min-w-0">
-            <h2 className="truncate text-base font-semibold text-ink">Gastos del turno</h2>
-            <p className="text-xs text-muted">
-              {expenses
-                ? `${expenses.length} gasto${expenses.length !== 1 ? 's' : ''} · tocá uno para ver el detalle`
-                : 'Cargando…'}
-            </p>
-          </div>
-          <div className="flex shrink-0 items-center gap-1">
-            <Button size="sm" variant="ghost" onClick={() => void handleRefresh()} disabled={refreshing} title="Actualizar estado de deudas">
-              {refreshing ? '…' : '↻'}
-            </Button>
-            <ModalCloseButton onClick={onClose} />
-          </div>
-        </div>
-      }
-      footer={
-        <>
-          {expenses && expenses.length > 0 && (
-            <p className="mr-auto text-sm text-ink">
-              <span className="text-muted">Total </span>
-              <span className="font-bold tabular-nums">{formatARS(total)}</span>
-            </p>
-          )}
-          <Button variant="secondary" onClick={onClose}>Cerrar</Button>
-        </>
-      }
-    >
+    <div>
           {error ? (
-            <p className="text-danger text-sm px-6 py-4">{error}</p>
+            <p className="text-danger text-sm">{error}</p>
           ) : !expenses ? (
-            <p className="text-muted text-sm animate-pulse px-6 py-4">Cargando…</p>
+            <p className="text-muted text-sm animate-pulse">Cargando…</p>
           ) : expenses.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-12 text-muted space-y-2">
-              <p className="text-3xl">💸</p>
-              <p className="text-sm">No hay gastos registrados en este turno</p>
-            </div>
+            <p className="py-6 text-center text-sm text-muted">No hay gastos registrados en este turno.</p>
           ) : (
-            <ul className="divide-y divide-line">
+            <>
+            <div className="mb-2 flex items-center justify-between gap-3">
+              <p className="text-xs text-muted">Tocá un gasto para ver el detalle.</p>
+              <div className="flex shrink-0 items-center gap-2">
+                <p className="text-sm text-ink">
+                  <span className="text-muted">Total </span>
+                  <span className="font-bold tabular-nums">{formatARS(total)}</span>
+                </p>
+                <Button size="sm" variant="ghost" onClick={() => void handleRefresh()} disabled={refreshing} title="Actualizar estado de deudas" aria-label="Actualizar estado de deudas">
+                  {refreshing ? '…' : '↻'}
+                </Button>
+              </div>
+            </div>
+            <ul className="-mx-5 divide-y divide-line border-y border-line">
               {expenses.map(e => {
                 const isExpanded = expandedId === e.id
                 const label = e.provider ?? e.concept ?? '—'
@@ -359,8 +312,25 @@ export default function ExpenseListModal({ onClose, onChanged }: Props) {
                 )
               })}
             </ul>
+            </>
           )}
-    </Modal>
+
+      {editingExpense && (
+        <ExpenseModal
+          editingExpense={editingExpense}
+          onRegistered={() => { setEditingExpense(null); void loadExpenses(); onChanged?.() }}
+          onCancel={() => setEditingExpense(null)}
+        />
+      )}
+      {correcting && (
+        <MerchVisitCorrectionModal
+          intakeId={correcting.intakeId}
+          mode={correcting.mode}
+          onClose={() => setCorrecting(null)}
+          onDone={() => { setCorrecting(null); void loadExpenses(); onChanged?.() }}
+        />
+      )}
+    </div>
   )
 }
 

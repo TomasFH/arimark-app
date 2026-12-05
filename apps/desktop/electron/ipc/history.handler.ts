@@ -35,6 +35,7 @@ import { merchDbLineToSnapshot } from '../licensing/merchIntakeDb'
 import { listPartialDeliveries } from '../db/partialDeliveries'
 import { historyListRowFromFicha } from '../licensing/historyListRow'
 import { historyVisitLinesFromSnapshots, unpaidArrivalFromIntake, type HistoryUnpaidArrival } from '../licensing/historyVisitLines'
+import { debtPaymentMethod } from '../lib/debtPaymentMethod'
 
 const getHistoryShiftsSchema = z.object({
   fromDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
@@ -385,6 +386,7 @@ export function registerHistoryHandlers(): void {
         amount: number
         notes: string | null
         customerId: string
+        paymentMethod: string | null
       }
       const debtById = new Map<string, DebtRow>()
 
@@ -396,6 +398,7 @@ export function registerHistoryHandlers(): void {
           amount: debtEvents.amount,
           notes: debtEvents.notes,
           customerId: debtEvents.customerId,
+          paymentMethod: debtEvents.paymentMethod,
         })
         .from(debtEvents)
         .where(eq(debtEvents.shiftId, shiftId))
@@ -410,6 +413,7 @@ export function registerHistoryHandlers(): void {
           amount: debtEvents.amount,
           notes: debtEvents.notes,
           customerId: debtEvents.customerId,
+          paymentMethod: debtEvents.paymentMethod,
         })
         .from(debtEvents)
         .innerJoin(sales, eq(debtEvents.saleId, sales.id))
@@ -440,6 +444,7 @@ export function registerHistoryHandlers(): void {
           amount: r.amount,
           eventType: r.eventType as HistoryShiftDetail['debts'][number]['eventType'],
           notes: r.notes,
+          paymentMethod: debtPaymentMethod(r.paymentMethod),
         }))
 
       // ---- Señas del turno ----

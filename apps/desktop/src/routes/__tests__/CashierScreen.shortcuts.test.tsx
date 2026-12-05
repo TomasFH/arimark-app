@@ -214,7 +214,7 @@ describe('CashierScreen — atajos de cobro', () => {
 
     await openCashier()
     expect(pressAlt('5', 'Digit5')).toBe(false)
-    expect(screen.getByRole('heading', { name: 'Ventas del turno' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Consultar turno' })).toBeInTheDocument()
 
     await openCashier()
     expect(pressAlt('i', 'KeyI')).toBe(false)
@@ -241,7 +241,7 @@ describe('CashierScreen — atajos de cobro', () => {
     expect(screen.queryByRole('heading', { name: 'Nuevo pedido' })).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Vales / adelantos' })).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Gastos' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: 'Ventas del turno' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Consultar turno' })).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Ingreso de efectivo' })).not.toBeInTheDocument()
   })
 
@@ -262,7 +262,7 @@ describe('CashierScreen — atajos de cobro', () => {
     expect(screen.queryByRole('heading', { name: 'Nuevo pedido' })).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Vales / adelantos' })).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Gastos' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: 'Ventas del turno' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Consultar turno' })).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Ingreso de efectivo' })).not.toBeInTheDocument()
   })
 

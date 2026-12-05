@@ -8,7 +8,17 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 
 ## En preparación (después de la 0.7.4, todavía sin instalar)
 
-Para las cajeras no cambia nada a la vista.
+### En la caja (cajeras)
+
+- **«Consultar turno» muestra todo el turno, por pestañas.**
+  Antes, «Consultar turno» solo mostraba las ventas, y un cobro de fiado no aparecía en ningún lado. Ahora tiene pestañas, en el mismo orden que el historial: **Ventas · Gastos · Ingresos · Efectivo por digital · Fiados · Señas · Vales · Entregas parciales**. Arranca en Ventas. Cada pestaña dice cuántos hay, aunque sea (0).
+  - **Fiados** tiene dos partes separadas: «Fiados creados» y «Cobros de fiado», cada cobro con cómo se pagó (efectivo, débito, etc.).
+  - **Gastos** es lo que antes estaba en Menú → «Gastos del turno»: se abre, se edita, se elimina y se corrige la visita igual que antes. Ese ítem ya no está en el Menú.
+
+### Turnos cerrados (historial)
+
+- **Fiados, separados.**
+  Antes, la pestaña Fiados mezclaba los fiados nuevos con los cobros. Ahora son dos partes, «Fiados creados» y «Cobros de fiado», con el medio de pago de cada cobro.
 
 ### Para el admin
 

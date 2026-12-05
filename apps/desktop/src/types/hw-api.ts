@@ -1481,7 +1481,11 @@ export interface HistoryDebtRow {
   amount: number
   eventType: 'created' | 'partial_payment' | 'paid' | 'cancelled' | 'reopened'
   notes: string | null
+  /** Medio de pago de un cobro. Null en fiados creados y en datos viejos. */
+  paymentMethod?: DebtPaymentMethod | null
 }
+
+export type DebtPaymentMethod = 'cash' | 'debit' | 'wallet' | 'credit'
 
 export interface MerchandiseIntakeLineDraft {
   rubroId: string
