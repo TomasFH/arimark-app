@@ -3,7 +3,7 @@
  * Se abre desde la lista de «en caja» o «en sobre». Los dos piden motivo.
  */
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
-import { INJECT_REASON_DISPLAY, SHIFT_REVISION_REASON_MIN } from '@carniceria/shared'
+import { INJECT_FIX_REASON_MAX, INJECT_REASON_DISPLAY, SHIFT_REVISION_REASON_MIN } from '@carniceria/shared'
 import NumericInput from './NumericInput'
 import { parseNumericInput } from '../lib/numericInput'
 import { formatARS, toLocalTime } from '../lib/datetime'
@@ -34,6 +34,7 @@ export default function InjectFixModal({ row, mode, onClose, onDone }: Props) {
   const [amountError, setAmountError] = useState<string | null>(null)
   const [reasonError, setReasonError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const atLimit = reason.length >= INJECT_FIX_REASON_MAX
   const amountRef = useRef<HTMLInputElement>(null)
   const reasonRef = useRef<HTMLInputElement>(null)
 
@@ -129,11 +130,22 @@ export default function InjectFixModal({ row, mode, onClose, onDone }: Props) {
             onChange={e => { setReason(e.target.value); setReasonError(null) }}
             onKeyDown={onEnter}
             placeholder={correcting ? 'Ej.: solo pudo transferir $100.000' : 'Ej.: lo cargué dos veces'}
-            maxLength={200}
+            maxLength={INJECT_FIX_REASON_MAX}
+            aria-describedby="inject-fix-reason-count"
             className={fieldClass(Boolean(reasonError))}
             aria-invalid={Boolean(reasonError)}
           />
-          {reasonError && <p className="text-xs text-danger">{reasonError}</p>}
+          <div className="flex items-start justify-between gap-3 text-xs">
+            <p className="min-w-0 text-danger">{reasonError}</p>
+            <p
+              id="inject-fix-reason-count"
+              className={`shrink-0 tabular-nums ${atLimit ? 'text-danger' : 'text-subtle'}`}
+              aria-live="polite"
+            >
+              {atLimit && 'Límite máximo de caracteres alcanzado · '}
+              {reason.length}/{INJECT_FIX_REASON_MAX}
+            </p>
+          </div>
         </div>
       </div>
     </Modal>

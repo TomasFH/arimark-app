@@ -133,6 +133,17 @@ describe('corregir y anular ingresos', () => {
     expect((await summary()).cashInHand).toBe(10_000)
   })
 
+  it('rechaza un motivo de más de 100 letras al corregir o anular', async () => {
+    await seed()
+    const largo = 'a'.repeat(101)
+    const anular = await handler('ipc:void-shift-inject')({}, { id: 'aporte-1', reason: largo }) as { ok: boolean; code?: string }
+    expect(anular).toMatchObject({ ok: false, code: 'REASON_TOO_LONG' })
+    const corregir = await handler('ipc:correct-shift-inject')({}, { id: 'aporte-1', amount: 6_000, reason: largo }) as { ok: boolean; code?: string }
+    expect(corregir).toMatchObject({ ok: false, code: 'REASON_TOO_LONG' })
+    const justo = await handler('ipc:void-shift-inject')({}, { id: 'aporte-1', reason: 'a'.repeat(100) }) as { ok: boolean }
+    expect(justo.ok).toBe(true)
+  })
+
   it('no corrige con el mismo importe ni un ingreso anulado', async () => {
     await seed()
     const igual = await handler('ipc:correct-shift-inject')({}, { id: 'aporte-1', amount: 5_000, reason: 'Probando' }) as { code?: string }

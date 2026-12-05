@@ -16,6 +16,7 @@ import { v4 as uuidv4 } from 'uuid'
 import log from 'electron-log'
 import { and, asc, eq } from 'drizzle-orm'
 import {
+  INJECT_FIX_REASON_MAX,
   SHIFT_REVISION_REASON_MAX,
   SHIFT_REVISION_REASON_MIN,
   coerceInjectReason,
@@ -37,10 +38,12 @@ type Db = ReturnType<typeof getDb>
 type ExpenseRowDb = typeof expenses.$inferSelect
 
 const reasonSchema = z.string().trim().min(SHIFT_REVISION_REASON_MIN).max(SHIFT_REVISION_REASON_MAX)
+/** Turno abierto: el motivo es corto. El turno cerrado (admin) sigue con el tope largo. */
+const openShiftReasonSchema = z.string().trim().min(SHIFT_REVISION_REASON_MIN).max(INJECT_FIX_REASON_MAX)
 const amountSchema = z.number().int().positive().max(999_999_999)
 
-const voidSchema = z.object({ id: z.string().min(1).max(128), reason: reasonSchema })
-const correctSchema = z.object({ id: z.string().min(1).max(128), amount: amountSchema, reason: reasonSchema })
+const voidSchema = z.object({ id: z.string().min(1).max(128), reason: openShiftReasonSchema })
+const correctSchema = z.object({ id: z.string().min(1).max(128), amount: amountSchema, reason: openShiftReasonSchema })
 const correctClosedSchema = z.object({
   shiftId: z.string().min(1).max(128),
   expenseId: z.string().min(1).max(128),
@@ -51,6 +54,9 @@ const correctClosedSchema = z.object({
 function invalid(error: z.ZodError): IpcResult<never> {
   const field = error.issues[0]?.path[0]
   if (field === 'reason') {
+    if (error.issues[0]?.code === 'too_big') {
+      return { ok: false, error: 'El motivo es demasiado largo. Resumilo un poco.', code: 'REASON_TOO_LONG' }
+    }
     return { ok: false, error: `Escribí el motivo (al menos ${SHIFT_REVISION_REASON_MIN} letras).`, code: 'REASON_REQUIRED' }
   }
   if (field === 'amount') return { ok: false, error: 'Escribí el importe correcto. Tiene que ser más que cero.', code: 'INVALID_AMOUNT' }

@@ -12,6 +12,8 @@ export type ShiftRevisionKind = (typeof SHIFT_REVISION_KINDS)[number]
 
 export const SHIFT_REVISION_REASON_MIN = 3
 export const SHIFT_REVISION_REASON_MAX = 500
+/** Motivo al corregir o anular un ingreso del turno abierto: corto, para que la lista quede prolija. */
+export const INJECT_FIX_REASON_MAX = 100
 
 /** Cómo se lee cada corrección en el historial. */
 export const SHIFT_REVISION_LABELS: Record<ShiftRevisionKind, string> = {

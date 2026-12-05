@@ -57,6 +57,28 @@ function Chevron({ open }: { open: boolean }) {
   )
 }
 
+function PencilIcon() {
+  return (
+    <svg className="h-3.5 w-3.5 shrink-0" viewBox="0 0 20 20" fill="none" aria-hidden>
+      <path d="M12.5 4.5l3 3M4 16l.7-3.3L13.2 4.2a1.4 1.4 0 0 1 2 0l.6.6a1.4 1.4 0 0 1 0 2l-8.5 8.5L4 16z" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  )
+}
+
+function CrossIcon() {
+  return (
+    <svg className="h-3.5 w-3.5 shrink-0" viewBox="0 0 20 20" fill="none" aria-hidden>
+      <path d="M5.5 5.5l9 9M14.5 5.5l-9 9" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+    </svg>
+  )
+}
+
+/** Lo que dice cada renglón cuando la persona no escribió una nota. */
+const KIND_LABEL: Record<ShiftInjectKind, string> = {
+  caja: 'Aporte de efectivo',
+  sobre: 'Efectivo por digital',
+}
+
 function statusOf(chain: InjectChain): 'Anulado' | 'Corregido' | null {
   if (chain.current.voidedAt) return 'Anulado'
   return chain.entries.length > 1 ? 'Corregido' : null
@@ -78,7 +100,7 @@ function HistoryEntry({ row, isCurrent }: { row: ShiftInjectRow; isCurrent: bool
           {isCorrection(row) ? 'Corregido' : 'Anulado'}{who}{reason ? `: ${reason}` : ''}
         </p>
       ) : isCurrent ? (
-        <p className="mt-0.5 text-muted">Vale este importe</p>
+        <p className="mt-0.5 text-muted">Importe vigente</p>
       ) : null}
     </li>
   )
@@ -129,7 +151,10 @@ export default function ShiftInjectList({ kind, onChanged, renderHeader, listCla
                 className="-mx-2 flex w-[calc(100%+1rem)] items-center gap-2 rounded-lg px-2 py-2 text-left hover:bg-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
               >
                 <span className="shrink-0 tabular-nums text-muted">{toLocalTime(chain.entries[0].createdAt)}</span>
-                <span className="min-w-0 flex-1 truncate text-muted" title={note ?? undefined}>{note ?? ''}</span>
+                <span className="min-w-0 flex-1 truncate text-muted" title={note ?? undefined}>
+                  <span className={`font-medium ${voided ? 'text-subtle' : 'text-ink'}`}>{KIND_LABEL[kind]}</span>
+                  {note && <> · <span>{note}</span></>}
+                </span>
                 {status && (
                   <span className={`shrink-0 rounded-full px-1.5 py-px text-[10px] font-medium ${voided ? 'bg-hover text-subtle' : 'bg-accent-soft text-accent'}`}>
                     {status}
@@ -150,11 +175,13 @@ export default function ShiftInjectList({ kind, onChanged, renderHeader, listCla
                     </ol>
                   ) : null}
                   {!voided && (
-                    <div className="flex justify-end gap-2">
-                      <Button variant="secondary" size="sm" onClick={() => setFixing({ row: current, mode: 'correct' })}>
+                    <div className="flex justify-end gap-1 border-t border-line pt-2">
+                      <Button variant="ghost" size="sm" onClick={() => setFixing({ row: current, mode: 'correct' })}>
+                        <PencilIcon />
                         Corregir
                       </Button>
-                      <Button variant="secondary" size="sm" onClick={() => setFixing({ row: current, mode: 'void' })}>
+                      <Button variant="ghost" size="sm" className="text-danger" onClick={() => setFixing({ row: current, mode: 'void' })}>
+                        <CrossIcon />
                         Anular
                       </Button>
                     </div>
