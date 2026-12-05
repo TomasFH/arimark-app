@@ -52,7 +52,7 @@ function Row({ title, time, detail, aside, amount, struck = false }: {
   return (
     <li className="flex items-center justify-between gap-3 py-2 text-sm">
       <div className="min-w-0">
-        <p className={`truncate font-medium ${struck ? 'text-muted line-through' : 'text-ink'}`} title={title}>{title}</p>
+        <p className={`truncate ${struck ? 'text-muted line-through' : 'text-ink'}`} title={title}>{title}</p>
         <div className="flex min-w-0 gap-3 text-xs text-muted">
           <span className="shrink-0 tabular-nums">{time}</span>
           {detail}
@@ -60,7 +60,7 @@ function Row({ title, time, detail, aside, amount, struck = false }: {
       </div>
       <div className="flex shrink-0 items-center gap-2">
         {aside}
-        <span className={`font-semibold tabular-nums ${struck ? 'text-muted line-through' : 'text-ink'}`}>{formatARS(amount)}</span>
+        <span className={`font-medium tabular-nums ${struck ? 'text-muted line-through' : 'text-ink'}`}>{formatARS(amount)}</span>
       </div>
     </li>
   )
@@ -85,11 +85,11 @@ function Block({ title, count, total, emptyText, children }: {
 }) {
   return (
     <section aria-label={title}>
-      <header className="flex items-baseline justify-between gap-3 border-b border-line pb-1.5">
-        <h3 className="text-sm font-semibold text-ink">
-          {title} <span className="font-normal text-muted">({count})</span>
+      <header className="flex items-baseline justify-between gap-3 border-b border-line pb-2 text-xs font-semibold text-muted">
+        <h3>
+          {title} <span className="font-normal text-subtle">· {count}</span>
         </h3>
-        {count > 0 && <span className="text-sm font-semibold tabular-nums text-ink">{formatARS(total)}</span>}
+        {count > 0 && <span className="tabular-nums">Total {formatARS(total)}</span>}
       </header>
       {count === 0
         ? <p className="py-3 text-xs text-muted">{emptyText}</p>
@@ -111,7 +111,7 @@ export function DebtBlocks({ debts }: { debts: readonly HistoryDebtRow[] }) {
   const sum = (rows: readonly HistoryDebtRow[]) => rows.reduce((acc, d) => acc + Math.abs(d.amount), 0)
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <Block title="Fiados creados" count={created.length} total={sum(created)} emptyText="No se fió nada en este turno.">
         {created.map(d => (
           <Row key={d.id} title={d.customerName} time={toLocalTime(d.createdAt)} detail={<Truncated text={d.notes} />} amount={d.amount} />
@@ -162,7 +162,7 @@ export function DepositList({ deposits }: { deposits: readonly HistoryOrderRow[]
         return (
           <li key={dep.id} className="flex items-center justify-between gap-3 py-2 text-sm">
             <div className="min-w-0">
-              <p className="truncate font-medium text-ink" title={dep.customerName}>{dep.customerName}</p>
+              <p className="truncate text-ink" title={dep.customerName}>{dep.customerName}</p>
               <div className="flex min-w-0 gap-3 text-xs text-muted">
                 <span className="shrink-0 tabular-nums">{toLocalTime(dep.createdAt)}</span>
                 <Truncated text={dep.items} />
@@ -170,7 +170,7 @@ export function DepositList({ deposits }: { deposits: readonly HistoryOrderRow[]
               {breakdown && <p className="truncate text-[10px] text-muted" title={breakdown}>{breakdown}</p>}
             </div>
             <div className="shrink-0 text-right">
-              <p className="font-semibold tabular-nums text-ink">{formatARS(dep.depositAmount)}</p>
+              <p className="font-medium tabular-nums text-ink">{formatARS(dep.depositAmount)}</p>
               {dep.status === 'cancelled' && <p className="text-[10px] text-danger">Pedido anulado</p>}
             </div>
           </li>
@@ -218,7 +218,7 @@ export function PartialDeliveryList({ deliveries }: { deliveries: readonly Parti
                 <span className="shrink-0 tabular-nums text-muted">{toLocalTime(d.createdAt)}</span>
                 <span className={`truncate ${voided ? 'text-muted line-through' : 'text-ink'}`} title={who ?? undefined}>{who ?? 'Entrega parcial'}</span>
               </div>
-              <span className={`shrink-0 font-semibold tabular-nums ${voided ? 'text-muted line-through' : 'text-ink'}`}>{formatARS(d.amount)}</span>
+              <span className={`shrink-0 font-medium tabular-nums ${voided ? 'text-muted line-through' : 'text-ink'}`}>{formatARS(d.amount)}</span>
             </div>
             {voided && (
               <p className="mt-0.5 text-xs text-subtle">
