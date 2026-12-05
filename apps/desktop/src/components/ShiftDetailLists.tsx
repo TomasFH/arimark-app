@@ -85,11 +85,13 @@ function Block({ title, count, total, emptyText, children }: {
 }) {
   return (
     <section aria-label={title}>
-      <header className="flex items-baseline justify-between gap-3 border-b border-line pb-2 text-xs font-semibold text-muted">
-        <h3>
-          {title} <span className="font-normal text-subtle">· {count}</span>
+      {/* Mayúsculas espaciadas y negrita, en tono neutro con línea gruesa debajo: se distingue de las
+          pestañas (texto gris corrido), del título del modal (grande) y de los renglones (texto normal). */}
+      <header className="flex items-baseline justify-between gap-3 border-b border-line pb-2">
+        <h3 className="text-xs font-semibold uppercase tracking-[0.14em] text-muted">
+          {title} <span className="font-normal normal-case tracking-normal text-subtle">· {count}</span>
         </h3>
-        {count > 0 && <span className="tabular-nums">Total {formatARS(total)}</span>}
+        {count > 0 && <span className="text-xs tabular-nums text-muted">Total {formatARS(total)}</span>}
       </header>
       {count === 0
         ? <p className="py-3 text-xs text-muted">{emptyText}</p>
