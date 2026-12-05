@@ -15,6 +15,8 @@ import { isSobreAparte } from '@carniceria/shared'
 import { formatARS, toLocalTime } from '../lib/datetime'
 import { buildInjectChains, isCorrection, voidReasonText, type InjectChain } from '../lib/injectChains'
 import { Button, CollapseReveal } from './ui'
+import { Chevron, CrossIcon, PencilIcon } from './ActionIcons'
+import { ACTION_BUTTON, DANGER_ACTION_BUTTON } from './actionButtonClasses'
 import InjectFixModal, { type InjectFixMode } from './InjectFixModal'
 import type { ShiftInjectRow } from '../types/hw-api'
 
@@ -44,35 +46,6 @@ function ofKind(kind: ShiftInjectKind) {
   return (row: ShiftInjectRow) => (kind === 'sobre') === isSobreAparte(row.injectReason)
 }
 
-function Chevron({ open }: { open: boolean }) {
-  return (
-    <svg
-      className={`h-4 w-4 shrink-0 text-muted transition-transform duration-200 ${open ? 'rotate-180' : ''}`}
-      viewBox="0 0 20 20"
-      fill="none"
-      aria-hidden
-    >
-      <path d="M5 8l5 5 5-5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  )
-}
-
-function PencilIcon() {
-  return (
-    <svg className="h-3.5 w-3.5 shrink-0" viewBox="0 0 20 20" fill="none" aria-hidden>
-      <path d="M12.5 4.5l3 3M4 16l.7-3.3L13.2 4.2a1.4 1.4 0 0 1 2 0l.6.6a1.4 1.4 0 0 1 0 2l-8.5 8.5L4 16z" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  )
-}
-
-function CrossIcon() {
-  return (
-    <svg className="h-3.5 w-3.5 shrink-0" viewBox="0 0 20 20" fill="none" aria-hidden>
-      <path d="M5.5 5.5l9 9M14.5 5.5l-9 9" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-    </svg>
-  )
-}
-
 /** Lo que dice cada renglón cuando la persona no escribió una nota. */
 const KIND_LABEL: Record<ShiftInjectKind, string> = {
   caja: 'Aporte de efectivo',
@@ -90,7 +63,7 @@ function HistoryEntry({ row, isCurrent }: { row: ShiftInjectRow; isCurrent: bool
   const who = row.voidedByName ? ` por ${row.voidedByName}` : ''
   const reason = voidReasonText(row)
   return (
-    <li className="border-l border-line pl-3">
+    <li className="border-l border-line-strong pl-3">
       <div className="flex items-baseline justify-between gap-3">
         <span className="tabular-nums text-muted">{toLocalTime(row.createdAt)}</span>
         <span className={`tabular-nums ${voided ? 'text-subtle line-through' : 'text-ink'}`}>{formatARS(row.amount)}</span>
@@ -143,12 +116,14 @@ export default function ShiftInjectList({ kind, onChanged, renderHeader, listCla
           const detailId = `inject-detail-${chain.key}`
           return (
             <li key={chain.key} className="text-xs">
+              {/* Tarjeta: el movimiento y su detalle (historial y botones) forman un solo bloque gris al abrirse. */}
+              <div className={`-mx-2 my-0.5 rounded-lg px-2 transition-colors ${open ? 'bg-hover' : 'hover:bg-hover'}`}>
               <button
                 type="button"
                 onClick={() => setOpenKey(open ? null : chain.key)}
                 aria-expanded={open}
                 aria-controls={detailId}
-                className="-mx-2 flex w-[calc(100%+1rem)] items-center gap-2 rounded-lg px-2 py-2 text-left hover:bg-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+                className="flex w-full items-center gap-2 rounded-lg py-2 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
               >
                 <span className="shrink-0 tabular-nums text-muted">{toLocalTime(chain.entries[0].createdAt)}</span>
                 <span className="min-w-0 flex-1 truncate text-muted" title={note ?? undefined}>
@@ -166,7 +141,7 @@ export default function ShiftInjectList({ kind, onChanged, renderHeader, listCla
                 <Chevron open={open} />
               </button>
               <CollapseReveal open={open}>
-                <div id={detailId} className="space-y-2.5 pb-2.5 pt-0.5">
+                <div id={detailId} className="space-y-3 pb-3 pt-1">
                   {chain.entries.length > 1 || voided ? (
                     <ol className="space-y-2">
                       {chain.entries.map((row, i) => (
@@ -175,12 +150,12 @@ export default function ShiftInjectList({ kind, onChanged, renderHeader, listCla
                     </ol>
                   ) : null}
                   {!voided && (
-                    <div className="flex justify-end gap-1 border-t border-line pt-2">
-                      <Button variant="ghost" size="sm" onClick={() => setFixing({ row: current, mode: 'correct' })}>
+                    <div className="flex justify-end gap-2 border-t border-line-strong pt-3">
+                      <Button variant="secondary" size="sm" className={ACTION_BUTTON} onClick={() => setFixing({ row: current, mode: 'correct' })}>
                         <PencilIcon />
                         Corregir
                       </Button>
-                      <Button variant="ghost" size="sm" className="text-danger" onClick={() => setFixing({ row: current, mode: 'void' })}>
+                      <Button variant="secondary" size="sm" className={DANGER_ACTION_BUTTON} onClick={() => setFixing({ row: current, mode: 'void' })}>
                         <CrossIcon />
                         Anular
                       </Button>
@@ -188,6 +163,7 @@ export default function ShiftInjectList({ kind, onChanged, renderHeader, listCla
                   )}
                 </div>
               </CollapseReveal>
+              </div>
             </li>
           )
         })}

@@ -85,6 +85,7 @@ export const IPC = {
 
   // Herramientas de desarrollo (solo APP_ENV=dev)
   DEV_GENERATE_SALES: 'ipc:dev-generate-sales',
+  DEV_SEED_SHIFT_SAMPLE: 'ipc:dev-seed-shift-sample',
 
   // Gastos del turno
   REGISTER_EXPENSE: 'ipc:register-expense',

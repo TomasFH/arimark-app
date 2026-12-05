@@ -26,7 +26,7 @@ const generateSalesSchema = z.object({
 const MIN_TICKET = 6000
 const MAX_TICKET = 250000
 
-interface PricedProduct {
+export interface PricedProduct {
   id: string
   name: string
   unit: 'kg' | 'unit'
@@ -52,7 +52,7 @@ function randomWeightKg(): number {
 }
 
 /** Construye el catálogo con precio vigente en el local. */
-function loadPricedProducts(
+export function loadPricedProducts(
   db: ReturnType<typeof getDb>,
   storeId: string,
   now: string
@@ -159,6 +159,78 @@ function buildPayments(total: number): Array<{ paymentMethod: 'cash' | 'debit' |
   ]
 }
 
+type SampleTx = Pick<ReturnType<typeof getDb>, 'insert'>
+
+/**
+ * Inserta `count` ventas confirmadas de prueba en el turno dado, repartidas en el
+ * tiempo y con medios de pago mezclados. Corre dentro de la transacción del llamador.
+ */
+export function insertSampleSales(
+  tx: SampleTx,
+  ctx: { storeId: string; shiftId: string; userId: string },
+  catalog: PricedProduct[],
+  count: number,
+): number {
+  let created = 0
+  for (let i = 0; i < count; i++) {
+    const items = buildSaleItems(catalog)
+    if (items.length === 0) continue
+    const total = items.reduce((sum, it) => sum + it.subtotal, 0)
+    const payments = buildPayments(total)
+    const saleId = uuidv4()
+    // Distribuir en el tiempo: cada venta unos minutos antes que la anterior
+    const createdAt = new Date(Date.now() - i * randomInt(30_000, 300_000)).toISOString()
+
+    tx.insert(sales)
+      .values({
+        id: saleId,
+        storeId: ctx.storeId,
+        shiftId: ctx.shiftId,
+        customerId: null,
+        total,
+        isDebt: false,
+        status: 'confirmed',
+        manualEntry: false,
+        manualApprovedBy: null,
+        manualApprovedAt: null,
+        notes: '[dev] venta de prueba',
+        createdAt,
+        createdBy: ctx.userId,
+      })
+      .run()
+
+    for (const it of items) {
+      tx.insert(saleItems)
+        .values({
+          id: uuidv4(),
+          saleId,
+          productId: it.productId,
+          quantity: it.quantity,
+          unitPrice: it.unitPrice,
+          subtotal: it.subtotal,
+          notes: null,
+        })
+        .run()
+    }
+
+    for (const p of payments) {
+      tx.insert(salePayments)
+        .values({
+          id: uuidv4(),
+          saleId,
+          paymentMethod: p.paymentMethod,
+          amount: p.amount,
+          createdAt,
+          createdBy: ctx.userId,
+        })
+        .run()
+    }
+
+    created++
+  }
+  return created
+}
+
 export function registerDevSeedHandlers(): void {
   ipcMain.handle(IPC.DEV_GENERATE_SALES, (_event, payload: unknown): IpcResult<{ created: number }> => {
     const parsed = generateSalesSchema.safeParse(payload)
@@ -185,62 +257,12 @@ export function registerDevSeedHandlers(): void {
 
       let created = 0
       db.transaction(tx => {
-        for (let i = 0; i < parsed.data.count; i++) {
-          const items = buildSaleItems(catalog)
-          if (items.length === 0) continue
-          const total = items.reduce((sum, it) => sum + it.subtotal, 0)
-          const payments = buildPayments(total)
-          const saleId = uuidv4()
-          // Distribuir en el tiempo: cada venta unos minutos antes que la anterior
-          const createdAt = new Date(Date.now() - i * randomInt(30_000, 300_000)).toISOString()
-
-          tx.insert(sales)
-            .values({
-              id: saleId,
-              storeId: session.storeId,
-              shiftId: session.shiftId!,
-              customerId: null,
-              total,
-              isDebt: false,
-              status: 'confirmed',
-              manualEntry: false,
-              manualApprovedBy: null,
-              manualApprovedAt: null,
-              notes: '[dev] venta de prueba',
-              createdAt,
-              createdBy: session.userId,
-            })
-            .run()
-
-          for (const it of items) {
-            tx.insert(saleItems)
-              .values({
-                id: uuidv4(),
-                saleId,
-                productId: it.productId,
-                quantity: it.quantity,
-                unitPrice: it.unitPrice,
-                subtotal: it.subtotal,
-                notes: null,
-              })
-              .run()
-          }
-
-          for (const p of payments) {
-            tx.insert(salePayments)
-              .values({
-                id: uuidv4(),
-                saleId,
-                paymentMethod: p.paymentMethod,
-                amount: p.amount,
-                createdAt,
-                createdBy: session.userId,
-              })
-              .run()
-          }
-
-          created++
-        }
+        created = insertSampleSales(
+          tx,
+          { storeId: session.storeId, shiftId: session.shiftId!, userId: session.userId },
+          catalog,
+          parsed.data.count,
+        )
       })
 
       log.info('[ipc:dev-generate-sales] Ventas de prueba generadas', { created })

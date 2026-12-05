@@ -178,6 +178,7 @@ const hw: HwApi = {
   cancelSale: (saleId: string) => ipcRenderer.invoke(IPC.CANCEL_SALE, saleId),
 
   devGenerateSales: payload => ipcRenderer.invoke(IPC.DEV_GENERATE_SALES, payload),
+  devSeedShiftSample: () => ipcRenderer.invoke(IPC.DEV_SEED_SHIFT_SAMPLE),
 
   registerExpense: payload => ipcRenderer.invoke(IPC.REGISTER_EXPENSE, payload),
 

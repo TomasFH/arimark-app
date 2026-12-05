@@ -1,7 +1,7 @@
 /**
  * Gastos del turno abierto, para la pestaña «Gastos» de «Consultar turno».
  * Las filas son clicables: al tocar una se expande mostrando el detalle completo.
- * Desde el detalle se puede editar o eliminar el gasto. Editar y corregir una
+ * Desde el detalle se puede corregir o anular el gasto (anular pide confirmar en una ventana). Editar y corregir una
  * visita abren su ventana al frente.
  */
 import { useEffect, useState } from 'react'
@@ -9,7 +9,10 @@ import type { ExpenseRow, ProviderDebtRow } from '../types/hw-api'
 import { formatARS } from '../lib/datetime'
 import ExpenseModal from './ExpenseModal'
 import MerchVisitCorrectionModal, { type MerchVisitCorrectionMode } from './MerchVisitCorrectionModal'
-import { Button } from '../components/ui'
+import { Button, CollapseReveal } from '../components/ui'
+import { ACTION_BUTTON, DANGER_ACTION_BUTTON, SUCCESS_SOFT_BG } from '../components/actionButtonClasses'
+import { Chevron, CrossIcon, PencilIcon, TrashIcon } from '../components/ActionIcons'
+import ConfirmActionModal from '../components/ConfirmActionModal'
 
 interface Props {
   /** Lo que ya guardó la caja: se muestra al toque mientras llega lo último. */
@@ -32,7 +35,7 @@ export default function ExpenseListPanel({ initialExpenses = null, onChanged }: 
   const [expandedId, setExpandedId] = useState<string | null>(null)
   const [editingExpense, setEditingExpense] = useState<ExpenseRow | null>(null)
   const [correcting, setCorrecting] = useState<{ intakeId: string; mode: MerchVisitCorrectionMode } | null>(null)
-  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
+  const [confirmVoid, setConfirmVoid] = useState<ExpenseRow | null>(null)
   const [deleting, setDeleting] = useState(false)
   // Balance actual por proveedor: undefined = no consultado aún, null = sin historial de deuda
   const [providerStatuses, setProviderStatuses] = useState<Record<string, ProviderDebtRow | null>>({})
@@ -40,6 +43,7 @@ export default function ExpenseListPanel({ initialExpenses = null, onChanged }: 
 
   async function loadExpenses() {
     const r = await window.hw.getShiftExpenses()
+    setConfirmVoid(null)
     if (!r.ok) { setError(r.error); return }
     setExpenses(r.data)
     // Consultar balance actual de proveedores con deuda pendiente
@@ -72,8 +76,8 @@ export default function ExpenseListPanel({ initialExpenses = null, onChanged }: 
     setDeleting(true)
     const r = await window.hw.deleteExpense(id)
     setDeleting(false)
+    setConfirmVoid(null)
     if (!r.ok) { setError(r.error); return }
-    setConfirmDeleteId(null)
     setExpandedId(null)
     void loadExpenses()
     onChanged?.()
@@ -101,7 +105,7 @@ export default function ExpenseListPanel({ initialExpenses = null, onChanged }: 
                 </Button>
               </div>
             </div>
-            <ul className="-mx-5 divide-y divide-line border-y border-line">
+            <ul className="divide-y divide-line">
               {expenses.map(e => {
                 const isExpanded = expandedId === e.id
                 const label = e.provider ?? e.concept ?? '—'
@@ -132,20 +136,15 @@ export default function ExpenseListPanel({ initialExpenses = null, onChanged }: 
 
                 return (
                   <li key={e.id}>
+                    {/* Tarjeta: la fila y su detalle forman un solo bloque gris al abrirse (igual que Aportes). */}
+                    <div className={`-mx-2 my-0.5 rounded-lg px-2 transition-colors ${isExpanded ? "bg-hover" : "hover:bg-hover"}`}>
                     {/* Fila principal — siempre visible */}
                     <button
                       onClick={() => toggleExpand(e.id)}
-                      className={`w-full text-left px-5 py-3 flex items-center gap-3 transition-colors ${
-                        isExpanded ? 'bg-hover' : 'hover:bg-hover'
-                      }`}
+                      className="flex w-full items-center gap-3 py-2.5 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
                     >
-                      {/* Chevron */}
-                      <span className={`shrink-0 text-muted text-xs transition-transform ${isExpanded ? 'rotate-90' : ''}`}>
-                        ▶
-                      </span>
-
                       {/* Hora */}
-                      <span className="shrink-0 text-xs text-muted w-10">{formatTime(e.createdAt)}</span>
+                      <span className="w-16 shrink-0 whitespace-nowrap text-xs text-muted">{formatTime(e.createdAt)}</span>
 
                       {/* Proveedor / concepto */}
                       <div className="flex-1 min-w-0">
@@ -175,12 +174,13 @@ export default function ExpenseListPanel({ initialExpenses = null, onChanged }: 
                       )}
 
                       {/* Monto */}
-                      <span className={`shrink-0 text-sm font-semibold ${rowText}`}>{formatARS(e.amount)}</span>
+                      <span className={`shrink-0 text-sm font-semibold tabular-nums ${rowText}`}>{formatARS(e.amount)}</span>
+                      <Chevron open={isExpanded} />
                     </button>
 
                     {/* Panel de detalle — se expande al hacer clic */}
-                    {isExpanded && (
-                      <div className="bg-hover border-t border-line px-5 py-4 space-y-3 text-sm">
+                    <CollapseReveal open={isExpanded}>
+                      <div className="space-y-3 pb-3 pt-1 text-sm">
 
                         {/* Proveedor y concepto */}
                         {e.provider && (
@@ -191,14 +191,14 @@ export default function ExpenseListPanel({ initialExpenses = null, onChanged }: 
                         )}
 
                         {/* Montos */}
-                        <div className="rounded-xl overflow-hidden border border-line">
+                        <div className="space-y-1.5">
                           {totalVisit !== null && (
-                            <div className="flex justify-between px-3 py-2 bg-hover border-b border-line">
+                            <div className="flex items-baseline justify-between gap-3">
                               <span className="text-muted text-xs">Total de la visita</span>
                               <span className="text-ink font-semibold">{formatARS(totalVisit)}</span>
                             </div>
                           )}
-                          <div className={`flex justify-between px-3 py-2 ${totalVisit !== null ? '' : 'bg-hover'}`}>
+                          <div className="flex items-baseline justify-between gap-3">
                             <span className="text-muted text-xs">
                               {totalVisit !== null ? 'Pagado en esta visita' : 'Monto pagado'}
                             </span>
@@ -207,7 +207,7 @@ export default function ExpenseListPanel({ initialExpenses = null, onChanged }: 
                             </span>
                           </div>
                           {overpaid > 0 && (
-                            <div className="flex justify-between px-3 py-2 border-t border-line">
+                            <div className="flex items-baseline justify-between gap-3">
                               <span className="text-muted text-xs">Entregado de más (queda a favor)</span>
                               <span className="text-success font-semibold">{formatARS(overpaid)}</span>
                             </div>
@@ -215,7 +215,7 @@ export default function ExpenseListPanel({ initialExpenses = null, onChanged }: 
                           {e.newDebtAmount && (
                             debtWasPaid ? (
                               // La deuda fue generada pero luego saldada
-                              <div className="px-3 py-2 border-t border-success/30 bg-success/10 space-y-0.5">
+                              <div className={`rounded-lg ${SUCCESS_SOFT_BG} px-3 py-2 space-y-0.5`}>
                                 <div className="flex justify-between">
                                   <span className="text-success text-xs">Deuda generada (ya saldada ✓)</span>
                                   <span className="text-success font-semibold">{formatARS(e.newDebtAmount)}</span>
@@ -225,14 +225,14 @@ export default function ExpenseListPanel({ initialExpenses = null, onChanged }: 
                                 )}
                               </div>
                             ) : (
-                              <div className="flex justify-between px-3 py-2 border-t border-amber-800/30 bg-amber-950/20">
+                              <div className="flex justify-between rounded-lg bg-amber-950/20 px-3 py-2">
                                 <span className="text-amber-400 text-xs">Deuda generada</span>
                                 <span className="text-amber-300 font-semibold">{formatARS(e.newDebtAmount)}</span>
                               </div>
                             )
                           )}
                           {e.paysOldDebt && (
-                            <div className="flex justify-between px-3 py-2 border-t border-success/30 bg-success/10">
+                            <div className={`flex justify-between rounded-lg ${SUCCESS_SOFT_BG} px-3 py-2`}>
                               <span className="text-success text-xs">Deuda anterior pagada</span>
                               <span className="text-success font-semibold">{formatARS(e.paysOldDebt)}</span>
                             </div>
@@ -246,60 +246,44 @@ export default function ExpenseListPanel({ initialExpenses = null, onChanged }: 
 
                         {/* Botones de acción. Una visita se corrige o anula desde «Corregir visita». */}
                         {!e.visit && (
-                        <div className="flex gap-2 pt-2 border-t border-line">
-                          <button
-                            onClick={() => setEditingExpense(e)}
-                            className="flex-1 py-1.5 rounded-lg border border-line bg-raised hover:bg-hover text-xs text-ink transition-colors"
-                          >
-                            Editar
-                          </button>
-                          {confirmDeleteId === e.id ? (
-                            <div className="flex-1 flex gap-1">
-                              <button
-                                onClick={() => setConfirmDeleteId(null)}
-                                className="flex-1 py-1.5 rounded-lg border border-line bg-raised hover:bg-hover text-xs text-muted transition-colors"
-                              >
-                                Cancelar
-                              </button>
-                              <button
-                                onClick={() => void handleDelete(e.id)}
-                                disabled={deleting}
-                                className="flex-1 py-1.5 rounded-lg bg-red-700 hover:bg-red-600 text-xs text-ink font-semibold transition-colors disabled:opacity-40"
-                              >
-                                {deleting ? '…' : 'Confirmar'}
-                              </button>
-                            </div>
-                          ) : (
-                            <button
-                              onClick={() => setConfirmDeleteId(e.id)}
-                              className="flex-1 py-1.5 rounded-lg bg-red-950/60 hover:bg-red-900/60 border border-danger/30/40 text-xs text-danger transition-colors"
-                            >
-                              Eliminar
-                            </button>
-                          )}
+                        <div className="flex justify-end gap-2 border-t border-line-strong pt-3">
+                          <Button variant="secondary" size="sm" className={ACTION_BUTTON} onClick={() => setEditingExpense(e)}>
+                            <PencilIcon />
+                            Corregir
+                          </Button>
+                          <Button variant="secondary" size="sm" className={DANGER_ACTION_BUTTON} onClick={() => setConfirmVoid(e)}>
+                            <TrashIcon />
+                            Anular
+                          </Button>
                         </div>
                         )}
                         {e.visit && !e.visit.voided && (
-                          <div className="flex gap-2 pt-2 border-t border-line">
-                            <button
+                          <div className="flex justify-end gap-2 border-t border-line-strong pt-3">
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              className={ACTION_BUTTON}
                               onClick={() => setCorrecting({ intakeId: e.visit!.intakeId, mode: 'correct' })}
-                              className="flex-1 py-1.5 rounded-lg border border-line bg-raised hover:bg-hover text-xs text-ink transition-colors"
                             >
+                              <PencilIcon />
                               Corregir visita
-                            </button>
-                            <button
+                            </Button>
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              className={DANGER_ACTION_BUTTON}
                               onClick={() => setCorrecting({ intakeId: e.visit!.intakeId, mode: 'void' })}
-                              className="flex-1 py-1.5 rounded-lg bg-red-950/60 hover:bg-red-900/60 border border-danger/30 text-xs text-danger transition-colors"
                             >
+                              <CrossIcon />
                               Anular visita
-                            </button>
+                            </Button>
                           </div>
                         )}
                         {e.visit && (
                           <p className="text-xs text-muted">
                             {e.visit.voided
                               ? 'Visita anulada. Queda el pago de deuda anterior, si lo hubo.'
-                              : 'No se puede eliminar. Este gasto es de una visita: para sacarla, anulá la visita.'}
+                              : 'No se puede anular suelto. Este gasto es de una visita: para sacarla, anulá la visita.'}
                           </p>
                         )}
 
@@ -309,7 +293,8 @@ export default function ExpenseListPanel({ initialExpenses = null, onChanged }: 
                           <span>{formatDate(e.createdAt)} {formatTime(e.createdAt)}</span>
                         </div>
                       </div>
-                    )}
+                    </CollapseReveal>
+                    </div>
                   </li>
                 )
               })}
@@ -317,6 +302,22 @@ export default function ExpenseListPanel({ initialExpenses = null, onChanged }: 
             </>
           )}
 
+      {confirmVoid && (
+        <ConfirmActionModal
+          title="Anular gasto"
+          confirmLabel="Anular gasto"
+          busy={deleting}
+          onConfirm={() => void handleDelete(confirmVoid.id)}
+          onClose={() => setConfirmVoid(null)}
+        >
+          <p>
+            <span className="text-ink">{confirmVoid.provider ?? confirmVoid.concept ?? 'Este gasto'}</span>
+            {' · '}
+            <span className="tabular-nums text-ink">{formatARS(confirmVoid.amount)}</span>
+          </p>
+          <p>Se saca de los gastos del turno y la plata vuelve a la caja. No se puede deshacer.</p>
+        </ConfirmActionModal>
+      )}
       {editingExpense && (
         <ExpenseModal
           editingExpense={editingExpense}

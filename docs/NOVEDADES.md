@@ -16,6 +16,7 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
   - **Abre al instante.** Los números de cada pestaña ya están listos al abrir la ventana, sin «…» de espera: la caja los va actualizando cada vez que se registra algo.
   - **Aportes** se ve más completo. Antes cada aporte era solo la hora y el importe; ahora dice «Aporte de efectivo» (y la nota, si la hubo). El texto «Vale este importe» pasó a «Importe vigente», para que no se confunda con los vales de los empleados. «Corregir» y «Anular» ahora son botones simples con ícono, separados del historial por una línea.
   - **Motivo al corregir o anular un aporte:** ahora tiene un máximo de 100 letras. Mientras se escribe, aparece un contador (por ejemplo 37/100) y al llegar al tope avisa «Límite máximo de caracteres alcanzado».
+  - **Gastos** ahora se ve igual que Aportes: la flechita para desplegar va a la derecha, junto al importe, el detalle se abre con animación y el movimiento abierto queda en una tarjeta gris que incluye sus botones (en Aportes también). Los botones se llaman igual en todas las pestañas: «Corregir» y «Anular» (antes en Gastos eran «Editar» y «Eliminar»). «Anular» lleva el borde rojo y, en Gastos, pide confirmar en una ventana aparte antes de sacar el gasto.
   - **Gastos** es lo que antes estaba en Menú → «Gastos del turno»: se abre, se edita, se elimina y se corrige la visita igual que antes. Ese ítem ya no está en el Menú.
 
 ### Turnos cerrados (historial)

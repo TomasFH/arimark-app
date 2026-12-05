@@ -31,20 +31,20 @@ describe('ExpenseListPanel — aviso al efectivo en caja', () => {
     installHw()
   })
 
-  it('avisa al borrar un gasto', async () => {
+  it('avisa al anular un gasto', async () => {
     const user = userEvent.setup()
     const onChanged = vi.fn()
     render(<ExpenseListPanel onChanged={onChanged} />)
 
     await user.click(await screen.findByRole('button', { name: /Hielo/ }))
-    await user.click(screen.getByRole('button', { name: 'Eliminar' }))
-    await user.click(screen.getByRole('button', { name: 'Confirmar' }))
+    await user.click(screen.getByRole('button', { name: 'Anular' }))
+    await user.click(screen.getByRole('button', { name: 'Anular gasto' }))
 
     expect(window.hw.deleteExpense).toHaveBeenCalledWith('exp-hielo')
     expect(onChanged).toHaveBeenCalledTimes(1)
   })
 
-  it('no avisa si el borrado falla', async () => {
+  it('no avisa si anular falla', async () => {
     installHw({
       deleteExpense: vi.fn().mockResolvedValue({ ok: false, error: 'No se pudo eliminar.' }),
     })
@@ -53,8 +53,8 @@ describe('ExpenseListPanel — aviso al efectivo en caja', () => {
     render(<ExpenseListPanel onChanged={onChanged} />)
 
     await user.click(await screen.findByRole('button', { name: /Hielo/ }))
-    await user.click(screen.getByRole('button', { name: 'Eliminar' }))
-    await user.click(screen.getByRole('button', { name: 'Confirmar' }))
+    await user.click(screen.getByRole('button', { name: 'Anular' }))
+    await user.click(screen.getByRole('button', { name: 'Anular gasto' }))
 
     expect(await screen.findByText('No se pudo eliminar.')).toBeInTheDocument()
     expect(onChanged).not.toHaveBeenCalled()
@@ -66,7 +66,7 @@ describe('ExpenseListPanel — aviso al efectivo en caja', () => {
     render(<ExpenseListPanel onChanged={onChanged} />)
 
     await user.click(await screen.findByRole('button', { name: /Hielo/ }))
-    await user.click(screen.getByRole('button', { name: 'Editar' }))
+    await user.click(screen.getByRole('button', { name: 'Corregir' }))
     expect(await screen.findByRole('dialog', { name: 'Editar gasto' })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Actualizar' }))
 
@@ -98,10 +98,10 @@ describe('ExpenseListPanel — aviso al efectivo en caja', () => {
 
     await user.click(await screen.findByRole('button', { name: /Guido/ }))
 
-    expect(screen.queryByRole('button', { name: 'Eliminar' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Editar' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Anular' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Corregir' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Corregir visita' })).toBeInTheDocument()
-    expect(screen.getByText(/No se puede eliminar/)).toBeInTheDocument()
+    expect(screen.getByText(/No se puede anular suelto/)).toBeInTheDocument()
     expect(window.hw.deleteExpense).not.toHaveBeenCalled()
   })
 

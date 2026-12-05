@@ -593,6 +593,18 @@ export interface ShiftSaleRow {
 }
 
 /** Payload dev-only para generar ventas ficticias de prueba. */
+/** Cuántos movimientos cargó el turno de ejemplo, por pestaña de «Consultar turno». */
+export interface DevShiftSampleCounts {
+  sales: number
+  expenses: number
+  injects: number
+  sobre: number
+  debts: number
+  deposits: number
+  vales: number
+  partials: number
+}
+
 export interface DevGenerateSalesPayload {
   count: number
 }
@@ -2015,6 +2027,12 @@ export interface HwApi {
    * APP_ENV=dev; en producción el handler no se registra.
    */
   devGenerateSales: (payload: DevGenerateSalesPayload) => Promise<IpcResult<{ created: number }>>
+
+  /**
+   * Carga un turno de ejemplo para probar «Consultar turno»: varios movimientos de
+   * cada pestaña. Solo en APP_ENV=dev; en producción el handler no se registra.
+   */
+  devSeedShiftSample: () => Promise<IpcResult<DevShiftSampleCounts>>
 
   /** Registra un gasto durante el turno activo */
   registerExpense: (payload: RegisterExpensePayload) => Promise<IpcResult<{ id: string }>>

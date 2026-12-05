@@ -8,6 +8,7 @@
 
 import { useState, useEffect, useRef } from 'react'
 import PluManagerPanel from './PluManagerPanel'
+import { clearShiftConsultCache } from '../lib/shiftConsultCache'
 import type { HardwareStatus, HardwareConfig } from '../types/hw-api'
 
 const APP_ENV = import.meta.env['VITE_APP_ENV'] as string
@@ -313,6 +314,57 @@ function SalesTab({ onLog, onDataChanged }: { onLog: (entry: Omit<LogEntry, 'id'
           <p className={`text-[10px] ${msg.startsWith('Error') ? 'text-red-400' : 'text-green-400'}`}>{msg}</p>
         )}
       </div>
+      <ShiftSampleBlock onLog={onLog} onDataChanged={onDataChanged} />
+    </div>
+  )
+}
+
+/** Turno de ejemplo: varios movimientos de cada pestaña de «Consultar turno». */
+function ShiftSampleBlock({ onLog, onDataChanged }: { onLog: (entry: Omit<LogEntry, 'id'>) => void; onDataChanged?: () => void }) {
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState('')
+
+  async function load() {
+    setBusy(true)
+    setMsg('')
+    try {
+      const result = await window.hw.devSeedShiftSample()
+      if (result.ok) {
+        const c = result.data
+        setMsg(
+          `✓ Ventas ${c.sales} · Gastos ${c.expenses} · Aportes ${c.injects} · Efectivo por digital ${c.sobre} · `
+          + `Fiados ${c.debts} · Señas ${c.deposits} · Vales ${c.vales} · Entregas parciales ${c.partials}`,
+        )
+        onLog({ time: nowTime(), level: 'info', message: 'Turno de ejemplo cargado para Consultar turno' })
+        clearShiftConsultCache()
+        onDataChanged?.()
+      } else {
+        setMsg(`Error: ${result.error}`)
+        onLog({ time: nowTime(), level: 'error', message: `Turno de ejemplo: ${result.error}` })
+      }
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="rounded-lg bg-raised p-3 space-y-2">
+      <p className="text-[10px] font-bold uppercase tracking-wide text-muted">Turno de ejemplo</p>
+      <p className="text-[10px] text-muted leading-relaxed">
+        Carga en el turno abierto varios movimientos de cada pestaña de «Consultar turno» (ventas,
+        gastos, aportes, efectivo por digital, fiados, señas, vales y entregas parciales), con
+        anulados y corregidos. Cada clic suma más. Solo en modo dev.
+      </p>
+      <button
+        onClick={() => void load()}
+        disabled={busy}
+        className="w-full rounded border border-success/40 bg-success/15 py-1.5 text-xs font-semibold text-success hover:bg-success/20 disabled:opacity-40"
+      >
+        {busy ? 'Cargando…' : 'Cargar turno de ejemplo'}
+      </button>
+      {msg && (
+        <p className={`text-[10px] ${msg.startsWith('Error') ? 'text-red-400' : 'text-green-400'}`}>{msg}</p>
+      )}
     </div>
   )
 }
