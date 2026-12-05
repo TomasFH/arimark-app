@@ -21,6 +21,7 @@ import { activePartialTotal, listPartialDeliveries, partialDeliveredTotal } from
 import { loadCashHandoverForStore, pushUnsyncedShifts, reconcileStoreShifts } from '../licensing/shiftSync'
 import type { CashHandoverSnapshot, IpcResult, ShiftInfo, ShiftSummary } from '../../src/types/hw-api'
 import { addDepositToTotals, emptyDepositTotals } from '../lib/depositPayments'
+import { cashDebtCollected } from '../lib/debtCash'
 
 const billLineSchema = z.object({
   denomination: z.number().int().positive(),
@@ -463,14 +464,15 @@ export function registerShiftHandlers(): void {
 
       // Cobranzas de fiado en efectivo de este turno (amount es negativo en el ledger)
       const cashDebtRows = db
-        .select({ amount: debtEvents.amount })
+        .select({ amount: debtEvents.amount, eventType: debtEvents.eventType, paymentMethod: debtEvents.paymentMethod })
         .from(debtEvents)
         .where(and(
           eq(debtEvents.shiftId, session.shiftId),
           eq(debtEvents.paymentMethod, 'cash'),
         ))
         .all()
-      const totalCashDebtPayments = cashDebtRows.reduce((acc, r) => acc + Math.abs(Number(r.amount)), 0)
+      // Un cobro anulado resta lo que había sumado.
+      const totalCashDebtPayments = cashDebtCollected(cashDebtRows)
 
       // Las entregas parciales ya salieron de la caja.
       const partialDeliveries = listPartialDeliveries(db, session.shiftId)

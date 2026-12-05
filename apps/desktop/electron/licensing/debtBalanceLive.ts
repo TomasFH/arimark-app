@@ -165,6 +165,7 @@ function bindPair(
           createdBy: data['createdBy'] as string | undefined,
           deviceHint: (data['deviceHint'] as string | null | undefined) ?? null,
           createdByName: (data['createdByName'] as string | null | undefined) ?? null,
+          voidsEventId: (data['voidsEventId'] as string | null | undefined) ?? null,
           deleted: data['deleted'] as boolean | undefined,
         }, d.id)
       }

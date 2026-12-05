@@ -110,7 +110,7 @@ export function computeShiftMoney(
   const cardDeposits = depositTotals.debit + depositTotals.wallet + depositTotals.credit
 
   const debtPaymentRows = db
-    .select({ amount: debtEvents.amount, paymentMethod: debtEvents.paymentMethod })
+    .select({ amount: debtEvents.amount, paymentMethod: debtEvents.paymentMethod, eventType: debtEvents.eventType })
     .from(debtEvents)
     .where(eq(debtEvents.shiftId, shiftId))
     .all()
@@ -119,7 +119,9 @@ export function computeShiftMoney(
   let cardDebt = 0
   for (const row of debtPaymentRows) {
     if (row.paymentMethod == null) continue
-    const amount = Math.abs(Number(row.amount ?? 0))
+    // Un cobro suma; su anulación ('reopened', mismo medio y turno) resta.
+    const sign = row.eventType === 'reopened' ? -1 : 1
+    const amount = sign * Math.abs(Number(row.amount ?? 0))
     if (row.paymentMethod === 'cash') cashDebt += amount
     else if (addCardMethod(paymentSplit, row.paymentMethod, amount)) cardDebt += amount
   }

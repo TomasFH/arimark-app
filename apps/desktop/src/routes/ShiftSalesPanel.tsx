@@ -101,8 +101,6 @@ export default function ShiftSalesTable({ sales, error, onReload, onCancelled }:
   const [expanded, setExpanded] = useState<Set<string>>(new Set())
   /** ID de la venta que está esperando confirmación de anulación. */
   const [confirmCancel, setConfirmCancel] = useState<string | null>(null)
-  const [cancelling, setCancelling] = useState(false)
-  const [cancelError, setCancelError] = useState<string | null>(null)
 
   function toggle(id: string) {
     setExpanded(prev => {
@@ -113,28 +111,10 @@ export default function ShiftSalesTable({ sales, error, onReload, onCancelled }:
     })
   }
 
-  async function handleCancelSale(saleId: string) {
-    setCancelling(true)
-    setCancelError(null)
-    const r = await window.hw.cancelSale(saleId)
-    setCancelling(false)
-    if (!r.ok) {
-      setCancelError(r.error)
-      return
-    }
-    setConfirmCancel(null)
-    onReload()
-    onCancelled?.()
-  }
-
   const saleToCancel = confirmCancel ? (sales ?? []).find(s => s.id === confirmCancel) ?? null : null
 
   return (
     <>
-      {cancelError && !confirmCancel && (
-        <p className="mb-3 rounded-lg border border-danger/30 bg-danger/10 px-3 py-2 text-xs text-danger">{cancelError}</p>
-      )}
-
       {error ? (
         <p className="text-danger text-sm">{error}</p>
       ) : !sales ? (
@@ -243,7 +223,7 @@ export default function ShiftSalesTable({ sales, error, onReload, onCancelled }:
                   <td className="py-2 pl-3 text-right" onClick={e => e.stopPropagation()}>
                     {!isCancelled && (
                       <button
-                        onClick={() => { setConfirmCancel(s.id); setCancelError(null) }}
+                        onClick={() => setConfirmCancel(s.id)}
                         className="text-xs text-danger hover:text-danger px-2 py-1 rounded hover:bg-danger/10 transition-colors"
                       >
                         Anular
@@ -281,41 +261,85 @@ export default function ShiftSalesTable({ sales, error, onReload, onCancelled }:
       </table>
       )}
 
+      <CancelSaleDialog
+        sale={saleToCancel}
+        onClose={() => setConfirmCancel(null)}
+        onCancelled={() => {
+          setConfirmCancel(null)
+          onReload()
+          onCancelled?.()
+        }}
+      />
+    </>
+  )
+}
+
+/**
+ * «¿Seguro que querés anular esta venta?». La usa Ventas y, para un fiado,
+ * también la pestaña Fiados: es la misma acción, con el mismo aviso.
+ * Abierta mientras `sale` no sea null.
+ */
+export function CancelSaleDialog({ sale, onClose, onCancelled }: {
+  sale: ShiftSaleRow | null
+  onClose: () => void
+  /** Ya anulada: refrescar la lista y la caja. */
+  onCancelled: () => void
+}) {
+  const [cancelling, setCancelling] = useState(false)
+  const [cancelError, setCancelError] = useState<string | null>(null)
+
+  function close() {
+    if (cancelling) return
+    setCancelError(null)
+    onClose()
+  }
+
+  async function confirm() {
+    if (!sale) return
+    setCancelling(true)
+    setCancelError(null)
+    const r = await window.hw.cancelSale(sale.id)
+    setCancelling(false)
+    if (!r.ok) {
+      setCancelError(r.error)
+      return
+    }
+    onCancelled()
+  }
+
+  return (
       <Modal
-        open={Boolean(confirmCancel)}
-        onClose={() => { if (!cancelling) { setConfirmCancel(null); setCancelError(null) } }}
+        open={Boolean(sale)}
+        onClose={close}
         closeOnOverlay={!cancelling}
         closeOnEscape={!cancelling}
         size="sm"
         title="¿Seguro que querés anular esta venta?"
         footer={
           <>
-            <Button variant="secondary" className="mr-auto" disabled={cancelling} onClick={() => { setConfirmCancel(null); setCancelError(null) }}>
+            <Button variant="secondary" className="mr-auto" disabled={cancelling} onClick={close}>
               Volver
             </Button>
-            {saleToCancel?.hasLaterCollection ? null : (
-              <Button variant="danger" loading={cancelling} onClick={() => { if (confirmCancel) void handleCancelSale(confirmCancel) }}>
+            {sale?.hasLaterCollection ? null : (
+              <Button variant="danger" loading={cancelling} onClick={() => void confirm()}>
                 Anular
               </Button>
             )}
           </>
         }
       >
-        {saleToCancel?.hasLaterCollection ? (
+        {sale?.hasLaterCollection ? (
           <p className="text-sm text-danger bg-danger/10 border border-danger/30 rounded-lg p-3">
-            Este fiado ya tuvo un pago. No se puede anular: hay que cobrar el resto.
+            Este fiado ya tuvo un cobro. Para anularlo, primero anulá el cobro en la pestaña Fiados.
           </p>
-        ) : saleToCancel ? (
+        ) : sale ? (
           <p className="text-sm leading-relaxed text-ink break-words">
-            {cancelSaleNotice(saleToCancel)}
+            {cancelSaleNotice(sale)}
           </p>
-        ) : (
-          <p className="text-sm text-muted">Esta acción no se puede deshacer desde acá.</p>
-        )}
+        ) : null}
         {cancelError && (
           <p className="mt-3 text-sm text-danger bg-danger/10 border border-danger/30 rounded-lg p-3">{cancelError}</p>
         )}
       </Modal>
-    </>
   )
 }

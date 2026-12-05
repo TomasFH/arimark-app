@@ -37,6 +37,7 @@ import { historyListRowFromFicha } from '../licensing/historyListRow'
 import { historyVisitLinesFromSnapshots, unpaidArrivalFromIntake, type HistoryUnpaidArrival } from '../licensing/historyVisitLines'
 import { debtPaymentMethod } from '../lib/debtPaymentMethod'
 import { shiftDebtSummary } from '../lib/shiftDebtSummary'
+import { cashDebtCollected } from '../lib/debtCash'
 
 const getHistoryShiftsSchema = z.object({
   fromDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
@@ -395,6 +396,8 @@ export function registerHistoryHandlers(): void {
         customerId: string
         paymentMethod: string | null
         saleId: string | null
+        voidsEventId: string | null
+        createdByName: string | null
       }
       const debtById = new Map<string, DebtRow>()
 
@@ -408,6 +411,8 @@ export function registerHistoryHandlers(): void {
           customerId: debtEvents.customerId,
           paymentMethod: debtEvents.paymentMethod,
           saleId: debtEvents.saleId,
+          voidsEventId: debtEvents.voidsEventId,
+          createdByName: debtEvents.createdByName,
         })
         .from(debtEvents)
         .where(eq(debtEvents.shiftId, shiftId))
@@ -424,6 +429,8 @@ export function registerHistoryHandlers(): void {
           customerId: debtEvents.customerId,
           paymentMethod: debtEvents.paymentMethod,
           saleId: debtEvents.saleId,
+          voidsEventId: debtEvents.voidsEventId,
+          createdByName: debtEvents.createdByName,
         })
         .from(debtEvents)
         .innerJoin(sales, eq(debtEvents.saleId, sales.id))
@@ -456,6 +463,8 @@ export function registerHistoryHandlers(): void {
           notes: r.notes,
           paymentMethod: debtPaymentMethod(r.paymentMethod),
           saleId: r.saleId,
+          voidsEventId: r.voidsEventId,
+          createdByName: r.createdByName,
         }))
 
       // ---- Señas del turno ----
@@ -546,14 +555,15 @@ export function registerHistoryHandlers(): void {
       const cashDeposits = depositRowsWithAmount.reduce((a, r) => a + cashAmountFromDeposit(r), 0)
       const digitalDeposits = depositRowsWithAmount.reduce((a, r) => a + digitalAmountFromDeposit(r), 0)
       const cashDebtRows = db
-        .select({ amount: debtEvents.amount })
+        .select({ amount: debtEvents.amount, eventType: debtEvents.eventType, paymentMethod: debtEvents.paymentMethod })
         .from(debtEvents)
         .where(and(
           eq(debtEvents.shiftId, shiftId),
           eq(debtEvents.paymentMethod, 'cash'),
         ))
         .all()
-      const cashDebtPayments = cashDebtRows.reduce((a, r) => a + Math.abs(Number(r.amount)), 0)
+      // Un cobro anulado resta lo que había sumado.
+      const cashDebtPayments = cashDebtCollected(cashDebtRows)
       const cashInHand = shift.openingCash + totalCashSales + cashDeposits + cashDebtPayments + totalCashInjects - totalExpenses
 
       const localDetail: HistoryShiftDetail = {

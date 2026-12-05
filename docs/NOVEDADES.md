@@ -19,6 +19,12 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
   - **Gastos** ahora se ve igual que Aportes: la flechita para desplegar va a la derecha, junto al importe, el detalle se abre con animación y el movimiento abierto queda en una tarjeta gris que incluye sus botones (en Aportes también). Los botones se llaman igual en todas las pestañas: «Corregir» y «Anular» (antes en Gastos eran «Editar» y «Eliminar»). «Anular» lleva el borde rojo y, en Gastos, pide confirmar en una ventana aparte antes de sacar el gasto.
   - **Gastos** es lo que antes estaba en Menú → «Gastos del turno»: se abre, se edita, se elimina y se corrige la visita igual que antes. Ese ítem ya no está en el Menú.
 
+- **Un cobro de fiado mal cargado ahora se puede anular.**
+  Antes, si se cobraba un fiado por error (otro cliente, otro importe, cargado dos veces), no había forma de deshacerlo: la caja contaba esa plata, el cliente quedaba debiendo menos y la venta fiada no se podía anular porque «ya tuvo un pago». Ahora, en «Consultar turno» → Fiados → «Cobros de fiado», se toca el cobro, aparece **«Anular cobro»** y se escribe el motivo (obligatorio). El cobro queda tachado con la etiqueta «Anulado», quién lo anuló, a qué hora y por qué. La plata vuelve a la deuda del cliente (en los dos locales) y, si fue en efectivo, la caja deja de contarla. Si hacía falta, se vuelve a cobrar bien. Solo se puede con el turno abierto en que se cobró.
+
+- **Un fiado también se anula desde la pestaña Fiados.**
+  Antes, para anular una venta fiada había que buscarla en Ventas. Ahora también se puede desde Fiados → «Fiados creados»: se toca el fiado y aparece **«Anular fiado»**, que abre la misma ventana de siempre. Es la misma anulación: hecha en un lado, se ve anulada en los dos. Si el fiado ya tuvo un cobro, el aviso dice que primero hay que anular el cobro en la pestaña Fiados.
+
 ### Turnos cerrados (historial)
 
 - **La línea «Fiados» del resumen da bien.**

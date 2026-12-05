@@ -13,6 +13,7 @@ import { ShiftCorrectionModal, ShiftRevisionsCard, type ShiftCorrectionAction } 
 import MerchVisitCorrectionModal, { type MerchVisitCorrectionMode } from './MerchVisitCorrectionModal'
 import { AdminSectionHeader } from '../components/AdminSectionHeader'
 import { DebtBlocks, DepositList, ValeList } from '../components/ShiftDetailLists'
+import { buildDebtBlocks, debtBlocksCount } from '../lib/shiftDebtBlocks'
 import { formatARS, formatKg, toLocalDate, toLocalDateTime, toLocalTime, toVisitDayLabel, todayLocalYmd, addDaysYmd, utcToLocalYmd } from '../lib/datetime'
 import { getCachedHistoryDetail, rememberHistoryDetail } from '../lib/historyDetailCache'
 import {
@@ -681,7 +682,7 @@ function ShiftDetail({
           ...(expenses.some(row => isSobreAparte(row.injectReason))
             ? [{ key: 'sobres' as const, label: `Efectivo por digital (${expenses.filter(row => isSobreAparte(row.injectReason)).length})` }]
             : []),
-          { key: 'debts' as const, label: `Fiados (${debts.length})` },
+          { key: 'debts' as const, label: `Fiados (${debtBlocksCount(buildDebtBlocks(debts, sales))})` },
           { key: 'deposits' as const, label: `Señas (${deposits.length})` },
           { key: 'vales' as const, label: `Vales (${vales.length})` },
         ]).map(tab => (
@@ -976,7 +977,7 @@ function ShiftDetail({
         </div>
       )}
 
-      {activeTab === 'debts' && <DebtBlocks debts={debts} />}
+      {activeTab === 'debts' && <DebtBlocks debts={debts} sales={sales} />}
 
       {activeTab === 'deposits' && <DepositList deposits={deposits} />}
 

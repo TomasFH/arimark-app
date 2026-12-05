@@ -142,6 +142,8 @@ export const IPC = {
   GET_CUSTOMER_BALANCE: 'ipc:get-customer-balance',
   ADD_DEBT_PAYMENT: 'ipc:add-debt-payment',
   CANCEL_DEBT: 'ipc:cancel-debt',
+  /** Anular un cobro de fiado del turno abierto (con motivo). */
+  VOID_DEBT_PAYMENT: 'ipc:void-debt-payment',
 
   // Clientes especiales (Fase 6 addendum — gestionados por admins, informativos)
   LIST_SPECIAL_CUSTOMERS: 'ipc:list-special-customers',

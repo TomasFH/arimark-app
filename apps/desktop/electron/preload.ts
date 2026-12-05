@@ -285,6 +285,7 @@ const hw: HwApi = {
   getCustomerBalance: payload => ipcRenderer.invoke(IPC.GET_CUSTOMER_BALANCE, payload),
   addDebtPayment: payload => ipcRenderer.invoke(IPC.ADD_DEBT_PAYMENT, payload),
   cancelDebt: payload => ipcRenderer.invoke(IPC.CANCEL_DEBT, payload),
+  voidDebtPayment: payload => ipcRenderer.invoke(IPC.VOID_DEBT_PAYMENT, payload),
 
   // Clientes especiales (Fase 6 addendum — separados de fiados, solo admins editan)
   listSpecialCustomers: payload => ipcRenderer.invoke(IPC.LIST_SPECIAL_CUSTOMERS, payload),

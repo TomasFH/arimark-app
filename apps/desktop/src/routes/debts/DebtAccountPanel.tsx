@@ -24,7 +24,7 @@ const EVENT_LABELS: Record<string, string> = {
   partial_payment: 'Pago parcial',
   paid: 'Pago total',
   cancelled: 'Deuda cancelada',
-  reopened: 'Deuda reabierta',
+  reopened: 'Cobro anulado',
 }
 
 const PAYMENT_METHOD_LABELS: Record<NonNullable<DebtEventRow['paymentMethod']>, string> = {

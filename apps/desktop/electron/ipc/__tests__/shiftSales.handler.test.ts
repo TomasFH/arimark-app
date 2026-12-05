@@ -412,6 +412,41 @@ describe('sale.handler — CANCEL_SALE', () => {
     expect(cancelled?.amount).toBe(-100000)
   })
 
+  it('con el cobro anulado, el fiado se puede anular y la caja no cuenta ese cobro', () => {
+    const saleId = uuidv4()
+    const paymentId = uuidv4()
+    db.insert(customers).values({
+      id: 'cust-1', storeId: 'store-001', name: 'María', createdAt: now, createdBy: 'user-001',
+    }).run()
+    db.insert(sales).values({
+      id: saleId, storeId: 'store-001', shiftId: 'shift-001', customerId: 'cust-1',
+      total: 100000, isDebt: true, status: 'confirmed',
+      manualEntry: false, createdAt: now, createdBy: 'user-001',
+    }).run()
+    db.insert(debtEvents).values([
+      {
+        id: uuidv4(), customerId: 'cust-1', saleId, storeId: 'store-001',
+        eventType: 'created', amount: 100000, shiftId: 'shift-001',
+        createdAt: now, createdBy: 'user-001',
+      },
+      {
+        id: paymentId, customerId: 'cust-1', saleId, storeId: 'store-001',
+        eventType: 'partial_payment', amount: -20000, paymentMethod: 'cash',
+        shiftId: 'shift-001', createdAt: now, createdBy: 'user-001',
+      },
+      {
+        id: uuidv4(), customerId: 'cust-1', saleId, storeId: 'store-001',
+        eventType: 'reopened', amount: 20000, paymentMethod: 'cash', voidsEventId: paymentId,
+        notes: 'Se cargó mal', shiftId: 'shift-001', createdAt: now, createdBy: 'user-001',
+      },
+    ]).run()
+
+    expect(computeShiftMoney(db as never, 'shift-001').cashTotal).toBe(0)
+    const result = getHandler('ipc:cancel-sale')(null, saleId) as { ok: boolean }
+    expect(result.ok).toBe(true)
+    expect(db.select().from(sales).where(eq(sales.id, saleId)).get()?.status).toBe('cancelled')
+  })
+
   it('un cobro posterior del fiado bloquea la anulación aunque haya seña', () => {
     const saleId = uuidv4()
     db.insert(customers).values({

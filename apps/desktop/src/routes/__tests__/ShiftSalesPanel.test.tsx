@@ -143,7 +143,7 @@ describe('Consultar turno, pestaña Ventas — precio de lista y columna digital
     renderConsult()
     fireEvent.click(await screen.findByRole('button', { name: 'Anular' }))
     const dialog = await screen.findByRole('dialog', { name: '¿Seguro que querés anular esta venta?' })
-    expect(within(dialog).getByText('Este fiado ya tuvo un pago. No se puede anular: hay que cobrar el resto.')).toBeInTheDocument()
+    expect(within(dialog).getByText('Este fiado ya tuvo un cobro. Para anularlo, primero anulá el cobro en la pestaña Fiados.')).toBeInTheDocument()
     expect(within(dialog).queryByRole('button', { name: 'Anular' })).toBeNull()
     expect(within(dialog).getByRole('button', { name: 'Volver' })).toBeInTheDocument()
   })

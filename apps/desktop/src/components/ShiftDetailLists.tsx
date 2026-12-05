@@ -1,9 +1,12 @@
 /**
  * Listas del detalle de un turno, compartidas entre «Consultar turno» (turno
  * abierto) y el Historial (turno cerrado): fiados, señas, vales y entregas
- * parciales. Solo muestran; no corrigen nada.
+ * parciales. Solo muestran, salvo los fiados en «Consultar turno»: ahí
+ * cada fiado y cada cobro se puede anular (`actions`).
  */
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
+import { Button, CollapseReveal } from './ui'
+import { activeTotal, buildDebtBlocks, type DebtBlockRow } from '../lib/shiftDebtBlocks'
 import { formatARS, toLocalTime } from '../lib/datetime'
 import type {
   DebtPaymentMethod,
@@ -100,53 +103,156 @@ function Block({ title, count, total, emptyText, children }: {
   )
 }
 
-const isPayment = (d: HistoryDebtRow) => d.eventType === 'partial_payment' || d.eventType === 'paid'
+function Chevron({ open }: { open: boolean }) {
+  return (
+    <svg
+      className={`h-4 w-4 shrink-0 text-muted transition-transform duration-200 ${open ? 'rotate-180' : ''}`}
+      viewBox="0 0 20 20"
+      fill="none"
+      aria-hidden
+    >
+      <path d="M5 8l5 5 5-5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  )
+}
+
+function VoidedPill() {
+  return <span className="shrink-0 rounded-full bg-hover px-1.5 py-px text-[10px] font-medium text-subtle">Anulado</span>
+}
+
+function MethodChip({ method }: { method: DebtPaymentMethod | null }) {
+  if (!method) return null
+  return (
+    <span className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${METHOD_CHIP[method]}`}>
+      {METHOD_LABEL[method]}
+    </span>
+  )
+}
+
+/** «Anulado por Ana · 10:20: lo cargué dos veces». */
+function VoidNote({ row }: { row: DebtBlockRow }) {
+  if (!row.voided) return null
+  const { by, at, reason } = row.voided
+  return (
+    <p className="mt-0.5 text-xs text-subtle">
+      Anulado{by ? ` por ${by}` : ''} · {toLocalTime(at)}{reason ? `: ${reason}` : ''}
+    </p>
+  )
+}
+
+export interface DebtBlockActions {
+  onVoidPayment: (row: DebtBlockRow) => void
+  onCancelFiado: (row: DebtBlockRow) => void
+}
+
+/**
+ * Un renglón de fiado. Con una acción (turno abierto) y sin anular, se abre al
+ * tocarlo y muestra el botón. Si no, queda fijo; lo anulado va tachado con el
+ * motivo abajo.
+ */
+function DebtRowView({ row, detail, action }: {
+  row: DebtBlockRow
+  detail?: ReactNode
+  action?: { label: string; onClick: () => void } | null
+}) {
+  const [open, setOpen] = useState(false)
+  const voided = Boolean(row.voided)
+  const struck = voided ? 'text-muted line-through' : 'text-ink'
+  const body = (
+    <>
+      <div className="min-w-0 flex-1">
+        <p className={`truncate ${struck}`} title={row.customerName}>{row.customerName}</p>
+        <div className="flex min-w-0 gap-3 text-xs text-muted">
+          <span className="shrink-0 tabular-nums">{toLocalTime(row.createdAt)}</span>
+          {detail}
+        </div>
+      </div>
+      <div className="flex shrink-0 items-center gap-2">
+        {voided && <VoidedPill />}
+        <MethodChip method={row.paymentMethod} />
+        <span className={`font-medium tabular-nums ${struck}`}>{formatARS(row.amount)}</span>
+      </div>
+    </>
+  )
+
+  if (!action || voided) {
+    return (
+      <li className="py-2 text-sm">
+        <div className="flex items-center justify-between gap-3">{body}</div>
+        <VoidNote row={row} />
+      </li>
+    )
+  }
+
+  const detailId = `debt-row-${row.key}`
+  return (
+    <li className="text-sm">
+      <button
+        type="button"
+        onClick={() => setOpen(o => !o)}
+        aria-expanded={open}
+        aria-controls={detailId}
+        className="-mx-2 flex w-[calc(100%+1rem)] items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+      >
+        {body}
+        <Chevron open={open} />
+      </button>
+      <CollapseReveal open={open}>
+        <div id={detailId} className="flex justify-end pb-2.5 pt-0.5">
+          <Button variant="secondary" size="sm" onClick={action.onClick}>{action.label}</Button>
+        </div>
+      </CollapseReveal>
+    </li>
+  )
+}
 
 /**
  * Fiados del turno en dos bloques que no se mezclan: los que se crearon y los
- * cobros. Las cancelaciones y reaperturas, si hubo, van en un tercero.
+ * cobros. Las cancelaciones hechas desde Fiados, si hubo, van en un tercero.
+ * Con `actions` (turno abierto) cada renglón se puede anular.
  */
-export function DebtBlocks({ debts }: { debts: readonly HistoryDebtRow[] }) {
-  const created = debts.filter(d => d.eventType === 'created')
-  const payments = debts.filter(isPayment)
-  const others = debts.filter(d => d.eventType === 'cancelled' || d.eventType === 'reopened')
-  const sum = (rows: readonly HistoryDebtRow[]) => rows.reduce((acc, d) => acc + Math.abs(d.amount), 0)
+export function DebtBlocks({ debts, sales, actions }: {
+  debts: readonly HistoryDebtRow[]
+  /** Para saber qué fiados quedaron anulados al anular su venta. */
+  sales?: readonly { id: string; status: string }[]
+  actions?: DebtBlockActions
+}) {
+  const { created, payments, others } = buildDebtBlocks(debts, sales)
 
   return (
     <div className="space-y-8">
-      <Block title="Fiados creados" count={created.length} total={sum(created)} emptyText="No se fió nada en este turno.">
-        {created.map(d => (
-          <Row key={d.id} title={d.customerName} time={toLocalTime(d.createdAt)} detail={<Truncated text={d.notes} />} amount={d.amount} />
+      <Block title="Fiados creados" count={created.length} total={activeTotal(created)} emptyText="No se fió nada en este turno.">
+        {created.map(row => (
+          <DebtRowView
+            key={row.key}
+            row={row}
+            detail={<Truncated text={row.notes} />}
+            action={actions && row.saleId ? { label: 'Anular fiado', onClick: () => actions.onCancelFiado(row) } : null}
+          />
         ))}
       </Block>
-      <Block title="Cobros de fiado" count={payments.length} total={sum(payments)} emptyText="No se cobró ningún fiado en este turno.">
-        {payments.map(d => (
-          <Row
-            key={d.id}
-            title={d.customerName}
-            time={toLocalTime(d.createdAt)}
-            detail={<Truncated text={d.eventType === 'paid' ? (d.notes ?? 'Saldó la deuda') : d.notes} />}
-            aside={d.paymentMethod ? (
-              <span className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${METHOD_CHIP[d.paymentMethod]}`}>
-                {METHOD_LABEL[d.paymentMethod]}
-              </span>
-            ) : null}
-            amount={Math.abs(d.amount)}
+      <Block title="Cobros de fiado" count={payments.length} total={activeTotal(payments)} emptyText="No se cobró ningún fiado en este turno.">
+        {payments.map(row => (
+          <DebtRowView
+            key={row.key}
+            row={row}
+            detail={<Truncated text={row.eventType === 'paid' ? (row.notes ?? 'Saldó la deuda') : row.notes} />}
+            action={actions ? { label: 'Anular cobro', onClick: () => actions.onVoidPayment(row) } : null}
           />
         ))}
       </Block>
       {others.length > 0 && (
-        <Block title="Cancelados o reabiertos" count={others.length} total={sum(others)} emptyText="">
-          {others.map(d => (
+        <Block title="Cancelados" count={others.length} total={activeTotal(others)} emptyText="">
+          {others.map(row => (
             <Row
-              key={d.id}
-              title={d.customerName}
-              time={toLocalTime(d.createdAt)}
-              detail={<Truncated text={d.notes} />}
+              key={row.key}
+              title={row.customerName}
+              time={toLocalTime(row.createdAt)}
+              detail={<Truncated text={row.notes} />}
               aside={<span className="rounded bg-hover px-1.5 py-0.5 text-[10px] font-medium text-muted">
-                {d.eventType === 'cancelled' ? 'Cancelado' : 'Reabierto'}
+                {row.eventType === 'cancelled' ? 'Cancelado' : 'Reabierto'}
               </span>}
-              amount={Math.abs(d.amount)}
+              amount={row.amount}
             />
           ))}
         </Block>

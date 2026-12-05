@@ -476,6 +476,11 @@ export const debtEvents = sqliteTable(
      * ahí la plata cuenta en `storeId`.
      */
     cashStoreId: text('cash_store_id'),
+    /**
+     * Solo en un evento 'reopened': el cobro que anula. La anulación devuelve
+     * la deuda (monto positivo) y el cobro original queda como estaba.
+     */
+    voidsEventId: text('voids_event_id'),
     createdAt: text('created_at').notNull(),
     /**
      * Nombre de quien hizo el movimiento, guardado en el momento. Otra PC no

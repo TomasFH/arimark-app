@@ -13,7 +13,7 @@ import {
 } from './debtCheckpoint'
 
 export interface SummaryPayment {
-  /** Pesos del cobro, en positivo. */
+  /** Pesos del cobro, en positivo. Negativo = un cobro anulado (evento 'reopened'). */
   amount: number
   createdAt: string
   /** Null = se cobró sin turno abierto. */
@@ -46,6 +46,8 @@ export interface PeriodCollections {
 }
 
 const PAYMENT_TYPES = new Set(['paid', 'partial_payment'])
+/** Anulación de un cobro: devuelve la deuda y resta de lo cobrado. */
+const PAYMENT_VOID = 'reopened'
 
 /** Un centavo o menos no es deuda. La misma regla que la pantalla de Fiados. */
 const BALANCE_DUST = 0.01
@@ -135,10 +137,11 @@ export function storeFiadoSlice(
   if (mine.length === 0) return { debtNow: null, payments: null }
   const payments: SummaryPayment[] = []
   for (const event of mine) {
-    if (!PAYMENT_TYPES.has(event.eventType)) continue
+    const isVoid = event.eventType === PAYMENT_VOID
+    if (!PAYMENT_TYPES.has(event.eventType) && !isVoid) continue
     if (event.createdAt < startIso || event.createdAt >= endIso) continue
     payments.push({
-      amount: Math.abs(event.amount),
+      amount: isVoid ? -Math.abs(event.amount) : Math.abs(event.amount),
       createdAt: event.createdAt,
       shiftId: event.shiftId,
     })
@@ -182,7 +185,8 @@ export function sumCollections(payments: SummaryPayment[]): PeriodCollections {
   let total = 0
   let unshifted = 0
   for (const payment of payments) {
-    const amount = Math.abs(payment.amount)
+    // Con signo: un cobro anulado resta.
+    const amount = payment.amount
     total += amount
     if (!payment.shiftId) unshifted += amount
   }
@@ -222,7 +226,7 @@ export interface CustomerHistoryPage {
   hasMore: boolean
 }
 
-const NEW_DEBT_TYPES = new Set(['created', 'debt', 'reopened'])
+const NEW_DEBT_TYPES = new Set(['created', 'debt'])
 
 export interface PeriodFiadoAccount {
   /** Null si el período no entró en el tope. No es la suma parcial. */
@@ -264,6 +268,10 @@ export function periodFiadoAccount(
     } else if (PAYMENT_TYPES.has(event.eventType)) {
       collections += amount
       if (!event.shiftId) unshifted += amount
+    } else if (event.eventType === PAYMENT_VOID) {
+      // Un cobro anulado no es deuda nueva: resta de lo cobrado.
+      collections -= amount
+      if (!event.shiftId) unshifted -= amount
     }
   }
   return { newDebt, collections, unshifted, incomplete: false }

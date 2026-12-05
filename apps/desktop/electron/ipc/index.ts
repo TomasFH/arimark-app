@@ -24,6 +24,7 @@ import { registerCatalogAdminHandlers } from './catalogAdmin.handler'
 import { registerCashiersHandlers } from './cashiers.handler'
 import { registerCustomerHandlers } from './customers.handler'
 import { registerDebtHandlers } from './debts.handler'
+import { registerDebtPaymentVoidHandlers } from './debtPaymentVoid.handler'
 import { registerSpecialCustomersHandlers } from './specialCustomers.handler'
 import { registerOrderHandlers } from './orders.handler'
 import { registerHistoryHandlers } from './history.handler'
@@ -68,6 +69,7 @@ export function registerAllHandlers(manager: HardwareManager): void {
   registerCashiersHandlers()
   registerCustomerHandlers()
   registerDebtHandlers()
+  registerDebtPaymentVoidHandlers()
   registerSpecialCustomersHandlers()
   registerOrderHandlers()
   registerHistoryHandlers()

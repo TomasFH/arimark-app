@@ -5,7 +5,9 @@
  * - Ventas y Gastos se pueden corregir desde acá (anular venta, editar o
  *   borrar gasto, corregir visita).
  * - Aportes y Efectivo por digital: la misma lista de «en caja» y «en sobre».
- * - Fiados, Señas, Vales y Entregas parciales: solo se ven. Salen del mismo
+ * - Fiados: cada fiado y cada cobro se puede anular (el fiado, con la misma
+ *   ventana de Ventas, porque es anular esa venta).
+ * - Señas, Vales y Entregas parciales: solo se ven. Salen del mismo
  *   detalle que usa el Historial (una sola consulta a la base local).
  *
  * Las pestañas vacías se muestran igual, con su (0).
@@ -19,8 +21,10 @@ import { Modal, ModalCloseButton } from '../components/ui'
 import ShiftInjectList from '../components/ShiftInjectList'
 import { DebtBlocks, DepositList, PartialDeliveryList, ValeList } from '../components/ShiftDetailLists'
 import { buildInjectChains } from '../lib/injectChains'
+import { buildDebtBlocks, debtBlocksCount, type DebtBlockRow } from '../lib/shiftDebtBlocks'
+import DebtPaymentVoidModal from '../components/DebtPaymentVoidModal'
 import { refreshShiftConsult, useShiftConsult } from '../lib/shiftConsultCache'
-import ShiftSalesTable, { ShiftSalesTotals } from './ShiftSalesPanel'
+import ShiftSalesTable, { CancelSaleDialog, ShiftSalesTotals } from './ShiftSalesPanel'
 import ExpenseListPanel from './ExpenseListPanel'
 import type { HistoryShiftDetail } from '../types/hw-api'
 
@@ -42,6 +46,9 @@ export default function ShiftConsultModal({ shiftId, onClose, onChanged }: Props
   const [tab, setTab] = useState<ShiftConsultTab>('sales')
   const { sales, salesError, detail, detailError, injects, expenses } = useShiftConsult(shiftId)
 
+  const [voidingPayment, setVoidingPayment] = useState<DebtBlockRow | null>(null)
+  const [cancelSaleId, setCancelSaleId] = useState<string | null>(null)
+
   const reload = () => { void refreshShiftConsult(shiftId) }
 
   function changed() {
@@ -58,6 +65,8 @@ export default function ShiftConsultModal({ shiftId, onClose, onChanged }: Props
 
   const confirmedSales = (sales ?? []).filter(s => s.status === 'confirmed').length
   const debts = detail?.debts ?? []
+  const debtCount = useMemo(() => debtBlocksCount(buildDebtBlocks(debts, sales ?? [])), [debts, sales])
+  const saleToCancel = cancelSaleId ? (sales ?? []).find(s => s.id === cancelSaleId) ?? null : null
   const deposits = detail?.deposits ?? []
   const vales = detail?.vales ?? []
   const partials = detail?.shift.partialDeliveries ?? []
@@ -68,7 +77,7 @@ export default function ShiftConsultModal({ shiftId, onClose, onChanged }: Props
     { key: 'expenses', label: 'Gastos', count: expenses ? expenses.length : detail ? expenseCount : null },
     { key: 'injects', label: 'Aportes', count: injectCount.caja },
     { key: 'sobre', label: 'Efectivo por digital', count: injectCount.sobre },
-    { key: 'debts', label: 'Fiados', count: detail ? debts.length : null },
+    { key: 'debts', label: 'Fiados', count: detail ? debtCount : null },
     { key: 'deposits', label: 'Señas', count: detail ? deposits.length : null },
     { key: 'vales', label: 'Vales', count: detail ? vales.length : null },
     { key: 'partials', label: 'Entregas parciales', count: detail ? partials.length : null },
@@ -142,11 +151,32 @@ export default function ShiftConsultModal({ shiftId, onClose, onChanged }: Props
             empty={<Empty>Sin efectivo por digital en este turno.</Empty>}
           />
         )}
-        {tab === 'debts' && detailBody(d => <DebtBlocks debts={d.debts} />)}
+        {tab === 'debts' && detailBody(d => (
+          <DebtBlocks
+            debts={d.debts}
+            sales={sales ?? []}
+            actions={{
+              onVoidPayment: row => setVoidingPayment(row),
+              onCancelFiado: row => setCancelSaleId(row.saleId),
+            }}
+          />
+        ))}
         {tab === 'deposits' && detailBody(d => <DepositList deposits={d.deposits} />)}
         {tab === 'vales' && detailBody(d => <ValeList vales={d.vales ?? []} />)}
         {tab === 'partials' && detailBody(d => <PartialDeliveryList deliveries={d.shift.partialDeliveries ?? []} />)}
       </div>
+      {voidingPayment && (
+        <DebtPaymentVoidModal
+          payment={voidingPayment}
+          onClose={() => setVoidingPayment(null)}
+          onDone={() => { setVoidingPayment(null); changed() }}
+        />
+      )}
+      <CancelSaleDialog
+        sale={saleToCancel}
+        onClose={() => setCancelSaleId(null)}
+        onCancelled={() => { setCancelSaleId(null); changed() }}
+      />
     </Modal>
   )
 }

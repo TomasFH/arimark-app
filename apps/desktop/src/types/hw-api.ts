@@ -1497,6 +1497,10 @@ export interface HistoryDebtRow {
   paymentMethod?: DebtPaymentMethod | null
   /** Venta que creó el fiado. Sirve para no contar fiados de ventas anuladas. */
   saleId?: string | null
+  /** En un 'reopened': el cobro que anula. */
+  voidsEventId?: string | null
+  /** Quién hizo el movimiento. */
+  createdByName?: string | null
 }
 
 export type DebtPaymentMethod = 'cash' | 'debit' | 'wallet' | 'credit'
@@ -2351,6 +2355,8 @@ export interface HwApi {
   addDebtPayment: (payload: AddDebtPaymentPayload) => Promise<IpcResult<DebtEventRow>>
   /** Cancela la deuda activa de un cliente (anulación, no borrado) */
   cancelDebt: (payload: CancelDebtPayload) => Promise<IpcResult>
+  /** Anula un cobro de fiado del turno abierto. La deuda vuelve y la caja resta el efectivo. */
+  voidDebtPayment: (payload: { eventId: string; reason: string }) => Promise<IpcResult<{ voidedIds: string[] }>>
 
   // ---- Clientes especiales (Fase 6 addendum, solo admins crean/editan) ----
   listSpecialCustomers: (payload?: { storeIdFilter?: string }) => Promise<IpcResult<SpecialCustomerRow[]>>

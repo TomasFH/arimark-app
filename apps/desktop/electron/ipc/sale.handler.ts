@@ -479,15 +479,20 @@ export function registerSaleHandlers(): void {
       }
 
       const laterRows = db
-        .select({ saleId: debtEvents.saleId })
+        .select({ id: debtEvents.id, saleId: debtEvents.saleId })
         .from(debtEvents)
         .where(and(
           inArray(debtEvents.saleId, saleIds),
           inArray(debtEvents.eventType, ['partial_payment', 'paid']),
         ))
         .all()
+      // Un cobro anulado ya no cuenta como cobro posterior.
+      const voidedLater = voidedPaymentIds(db, laterRows.map(row => row.id))
       const laterSaleIds = new Set(
-        laterRows.map(row => row.saleId).filter((id): id is string => Boolean(id)),
+        laterRows
+          .filter(row => !voidedLater.has(row.id))
+          .map(row => row.saleId)
+          .filter((id): id is string => Boolean(id)),
       )
       // Fiados cuya deuda ya se canceló desde Fiados: anularlos no cambia la cuenta del cliente.
       const createdRows = db
@@ -641,7 +646,7 @@ export function cancelConfirmedSale(
   if (sale.isDebt && fiadoHasLaterCollection(db, sale.id)) {
     return {
       ok: false,
-      error: 'Este fiado ya tuvo un pago. No se puede anular: hay que cobrar el resto.',
+      error: 'Este fiado ya tuvo un cobro. Para anularlo, primero anulá el cobro en la pestaña Fiados.',
       code: 'DEBT_HAS_PAYMENT',
     }
   }
@@ -739,8 +744,20 @@ function fiadoHasLaterCollection(db: ReturnType<typeof getDb>, saleId: string): 
       eq(debtEvents.saleId, saleId),
       inArray(debtEvents.eventType, [...LATER_COLLECTION]),
     ))
-    .get()
-  return Boolean(later)
+    .all()
+  const voided = voidedPaymentIds(db, later.map(row => row.id))
+  return later.some(row => !voided.has(row.id))
+}
+
+/** Cobros de la lista que ya se anularon (tienen un 'reopened' que los apunta). */
+function voidedPaymentIds(db: ReturnType<typeof getDb>, ids: string[]): Set<string> {
+  if (ids.length === 0) return new Set()
+  const rows = db
+    .select({ voidsEventId: debtEvents.voidsEventId })
+    .from(debtEvents)
+    .where(and(eq(debtEvents.eventType, 'reopened'), inArray(debtEvents.voidsEventId, ids)))
+    .all()
+  return new Set(rows.map(row => row.voidsEventId).filter((id): id is string => Boolean(id)))
 }
 
 function scheduleCustomerDebtPush(): void {

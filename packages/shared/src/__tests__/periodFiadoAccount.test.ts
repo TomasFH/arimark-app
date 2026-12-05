@@ -38,9 +38,10 @@ describe('periodFiadoAccount', () => {
       incomplete: false,
     })
     const following = periodFiadoAccount(rows, next.startIso, next.endIso)
+    // 'reopened' es un cobro anulado: no es deuda nueva, resta de lo cobrado.
     expect(following).toEqual({
-      newDebt: 100,
-      collections: 0,
+      newDebt: 0,
+      collections: -100,
       unshifted: 0,
       incomplete: false,
     })

@@ -13,6 +13,7 @@
 
 import { debtPaymentMethod } from '../lib/debtPaymentMethod'
 import { shiftDebtSummary } from '../lib/shiftDebtSummary'
+import { cashDebtCollected } from '../lib/debtCash'
 import { getFirestore, collection, getDocs, doc, getDoc, query, where, orderBy } from 'firebase/firestore'
 import log from 'electron-log'
 import { getFirebaseApp, isFirebaseAvailable } from './firebase'
@@ -143,6 +144,9 @@ interface FsDebtEvent {
   notes?: string | null
   createdAt?: string
   paymentMethod?: string | null
+  /** En un 'reopened': el cobro que anula. */
+  voidsEventId?: string | null
+  createdByName?: string | null
   deleted?: boolean
 }
 
@@ -366,9 +370,8 @@ export function mergeHistoryShiftDetails(
     depositMethod: d.depositMethod,
     depositPayments: depositPaymentsToJson(d.depositPayments),
   }), 0)
-  const cashDebtPayments = debts
-    .filter(d => d.eventType === 'partial_payment' || d.eventType === 'paid')
-    .reduce((a, d) => a + Math.abs(d.amount), 0)
+  // Solo efectivo (antes sumaba también tarjeta y billetera); un cobro anulado resta.
+  const cashDebtPayments = cashDebtCollected(debts)
 
   return {
     shift,
@@ -618,6 +621,8 @@ export async function fetchHistoryShiftDetailFromFirestore(
           notes: e.notes ?? null,
           paymentMethod: debtPaymentMethod(e.paymentMethod),
           saleId: e.saleId ?? null,
+          voidsEventId: e.voidsEventId ?? null,
+          createdByName: e.createdByName ?? null,
         }
       })
       .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
@@ -667,9 +672,8 @@ export async function fetchHistoryShiftDetailFromFirestore(
       depositMethod: d.depositMethod,
       depositPayments: depositPaymentsToJson(d.depositPayments),
     }), 0)
-    const cashDebtPayments = rawDebts
-      .filter(e => e.paymentMethod === 'cash')
-      .reduce((a, e) => a + Math.abs(e.amount ?? 0), 0)
+    // Un cobro anulado resta lo que había sumado.
+    const cashDebtPayments = cashDebtCollected(rawDebts)
 
     return {
       shift: {

@@ -14,9 +14,11 @@ function debt(overrides: Partial<HistoryDebtRow> & Pick<HistoryDebtRow, 'id' | '
   }
 }
 
-function installHw(debts: HistoryDebtRow[] = []) {
+function installHw(debts: HistoryDebtRow[] = [], sales: unknown[] = []) {
   window.hw = {
-    getShiftSales: vi.fn().mockResolvedValue({ ok: true, data: [] }),
+    getShiftSales: vi.fn().mockResolvedValue({ ok: true, data: sales }),
+    voidDebtPayment: vi.fn().mockResolvedValue({ ok: true, data: { voidedIds: ['d2'] } }),
+    cancelSale: vi.fn().mockResolvedValue({ ok: true }),
     listShiftInjects: vi.fn().mockResolvedValue({ ok: true, data: [] }),
     getShiftExpenses: vi.fn().mockResolvedValue({ ok: true, data: [] }),
     getHistoryShiftDetail: vi.fn().mockResolvedValue({
@@ -116,5 +118,65 @@ describe('Consultar turno', () => {
 
     await user.click(await screen.findByRole('tab', { name: 'Gastos (0)' }))
     expect(await screen.findByText('No hay gastos registrados en este turno.')).toBeInTheDocument()
+  })
+
+  it('Fiados: un cobro se anula con motivo desde su renglón', async () => {
+    installHw([
+      debt({ id: 'd2', eventType: 'partial_payment', amount: -12000, customerName: 'Tomas Deudor', paymentMethod: 'cash' }),
+    ])
+    const onChanged = vi.fn()
+    const user = userEvent.setup()
+    render(<ShiftConsultModal shiftId="turno-1" onClose={() => {}} onChanged={onChanged} />)
+
+    await user.click(await screen.findByRole('tab', { name: 'Fiados (1)' }))
+    await user.click(screen.getByRole('button', { name: /Tomas Deudor/ }))
+    await user.click(screen.getByRole('button', { name: 'Anular cobro' }))
+
+    const dialog = await screen.findByRole('dialog', { name: 'Anular cobro' })
+    expect(within(dialog).getByText(/la caja deja de contarlos/)).toBeInTheDocument()
+    // Sin motivo no anula: lleva al campo y explica.
+    await user.click(within(dialog).getByRole('button', { name: 'Anular cobro' }))
+    expect(window.hw.voidDebtPayment).not.toHaveBeenCalled()
+    expect(within(dialog).getByLabelText('Motivo de la anulación')).toHaveAttribute('aria-invalid', 'true')
+
+    await user.type(within(dialog).getByLabelText('Motivo de la anulación'), 'Lo cargué dos veces')
+    await user.click(within(dialog).getByRole('button', { name: 'Anular cobro' }))
+    expect(window.hw.voidDebtPayment).toHaveBeenCalledWith({ eventId: 'd2', reason: 'Lo cargué dos veces' })
+    expect(onChanged).toHaveBeenCalled()
+  })
+
+  it('Fiados: un cobro anulado se ve tachado con el motivo y sin botón', async () => {
+    installHw([
+      debt({ id: 'd2', eventType: 'partial_payment', amount: -12000, customerName: 'Tomas Deudor', paymentMethod: 'cash' }),
+      debt({ id: 'r2', eventType: 'reopened', amount: 12000, customerName: 'Tomas Deudor', paymentMethod: 'cash', voidsEventId: 'd2', notes: 'Lo cargué dos veces', createdByName: 'Ana' }),
+    ])
+    const user = userEvent.setup()
+    renderConsult()
+
+    await user.click(await screen.findByRole('tab', { name: 'Fiados (1)' }))
+    const payments = screen.getByRole('region', { name: 'Cobros de fiado' })
+    expect(within(payments).getByText('Anulado')).toBeInTheDocument()
+    expect(within(payments).getByText(/Anulado por Ana .*: Lo cargué dos veces/)).toBeInTheDocument()
+    expect(within(payments).queryByRole('button', { name: /Tomas Deudor/ })).toBeNull()
+  })
+
+  it('Fiados: un fiado creado se anula con la misma ventana que Ventas', async () => {
+    installHw(
+      [debt({ id: 'd1', eventType: 'created', amount: 30000, customerName: 'Ana Pérez', saleId: 'v1' })],
+      [{
+        id: 'v1', createdAt: '2026-12-05T14:00:00.000Z', status: 'confirmed', total: 30000, cashAmount: 0, digitalAmount: 0,
+        paymentMethods: [], payments: [], isDebt: true, customerName: 'Ana Pérez', manualEntry: false, discountAmount: 0, items: [],
+      }],
+    )
+    const user = userEvent.setup()
+    renderConsult()
+
+    await user.click(await screen.findByRole('tab', { name: 'Fiados (1)' }))
+    await user.click(screen.getByRole('button', { name: /Ana Pérez/ }))
+    await user.click(screen.getByRole('button', { name: 'Anular fiado' }))
+
+    const dialog = await screen.findByRole('dialog', { name: '¿Seguro que querés anular esta venta?' })
+    await user.click(within(dialog).getByRole('button', { name: 'Anular' }))
+    expect(window.hw.cancelSale).toHaveBeenCalledWith('v1')
   })
 })

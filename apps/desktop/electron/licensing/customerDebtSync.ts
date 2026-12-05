@@ -55,6 +55,8 @@ interface RemoteDebtEventDoc {
   deviceHint?: string | null
   /** Quién lo hizo, guardado en el momento. Ausente en los viejos y en los del celu. */
   createdByName?: string | null
+  /** En un 'reopened': el cobro que anula. */
+  voidsEventId?: string | null
   deleted?: boolean
 }
 
@@ -200,6 +202,7 @@ function upsertDebtEventFromRemote(
       shiftId,
       deviceHint: data.deviceHint ?? null,
       createdByName: data.createdByName ?? null,
+      voidsEventId: data.voidsEventId ?? null,
       createdAt,
       createdBy,
       syncedAt: now,
@@ -218,6 +221,7 @@ function upsertDebtEventFromRemote(
         shiftId,
         deviceHint: data.deviceHint ?? null,
         createdByName: data.createdByName ?? null,
+        voidsEventId: data.voidsEventId ?? null,
         syncedAt: now,
       },
     })
@@ -325,6 +329,7 @@ export async function pushUnsyncedCustomerDebtEvents(tenantId: string): Promise<
         shiftId: row.shiftId ?? null,
         deviceHint: row.deviceHint ?? null,
         createdByName: row.createdByName ?? null,
+        voidsEventId: row.voidsEventId ?? null,
         createdAt: row.createdAt,
         createdBy: row.createdBy,
         deleted: false,
