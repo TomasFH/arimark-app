@@ -30,6 +30,22 @@ describe('parseSystelBarcode', () => {
     })
   })
 
+  it('lee la etiqueta real impresa el 8/12 (PLU 999, 0,110 kg a $15.000)', () => {
+    expect(parseSystelBarcode('2309990016502')).toEqual({
+      pluNumber: 999,
+      totalPesos: 1650,
+      saleType: 'weighed',
+    })
+  })
+
+  it('la etiqueta real con el pesable todavía en 20 no es Systel', () => {
+    expect(parseSystelBarcode('2009990310500')).toBeNull()
+  })
+
+  it('el ticket de suma real (22) no se cobra', () => {
+    expect(parseSystelBarcode('2201000310504')).toBeNull()
+  })
+
   it('21 es unitario', () => {
     expect(parseSystelBarcode(systelLabel('21', 7, 12000))).toEqual({
       pluNumber: 7,

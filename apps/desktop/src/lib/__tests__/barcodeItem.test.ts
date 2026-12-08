@@ -292,6 +292,27 @@ describe('readScaleTicket', () => {
 })
 
 describe('ticket Systel en la caja', () => {
+  it('cobra la etiqueta real impresa el 8/12: PLU 999, $1.650, 0,110 kg', () => {
+    const prueba: ProductRow = { ...kgProduct, id: 'p999', pluNumber: 999, name: 'Prueba', price: 15000 }
+    const ticket = readScaleTicket('2309990016502')
+    expect(ticket).toEqual({ pluNumber: 999, totalARS: 1650 })
+    const resolved = resolveScannedItem(ticket!.pluNumber, ticket!.totalARS, prueba)
+    expect(resolved.status).toBe('ready')
+    if (resolved.status !== 'ready') return
+    expect(resolved.item.subtotal).toBe(1650)
+    expect(resolved.item.weightKg).toBeCloseTo(0.11, 3)
+    expect(resolved.item.unitPrice).toBe(15000)
+  })
+
+  it('la etiqueta real con 20 se lee como Kretz y daría un precio equivocado', () => {
+    // Por esto la Systel tiene que imprimir 23: con 20 sale producto 99 a $90.310,50.
+    expect(readScaleTicket('2009990310500')).toEqual({ pluNumber: 99, totalARS: 90310.5 })
+  })
+
+  it('el ticket de suma real (22) no se cobra', () => {
+    expect(readScaleTicket('2201000310504')).toBeNull()
+  })
+
   it('un pesable saca los kilos del importe y el precio de lista', () => {
     const ticket = readScaleTicket(systelLabel('23', 5, 10500))!
     const resolved = resolveScannedItem(ticket.pluNumber, ticket.totalARS, kgProduct)
