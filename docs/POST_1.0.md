@@ -38,6 +38,7 @@ La 1.0 es la PC. El celu queda para después de la 1.0, y quizás para más adel
 - **Varios tickets en una venta.** La venta no cuenta cuántos tickets físicos entraron al carrito. Más adelante, un entero `ticketCount`, 1 si no se indica otra cosa. No hace falta el control en la caja todavía.
 - **Cliente especial en el cobro.** El selector está oculto. Los acuerdos se ven en el menú. Mostrarlo en el POS queda para después.
 - **Asistencia.** La UI está pausada.
+- **Contador de billetes durante el turno (pedido 2026-12-08).** Hoy el conteo de billetes solo aparece al abrir y al cerrar la caja. La cajera tiene que poder usarlo en cualquier momento del turno, como una herramienta del Menú, no como botón de la barra lateral. Es sencillo: se reusa la grilla del conteo (`BillCountGrid`) en una ventana que se abre desde el Menú de la caja. Antes de construir, decidir con el desarrollador si es solo para contar (no guarda nada) o si además compara con «en caja». Puede hacerse antes de la 1.0 si hay un hueco.
 
 ## Mercadería, stock y catálogo
 
