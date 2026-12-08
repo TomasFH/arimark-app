@@ -4,6 +4,7 @@ Resumen de todo lo que se sabe de la Systel hasta hoy. Es la puerta de entrada: 
 
 | Documento | Para qué |
 |---|---|
+| [SYSTEL_PREPARAR_BALANZA.md](./SYSTEL_PREPARAR_BALANZA.md) | **Paso a paso** para dejar una Systel nueva imprimiendo 23 (función 8) |
 | [SYSTEL_PLAN_CATALOGO.md](./SYSTEL_PLAN_CATALOGO.md) | **Plan vigente**: llevarlo a la app real con carga masiva del catálogo |
 | [SYSTEL_IMPLEMENTACION_PLAN.md](./SYSTEL_IMPLEMENTACION_PLAN.md) | Plan anterior, etapas 1 a 6 (1, 2, 4 y 5 hechas) |
 | [SYSTEL_IMPLEMENTACION_HANDOFF.md](./SYSTEL_IMPLEMENTACION_HANDOFF.md) | Decisiones y lo prohibido |
