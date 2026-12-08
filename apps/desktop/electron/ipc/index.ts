@@ -18,6 +18,7 @@ import { registerInjectCorrectionHandlers } from './injectCorrection.handler'
 import { registerStoreTransferHandlers } from './storeTransfer.handler'
 import { registerKretzPluHandlers } from './kretzPlu.handler'
 import { registerKretzSyncHandler } from './kretzSync.handler'
+import { registerScaleSyncHandlers } from './scaleSync.handler'
 import { registerProductsHandlers } from './products.handler'
 import { registerPieceWeightHandlers } from './pieceWeight.handler'
 import { registerCatalogAdminHandlers } from './catalogAdmin.handler'
@@ -64,6 +65,7 @@ export function registerAllHandlers(manager: HardwareManager): void {
   registerStoreTransferHandlers()
   registerKretzPluHandlers(manager)
   registerKretzSyncHandler(manager)
+  registerScaleSyncHandlers({ manager })
   registerProductsHandlers()
   registerPieceWeightHandlers()
   registerCatalogAdminHandlers()

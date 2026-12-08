@@ -395,3 +395,73 @@ describe('HardwareManager — enchufe en caliente', () => {
     await manager.stop()
   })
 })
+
+describe('HardwareManager — otra balanza en el cable (Systel)', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('suelta la Kretz, no sondea mientras corre la carga y después vuelve a buscar', async () => {
+    vi.useFakeTimers()
+    const initial = makeStubDriver()
+    initial.testLink.mockResolvedValue(true)
+    // Durante la carga aparece el COM de la Systel.
+    let ports = ['COM4']
+    listSerialPortsMock.mockImplementation(async () => ports.map(path => ({ path })))
+    const manager = new HardwareManager(asDriver(initial), 'COM4', { watchHotplug: true })
+    await manager.start()
+    expect(initial.connect).toHaveBeenCalledTimes(1)
+
+    const result = await manager.withPortsReleased(async () => {
+      expect(initial.disconnect).toHaveBeenCalled()
+      ports = ['COM4', 'COM9']
+      await vi.advanceTimersByTimeAsync(KRETZ_PORT_WATCH_MS * 3 + 30_000)
+      // Ni enchufe en caliente ni reconexión mientras la Systel usa el cable.
+      expect(probeKretzPortMock).not.toHaveBeenCalled()
+      expect(detectKretzPortMock).not.toHaveBeenCalled()
+      expect(initial.connect).toHaveBeenCalledTimes(1)
+      return 'cargada'
+    })
+    expect(result).toBe('cargada')
+
+    // El COM de la Systel ya se conoce: no se toma como un enchufe nuevo.
+    await vi.advanceTimersByTimeAsync(KRETZ_PORT_WATCH_MS)
+    expect(probeKretzPortMock).not.toHaveBeenCalledWith('COM9')
+    // Y vuelve a buscar la Kretz como siempre.
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(initial.connect).toHaveBeenCalledTimes(2)
+    await manager.stop()
+  })
+
+  it('si la carga falla, igual vuelve a buscar la Kretz', async () => {
+    vi.useFakeTimers()
+    const initial = makeStubDriver()
+    const manager = new HardwareManager(asDriver(initial), 'COM4')
+    await manager.start()
+
+    await expect(manager.withPortsReleased(async () => { throw new Error('se cortó') })).rejects.toThrow('se cortó')
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(initial.connect).toHaveBeenCalledTimes(2)
+    await manager.stop()
+  })
+
+  it('no deja dos cargas a la vez', async () => {
+    const manager = new HardwareManager(asDriver(makeStubDriver()), 'COM4')
+    let release: () => void = () => {}
+    const first = manager.withPortsReleased(() => new Promise<void>(resolve => { release = resolve }))
+    await flushAsync()
+    await expect(manager.withPortsReleased(async () => 'otra')).rejects.toThrow(/otra carga/)
+    release()
+    await first
+    await manager.stop()
+  })
+
+  it('mientras está suelta, detectar la Kretz no sondea', async () => {
+    const manager = new HardwareManager(asDriver(makeStubDriver()), 'COM4')
+    await manager.withPortsReleased(async () => {
+      expect(await manager.detectAndConnectKretz()).toBeNull()
+    })
+    expect(detectKretzPortMock).not.toHaveBeenCalled()
+    await manager.stop()
+  })
+})

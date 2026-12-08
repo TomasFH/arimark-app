@@ -339,6 +339,10 @@ const hw: HwApi = {
 
   kretzSyncCatalog: storeId => ipcRenderer.invoke(IPC.KRETZ_SYNC_CATALOG, storeId),
 
+  scaleDetect: storeId => ipcRenderer.invoke(IPC.SCALE_DETECT, storeId),
+
+  systelSyncCatalog: storeId => ipcRenderer.invoke(IPC.SYSTEL_SYNC_CATALOG, storeId),
+
   onKretzSyncProgress: cb => {
     const listener = (_event: Electron.IpcRendererEvent, progress: KretzSyncProgress) => cb(progress)
     ipcRenderer.on(IPC.KRETZ_SYNC_PROGRESS, listener)

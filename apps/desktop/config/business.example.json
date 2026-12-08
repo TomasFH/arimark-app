@@ -9,5 +9,9 @@
     "primary": "#1a1a1a",
     "accent": "#e53e3e"
   },
-  "inactivityThresholdHours": 1.5
+  "inactivityThresholdHours": 1.5,
+  "systel": {
+    "address": 20,
+    "sector": 2
+  }
 }

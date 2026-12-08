@@ -68,7 +68,14 @@ export class HardwareManager {
   private _newPortMisses = new Map<string, number>()
   /** El sondeo de un enchufe puede tardar más que el intervalo. */
   private _pollInFlight = false
+  /** Se resuelve cuando termina la revisión de COM en curso. */
+  private _pollDone: Promise<void> = Promise.resolve()
   private _stopped = false
+  /**
+   * Otra balanza (Systel) está usando el cable: no se abre ni se sondea ningún
+   * COM como Kretz hasta que termine. Ver `withPortsReleased`.
+   */
+  private _released = false
 
   constructor(
     private kretz: KretzDriver,
@@ -125,10 +132,52 @@ export class HardwareManager {
   }
 
   // ---------------------------------------------------------------------------
+  // Otra balanza en el cable
+  // ---------------------------------------------------------------------------
+
+  /**
+   * Suelta el puerto de la Kretz y frena toda búsqueda (reconexión, enchufe en
+   * caliente) mientras corre `work`: así la carga de una Systel tiene el COM
+   * para ella sola. Al terminar vuelve a buscar la Kretz como siempre, sin
+   * tomar como nuevo el COM de la Systel que sigue enchufada.
+   */
+  async withPortsReleased<T>(work: () => Promise<T>): Promise<T> {
+    if (this._released) throw new Error('Ya hay otra carga de balanza en curso.')
+    this._released = true
+    try {
+      this._clearReconnect('kretz')
+      await this._probeDone
+      await this._pollDone
+      this.kretz.removeAllListeners()
+      this._linkOk = false
+      try {
+        await this.kretz.disconnect()
+      } catch (err) {
+        log.debug(
+          '[hardware] La Kretz no estaba conectada al soltar el puerto',
+          err instanceof Error ? err.message : String(err)
+        )
+      }
+      log.info('[hardware] Puerto de la Kretz suelto: otra balanza usa el cable')
+      return await work()
+    } finally {
+      this._released = false
+      if (!this._stopped) {
+        this._wireKretzEvents()
+        if (this._watchHotplug) await this._snapshotPorts()
+        this._newPortMisses.clear()
+        setHardwareStatus({ scale: 'disconnected' })
+        this._scheduleReconnect()
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------------------
   // Conexión y reconexión
   // ---------------------------------------------------------------------------
 
   private async _connectKretz(): Promise<boolean> {
+    if (this._released) return false
     // Sin COM pedido pero con autodetección: no usar el mock.
     if (this._autoprobe && !this._kretzPort) {
       const found = await this._probeAndAdopt()
@@ -187,6 +236,7 @@ export class HardwareManager {
 
   private _scheduleReconnect(): void {
     this._clearReconnect('kretz')
+    if (this._released || this._stopped) return
     const delay = this._kretzReconnectDelay
 
     log.debug(`[hardware] Reconexión kretz en ${delay}ms`)
@@ -229,6 +279,7 @@ export class HardwareManager {
    * persiste el puerto y lo devuelve; si no, reanuda la reconexión y devuelve null.
    */
   async detectAndConnectKretz(): Promise<string | null> {
+    if (this._released) return null
     if (this._probing) {
       await this._probeDone
       if (this._stopped) return null
@@ -251,7 +302,7 @@ export class HardwareManager {
    * R30, lo adopta y lo guarda. Devuelve null si ninguno responde.
    */
   private async _probeAndAdopt(): Promise<string | null> {
-    if (this._probing || this._stopped) return null
+    if (this._probing || this._stopped || this._released) return null
     this._probing = true
     let finishProbe: () => void = () => {}
     this._probeDone = new Promise<void>(resolve => {
@@ -389,12 +440,17 @@ export class HardwareManager {
 
   /** Un COM que no estaba en el listado anterior: puede ser la balanza. */
   private async _pollNewPorts(): Promise<void> {
-    if (this._stopped || !this._watchHotplug || this._probing || this._pollInFlight) return
+    if (this._stopped || this._released || !this._watchHotplug || this._probing || this._pollInFlight) return
     this._pollInFlight = true
+    let finishPoll: () => void = () => {}
+    this._pollDone = new Promise<void>(resolve => {
+      finishPoll = resolve
+    })
     try {
       await this._pollNewPortsOnce()
     } finally {
       this._pollInFlight = false
+      finishPoll()
     }
   }
 
@@ -499,7 +555,7 @@ export class HardwareManager {
 
   /** El puerto en uso se cerró: buscar de nuevo en todos los COM. */
   private async _onLinkLost(): Promise<void> {
-    if (this._stopped || this._probing) return
+    if (this._stopped || this._probing || this._released) return
     const found = await this._probeAndAdopt()
     if (found || this._linkOk || this._probing || this._stopped) return
     log.info('[hardware] Se perdió el enlace y ningún COM respondió')

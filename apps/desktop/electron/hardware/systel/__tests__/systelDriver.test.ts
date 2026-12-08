@@ -1,54 +1,14 @@
 import { describe, it, expect } from 'vitest'
-import { buildFrame, readFrame, SYSTEL_FN_READ_PLU, SYSTEL_FN_SIGNATURE, SYSTEL_FN_WRITE_PLU } from '../frame'
-import { findEanFormat, SYSTEL_FN_CONFIG, SystelSerialDriver, type SystelLink } from '../systelDriver'
+import {
+  findEanFormat,
+  findSystel,
+  SystelNotReadyError,
+  SystelSerialDriver,
+} from '../systelDriver'
+import { fakeSystel } from '../__mocks__/fakeSystelLink'
 import type { ScalePlu } from '../../scaleDriver'
 
-const FIELD_SIGNATURE = 'F2000 C030000 S0060 P08000 A060 D0'
-
-interface FakeScaleOptions {
-  signature?: string
-  silent?: boolean
-  /** Cuántas veces contesta `I` antes de contestar de verdad. */
-  busyTimes?: number
-  /** Responde como dirección 20 aunque se le pregunte a otra. */
-  replyAddress?: number
-}
-
-/** Balanza de mentira: contesta como la del local, a veces en dos pedazos. */
-function fakeScale(options: FakeScaleOptions = {}) {
-  const plus = new Map<string, string>()
-  const opened: string[] = []
-  let closed = 0
-  let busy = options.busyTimes ?? 0
-  const open = async (path: string): Promise<SystelLink> => {
-    opened.push(path)
-    let listener: ((chunk: Buffer) => void) | null = null
-    const reply = (fn: number, data: string) => {
-      const frame = buildFrame(options.replyAddress ?? 20, fn, data)
-      const half = Math.floor(frame.length / 2)
-      setTimeout(() => listener?.(frame.subarray(0, half)), 1)
-      setTimeout(() => listener?.(frame.subarray(half)), 8)
-    }
-    return {
-      onData: cb => { listener = cb },
-      close: async () => { closed++ },
-      write: async bytes => {
-        if (options.silent) return
-        const request = readFrame(bytes)
-        if (!request) throw new Error('trama mal armada')
-        if (busy > 0) { busy--; reply(request.fn, 'I'); return }
-        if (request.fn === SYSTEL_FN_SIGNATURE) reply(request.fn, options.signature ?? FIELD_SIGNATURE)
-        else if (request.fn === SYSTEL_FN_CONFIG) reply(request.fn, 'CPr=0 Sinc=0 PeP=3 E_P=23PPPPIIIIII E_U=21PPPPIIIIII')
-        else if (request.fn === SYSTEL_FN_WRITE_PLU) {
-          plus.set(request.data.slice(0, 4), `${request.data.slice(0, 4)}1${request.data.slice(4)}`)
-          reply(request.fn, 'ACK')
-        } else if (request.fn === SYSTEL_FN_READ_PLU) reply(request.fn, plus.get(request.data) ?? 'E7')
-        else reply(request.fn, 'E4')
-      },
-    }
-  }
-  return { open, opened, plus, get closed() { return closed } }
-}
+const fakeScale = fakeSystel
 
 const PLU_999: ScalePlu = { pluNumber: 999, name: 'PRUEBA 999', price: 15_000, pluCode: 999, saleType: 'weighed' }
 
@@ -122,5 +82,112 @@ describe('findEanFormat', () => {
     expect(findEanFormat('E_P=20PPPPIIIIII', 'E_P')).toBe('20PPPPIIIIII')
     expect(findEanFormat('E_U 21PPPPIIIIII', 'E_U')).toBe('21PPPPIIIIII')
     expect(findEanFormat('sin datos', 'E_P')).toBeNull()
+  })
+})
+
+const UNIT_997: ScalePlu = { pluNumber: 997, name: 'PRUEBA UNIDAD', price: 1_000, pluCode: 997, saleType: 'unit' }
+
+function catalog(count: number): ScalePlu[] {
+  return Array.from({ length: count }, (_, i) => ({
+    pluNumber: i + 1, name: `PRODUCTO ${i + 1}`, price: 1_000 + i, pluCode: i + 1, saleType: i % 5 === 0 ? 'unit' : 'weighed',
+  }))
+}
+
+describe('SystelSerialDriver — revisar antes de cargar', () => {
+  it('una Systel preparada (23 y 21) está lista', async () => {
+    const ready = await driver(fakeScale()).revisarParaCargar()
+    expect(ready.signature.protocol).toBe('0060')
+    expect(ready.config.weighedFormat).toBe('23PPPPIIIIII')
+  })
+
+  it('una Systel de fábrica (20) no se carga y explica por qué', async () => {
+    const scale = fakeScale({ config: 'E_P=20PPPPIIIIII E_U=21PPPPIIIIII' })
+    const error = await driver(scale).revisarParaCargar().catch(err => err)
+    expect(error).toBeInstanceOf(SystelNotReadyError)
+    expect(error.reason).toBe('weighed_format')
+    expect(error.message).toMatch(/con 20 adelante y tienen que empezar con 23/)
+    expect(scale.closed).toBe(1)
+  })
+
+  it('la etiqueta por unidad tiene que empezar con 21', async () => {
+    const error = await driver(fakeScale({ config: 'E_P=23PPPPIIIIII E_U=20PPPPIIIIII' })).revisarParaCargar().catch(err => err)
+    expect(error.reason).toBe('unit_format')
+  })
+
+  it('si F39 no trae el formato, no se carga', async () => {
+    const error = await driver(fakeScale({ config: 'CPr=0' })).revisarParaCargar().catch(err => err)
+    expect(error.reason).toBe('weighed_format')
+    expect(error.message).toMatch(/No se pudo leer/)
+  })
+
+  it('con otro protocolo no se carga', async () => {
+    const error = await driver(fakeScale({ signature: 'F2000 C030000 S0062 P08000 A060 D2' })).revisarParaCargar().catch(err => err)
+    expect(error.reason).toBe('protocol')
+  })
+})
+
+describe('SystelSerialDriver — cargar el catálogo', () => {
+  it('manda y relee todo con el puerto abierto una sola vez', async () => {
+    const scale = fakeScale()
+    const steps: string[] = []
+    const load = await driver(scale).cargarCatalogo([PLU_999, UNIT_997], (i, plu, outcome) => {
+      steps.push(`${i}:${plu.pluNumber}:${outcome?.status ?? 'sending'}`)
+    })
+    expect(load.results.map(r => r.outcome.status)).toEqual(['ok', 'ok'])
+    expect(load.stoppedEarly).toBeNull()
+    expect(steps).toEqual(['0:999:sending', '0:999:ok', '1:997:sending', '1:997:ok'])
+    expect(scale.opened).toHaveLength(1)
+    expect(scale.closed).toBe(1)
+    // F2 y F39 una vez; F61 y F62 por PLU.
+    expect(scale.requests.map(r => r.fn)).toEqual([2, 39, 61, 62, 61, 62])
+    expect(scale.plus.get('0997')?.slice(5, 23)).toBe('PRUEBA UNIDAD     ')
+  })
+
+  it('un PLU que la balanza guarda distinto queda marcado con el campo', async () => {
+    const load = await driver(fakeScale({ garble: [997] })).cargarCatalogo([PLU_999, UNIT_997])
+    expect(load.results[0]!.outcome).toEqual({ status: 'ok' })
+    expect(load.results[1]!.outcome).toEqual({ status: 'differs', fields: ['name'] })
+  })
+
+  it('un PLU que la balanza rechaza no corta la carga', async () => {
+    const load = await driver(fakeScale()).cargarCatalogo([{ ...PLU_999, pluNumber: 9000, pluCode: 9000 }, UNIT_997])
+    expect(load.results[0]!.outcome.status).toBe('error')
+    expect(load.results[1]!.outcome.status).toBe('ok')
+  })
+
+  it('si la balanza deja de contestar, corta a los tres PLUs y dice cuál fue el último', async () => {
+    const scale = fakeScale({ silentAfterWrites: 2 })
+    const load = await driver(scale).cargarCatalogo(catalog(10))
+    expect(load.results.map(r => r.outcome.status)).toEqual(['ok', 'ok', 'error', 'error', 'error'])
+    expect(load.stoppedEarly).toMatch(/dejó de contestar después del PLU 5/)
+    expect(scale.closed).toBe(1)
+  })
+
+  it('una Systel en 20 no recibe ningún PLU', async () => {
+    const scale = fakeScale({ config: 'E_P=20PPPPIIIIII E_U=21PPPPIIIIII' })
+    await expect(driver(scale).cargarCatalogo([PLU_999])).rejects.toBeInstanceOf(SystelNotReadyError)
+    expect(scale.writes).toBe(0)
+  })
+})
+
+describe('findSystel', () => {
+  it('prueba la dirección de la configuración y después la 0', async () => {
+    const scale = fakeScale({ answersTo: [0] })
+    const found = await findSystel({ ports: ['COM12'], addresses: [20, 0], open: scale.open, timeoutMs: 200 })
+    expect(found).toMatchObject({ port: 'COM12', address: 0 })
+    expect(scale.requests.map(r => r.address)).toEqual([20, 0])
+  })
+
+  it('saltea el COM tomado y el que no contesta', async () => {
+    const scale = fakeScale({ port: 'COM7', busyPorts: ['COM3'] })
+    const found = await findSystel({ ports: ['COM3', 'COM5', 'COM7'], addresses: [20, 20, 0], open: scale.open, timeoutMs: 200 })
+    expect(found).toMatchObject({ port: 'COM7', address: 20 })
+    // COM3 no abre: no se prueba otra dirección. COM5 abre y no contesta: se prueban las dos.
+    expect(scale.requests.filter(r => r.port === 'COM5').map(r => r.address)).toEqual([20, 0])
+  })
+
+  it('si nadie contesta devuelve null', async () => {
+    const scale = fakeScale({ silent: true })
+    expect(await findSystel({ ports: ['COM1'], addresses: [20], open: scale.open, timeoutMs: 40 })).toBeNull()
   })
 })

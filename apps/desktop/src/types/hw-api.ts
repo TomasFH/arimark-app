@@ -1755,7 +1755,8 @@ export interface KretzSyncProgress {
   total: number
   pluNumber: number
   name: string
-  status: 'sending' | 'ok' | 'error'
+  /** `differs` (solo Systel): la balanza lo aceptó pero al releerlo hay campos distintos. */
+  status: 'sending' | 'ok' | 'differs' | 'error'
   error?: string
 }
 
@@ -1763,7 +1764,11 @@ export interface KretzSyncProgress {
 export interface KretzSyncSkipped {
   pluNumber: number | null
   name: string
-  reason: 'no_price' | 'price_too_high'
+  /**
+   * `price_too_high`: más que lo que entra en la balanza ($99.999 Kretz, $999.999 Systel).
+   * `bad_name` y `bad_plu`: solo Systel (nombre sin letras usables, PLU fuera de rango).
+   */
+  reason: 'no_price' | 'price_too_high' | 'bad_name' | 'bad_plu'
 }
 
 /** Producto que falló al enviarse a la balanza. */
@@ -1780,6 +1785,41 @@ export interface KretzSyncResult {
   succeeded: number
   failed: KretzSyncFailure[]
   skipped: KretzSyncSkipped[]
+}
+
+/** Productos que en la Systel quedan con el mismo nombre (18 letras). */
+export interface ScaleNameCollision {
+  /** Cómo se ve el nombre en la balanza. */
+  systelName: string
+  products: { pluNumber: number; name: string }[]
+}
+
+/** Qué balanza está enchufada (SCALE_DETECT). */
+export type ScaleDetectResult =
+  | { brand: 'kretz' }
+  | {
+      brand: 'systel'
+      port: string
+      /** Productos que se van a mandar (con PLU y precio válido). */
+      toSend: number
+      collisions: ScaleNameCollision[]
+    }
+
+/** PLU que la Systel guardó distinto de lo enviado. */
+export interface SystelSyncDiffers {
+  pluNumber: number
+  name: string
+  /** Campos distintos, con los nombres internos (`name`, `price1`…). */
+  fields: string[]
+}
+
+/** Resumen de la carga de una Systel. */
+export interface SystelSyncResult extends KretzSyncResult {
+  differs: SystelSyncDiffers[]
+  /** Productos que no llegaron a mandarse porque la balanza dejó de contestar. */
+  notSent: number
+  /** Por qué se cortó la carga antes de terminar. `null` = terminó. */
+  stoppedEarly: string | null
 }
 
 // ---------------------------------------------------------------------------
@@ -2490,7 +2530,12 @@ export interface HwApi {
   /** Carga masiva del catálogo del local a la balanza (verifica enlace R30 primero) */
   kretzSyncCatalog: (storeId: string) => Promise<IpcResult<KretzSyncResult>>
 
-  /** Registra callback de progreso durante la carga masiva. Devuelve función para desuscribir. */
+  /** Averigua qué balanza está enchufada (Kretz o Systel) antes de cargar. Solo lectura. */
+  scaleDetect: (storeId: string) => Promise<IpcResult<ScaleDetectResult>>
+  /** Carga masiva del catálogo del local a la Systel enchufada. */
+  systelSyncCatalog: (storeId: string) => Promise<IpcResult<SystelSyncResult>>
+
+  /** Progreso de la carga masiva (Kretz o Systel). Devuelve función para desuscribir. */
   onKretzSyncProgress: (cb: (progress: KretzSyncProgress) => void) => () => void
 
   // ---- Preferencias de UI ----

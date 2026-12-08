@@ -270,7 +270,10 @@ export const IPC = {
 
   // Carga masiva del catálogo a la balanza (cajera o admin; balanza conectada)
   KRETZ_SYNC_CATALOG: 'ipc:kretz-sync-catalog',
-  KRETZ_SYNC_PROGRESS: 'ipc:kretz-sync-progress',  // push main → renderer
+  KRETZ_SYNC_PROGRESS: 'ipc:kretz-sync-progress',  // push main → renderer (también la Systel)
+  // Qué balanza está enchufada, y carga de la Systel (mismo permiso que la Kretz)
+  SCALE_DETECT: 'ipc:scale-detect',
+  SYSTEL_SYNC_CATALOG: 'ipc:systel-sync-catalog',
 
   /** Sync de fiados / clientes especiales listo en SQLite (push main → renderer). */
   DEBT_SYNC_UPDATED: 'ipc:debt-sync-updated',

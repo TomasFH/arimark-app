@@ -30,6 +30,15 @@ const businessConfigObjectSchema = z.object({
   /** Horas sin ventas antes de mostrar el aviso de cierre automático de turno.
    *  Mínimo real: 0.01 h (≈36 s) — útil en dev para pruebas rápidas. */
   inactivityThresholdHours: z.number().min(0.01).max(24).default(1.5),
+  /**
+   * Balanzas Systel: dirección a la que contestan y sector de los PLUs.
+   * Todas las Systel del negocio usan los mismos. Si una no contesta en esta
+   * dirección, la carga prueba con 0.
+   */
+  systel: z.object({
+    address: z.number().int().min(0).max(255).default(20),
+    sector: z.number().int().min(1).max(99).default(2),
+  }).default({}),
 })
 
 export const businessConfigSchema = z.preprocess((raw) => {
@@ -111,5 +120,6 @@ function getSandboxConfig(): BusinessConfig {
     logo_path: '',
     theme: { primary: '#1a1a1a', accent: '#e53e3e' },
     inactivityThresholdHours: 1.5,
+    systel: { address: 20, sector: 2 },
   }
 }
