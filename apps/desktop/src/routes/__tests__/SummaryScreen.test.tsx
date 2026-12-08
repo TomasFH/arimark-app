@@ -1,4 +1,4 @@
-import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
+import { describe, expect, it, vi, beforeEach, afterEach, onTestFinished } from 'vitest'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import {
@@ -7,10 +7,10 @@ import {
   inclusiveCivilSpan,
   mondayWeekRange,
   mondayWeeksInRange,
-  summaryMonthStep,
   summaryPeriodDates,
-  summaryPeriodQuery,
   summaryPickLabel,
+  summaryPickMonth,
+  summaryPickQuery,
   soldHoursFromAmounts,
   type SummaryShiftCard,
 } from '@carniceria/shared'
@@ -91,13 +91,29 @@ async function openSummaryTab(name: 'Resumen' | 'Ventas' | 'Gastos' | 'Mercader�
 
 type OldPeriod = 'today' | 'week' | 'month' | 'previous'
 
-/** Elige el período con «Día / Semana / Mes» y las flechas, y espera la pausa antes de consultar. */
+/** Abre el calendario del período. */
+async function openCalendar(user: ReturnType<typeof userEvent.setup>): Promise<HTMLElement> {
+  await user.click(await screen.findByRole('button', { name: /elegir en el calendario/i }))
+  return screen.getByRole('dialog', { name: 'Elegir período' })
+}
+
+/**
+ * Elige el período en el calendario: «Día / Semana / Mes» y tocar hoy.
+ * «previous» es el mes anterior (Mes, hoy y después la flecha Anterior).
+ * Espera la pausa antes de consultar.
+ */
 async function choosePeriod(user: ReturnType<typeof userEvent.setup>, period: OldPeriod): Promise<void> {
   const kind = period === 'today' ? 'Día' : period === 'week' ? 'Semana' : 'Mes'
-  const radio = await screen.findByRole('radio', { name: kind })
-  if (radio.getAttribute('aria-checked') !== 'true') await user.click(radio)
-  const back = screen.queryByRole('button', { name: /^Ir a / })
-  if (back) await user.click(back)
+  const dialog = await openCalendar(user)
+  await user.click(within(dialog).getByRole('radio', { name: kind }))
+  const findToday = (): HTMLElement | undefined => within(dialog).queryAllByRole('button')
+    .find(button => button.getAttribute('aria-current') === 'date')
+  for (let guard = 0; !findToday() && guard < 30; guard += 1) {
+    await user.click(within(dialog).getByRole('button', { name: 'Mes siguiente' }))
+  }
+  const today = findToday()
+  if (!today) throw new Error('No encontré hoy en el calendario')
+  await user.click(today)
   if (period === 'previous') await user.click(screen.getByRole('button', { name: 'Anterior' }))
   await act(() => new Promise(resolve => setTimeout(resolve, 300)))
 }
@@ -169,12 +185,15 @@ describe('SummaryScreen', () => {
     expect(screen.getByRole('button', { name: 'Local' })).toHaveTextContent('Todos los locales')
     expect(screen.queryByRole('option', { name: 'Archivado' })).not.toBeInTheDocument()
 
-    const previousName = summaryMonthStep(1).name
-    expect(screen.getByRole('radio', { name: 'Semana' })).toHaveAttribute('aria-checked', 'true')
-    expect(screen.getByRole('radio', { name: 'Día' })).toBeInTheDocument()
-    expect(screen.getByRole('radio', { name: 'Mes' })).toBeInTheDocument()
+    const previousName = summaryPickLabel({ kind: 'month', offset: -1 })
     expect(screen.getByText('Esta semana')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Siguiente' })).toBeDisabled()
+    const calendar = await openCalendar(user)
+    expect(within(calendar).getByRole('radio', { name: 'Semana' })).toHaveAttribute('aria-checked', 'true')
+    expect(within(calendar).getByRole('radio', { name: 'Día' })).toBeInTheDocument()
+    expect(within(calendar).getByRole('radio', { name: 'Mes' })).toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog', { name: 'Elegir período' })).not.toBeInTheDocument()
 
     await choosePeriod(user, 'today')
     expect(screen.getByText('Hoy')).toBeInTheDocument()
@@ -182,7 +201,7 @@ describe('SummaryScreen', () => {
     expect(window.hw.getAdminSummary).toHaveBeenCalledTimes(2)
 
     await choosePeriod(user, 'previous')
-    const previous = summaryPeriodQuery('previous')
+    const previous = summaryPickQuery({ kind: 'month', offset: -1 })
     await waitFor(() => expect(window.hw.getAdminSummary).toHaveBeenCalledTimes(4))
     expect(window.hw.getAdminSummary).toHaveBeenCalledWith({
       storeId: 'norte',
@@ -199,7 +218,7 @@ describe('SummaryScreen', () => {
     const user = userEvent.setup()
     render(<SummaryScreen onBack={vi.fn()} />)
     await waitFor(() => expect(window.hw.getAdminSummary).toHaveBeenCalled())
-    await screen.findByRole('radio', { name: 'Semana' })
+    await screen.findByRole('button', { name: /elegir en el calendario/i })
     const before = vi.mocked(window.hw.getAdminSummary).mock.calls.length
 
     await user.click(screen.getByRole('button', { name: 'Anterior' }))
@@ -1194,9 +1213,14 @@ describe('SummaryScreen', () => {
   })
 
   it('el detalle cachea la semana vieja, relee la actual y Actualizar fuerza todo', async () => {
+    // Fecha fija: así todas las semanas de noviembre ya terminaron.
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-08T15:00:00.000-03:00'))
+    onTestFinished(() => { vi.useRealTimers() })
     const user = userEvent.setup()
     const current = mondayWeekRange(0)
-    const previous = summaryMonthStep(1)
+    const previous = summaryPickMonth(-1)
+    expect(previous.startYmd).toBe('2026-11-01')
     const oldWeeks = mondayWeeksInRange(previous.startIso, previous.endIso)
     window.hw.listStoreTransfers = vi.fn().mockResolvedValue({ ok: true, data: [] })
     render(<SummaryScreen onBack={vi.fn()} />)

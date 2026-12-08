@@ -258,7 +258,7 @@ export default function AdminHubScreen({
             <p className="truncate text-sm font-semibold text-ink" title={initStatus.businessName}>
               {initStatus.businessName}
             </p>
-            <p className="truncate text-xs text-muted">Administrador</p>
+            <p className="truncate text-xs text-muted">Jefe</p>
           </div>
         </div>
         <AdminAccountMenu onLogout={onLogout} />

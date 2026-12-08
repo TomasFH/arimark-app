@@ -386,7 +386,7 @@ export function registerStoresHandlers(): void {
 
     const session = getActiveSession()
     if (!session) return { ok: false, error: 'No hay sesión activa.', code: 'NO_SESSION' }
-    if (session.role !== 'admin') return { ok: false, error: 'Solo los administradores pueden crear locales.', code: 'FORBIDDEN' }
+    if (session.role !== 'admin') return { ok: false, error: 'Solo los jefes pueden crear locales.', code: 'FORBIDDEN' }
 
     const { name, address } = parsed.data
     const hours = resolvedHoursFromPayload(parsed.data)
@@ -458,7 +458,7 @@ export function registerStoresHandlers(): void {
 
     const session = getActiveSession()
     if (!session) return { ok: false, error: 'No hay sesión activa.', code: 'NO_SESSION' }
-    if (session.role !== 'admin') return { ok: false, error: 'Solo los administradores pueden editar locales.', code: 'FORBIDDEN' }
+    if (session.role !== 'admin') return { ok: false, error: 'Solo los jefes pueden editar locales.', code: 'FORBIDDEN' }
 
     const { id, name, address } = parsed.data
 
@@ -537,7 +537,7 @@ export function registerStoresHandlers(): void {
 
     const session = getActiveSession()
     if (!session) return { ok: false, error: 'No hay sesión activa.', code: 'NO_SESSION' }
-    if (session.role !== 'admin') return { ok: false, error: 'Solo los administradores pueden eliminar locales.', code: 'FORBIDDEN' }
+    if (session.role !== 'admin') return { ok: false, error: 'Solo los jefes pueden eliminar locales.', code: 'FORBIDDEN' }
 
     const { id } = parsed.data
 
@@ -580,7 +580,7 @@ export function registerStoresHandlers(): void {
 
     const session = getActiveSession()
     if (!session) return { ok: false, error: 'No hay sesión activa.', code: 'NO_SESSION' }
-    if (session.role !== 'admin') return { ok: false, error: 'Solo los administradores pueden archivar locales.', code: 'FORBIDDEN' }
+    if (session.role !== 'admin') return { ok: false, error: 'Solo los jefes pueden archivar locales.', code: 'FORBIDDEN' }
 
     const { id } = parsed.data
 
@@ -628,7 +628,7 @@ export function registerStoresHandlers(): void {
 
     const session = getActiveSession()
     if (!session) return { ok: false, error: 'No hay sesión activa.', code: 'NO_SESSION' }
-    if (session.role !== 'admin') return { ok: false, error: 'Solo los administradores pueden desarchivar locales.', code: 'FORBIDDEN' }
+    if (session.role !== 'admin') return { ok: false, error: 'Solo los jefes pueden desarchivar locales.', code: 'FORBIDDEN' }
 
     const { id } = parsed.data
 

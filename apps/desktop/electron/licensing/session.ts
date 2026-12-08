@@ -172,7 +172,7 @@ export async function signInWithRole(
     }
 
     if (data.active === false) {
-      return { ok: false, error: 'Usuario desactivado. Contactar al administrador.' }
+      return { ok: false, error: 'Usuario desactivado. Hablá con un jefe.' }
     }
     if (data.role !== expectedRole) {
       log.warn('[session] Rol no coincide', { uid, expected: expectedRole, actual: data.role })
@@ -249,7 +249,7 @@ export async function signInAutoDetect(
     }
 
     if (data.active === false) {
-      return { ok: false, error: 'Usuario desactivado. Contactar al administrador.' }
+      return { ok: false, error: 'Usuario desactivado. Hablá con un jefe.' }
     }
     if (data.role === 'butcher') {
       log.warn('[session] Carnicero intentó iniciar sesión en desktop', { uid })
@@ -257,7 +257,7 @@ export async function signInAutoDetect(
     }
     if (data.role !== 'cashier' && data.role !== 'admin') {
       log.warn('[session] Rol desconocido en Firestore', { uid, role: data.role })
-      return { ok: false, error: 'Rol no reconocido. Contactar al administrador.' }
+      return { ok: false, error: 'Rol no reconocido. Hablá con un jefe.' }
     }
 
     const profile: UserProfile = {

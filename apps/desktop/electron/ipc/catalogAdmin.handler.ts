@@ -145,7 +145,7 @@ function requireAdminSession(): { session: ActiveSession } | { error: IpcResult<
   const auth = requireSession()
   if ('error' in auth) return auth
   if (auth.session.role !== 'admin') {
-    return { error: forbidden('Solo los administradores pueden hacer esto.') }
+    return { error: forbidden('Solo los jefes pueden hacer esto.') }
   }
   return auth
 }
@@ -647,7 +647,7 @@ export function registerCatalogAdminHandlers(): void {
     const { session } = auth
 
     if (parsed.data.active === false && session.role !== 'admin') {
-      return forbidden('Solo un administrador puede retirar un producto del catálogo.')
+      return forbidden('Solo un jefe puede retirar un producto del catálogo.')
     }
 
     const { id, pluNumber, ...fields } = parsed.data

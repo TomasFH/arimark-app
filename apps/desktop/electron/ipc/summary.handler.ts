@@ -63,7 +63,7 @@ export function registerSummaryHandlers(): void {
     const session = getActiveSession()
     if (!session) return { ok: false, error: 'No hay sesión activa.', code: 'NO_SESSION' }
     if (session.role !== 'admin') {
-      return { ok: false, error: 'Solo los administradores pueden ver el resumen.', code: 'FORBIDDEN' }
+      return { ok: false, error: 'Solo los jefes pueden ver el resumen.', code: 'FORBIDDEN' }
     }
 
     const db = getDb()
@@ -94,7 +94,7 @@ export function registerSummaryHandlers(): void {
     const session = getActiveSession()
     if (!session) return { ok: false, error: 'No hay sesión activa.', code: 'NO_SESSION' }
     if (session.role !== 'admin') {
-      return { ok: false, error: 'Solo los administradores pueden ver el resumen.', code: 'FORBIDDEN' }
+      return { ok: false, error: 'Solo los jefes pueden ver el resumen.', code: 'FORBIDDEN' }
     }
 
     const db = getDb()
@@ -127,7 +127,7 @@ export function registerSummaryHandlers(): void {
     const session = getActiveSession()
     if (!session) return { ok: false, error: 'No hay sesión activa.', code: 'NO_SESSION' }
     if (session.role !== 'admin') {
-      return { ok: false, error: 'Solo los administradores pueden ver el resumen.', code: 'FORBIDDEN' }
+      return { ok: false, error: 'Solo los jefes pueden ver el resumen.', code: 'FORBIDDEN' }
     }
 
     const store = getDb().select({ id: stores.id, archivedAt: stores.archivedAt })
@@ -154,7 +154,7 @@ export function registerSummaryHandlers(): void {
     const session = getActiveSession()
     if (!session) return { ok: false, error: 'No hay sesión activa.', code: 'NO_SESSION' }
     if (session.role !== 'admin') {
-      return { ok: false, error: 'Solo los administradores pueden ver el resumen.', code: 'FORBIDDEN' }
+      return { ok: false, error: 'Solo los jefes pueden ver el resumen.', code: 'FORBIDDEN' }
     }
 
     const store = getDb().select({ id: stores.id, archivedAt: stores.archivedAt })
@@ -187,7 +187,7 @@ export function registerSummaryHandlers(): void {
     const session = getActiveSession()
     if (!session) return { ok: false, error: 'No hay sesión activa.', code: 'NO_SESSION' }
     if (session.role !== 'admin') {
-      return { ok: false, error: 'Solo los administradores pueden ver el resumen.', code: 'FORBIDDEN' }
+      return { ok: false, error: 'Solo los jefes pueden ver el resumen.', code: 'FORBIDDEN' }
     }
 
     const db = getDb()

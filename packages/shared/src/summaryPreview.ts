@@ -9,7 +9,7 @@ import { civilYmd } from './pickupHours'
 import { MEDIA_RES_RUBRO_ID, mediaResVisits, type MediaResVisit } from './mediaResSummary'
 import { type SummaryShiftCard } from './summaryMoney'
 import { combineFiadoSlices, type SummaryFiadoSlice } from './summaryFiado'
-import { addDaysYmd, summaryMonthStep, mondayWeekRange } from './weekRange'
+import { addDaysYmd, calendarMonthRange, summaryMonthStep, mondayWeekRange } from './weekRange'
 
 export interface SummaryPreviewVisit extends MediaResVisit {
   storeId: string
@@ -83,12 +83,16 @@ function filled(
 }
 
 export function summaryPreview(now: Date = new Date()): SummaryPreview {
-  const month = summaryMonthStep(0, now)
+  // Cubre el mes del calendario (PC) y el mes de los lunes (celu, hasta la 1.0).
+  const mondays = summaryMonthStep(0, now)
+  const calendar = calendarMonthRange(0, now)
+  const firstYmd = calendar.startYmd < mondays.startYmd ? calendar.startYmd : mondays.startYmd
+  const lastYmd = calendar.endInclusiveYmd > mondays.endInclusiveYmd ? calendar.endInclusiveYmd : mondays.endInclusiveYmd
   const week = mondayWeekRange(0, now)
   const today = civilYmd(now)
   const hole = addDaysYmd(week.startYmd, 2)
   const holeYmd = hole === today ? addDaysYmd(week.startYmd, 1) : hole
-  const days = daysFrom(month.startYmd, month.endInclusiveYmd)
+  const days = daysFrom(firstYmd, lastYmd)
   const shifts: SummaryShiftCard[] = []
   const visitInputs: { id: string; createdAt: string; providerName: string; receivedByName: string; storeId: string; weightsKg: number[] }[] = []
   const nortePayments: { amount: number; createdAt: string; shiftId: string | null }[] = []
@@ -141,13 +145,13 @@ export function summaryPreview(now: Date = new Date()): SummaryPreview {
   })
 
   nortePayments.push(
-    { amount: 12_000, createdAt: noon(month.startYmd), shiftId: `preview-n-${month.startYmd}` },
-    { amount: 8_000, createdAt: noon(addDaysYmd(month.startYmd, 7)), shiftId: null },
+    { amount: 12_000, createdAt: noon(firstYmd), shiftId: `preview-n-${firstYmd}` },
+    { amount: 8_000, createdAt: noon(addDaysYmd(firstYmd, 7)), shiftId: null },
     { amount: 4_000, createdAt: noon(today), shiftId: null },
     { amount: 15_000, createdAt: noon(today), shiftId: `preview-n-${today}` },
   )
   surPayments.push(
-    { amount: 5_000, createdAt: evening(month.startYmd), shiftId: `preview-s-${month.startYmd}` },
+    { amount: 5_000, createdAt: evening(firstYmd), shiftId: `preview-s-${firstYmd}` },
     { amount: 7_000, createdAt: evening(week.startYmd), shiftId: `preview-s-${week.startYmd}` },
   )
 

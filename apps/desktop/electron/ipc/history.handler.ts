@@ -80,7 +80,7 @@ export function registerHistoryHandlers(): void {
       return CASHIER_WINDOW_DENIED
     }
     if (session.role !== 'admin' && session.role !== 'cashier') {
-      return { ok: false, error: 'Solo los administradores pueden ver el historial.', code: 'FORBIDDEN' }
+      return { ok: false, error: 'Solo los jefes pueden ver el historial.', code: 'FORBIDDEN' }
     }
 
     const filter = parsed.data ?? { limit: 50, offset: 0 }
@@ -188,7 +188,7 @@ export function registerHistoryHandlers(): void {
     const session = getActiveSession()
     if (!session) return { ok: false, error: 'No hay sesión activa.', code: 'NO_SESSION' }
     if (session.role !== 'admin' && session.role !== 'cashier') {
-      return { ok: false, error: 'Solo los administradores pueden ver el historial.', code: 'FORBIDDEN' }
+      return { ok: false, error: 'Solo los jefes pueden ver el historial.', code: 'FORBIDDEN' }
     }
 
     const { shiftId, localOnly = false } = parsed.data
@@ -676,7 +676,7 @@ export function registerHistoryHandlers(): void {
       const session = getActiveSession()
       if (!session) return { ok: false, error: 'No hay sesión activa.', code: 'NO_SESSION' }
       if (session.role !== 'admin') {
-        return { ok: false, error: 'Solo los administradores pueden ver vales remotos.', code: 'FORBIDDEN' }
+        return { ok: false, error: 'Solo los jefes pueden ver vales remotos.', code: 'FORBIDDEN' }
       }
 
       if (!isFirebaseAvailable()) {

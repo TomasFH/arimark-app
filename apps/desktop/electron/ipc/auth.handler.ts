@@ -255,7 +255,7 @@ export function registerAuthHandlers(): void {
         .all()[0]
 
       if (existing && !existing.active) {
-        return { ok: false, error: 'Usuario desactivado. Contactar al administrador.' }
+        return { ok: false, error: 'Usuario desactivado. Hablá con un jefe.' }
       }
 
       // Setear sesión parcial (storeId se actualizará en SELECT_STORE)
@@ -367,7 +367,7 @@ export function registerAuthHandlers(): void {
           .run()
         log.info('[ipc:login-cashier] Perfil local creado', { uid: profile.uid, storeId })
       } else if (!existing.active) {
-        return { ok: false, error: 'Usuario desactivado. Contactar al administrador.' }
+        return { ok: false, error: 'Usuario desactivado. Hablá con un jefe.' }
       } else if (existing.storeId !== storeId || existing.name !== profile.displayName) {
         db.update(users)
           .set({ storeId, name: profile.displayName })

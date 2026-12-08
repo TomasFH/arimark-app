@@ -191,7 +191,7 @@ export function registerStoreTransferHandlers(): void {
     const actor = readActor(IPC.GET_PENDING_STORE_TRANSFERS, rangeSchema, payload)
     if (!actor.ok) return actor
     if (actor.session.role !== 'admin') {
-      return { ok: false, error: 'Solo un administrador puede ver las pendientes del resumen.', code: 'FORBIDDEN' }
+      return { ok: false, error: 'Solo un jefe puede ver las pendientes del resumen.', code: 'FORBIDDEN' }
     }
     let tenantId: string
     try {

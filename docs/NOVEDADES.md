@@ -23,7 +23,7 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
   Antes, si se cobraba un producto a otro precio (escrito a mano, el precio viejo de un pedido, un producto sin precio de lista), en el carrito a veces aparecía una etiqueta «precio», pero al cobrar se perdía: la venta no recordaba cuál era el precio de lista. Ahora el carrito marca siempre esos productos con «precio cambiado» o «sin precio de lista», en color ámbar para que se lea bien sobre el producto marcado (que ya es rojizo), y en la ventana de cobro aparece la pregunta **«¿Por qué cambió el precio?»**. Es opcional: si no se escribe nada, se cobra igual. La venta guarda el precio de lista de ese momento.
 
 - **Los avisos hablan de «los jefes».**
-  Antes, algunos textos decían «admin» (por ejemplo, al cobrar con un precio cambiado: «Queda anotado para el admin.», o «Plata que mandan los admin.» en los aportes). Ahora dicen «los jefes».
+  Antes, algunos textos decían «admin» o «administrador» (por ejemplo, al cobrar con un precio cambiado: «Queda anotado para el admin.», «Plata que mandan los admin.» en los aportes, o «Usuario desactivado. Contactar al administrador.» al entrar). Ahora dicen «los jefes»: «Solo los jefes pueden…», «Usuario desactivado. Hablá con un jefe.». En el panel de administración, debajo del nombre del negocio, dice «Jefe» en vez de «Administrador».
 
 - **El número de PLU y la etiqueta «manual» del carrito se leen mejor.**
   Antes eran un gris muy clarito, que casi no se veía, sobre todo en el producto marcado (que es rojizo). Ahora tienen más contraste, en modo claro y en modo oscuro.
@@ -50,8 +50,11 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 
 ### Para los jefes
 
-- **El Resumen se puede ver por día, semana o mes, para atrás.**
-  Antes, el período era una lista con «Hoy», «Esta semana», «Este mes» y solo el mes anterior: no había forma de ver una semana vieja ni un mes de hace dos meses. Ahora se elige **Día, Semana o Mes**, y con las flechas se va para atrás (hasta unos dos años) o para adelante (hasta hoy). Debajo se ven las fechas exactas y, si no se está en el período actual, un atajo «Ir a hoy» (o «Ir a esta semana» / «Ir a este mes»). Al pasar de Semana a Mes, la app se queda en el mes de esa semana.
+- **El período del Resumen se elige en un calendario.**
+  Antes, el período era una lista con «Hoy», «Esta semana», «Este mes» y solo el mes anterior: no había forma de ver una semana vieja ni un mes de hace dos meses. Ahora, al tocar el período, se abre un calendario. Arriba se elige **Día, Semana o Mes** (arranca en Semana) y, al pasar el mouse por un día, se pinta todo lo que abarca: con Semana, el 3/12 pinta del 30/11 al 6/12. Tocar el día lo elige. Los días que todavía no pasaron se ven apagados y no se pueden elegir. Se puede ir para atrás hasta unos dos años. Las flechas de los costados siguen sirviendo para ir de a una semana (o día, o mes), y debajo están las fechas exactas y el atajo «Ir a hoy» (o «Ir a esta semana» / «Ir a este mes»). También se maneja con el teclado: flechas para moverse, Enter para elegir, Escape para cerrar.
+
+- **«Noviembre» es del 1 al 30 de noviembre.**
+  Antes, el mes del Resumen eran las semanas cuyo lunes caía en ese mes: «Noviembre» iba del lunes 2/11 al domingo 6/12 (incluía la primera semana de diciembre y dejaba el 1/11 en octubre). Ahora el mes es el del calendario, del 1 al último día, como lo entiende cualquiera. Una semana que empieza en un mes y termina en otro se reparte: sus días van cada uno a su mes. (En el celu, por ahora, el mes sigue como antes.)
 
 - **«Ventas menos compras y gastos» ya no dice «incompleta» por turnos cerrados en otra PC.**
   Antes, si un turno lo había cerrado otra PC con una versión vieja, su ficha no tenía lo pagado a proveedores y el Resumen lo dejaba afuera: la cuenta decía «incompleta» y Ventas podía quedar en $0 aunque «Vendió» mostrara plata. Ahora la app completa ese dato una sola vez (un turno sin gastos cuenta cero, sin pedir nada) y lo guarda. Si el turno sigue abierto en otra PC, se calcula cada vez con lo que ya subió.

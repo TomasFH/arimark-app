@@ -779,7 +779,7 @@ export function registerShiftHandlers(): void {
       return { ok: false, error: 'No hay sesión activa.', code: 'NO_SESSION' }
     }
     if (session.role !== 'admin') {
-      return { ok: false, error: 'Solo un administrador puede cerrar un turno ajeno.', code: 'FORBIDDEN' }
+      return { ok: false, error: 'Solo un jefe puede cerrar un turno ajeno.', code: 'FORBIDDEN' }
     }
 
     try {
@@ -800,7 +800,7 @@ export function registerShiftHandlers(): void {
         .set({
           closedAt: now,
           ...(partials > 0 ? { deliveredAmount: partials } : {}),
-          notes: shift.notes ?? 'Cerrado por administrador',
+          notes: shift.notes ?? 'Cerrado por un jefe',
           closedByUserId: closer.closedByUserId,
           closedByName: closer.closedByName,
           syncedAt: null,

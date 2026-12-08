@@ -1133,7 +1133,7 @@ export function registerMerchIntakeHandlers(): void {
     const session = getActiveSession()
     if (!session) return { ok: false, error: 'No hay sesión activa.', code: 'NO_SESSION' }
     if (session.role !== 'admin') {
-      return { ok: false, error: 'Solo un administrador puede cargar el monto.', code: 'FORBIDDEN' }
+      return { ok: false, error: 'Solo un jefe puede cargar el monto.', code: 'FORBIDDEN' }
     }
     try {
       const db = getDb()
@@ -1214,7 +1214,7 @@ export function registerMerchIntakeHandlers(): void {
     const session = getActiveSession()
     if (!session) return { ok: false, error: 'No hay sesión activa.', code: 'NO_SESSION' }
     if (session.role !== 'admin') {
-      return { ok: false, error: 'Solo un administrador puede crear rubros.', code: 'FORBIDDEN' }
+      return { ok: false, error: 'Solo un jefe puede crear rubros.', code: 'FORBIDDEN' }
     }
     try {
       const db = getDb()
@@ -1255,7 +1255,7 @@ export function registerMerchIntakeHandlers(): void {
     const session = getActiveSession()
     if (!session) return { ok: false, error: 'No hay sesión activa.', code: 'NO_SESSION' }
     if (session.role !== 'admin') {
-      return { ok: false, error: 'Solo un administrador puede editar rubros.', code: 'FORBIDDEN' }
+      return { ok: false, error: 'Solo un jefe puede editar rubros.', code: 'FORBIDDEN' }
     }
     try {
       const db = getDb()
@@ -1293,7 +1293,7 @@ export function registerMerchIntakeHandlers(): void {
     const session = getActiveSession()
     if (!session) return { ok: false, error: 'No hay sesión activa.', code: 'NO_SESSION' }
     if (session.role !== 'admin') {
-      return { ok: false, error: 'Solo un administrador puede archivar rubros.', code: 'FORBIDDEN' }
+      return { ok: false, error: 'Solo un jefe puede archivar rubros.', code: 'FORBIDDEN' }
     }
     try {
       const db = getDb()
@@ -1324,7 +1324,7 @@ export function registerMerchIntakeHandlers(): void {
     const session = getActiveSession()
     if (!session) return { ok: false, error: 'No hay sesión activa.', code: 'NO_SESSION' }
     if (session.role !== 'admin') {
-      return { ok: false, error: 'Solo un administrador puede restaurar rubros.', code: 'FORBIDDEN' }
+      return { ok: false, error: 'Solo un jefe puede restaurar rubros.', code: 'FORBIDDEN' }
     }
     try {
       const db = getDb()

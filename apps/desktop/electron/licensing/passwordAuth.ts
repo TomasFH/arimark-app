@@ -70,7 +70,7 @@ function mapFirebasePasswordError(err: unknown, context: 'reset' | 'change'): Pa
     case 'auth/timeout':
       return { ok: false, error: 'Sin conexión. Intentá de nuevo cuando haya internet.', code: 'NETWORK' }
     case 'auth/user-disabled':
-      return { ok: false, error: 'Usuario desactivado. Contactar al administrador.' }
+      return { ok: false, error: 'Usuario desactivado. Hablá con un jefe.' }
     case 'auth/invalid-email':
     case 'auth/missing-email':
       return { ok: false, error: 'Ingresá un email válido.' }

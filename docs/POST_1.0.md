@@ -10,7 +10,8 @@ Esta es la única lista de lo que queda para más adelante. Si hay que decidir q
 - **Cajas, ocultas.** El bloque no se muestra. El código y `shiftCloseBox` siguen. Casi ninguna caja va a decir «cerró bien» por el redondeo de pesos. Antes de volver a mostrarlo hay que decidir una tolerancia, o el estado miente. No borrar la cuenta al retomar.
 - **Cobros de fiado y deuda de ahora en el celu.** En la PC se ven. En el celu dicen «pendiente» a propósito: no hay forma barata de pedirlos por local y fechas, y no se baja el libro entero. No reemplazarlos por cero.
 - **Fecha de fiado en el celu.** El celu copia `dueDate` al leer los eventos (`fetchCustomerDebtEvents` y `fetchAllCustomerDebtEvents` en `apps/mobile/src/lib/adminFirestore.ts`) y lo manda en `null` al cobrar, al cancelar y al abrir un cliente con saldo (`DebtsScreen`). No muestra «vence» ni «Fecha acordada». Tratarlo junto con el resto del celu: la fecha se lee en hora de Argentina, no por UTC.
-- **Ficha mensual, PDF y rango libre.** Desde el 2026-12-08 el Resumen elige «Día / Semana / Mes» y va para atrás con flechas, hasta unos dos años. Un PDF para mandarlo, un año entero o un calendario libre (del 10 al 25) quedan para cuando alguien los pida. No sellar el mes antes: un «sin anotar» se congelaría.
+- **Ficha mensual, PDF y rango libre.** Desde el 2026-12-08 el Resumen se elige en un calendario («Día / Semana / Mes», al pasar el mouse se pinta lo que abarca) y con flechas, hasta unos dos años para atrás. El mes es el del calendario, del 1 al último día. Un PDF para mandarlo, un año entero o un rango libre (del 10 al 25) quedan para cuando alguien los pida. No sellar el mes antes: un «sin anotar» se congelaría.
+- **Avisos del Resumen que se pueden tocar (decidido 2026-12-08: después de la 1.0).** «1 turno quedó afuera…» y «8 ingresos de media res sin precio no suman» solo dicen cuántos son. Idea: al tocarlos se despliega la lista (qué turnos, qué ingresos) y cada uno lleva a su lugar: el turno, a su detalle en el Historial; la media res sin precio, a Mercadería, donde el jefe pone el precio. Hace falta que el Resumen devuelva cuáles son (hoy devuelve solo la cuenta) y que el Historial y Mercadería abran directo en un turno o un ingreso.
 
 ## Reglas ya publicadas, sin probar en el celu
 
@@ -26,6 +27,7 @@ La 1.0 es la PC. El celu queda para después de la 1.0, y quizás para más adel
 - **Caja en vivo.** En la PC la caja dice «$… en caja» y al tocarla muestra la cuenta. Los ingresos son solo Aporte y Efectivo por digital (ver «Sobre aparte en el celu»).
 - **Comprobantes al corregir o anular una visita**, con el saldo con el proveedor antes y ahora.
 - **Fiados como tablero.** En la PC, Fiados es una tabla con filtros Deben, A favor y Todos, un buscador que encuentra también a los que están al día, y la ficha del cliente al lado. El Resumen muestra los 5 que más deben y lleva a Fiados.
+- **Mes del Resumen y calendario.** Desde el 2026-12-08 la PC usa el mes del calendario (del 1 al 30/11) y elige el período en un calendario. El celu sigue con la lista vieja y con el mes de los lunes (las semanas cuyo lunes cae en el mes: noviembre = 02/11 al 06/12, con `summaryPeriodQuery` y `summaryMonthStep`). Hasta pasarlo, «Noviembre» no da lo mismo en la PC que en el celu.
 - **A cuenta de proveedor** y **visitas corregidas**: ya anotados más abajo.
 
 ## Caja y celu

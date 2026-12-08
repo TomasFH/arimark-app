@@ -102,7 +102,7 @@ function requireAdmin(): IpcResult<never> | null {
   const session = getActiveSession()
   if (!session) return { ok: false, error: 'No hay sesión activa.', code: 'NO_SESSION' }
   if (session.role !== 'admin') {
-    return { ok: false, error: 'Solo los administradores pueden gestionar empleados.', code: 'FORBIDDEN' }
+    return { ok: false, error: 'Solo los jefes pueden gestionar empleados.', code: 'FORBIDDEN' }
   }
   return null
 }
@@ -523,7 +523,7 @@ export function registerEmployeesHandlers(): void {
     const session = getActiveSession()
     if (!session) return { ok: false, error: 'No hay sesión activa.', code: 'NO_SESSION' }
     if (session.role !== 'admin') {
-      return { ok: false, error: 'Solo los administradores pueden ver estas cuentas.', code: 'FORBIDDEN' }
+      return { ok: false, error: 'Solo los jefes pueden ver estas cuentas.', code: 'FORBIDDEN' }
     }
     if (!isFirebaseAvailable()) return { ok: true, data: [] }
 

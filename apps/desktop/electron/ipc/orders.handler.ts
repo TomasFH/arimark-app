@@ -593,7 +593,7 @@ export function registerOrderHandlers(): void {
 
     const session = getActiveSession()
     if (!session) return { ok: false, error: 'No hay sesión activa.', code: 'NO_SESSION' }
-    if (session.role !== 'admin') return { ok: false, error: 'Solo los administradores pueden eliminar pedidos permanentemente.', code: 'FORBIDDEN' }
+    if (session.role !== 'admin') return { ok: false, error: 'Solo los jefes pueden eliminar pedidos permanentemente.', code: 'FORBIDDEN' }
 
     const { id } = parsed.data
 
