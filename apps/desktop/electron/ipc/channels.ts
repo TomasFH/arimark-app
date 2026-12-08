@@ -65,6 +65,7 @@ export const IPC = {
   UPDATE_PRODUCT: 'ipc:update-product',
   SET_PRODUCT_PRICE: 'ipc:set-product-price',
   SET_PRODUCT_PRICES: 'ipc:set-product-prices',
+  APPLY_PLU_MOVES: 'ipc:apply-plu-moves',
   SET_PRODUCT_AVAILABILITY: 'ipc:set-product-availability',
   GET_STORES: 'ipc:get-stores',
   GET_PRODUCT_PRICE_HISTORY: 'ipc:get-product-price-history',

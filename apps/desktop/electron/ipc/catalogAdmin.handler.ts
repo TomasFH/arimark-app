@@ -12,6 +12,7 @@
  *  - SET_PRODUCT_PRICE — cambia el precio vigente en un local (transacción atómica)
  *  - SET_PRODUCT_PRICES — cambia varios precios del mismo local en una transacción (Editar precios)
  *  - SET_PRODUCT_AVAILABILITY — toggle disponibilidad en un local
+ *  - APPLY_PLU_MOVES   — mover e intercambiar números PLU en tanda (mapa de números)
  *  - LIST_CATALOG_AUDIT — alta / ficha / visibilidad / retiro global
  *
  * Regla de precios: el precio vigente se gestiona con fechas de validez
@@ -23,7 +24,7 @@
  */
 import { ipcMain } from 'electron'
 import log from 'electron-log'
-import { and, asc, desc, eq, gt, isNull, lte, or } from 'drizzle-orm'
+import { and, asc, desc, eq, gt, inArray, isNull, lte, or } from 'drizzle-orm'
 import { z } from 'zod'
 import { v4 as uuidv4 } from 'uuid'
 import { IPC } from './channels'
@@ -36,7 +37,7 @@ import { pullCatalogFromFirestore } from '../licensing/catalogSync'
 import { notifyRenderer } from '../licensing/notifyRenderer'
 import { getBusinessConfig } from '../businessConfig'
 import type { IpcResult, AdminProductRow, StoreRow, PriceHistoryRow, CatalogRevisionRow, CatalogAuditRow, CatalogAuditAction } from '../../src/types/hw-api'
-import { parseCashDiscountSchedule, parseHoursSchedule } from '@carniceria/shared'
+import { checkPluMoves, diffPluAssignments, parseCashDiscountSchedule, parseHoursSchedule } from '@carniceria/shared'
 
 // ---------------------------------------------------------------------------
 // Schemas de validación Zod
@@ -79,6 +80,14 @@ const setProductPricesSchema = z.object({
   items: z.array(z.object({
     productId: z.string().min(1),
     price: catalogPriceSchema,
+  })).min(1).max(200),
+})
+
+/** Tanda del mapa de números: cada producto que cambia, con su número final. */
+const applyPluMovesSchema = z.object({
+  moves: z.array(z.object({
+    productId: z.string().min(1),
+    pluNumber: z.number().int().min(1).max(999),
   })).min(1).max(200),
 })
 
@@ -814,6 +823,92 @@ export function registerCatalogAdminHandlers(): void {
     } catch (err) {
       log.error('[ipc:set-product-prices] Error', err)
       return { ok: false, error: 'Error al cambiar los precios.', code: 'DB_ERROR' }
+    }
+  })
+
+  // ---- APPLY_PLU_MOVES (mapa de números: mover e intercambiar) ----
+  // El PLU es global: lo pueden cambiar cajera y admin, como en UPDATE_PRODUCT.
+  // Se guarda todo o nada, y el catálogo se publica una sola vez para todos los locales.
+  ipcMain.handle(IPC.APPLY_PLU_MOVES, (_event, payload: unknown): IpcResult<{ changed: number }> => {
+    const parsed = applyPluMovesSchema.safeParse(payload)
+    if (!parsed.success) {
+      log.warn('[ipc:apply-plu-moves] Payload inválido', parsed.error.flatten())
+      return { ok: false, error: 'Datos de los cambios de número inválidos.', code: 'VALIDATION_ERROR' }
+    }
+
+    const auth = requireSession()
+    if ('error' in auth) return auth.error
+    const { session } = auth
+
+    try {
+      const db = getDb()
+      const outcome = db.transaction(tx => {
+        const rows = tx
+          .select({ id: products.id, name: products.name, pluNumber: products.pluNumber })
+          .from(products)
+          .where(eq(products.active, true))
+          .all()
+        const current = new Map(rows.map(r => [r.id, r.pluNumber ?? null]))
+        const check = checkPluMoves(current, parsed.data.moves)
+        if (!check.ok) return check
+
+        const changes = diffPluAssignments(current, check.after)
+        if (changes.length === 0) return { ok: true as const, changed: 0 }
+
+        const now = new Date().toISOString()
+        const targets = changes.flatMap(c => (c.to === null ? [] : [c.to]))
+        // El número es único en toda la tabla. Un producto retirado no debería tener número,
+        // pero si quedó alguno con un número que ahora se usa, se lo saca (igual que al bajar el catálogo).
+        tx.update(products)
+          .set({ pluNumber: null, updatedAt: now })
+          .where(and(eq(products.active, false), inArray(products.pluNumber, targets)))
+          .run()
+        // Primero se liberan todos los números que cambian; si no, un intercambio choca consigo mismo.
+        for (const c of changes) {
+          tx.update(products).set({ pluNumber: null, updatedAt: now }).where(eq(products.id, c.productId)).run()
+        }
+        for (const c of changes) {
+          tx.update(products).set({ pluNumber: c.to }).where(eq(products.id, c.productId)).run()
+          writeCatalogAudit(tx, {
+            productId: c.productId,
+            storeId: null,
+            action: 'update_identity',
+            actorUserId: session.userId,
+            summary: `PLU: ${formatPlu(c.from)} → ${formatPlu(c.to)}`,
+          })
+        }
+        return { ok: true as const, changed: changes.length }
+      })
+
+      if (!outcome.ok) {
+        if (outcome.reason === 'duplicate') {
+          const names = db
+            .select({ name: products.name })
+            .from(products)
+            .where(inArray(products.id, outcome.productIds))
+            .all()
+            .map(r => `"${r.name}"`)
+            .join(' y ')
+          return {
+            ok: false,
+            error: `El PLU ${outcome.plu} quedaría repetido entre ${names}. Recargá la lista y volvé a intentar.`,
+            code: 'PLU_CONFLICT',
+          }
+        }
+        if (outcome.reason === 'unknown_product') {
+          return { ok: false, error: 'Un producto ya no está en el catálogo. Recargá la lista.', code: 'NOT_FOUND' }
+        }
+        return { ok: false, error: 'Datos de los cambios de número inválidos.', code: 'VALIDATION_ERROR' }
+      }
+
+      if (outcome.changed > 0) {
+        log.info(`[catalog-admin] Números PLU cambiados en tanda: ${outcome.changed}`)
+        void triggerCatalogPublishAll({ archive: false })
+      }
+      return { ok: true, data: { changed: outcome.changed } }
+    } catch (err) {
+      log.error('[ipc:apply-plu-moves] Error', err)
+      return { ok: false, error: 'Error al cambiar los números.', code: 'DB_ERROR' }
     }
   })
 

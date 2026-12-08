@@ -492,6 +492,11 @@ export interface SetProductPricesPayload {
   items: Array<{ productId: string; price: number | null }>
 }
 
+/** Mapa de números: cada producto que cambia de PLU, con su número final. */
+export interface ApplyPluMovesPayload {
+  moves: Array<{ productId: string; pluNumber: number }>
+}
+
 export interface SetProductAvailabilityPayload {
   productId: string
   storeId: string
@@ -2004,6 +2009,9 @@ export interface HwApi {
 
   /** Cambia varios precios del mismo local en una transacción (Editar precios). Una versión. */
   setProductPrices: (payload: SetProductPricesPayload) => Promise<IpcResult>
+
+  /** Mueve e intercambia números PLU en tanda: todo o nada, una sola publicación. Cajera y admin. */
+  applyPluMoves: (payload: ApplyPluMovesPayload) => Promise<IpcResult<{ changed: number }>>
 
   /** Activa o desactiva la disponibilidad en un local. Cajera: solo su local. */
   setProductAvailability: (payload: SetProductAvailabilityPayload) => Promise<IpcResult>

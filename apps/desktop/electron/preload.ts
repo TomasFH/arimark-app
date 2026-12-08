@@ -156,6 +156,8 @@ const hw: HwApi = {
 
   setProductPrices: (payload) => ipcRenderer.invoke(IPC.SET_PRODUCT_PRICES, payload),
 
+  applyPluMoves: (payload) => ipcRenderer.invoke(IPC.APPLY_PLU_MOVES, payload),
+
   setProductAvailability: (payload) => ipcRenderer.invoke(IPC.SET_PRODUCT_AVAILABILITY, payload),
 
   getProductPriceHistory: (payload) => ipcRenderer.invoke(IPC.GET_PRODUCT_PRICE_HISTORY, payload),

@@ -573,6 +573,133 @@ describe('catalogAdmin.handler', () => {
     })
   })
 
+  // ---- APPLY_PLU_MOVES ----
+  describe('APPLY_PLU_MOVES', () => {
+    const VACIO_ID = '33333333-3333-3333-3333-333333333333'
+    const RETIRED_ID = '44444444-4444-4444-4444-444444444444'
+
+    beforeEach(() => {
+      const now = '2026-01-15T12:00:00.000Z'
+      db.insert(products).values([
+        { id: VACIO_ID, name: 'Vacío', category: 'beef_cut', unit: 'kg', pluNumber: 4, active: true, createdAt: now, updatedAt: now },
+        { id: RETIRED_ID, name: 'Retirado', category: 'beef_cut', unit: 'kg', pluNumber: null, active: false, createdAt: now, updatedAt: now },
+      ]).run()
+    })
+
+    function pluOf(id: string): number | null {
+      return db.select({ plu: products.pluNumber }).from(products).where(eq(products.id, id)).get()?.plu ?? null
+    }
+
+    it('cajera intercambia dos números en una sola tanda y se publica una vez para todos los locales', async () => {
+      const result = getHandler('ipc:apply-plu-moves')({}, {
+        moves: [
+          { productId: PRODUCT_ID, pluNumber: 4 },
+          { productId: VACIO_ID, pluNumber: 1 },
+        ],
+      }) as { ok: boolean; data: { changed: number } }
+      expect(result).toEqual({ ok: true, data: { changed: 2 } })
+      expect(pluOf(PRODUCT_ID)).toBe(4)
+      expect(pluOf(VACIO_ID)).toBe(1)
+
+      const audits = db.select().from(catalogAuditEvents).all()
+      expect(audits.map(a => [a.productId, a.action, a.summary, a.actorUserId]).sort()).toEqual([
+        [PRODUCT_ID, 'update_identity', 'PLU: 1 → 4', USER_ID],
+        [VACIO_ID, 'update_identity', 'PLU: 4 → 1', USER_ID],
+      ].sort())
+
+      await Promise.resolve()
+      expect(scheduleCatalogPublishForAllStores).toHaveBeenCalledTimes(1)
+      expect(scheduleCatalogPublishForAllStores).toHaveBeenCalledWith('TEST-KEY', { archive: false })
+    })
+
+    it('mueve a un número libre y le da número a un producto que no tenía', () => {
+      const result = getHandler('ipc:apply-plu-moves')({}, {
+        moves: [
+          { productId: PRODUCT_ID, pluNumber: 30 },
+          { productId: OTHER_PRODUCT_ID, pluNumber: 1 },
+        ],
+      }) as { ok: boolean }
+      expect(result.ok).toBe(true)
+      expect(pluOf(PRODUCT_ID)).toBe(30)
+      expect(pluOf(OTHER_PRODUCT_ID)).toBe(1)
+    })
+
+    it('rechaza un cambio que deja un número repetido y no guarda nada', () => {
+      const result = getHandler('ipc:apply-plu-moves')({}, {
+        moves: [{ productId: PRODUCT_ID, pluNumber: 4 }],
+      }) as { ok: boolean; code: string; error: string }
+      expect(result.ok).toBe(false)
+      expect(result.code).toBe('PLU_CONFLICT')
+      expect(result.error).toContain('"Vacío"')
+      expect(pluOf(PRODUCT_ID)).toBe(1)
+      expect(db.select().from(catalogAuditEvents).all()).toHaveLength(0)
+      expect(scheduleCatalogPublishForAllStores).not.toHaveBeenCalled()
+    })
+
+    it('rechaza productos retirados del catálogo', () => {
+      const result = getHandler('ipc:apply-plu-moves')({}, {
+        moves: [{ productId: RETIRED_ID, pluNumber: 50 }],
+      }) as { ok: boolean; code: string }
+      expect(result.ok).toBe(false)
+      expect(result.code).toBe('NOT_FOUND')
+      expect(pluOf(RETIRED_ID)).toBeNull()
+    })
+
+    it('libera el número de un producto retirado que lo tenía guardado', () => {
+      db.update(products).set({ pluNumber: 77 }).where(eq(products.id, RETIRED_ID)).run()
+      const result = getHandler('ipc:apply-plu-moves')({}, {
+        moves: [{ productId: PRODUCT_ID, pluNumber: 77 }],
+      }) as { ok: boolean }
+      expect(result.ok).toBe(true)
+      expect(pluOf(PRODUCT_ID)).toBe(77)
+      expect(pluOf(RETIRED_ID)).toBeNull()
+    })
+
+    it('no hace nada si el número final es el mismo', async () => {
+      const result = getHandler('ipc:apply-plu-moves')({}, {
+        moves: [{ productId: PRODUCT_ID, pluNumber: 1 }],
+      })
+      expect(result).toEqual({ ok: true, data: { changed: 0 } })
+      await Promise.resolve()
+      expect(scheduleCatalogPublishForAllStores).not.toHaveBeenCalled()
+    })
+
+    it('rechaza payload malformado', () => {
+      const handler = getHandler('ipc:apply-plu-moves')
+      for (const payload of [
+        { moves: [] },
+        { moves: [{ productId: PRODUCT_ID, pluNumber: 0 }] },
+        { moves: [{ productId: PRODUCT_ID, pluNumber: 1000 }] },
+        { moves: [{ productId: PRODUCT_ID, pluNumber: null }] },
+        { moves: [{ productId: '', pluNumber: 5 }] },
+        null,
+      ]) {
+        const result = handler({}, payload) as { ok: boolean; code: string }
+        expect(result.code).toBe('VALIDATION_ERROR')
+      }
+    })
+
+    it('rechaza el mismo producto dos veces en la tanda', () => {
+      const result = getHandler('ipc:apply-plu-moves')({}, {
+        moves: [
+          { productId: PRODUCT_ID, pluNumber: 30 },
+          { productId: PRODUCT_ID, pluNumber: 31 },
+        ],
+      }) as { ok: boolean; code: string }
+      expect(result.code).toBe('VALIDATION_ERROR')
+      expect(pluOf(PRODUCT_ID)).toBe(1)
+    })
+
+    it('rechaza sin sesión', () => {
+      vi.mocked(getActiveSession).mockReturnValue(null)
+      const result = getHandler('ipc:apply-plu-moves')({}, {
+        moves: [{ productId: PRODUCT_ID, pluNumber: 30 }],
+      }) as { ok: boolean; code: string }
+      expect(result.code).toBe('UNAUTHORIZED')
+      expect(pluOf(PRODUCT_ID)).toBe(1)
+    })
+  })
+
   // ---- SET_PRODUCT_AVAILABILITY ----
   describe('SET_PRODUCT_AVAILABILITY', () => {
     it('cajera oculta en su local (available false), el producto sigue activo y audita hide_store', () => {
