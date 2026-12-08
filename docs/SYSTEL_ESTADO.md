@@ -1,4 +1,4 @@
-# Systel Cuora Max — estado al 8/12/2026
+# Systel Cuora Max — estado al 8/12/2026 (tarde)
 
 Resumen de todo lo que se sabe de la Systel hasta hoy. Es la puerta de entrada: el detalle está en los otros documentos.
 
@@ -26,7 +26,7 @@ El prefijo de la etiqueta lo cambia el operador en el programa oficial de Systel
 - El 28/11 apareció como **COM12** en la PC del local. Puede cambiar.
 - Responde en la **dirección 20**. Sector **2** = CARNICERIA (viene de fábrica).
 - Firma: `F2000 C030000 S0060 P08000 A060 D0` → 30 kg, protocolo 0060, 8000 PLUs, **precios sin decimales** (pesos enteros, tope $999.999).
-- Formatos de etiqueta leídos el 28/11: pesable `20PPPPIIIIII`, unitario `21PPPPIIIIII`, suma `22AAIIIIIIII`. El plan es dejar el pesable en `23PPPPIIIIII` desde el programa oficial.
+- Formatos de etiqueta: pesable **`23PPPPIIIIII`** (cambiado el 8/12, antes `20PPPPIIIIII`), unitario `21PPPPIIIIII`, suma `22AAIIIIIIII`.
 - El **PLU 999** de prueba quedó cargado a propósito ($15.000/kg).
 
 ## Qué ya se probó en campo
@@ -40,9 +40,20 @@ El prefijo de la etiqueta lo cambia el operador en el programa oficial de Systel
 | Alta de PLU con la **función 61** (155 bytes) | Bien: $15.000/kg, 0,500 kg → $7.500 |
 | La lista de PLUs llega en dos pedazos | Hay que juntar bytes hasta que cierre el control (XOR) |
 
-**Falta ver:** una etiqueta impresa **después** de pasar el pesable a 23. Es la prueba que decide cómo seguir (ver más abajo).
+**8/12**, en el local:
 
-La visita del 3/12 con la pestaña de prueba no tiene resultados anotados acá. Si se hizo, agregarlos en esta sección.
+| Prueba | Resultado |
+|---|---|
+| Etiqueta del PLU 999 con el pesable todavía en 20 | `2009990310500` = 20 + PLU `0999` + **$31.050 en pesos** (6 cifras) + control. 2,070 kg × $15.000. Confirma el formato 2-4-6 en pesos enteros |
+| Ticket de suma | `2201000310504` = 22 + 1 artículo + $31.050 + control |
+| Cambio del pesable con la **función 8** desde el programa oficial, datos `P23PPPPIIIIII` | Respondió **ACK**. La función 39 después dice `E_P=23PPPPIIIIII` |
+| Etiqueta del PLU 999 después del cambio | **Empieza con 23.** El formato general de la balanza gana sobre el que va dentro del PLU (tipo de EAN `0`). No hace falta cambiar cómo la app manda los productos |
+
+**Por qué importaba:** con 20, la caja confunde la etiqueta Systel con una Kretz (que usa 3 cifras de producto y centavos). `2009990310500` se leería como producto 99 a $90.310,50. Con 23 no hay confusión.
+
+**Para volver atrás:** función 8 con `P20PPPPIIIIII` desde el programa oficial.
+
+La visita del 3/12 con la pestaña de prueba no tiene resultados anotados acá.
 
 ## Qué está programado (rama `systel-prueba`)
 
@@ -80,36 +91,31 @@ En `userData/scale.json` (en dev, `userData/dev/scale.json`). Si no está, o dic
 - **Alcance chico** (29/11): mandar PLUs y cobrar el ticket. Nada de función 8, detección automática, tabla de balanzas, respaldos ni borrar los PLUs que sobran.
 - **Solo F61** para escribir, y solo si la firma dice protocolo `0060` y precios sin decimales (`D0`). Si un precio no entra en 6 cifras, no se manda y se avisa.
 - **Siempre releer con F62** después de cada alta y comparar campo por campo.
-- **Tipo de EAN `0` y formato `20PPPPIIIIII`** en cada PLU, que es lo que dio bien el 28/11, hasta ver la etiqueta con el 23.
+- **Tipo de EAN `0`** en cada PLU: la balanza usa su formato general (pesable 23, unitario 21). Confirmado el 8/12. Las 12 letras que van dentro del PLU (`20PPPPIIIIII`) no se usan con tipo `0`.
+- **El prefijo lo configura una persona con el programa oficial (función 8), no la app.** Cada Systel nueva tiene que quedar con pesable 23 antes de usarla con la caja.
 - **Número de PLU = código de PLU** (lo recomienda Systel).
 - **La Kretz no se toca**: ni comportamiento ni lugar en el código.
 - **Pedidos y celu quedan afuera**: siguen leyendo solo tickets Kretz (20).
 - Nada de la Systel va a Firestore.
 
-## La prueba que falta y qué decide
+## Lo que falta probar
 
-1. En la balanza, con el pesable ya en 23 (desde el programa oficial), imprimir una etiqueta del **PLU 999** (por ejemplo, medio kilo).
-2. **Sacarle una foto** al código y a los 13 números de abajo.
-3. Mirar cómo empieza:
-   - **23** → la balanza usa su formato general. Se puede seguir con la etapa 3 y después con el catálogo.
-   - **20** → el formato que va dentro del PLU gana. Hay que cambiar el alta: tipo de EAN `1` y `23PPPPIIIIII` o `21PPPPIIIIII` según se venda por peso o por unidad. Se para ahí hasta ver otra etiqueta.
-4. Revisar que las últimas 6 cifras antes del control sean el total en pesos (`007500` para $7.500).
-5. Escanearla en la **caja del modo dev**. **No** en la app instalada: si empieza con 20, la toma como Kretz y el precio sale mal.
+1. **Escanear una etiqueta con 23 en la caja del modo dev.** Tiene que mostrar el importe de la etiqueta. En la app instalada (0.7.1) la etiqueta con 23 se ignora: no se cobra, pero tampoco se cobra mal.
+2. Una etiqueta de un producto **por unidad** (tiene que empezar con 21) escaneada en la caja del modo dev.
+3. Con la pestaña de prueba: «Leer balanza» (0060 y 0 decimales) y «Mandar y releer» el PLU 999 (tiene que quedar igual). Traer el registro (botón «Copiar» o `systel.log`).
 
-Con la pestaña de prueba, además: «Leer balanza» tiene que decir 0060 y 0 decimales, y «Mandar y releer» tiene que decir que quedó igual. Traer el registro (botón «Copiar» o el archivo `systel.log`).
-
-Opcional: una etiqueta de un producto por unidad (tiene que empezar con 21) y un ticket de suma (22).
+Después de eso sigue la etapa 3 (`scale.json`) y la 6 (catálogo).
 
 ## Dudas abiertas
 
-- Si con el pesable en 23 la etiqueta sale con 23 o con 20 (la prueba de arriba).
 - El PDF no menciona el byte de control (XOR) para F61. La app lo manda igual, como en todos los mensajes. Confirmar que la balanza contesta ACK.
 - Qué letras acepta la balanza en el nombre. La app manda solo A-Z, números, espacio y `. , - /`. El resto pasa a espacio.
 - La lectura de PLU (F62) se pide con 4 cifras, como dice el PDF V6.0. El ejemplo de 6 cifras del documento de protocolo es de otra versión.
 
 ## Prohibido
 
-- Mandar la función 4, la 8 o cualquier cambio de configuración desde la app.
+- Mandar la función 4, la 8 o cualquier cambio de configuración **desde la app**. La función 8 la usa una persona desde el programa oficial.
+- Escribir en este repo la clave de administrador de la balanza (aparece en la respuesta de la función 39).
 - Escribir puerto, dirección, sector o marca en el código.
 - Usar «Detectar balanza automáticamente» con la Systel enchufada: manda mensajes de Kretz a todos los puertos.
 - Correr `pnpm dev` en una PC del local si esa base es la de producción. El modo dev usa su propia base (`userData/dev`), que es lo correcto.
