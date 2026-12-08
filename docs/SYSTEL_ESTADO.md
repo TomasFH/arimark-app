@@ -52,6 +52,10 @@ El prefijo de la etiqueta lo cambia el operador en el programa oficial de Systel
 | Etiqueta real `2309990016502` (PLU 999, $1.650, 0,110 kg) escaneada en la **caja del modo dev**, en la PC del local con el lector enchufado ahí | **Funciona.** Aparece «PLU 999» por $1.650 y pide asignar un producto (el catálogo de prueba de esa PC no tiene el 999). Queda como test automático |
 | Alta del PLU 997 «PRUEBA UNIDAD», $1.000, **unitario**, desde la pestaña de prueba | **ACK**, quedó en la balanza |
 | Relectura del 997 con F62 | La respuesta es igual a lo enviado salvo el **tipo de EAN: vuelve como byte crudo `0x00`** y no como la letra `'0'` que se mandó. La app daba «Tipo de EAN no es numérico». Arreglado: acepta las dos formas (test con los bytes reales) |
+| Con el arreglo: «Mandar y releer» y «Leer PLU» del 997 | **Quedó igual a lo enviado** |
+| «Leer PLU» del 999 (el cargado el 28/11 con el renglón de 153) | Nombre y precio bien, pero el formato EAN se leía corrido (`PPPPIIIIIIN…`): los 2 ceros que faltaban corrieron el final del registro. **La balanza acepta una trama corta sin avisar** |
+| «Mandar y releer» del 999 desde la app (nombre «PRUEBA 999», $15.000, pesable) | **Quedó igual a lo enviado.** El 999 quedó corregido |
+| «Leer PLU» del 998 | «La balanza no tiene el PLU 998» (respuesta correcta para uno que no existe) |
 | Etiqueta real del 997, 1 unidad: `2109970010007` | Empieza con **21**: $1.000. La caja del modo dev la cobra |
 | Código de suma (22) escaneado en la caja del modo dev | No hace nada, como se espera |
 | La misma prueba por TeamViewer | No hace nada. El lector llega lento por TeamViewer (más de 50 ms entre teclas) y la caja lo toma como alguien tipeando. **No es un problema de la app**: con el lector enchufado en la PC donde corre, anda |
@@ -109,8 +113,9 @@ En `userData/scale.json` (en dev, `userData/dev/scale.json`). Si no está, o dic
 
 En la app instalada (0.7.1) la etiqueta con 23 se ignora: no se cobra, pero tampoco se cobra mal. Para cobrarla hace falta un instalador con esta rama.
 
-1. Con la pestaña de prueba, después de traer el arreglo del tipo de EAN: «Mandar y releer» el 997 y el 999. Tiene que decir «Quedó igual a lo enviado».
-2. Un producto unitario con 2 o más unidades (el del 8/12 fue de 1).
+1. Un producto unitario con 2 o más unidades (el del 8/12 fue de 1).
+
+Lo de la balanza quedó probado el 8/12: leer firma y formato, mandar por peso y por unidad, releer, y que la caja cobre 23 y 21 y no cobre 22.
 
 Después de eso sigue la etapa 3 (`scale.json`) y la 6 (catálogo).
 
@@ -118,7 +123,7 @@ Después de eso sigue la etapa 3 (`scale.json`) y la 6 (catálogo).
 
 - El PDF no menciona el byte de control (XOR) para F61. La app lo manda igual, como en todos los mensajes. Confirmar que la balanza contesta ACK.
 - Qué letras acepta la balanza en el nombre. La app manda solo A-Z, números, espacio y `. , - /`. El resto pasa a espacio.
-- El PLU 997 «PRUEBA UNIDAD» quedó cargado en la balanza, igual que el 999.
+- En la balanza quedaron cargados el 999 «PRUEBA 999» ($15.000, por peso) y el 997 «PRUEBA UNIDAD» ($1.000, por unidad).
 - La lectura de PLU (F62) se pide con 4 cifras, como dice el PDF V6.0. El ejemplo de 6 cifras del documento de protocolo es de otra versión.
 
 ## Prohibido
