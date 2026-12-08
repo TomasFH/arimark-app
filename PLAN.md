@@ -1402,3 +1402,7 @@ Hoy la pantalla de Fiados solo lista cuentas con saldo. Un cliente al día no ap
 
 En el detalle de un turno cerrado, «Quedó en la caja» aparece dos veces: en la línea de Caja y otra vez junto a «Corregir cierre». Tiene que quedar una sola. No se toca en esta publicación.
 
+### Anotado 2026-12-08 — «Versiones» del catálogo hay que mejorarlo
+
+Al desarrollador no le gusta cómo funciona «Versiones» (Catálogo → ⋯ → Versiones) y lo siente incompleto. Falta charlar qué le molesta y qué esperaría antes de diseñar el cambio. No es lo mismo que «Deshacer / Rehacer» de «Editar precios»: eso vuelve atrás lo que todavía no se guardó; «Versiones» vuelve atrás catálogos ya guardados.
+

@@ -151,6 +151,46 @@ describe('AdminScreen — precios en tanda', () => {
     expect(priceInput('Asado')).toHaveValue('11.000')
   })
 
+  it('Deshacer vuelve un paso atrás y Rehacer lo vuelve a poner, sin cancelar todo', async () => {
+    const user = await openBulkMode(ADMIN)
+    expect(screen.getByRole('button', { name: 'Deshacer' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Rehacer' })).toBeDisabled()
+
+    await user.click(screen.getByRole('checkbox', { name: 'Tildar Asado' }))
+    await raisePercent(user, '10')
+    // Retoque a mano: escribir varios dígitos en el mismo precio es un solo paso.
+    const vacio = priceInput('Vacío')
+    await user.clear(vacio)
+    await user.type(vacio, '9900')
+    expect(screen.getByRole('button', { name: 'Guardar 2 cambios' })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Deshacer' }))
+    expect(priceInput('Vacío')).toHaveValue('9.450')
+    expect(priceInput('Asado')).toHaveValue('11.000')
+
+    await user.click(screen.getByRole('button', { name: 'Deshacer' }))
+    expect(priceInput('Asado')).toHaveValue('10.000')
+    expect(screen.getByRole('button', { name: 'Deshacer' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Sin cambios' })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Rehacer' }))
+    expect(priceInput('Asado')).toHaveValue('11.000')
+    await user.click(screen.getByRole('button', { name: 'Rehacer' }))
+    expect(priceInput('Vacío')).toHaveValue('9.900')
+    expect(screen.getByRole('button', { name: 'Rehacer' })).toBeDisabled()
+  })
+
+  it('un cambio nuevo después de deshacer borra lo que había para rehacer', async () => {
+    const user = await openBulkMode(ADMIN)
+    await user.click(screen.getByRole('checkbox', { name: 'Tildar Asado' }))
+    await raisePercent(user, '10')
+    await user.click(screen.getByRole('button', { name: 'Deshacer' }))
+    await raisePercent(user, '5')
+
+    expect(priceInput('Asado')).toHaveValue('10.500')
+    expect(screen.getByRole('button', { name: 'Rehacer' })).toBeDisabled()
+  })
+
   it('bajar más que el precio deja ese producto afuera y lo explica', async () => {
     const user = await openBulkMode(ADMIN)
     await user.click(screen.getByRole('checkbox', { name: 'Tildar Asado' }))

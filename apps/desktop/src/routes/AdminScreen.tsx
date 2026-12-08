@@ -94,11 +94,38 @@ interface BulkAdjustNotice {
   packs: string[]
 }
 
+interface BulkHistoryEntry {
+  draft: Map<string, string>
+  steps: BulkAdjustStep[]
+  notice: BulkAdjustNotice | null
+}
+
+/** Cuántos pasos atrás guarda «Deshacer». */
+const BULK_HISTORY_LIMIT = 50
+
 interface BulkSavedNotice {
   storeId: string
   storeName: string
   count: number
   steps: BulkAdjustStep[]
+}
+
+function UndoIcon({ redo = false }: { redo?: boolean }) {
+  return (
+    <svg
+      className={`h-3.5 w-3.5 shrink-0 ${redo ? '-scale-x-100' : ''}`}
+      viewBox="0 0 20 20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <path d="M7.5 5 3.5 9l4 4" />
+      <path d="M4 9h8a4.5 4.5 0 0 1 0 9h-2" />
+    </svg>
+  )
 }
 
 /** Cuántos nombres se listan en el aviso antes de cortar con «y N más». */
@@ -257,6 +284,10 @@ export default function AdminScreen({ session, onLogout, onReturnToHub }: Props)
   const [bulkSteps, setBulkSteps] = useState<BulkAdjustStep[]>([])
   const [adjustNotice, setAdjustNotice] = useState<BulkAdjustNotice | null>(null)
   const [savedNotice, setSavedNotice] = useState<BulkSavedNotice | null>(null)
+  const [bulkPast, setBulkPast] = useState<BulkHistoryEntry[]>([])
+  const [bulkFuture, setBulkFuture] = useState<BulkHistoryEntry[]>([])
+  /** Último precio escrito a mano: seguir tecleando en él no suma pasos. */
+  const lastEditedIdRef = useRef<string | null>(null)
   const [pendingRepeat, setPendingRepeat] = useState<{ storeId: string; steps: BulkAdjustStep[] } | null>(null)
   /** Local de los productos cargados en pantalla (para no repetir sobre precios de otro). */
   const [productsStoreId, setProductsStoreId] = useState('')
@@ -391,7 +422,52 @@ export default function AdminScreen({ session, onLogout, onReturnToHub }: Props)
 
   // ---- Edición masiva ----
 
+  /** Foto del borrador antes de un cambio, para «Deshacer» y «Rehacer». */
+  function snapshot(): BulkHistoryEntry {
+    return { draft: bulkDraft, steps: bulkSteps, notice: adjustNotice }
+  }
+
+  /** Guarda el estado actual como un paso atrás y borra lo que había para rehacer. */
+  function pushHistory() {
+    setBulkPast(prev => [...prev.slice(-(BULK_HISTORY_LIMIT - 1)), snapshot()])
+    setBulkFuture([])
+  }
+
+  function restore(entry: BulkHistoryEntry) {
+    setBulkDraft(entry.draft)
+    setBulkSteps(entry.steps)
+    setAdjustNotice(entry.notice)
+    lastEditedIdRef.current = null
+  }
+
+  function undoBulk() {
+    const prev = bulkPast[bulkPast.length - 1]
+    if (!prev) return
+    setBulkPast(bulkPast.slice(0, -1))
+    setBulkFuture(f => [...f, snapshot()])
+    restore(prev)
+  }
+
+  function redoBulk() {
+    const next = bulkFuture[bulkFuture.length - 1]
+    if (!next) return
+    setBulkFuture(bulkFuture.slice(0, -1))
+    setBulkPast(p => [...p, snapshot()])
+    restore(next)
+  }
+
+  function resetBulkHistory() {
+    setBulkPast([])
+    setBulkFuture([])
+    lastEditedIdRef.current = null
+  }
+
   function handleBulkDraftChange(productId: string, value: string) {
+    // Lo que se escribe en un mismo precio cuenta como un solo paso.
+    if (lastEditedIdRef.current !== productId) {
+      pushHistory()
+      lastEditedIdRef.current = productId
+    }
     setBulkDraft(prev => {
       const next = new Map(prev)
       next.set(productId, value)
@@ -408,6 +484,7 @@ export default function AdminScreen({ session, onLogout, onReturnToHub }: Props)
     setBulkSteps([])
     setAdjustNotice(null)
     setSavedNotice(null)
+    resetBulkHistory()
   }
 
   function exitBulkMode() {
@@ -416,6 +493,7 @@ export default function AdminScreen({ session, onLogout, onReturnToHub }: Props)
     setSelectedIds(new Set())
     setBulkSteps([])
     setAdjustNotice(null)
+    resetBulkHistory()
   }
 
   /** Guarda el borrador del local en pantalla. Devuelve false si falló (el borrador queda). */
@@ -508,6 +586,8 @@ export default function AdminScreen({ session, onLogout, onReturnToHub }: Props)
       ids: new Set(products.filter(p => selectedIds.has(p.id)).map(p => p.id)),
     }
     const result = applyStepToDraft(bulkDraft, products, step)
+    pushHistory()
+    lastEditedIdRef.current = null
     setBulkDraft(result.draft)
     setBulkSteps(prev => [...prev, step])
     setAdjustNotice(result.notice)
@@ -524,6 +604,7 @@ export default function AdminScreen({ session, onLogout, onReturnToHub }: Props)
     setBulkSteps(steps)
     setSelectedIds(ids)
     setAdjustNotice(null)
+    resetBulkHistory()
     setPendingRepeat({ storeId, steps })
     setSelectedStoreId(storeId)
   }
@@ -743,6 +824,28 @@ export default function AdminScreen({ session, onLogout, onReturnToHub }: Props)
           </>
         ) : bulkMode ? (
           <>
+            <div className="flex shrink-0 gap-1" role="group" aria-label="Deshacer o rehacer">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={undoBulk}
+                disabled={bulkSaving || bulkPast.length === 0}
+                title="Volver un paso atrás"
+              >
+                <UndoIcon />
+                Deshacer
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={redoBulk}
+                disabled={bulkSaving || bulkFuture.length === 0}
+                title="Volver a hacer lo que deshiciste"
+              >
+                <UndoIcon redo />
+                Rehacer
+              </Button>
+            </div>
             <Button
               variant="secondary"
               size="sm"

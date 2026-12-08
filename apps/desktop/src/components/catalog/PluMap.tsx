@@ -332,14 +332,14 @@ export default function PluMap({
           const usage = blockUsage(block, occupied)
           const panelId = `plu-block-${block.id}`
           return (
-            <section key={block.id} className="rounded-xl border border-line bg-panel">
+            <section key={block.id} className="overflow-hidden rounded-xl border border-line bg-panel">
               <h3>
                 <button
                   type="button"
                   onClick={() => toggleBlock(block.id)}
                   aria-expanded={open}
                   aria-controls={panelId}
-                  className="flex h-14 w-full items-center gap-3 rounded-xl px-4 text-left transition-colors hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-line-accent"
+                  className="flex h-14 w-full items-center gap-3 px-4 text-left transition-colors hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-line-accent"
                 >
                   <Chevron open={open} />
                   <span className="min-w-0 truncate text-sm font-semibold text-ink">{block.label}</span>
