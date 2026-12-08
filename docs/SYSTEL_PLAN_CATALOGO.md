@@ -1,6 +1,6 @@
 # Plan — Systel en la app real: carga masiva del catálogo (8/12/2026)
 
-**Estado: plan, sin empezar.** Preguntas contestadas el 8/12. Falta que el desarrollador dé el visto bueno para codear.
+**Estado:** etapa A hecha el 8/12 en la rama `systel-catalogo` (sale de la 0.7.7). Siguen B a F.
 
 Qué se quiere: que la Systel se cargue **igual que la Kretz**, con el mismo botón, mandando todo el catálogo del local de una vez, y que la caja, los vales y los pedidos de la app real cobren sus etiquetas. Todo con un instalador nuevo.
 
@@ -42,7 +42,7 @@ Consecuencia para el diseño: la PC **no** tiene una balanza «suya» ni una con
 
 Cada etapa cierra con `pnpm -C apps/desktop build:main` y `pnpm test` en verde, y su commit. Se puede parar entre etapas. Modelo: **Opus** para A, B y C; **Sonnet** alcanza para D, E y F.
 
-### A. Traer lo de Systel a la versión actual
+### A. Traer lo de Systel a la versión actual — HECHA (8/12)
 
 `systel-prueba` sale de la 0.7.1; `rediseno-informacion` ya va por la 0.7.7 (53 commits más).
 
