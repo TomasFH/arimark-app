@@ -374,7 +374,9 @@ export default function AdminScreen({ session, onLogout, onReturnToHub }: Props)
 
   const filtered = products.filter(p => {
     const q = normalize(filterText)
-    return normalize(p.name).includes(q) || String(p.pluNumber ?? '').includes(q)
+    return normalize(p.name).includes(q)
+      || String(p.pluNumber ?? '').includes(q)
+      || normalize(CATEGORY_LABELS[p.category]).includes(q)
   }).slice().sort((a, b) => compareWithCatalogPending(a, b, row => catalogPendingGap(row), (left, right) => {
     const dir = sortDir === 'asc' ? 1 : -1
     const cmp = (av: string | number | boolean | null, bv: string | number | boolean | null): number => {
@@ -755,7 +757,10 @@ export default function AdminScreen({ session, onLogout, onReturnToHub }: Props)
     <div className="flex flex-col h-screen bg-app text-ink">
       <AdminSectionHeader
         title={isAdmin ? 'Administración — Productos' : 'Catálogo'}
-        subtitle={stores.length === 1 ? stores[0]?.name : undefined}
+        subtitle={[
+          stores.length === 1 ? stores[0]?.name : null,
+          loading ? null : `${products.length} producto${products.length !== 1 ? 's' : ''}`,
+        ].filter(Boolean).join(' · ') || undefined}
         onBack={onReturnToHub}
         onLogout={onLogout}
       />
@@ -784,7 +789,7 @@ export default function AdminScreen({ session, onLogout, onReturnToHub }: Props)
         )}
         <input
           type="text"
-          placeholder={view === 'map' && !bulkMode ? 'Buscar número o nombre…' : 'Buscar por nombre o PLU…'}
+          placeholder={view === 'map' && !bulkMode ? 'Buscar número o nombre…' : 'Buscar por nombre, PLU o categoría…'}
           aria-label="Buscar"
           value={filterText}
           onChange={e => setFilterText(e.target.value)}
@@ -1097,8 +1102,8 @@ export default function AdminScreen({ session, onLogout, onReturnToHub }: Props)
                           />
                         </td>
                       )}
-                      <td className={`border-t border-line px-3 py-2.5 tabular-nums text-muted ${bulkMode ? '' : 'pl-4'} ${rowBg}`}>
-                        {p.pluNumber ?? <span className="text-subtle">—</span>}
+                      <td className={`border-t border-line px-3 py-2.5 font-bold tabular-nums text-accent ${bulkMode ? '' : 'pl-4'} ${rowBg}`}>
+                        {p.pluNumber ?? <span className="font-normal text-subtle">—</span>}
                       </td>
                       <td className={`min-w-0 border-t border-line px-3 py-2.5 font-medium ${rowBg}`}>
                         <span className="flex min-w-0 items-center gap-2">

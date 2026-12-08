@@ -572,6 +572,7 @@ export default function App() {
             onViewTransfers={() => setState({ screen: 'transfers', session: bgCashierState.session, initStatus: bgCashierState.initStatus, fromCashier: bgCashierState.shift })}
             onViewMerch={() => setState({ screen: 'ingresos', session: bgCashierState.session, initStatus: bgCashierState.initStatus, fromCashier: bgCashierState.shift })}
             onViewHistory={() => setState({ screen: 'history', session: bgCashierState.session, initStatus: bgCashierState.initStatus, fromCashier: bgCashierState.shift })}
+            onViewCatalog={() => setState({ screen: 'admin', session: bgCashierState.session, initStatus: bgCashierState.initStatus, fromCashier: bgCashierState.shift })}
             pendingOrderCart={pendingOrderCart}
             onOrderCartConsumed={() => setPendingOrderCart(null)}
           />

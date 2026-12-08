@@ -50,6 +50,8 @@ interface Props {
   onViewTransfers?: () => void
   onViewMerch?: () => void
   onViewHistory?: () => void
+  /** Pantalla completa del Catálogo (precios en tanda, mapa de números); vuelve a la caja. */
+  onViewCatalog?: () => void
   isActive?: boolean
   /** Carrito inyectado desde un pedido (se carga al POS al activarse la pantalla) */
   pendingOrderCart?: {
@@ -538,6 +540,7 @@ export default function CashierScreen({
   onViewTransfers,
   onViewMerch,
   onViewHistory,
+  onViewCatalog,
   isActive = true,
   pendingOrderCart,
   onOrderCartConsumed,
@@ -630,9 +633,10 @@ export default function CashierScreen({
     })
   }, [])
 
+  // Al volver a la caja (por ejemplo, desde el Catálogo) se releen los precios.
   useEffect(() => {
-    reloadPosCatalog()
-  }, [reloadPosCatalog])
+    if (isActive) reloadPosCatalog()
+  }, [reloadPosCatalog, isActive])
 
   useEffect(() => {
     refreshMerchVisitDraft()
@@ -1783,6 +1787,10 @@ export default function CashierScreen({
             setShowProductsModal(false)
             reloadPosCatalog()
           }}
+          onOpenFullCatalog={onViewCatalog ? () => {
+            setShowProductsModal(false)
+            onViewCatalog()
+          } : undefined}
         />
       )}
 

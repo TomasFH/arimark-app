@@ -46,6 +46,23 @@ describe('ProductsListModal — catálogo en POS', () => {
     expect(screen.queryByText('Quitar del catálogo (libera el PLU en todos los locales)')).not.toBeInTheDocument()
   })
 
+  it('«Editar precios y números» lleva a la pantalla completa del Catálogo', async () => {
+    const user = userEvent.setup()
+    const onOpenFullCatalog = vi.fn()
+    render(
+      <ProductsListModal storeId="s1" storeName="San Martín" onClose={() => {}} onOpenFullCatalog={onOpenFullCatalog} />,
+    )
+    await screen.findByText('Asado')
+    await user.click(screen.getByRole('button', { name: 'Editar precios y números' }))
+    expect(onOpenFullCatalog).toHaveBeenCalledTimes(1)
+  })
+
+  it('sin destino, no muestra el botón de la pantalla completa', async () => {
+    render(<ProductsListModal storeId="s1" storeName="San Martín" onClose={() => {}} />)
+    await screen.findByText('Asado')
+    expect(screen.queryByRole('button', { name: 'Editar precios y números' })).not.toBeInTheDocument()
+  })
+
   it('ignora un segundo clic en disponibilidad mientras el IPC no responde', async () => {
     const user = userEvent.setup()
     render(<ProductsListModal storeId="s1" storeName="San Martín" onClose={() => {}} />)

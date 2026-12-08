@@ -50,9 +50,11 @@ interface Props {
   storeId: string
   storeName?: string | null
   onClose: () => void
+  /** Lleva a la pantalla completa del Catálogo (precios en tanda y mapa de números). */
+  onOpenFullCatalog?: () => void
 }
 
-export default function ProductsListModal({ storeId, storeName, onClose }: Props) {
+export default function ProductsListModal({ storeId, storeName, onClose, onOpenFullCatalog }: Props) {
   const [products, setProducts] = useState<AdminProductRow[]>([])
   const [stores, setStores] = useState<StoreRow[]>([])
   const [loading, setLoading] = useState(true)
@@ -141,7 +143,7 @@ export default function ProductsListModal({ storeId, storeName, onClose }: Props
 
   function SortIcon({ col }: { col: SortKey }) {
     if (sortKey !== col) return <span className="text-subtle ml-1">↕</span>
-    return <span className="text-orange-400 ml-1">{sortAsc ? '↑' : '↓'}</span>
+    return <span className="text-accent ml-1">{sortAsc ? '↑' : '↓'}</span>
   }
 
   const formStores = stores.length > 0 ? stores : [{ id: storeId, name: storeName || 'Este local' }]
@@ -161,6 +163,16 @@ export default function ProductsListModal({ storeId, storeName, onClose }: Props
             </p>
           </div>
           <div className="flex items-center gap-2 shrink-0">
+            {onOpenFullCatalog && (
+              <button
+                type="button"
+                onClick={onOpenFullCatalog}
+                title="Subir o bajar varios precios de una vez y ordenar los números de PLU"
+                className="rounded-md border border-line bg-raised px-2.5 py-1.5 text-xs font-medium text-ink hover:bg-hover"
+              >
+                Editar precios y números
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setShowSync(true)}
@@ -186,7 +198,7 @@ export default function ProductsListModal({ storeId, storeName, onClose }: Props
             value={search}
             onChange={e => setSearch(e.target.value)}
             placeholder="Buscar por nombre, PLU o categoría…"
-            className="w-full rounded-md border border-line bg-input px-3 py-1.5 text-xs text-ink placeholder:text-subtle focus:border-orange-500 focus:outline-none"
+            className="w-full rounded-md border border-line bg-input px-3 py-1.5 text-xs text-ink placeholder:text-subtle focus:border-line-accent focus:outline-none"
           />
         </div>
 
@@ -260,7 +272,7 @@ export default function ProductsListModal({ storeId, storeName, onClose }: Props
                         : 'bg-app group-hover:bg-hover'
                       return (
                         <tr key={p.id} className="group">
-                          <td className={`border-t border-line px-5 py-2 font-bold text-orange-400 tabular-nums ${rowBg}`}>
+                          <td className={`border-t border-line px-5 py-2 font-bold text-accent tabular-nums ${rowBg}`}>
                             {p.pluNumber ?? <span className="text-subtle font-normal">—</span>}
                           </td>
                           <td className={`min-w-0 border-t border-line px-3 py-2 text-ink ${rowBg}`}>

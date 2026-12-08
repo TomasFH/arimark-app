@@ -204,6 +204,14 @@ describe('AdminScreen — precios en tanda', () => {
     expect(screen.getByText(/Pollo entero — quedaba en \$0 o menos/)).toBeInTheDocument()
   })
 
+  it('el buscador también encuentra por categoría y arriba dice cuántos productos hay', async () => {
+    const user = await openBulkMode(CASHIER)
+    expect(screen.getByText('Local A · 6 productos')).toBeInTheDocument()
+    await user.type(screen.getByPlaceholderText('Buscar por nombre, PLU o categoría…'), 'aves')
+    expect(screen.getByRole('checkbox', { name: 'Tildar Pollo entero' })).toBeInTheDocument()
+    expect(screen.queryByRole('checkbox', { name: 'Tildar Asado' })).not.toBeInTheDocument()
+  })
+
   it('sin nada tildado, Aplicar explica qué falta', async () => {
     const user = await openBulkMode(ADMIN)
     await user.type(screen.getByRole('textbox', { name: 'Pesos' }), '500')
@@ -214,7 +222,7 @@ describe('AdminScreen — precios en tanda', () => {
 
   it('la casilla de arriba tilda solo lo que se ve con la búsqueda', async () => {
     const user = await openBulkMode(ADMIN)
-    await user.type(screen.getByPlaceholderText('Buscar por nombre o PLU…'), 'pollo')
+    await user.type(screen.getByPlaceholderText('Buscar por nombre, PLU o categoría…'), 'pollo')
     await user.click(screen.getByRole('checkbox', { name: 'Tildar todo lo que se ve' }))
 
     expect(screen.getByText('1 tildado')).toBeInTheDocument()
