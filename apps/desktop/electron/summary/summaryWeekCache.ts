@@ -1,21 +1,37 @@
 /**
  * Semanas de resumen ya guardadas en esta PC.
  * La semana en curso no se marca. Corregir un cierre borra solo la marca de esa semana.
+ * Una marca vale solo si se bajó cuando la semana ya había terminado: una semana
+ * marcada antes de tiempo (en curso o futura) se vuelve a pedir una vez.
  */
 import { and, eq, gte, lt } from 'drizzle-orm'
 import { mondayWeekContaining, soldHoursJson, type SummaryShiftCard } from '@carniceria/shared'
 import { getDb } from '../db/client'
-import { summaryShiftCache, summaryWeekPulls } from '../db/schema'
+import { merchWeekPulls, summaryShiftCache, summaryWeekPulls } from '../db/schema'
 import type { RemoteSummaryShift } from '../licensing/summaryRemote'
 
 type AppDb = ReturnType<typeof getDb>
 
-export function summaryWeekIsMarked(db: AppDb, storeId: string, weekStartIso: string): boolean {
-  const row = db.select({ storeId: summaryWeekPulls.storeId }).from(summaryWeekPulls).where(and(
+/** La bajada se hizo con la semana ya terminada: lo guardado está completo. */
+export function pulledAfterWeekEnd(pulledAt: string | null | undefined, weekEndIso: string): boolean {
+  return typeof pulledAt === 'string' && pulledAt >= weekEndIso
+}
+
+export function summaryWeekIsMarked(db: AppDb, storeId: string, weekStartIso: string, weekEndIso: string): boolean {
+  const row = db.select({ pulledAt: summaryWeekPulls.pulledAt }).from(summaryWeekPulls).where(and(
     eq(summaryWeekPulls.storeId, storeId),
     eq(summaryWeekPulls.weekStartIso, weekStartIso),
   )).get()
-  return row != null
+  return pulledAfterWeekEnd(row?.pulledAt, weekEndIso)
+}
+
+/** Igual que la de arriba, para la mercadería de la semana. */
+export function merchWeekIsMarked(db: AppDb, storeId: string, weekStartIso: string, weekEndIso: string): boolean {
+  const row = db.select({ pulledAt: merchWeekPulls.pulledAt }).from(merchWeekPulls).where(and(
+    eq(merchWeekPulls.storeId, storeId),
+    eq(merchWeekPulls.weekStartIso, weekStartIso),
+  )).get()
+  return pulledAfterWeekEnd(row?.pulledAt, weekEndIso)
 }
 
 export function readCachedSummaryWeek(

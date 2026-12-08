@@ -12,6 +12,7 @@ import {
   shifts,
   stores,
   summaryShiftCache,
+  summaryWeekPulls,
   users,
 } from '../../db/schema'
 import { eq } from 'drizzle-orm'
@@ -747,17 +748,41 @@ describe('summary.handler', () => {
   it('una semana cerrada ya marcada no se vuelve a bajar', async () => {
     vi.mocked(isFirebaseAvailable).mockReturnValue(true)
     const week = mondayWeekRange(-30)
+    // Se bajó cuando la semana ya había terminado.
     db.insert(merchWeekPulls).values({
       storeId: STORE_ID,
       weekStartIso: week.startIso,
-      pulledAt: '2020-01-01T00:00:00.000Z',
+      pulledAt: week.endIso,
     }).run()
     const res = await getHandler()(null, { storeId: STORE_ID, startIso: week.startIso, endIso: week.endIso })
     expect(res.ok).toBe(true)
     expect(pullMerchandiseIntakesForStoreWeek).not.toHaveBeenCalled()
     const mark = db.select().from(merchWeekPulls).where(eq(merchWeekPulls.storeId, STORE_ID)).all()
     expect(mark).toHaveLength(1)
-    expect(mark[0]?.pulledAt).toBe('2020-01-01T00:00:00.000Z')
+    expect(mark[0]?.pulledAt).toBe(week.endIso)
+  })
+
+  it('una semana marcada antes de terminar se vuelve a pedir, y una semana futura no se pide', async () => {
+    vi.mocked(isFirebaseAvailable).mockReturnValue(true)
+    const past = mondayWeekRange(-3)
+    const future = mondayWeekRange(2)
+    // Marcadas cuando todavía no habían pasado (el mes de antes las incluía).
+    const early = new Date(Date.parse(past.startIso) - 7 * 86_400_000).toISOString()
+    db.insert(merchWeekPulls).values({ storeId: STORE_ID, weekStartIso: past.startIso, pulledAt: early }).run()
+    db.insert(summaryWeekPulls).values({ storeId: STORE_ID, weekStartIso: past.startIso, pulledAt: early }).run()
+
+    const res = await getHandler()(null, { storeId: STORE_ID, startIso: past.startIso, endIso: future.endIso })
+    expect(res.ok).toBe(true)
+    const shiftWeeks = vi.mocked(fetchRemoteSummaryShifts).mock.calls.map(call => call[1])
+    const merchWeeks = vi.mocked(pullMerchandiseIntakesForStoreWeek).mock.calls.map(call => call[2])
+    expect(shiftWeeks).toContain(past.startIso)
+    expect(merchWeeks).toContain(past.startIso)
+    expect(shiftWeeks).not.toContain(future.startIso)
+    expect(merchWeeks).not.toContain(future.startIso)
+    expect(shiftWeeks).not.toContain(mondayWeekRange(1).startIso)
+    // La marca nueva ya es de después del fin de la semana: la próxima vez no se pide.
+    const mark = db.select().from(summaryWeekPulls).where(eq(summaryWeekPulls.weekStartIso, past.startIso)).get()
+    expect(mark && mark.pulledAt >= past.endIso).toBe(true)
   })
 
   it('octubre incluye el 21, el 22 y el 1/11, y deja afuera el 1 al 4', async () => {

@@ -25,6 +25,9 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 - **Los avisos hablan de «los jefes».**
   Antes, algunos textos decían «admin» (por ejemplo, al cobrar con un precio cambiado: «Queda anotado para el admin.», o «Plata que mandan los admin.» en los aportes). Ahora dicen «los jefes».
 
+- **El número de PLU y la etiqueta «manual» del carrito se leen mejor.**
+  Antes eran un gris muy clarito, que casi no se veía, sobre todo en el producto marcado (que es rojizo). Ahora tienen más contraste, en modo claro y en modo oscuro.
+
 - **La seña de un pedido nuevo se ve en «en caja» al instante.**
   Antes, al cargar un pedido desde la caja con seña en efectivo, «en caja» no cambiaba hasta la actualización automática (hasta 30 segundos después), y parecía que la seña no había entrado. Ahora se actualiza apenas se guarda el pedido.
 
@@ -52,6 +55,9 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 
 - **«Ventas menos compras y gastos» ya no dice «incompleta» por turnos cerrados en otra PC.**
   Antes, si un turno lo había cerrado otra PC con una versión vieja, su ficha no tenía lo pagado a proveedores y el Resumen lo dejaba afuera: la cuenta decía «incompleta» y Ventas podía quedar en $0 aunque «Vendió» mostrara plata. Ahora la app completa ese dato una sola vez (un turno sin gastos cuenta cero, sin pedir nada) y lo guarda. Si el turno sigue abierto en otra PC, se calcula cada vez con lo que ya subió.
+
+- **El Resumen ya no se pierde turnos cerrados en el otro local.**
+  Antes, si la PC miraba una semana mientras todavía estaba en curso (o antes de que empezara), la daba por «ya bajada» y no volvía a preguntar nunca más. Un turno que el otro local cerraba después no aparecía: por ejemplo, en Noviembre faltaba el turno del 3/12 de Camarones y por eso decía «1 turno quedó afuera». Ahora una semana solo se da por terminada si se bajó después de que terminó: las semanas en curso se vuelven a mirar y las que todavía no empezaron no se piden. Lo mismo con las visitas de proveedores.
 
 - **Resumen → Ventas: «Ventas con precio cambiado».** Un número más, junto a efectivo y tarjeta, para ver cuántas ventas se cobraron fuera de la lista en el período. Cuenta desde esta versión.
 

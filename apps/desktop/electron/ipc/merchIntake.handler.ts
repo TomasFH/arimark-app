@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { v4 as uuidv4 } from 'uuid'
 import log from 'electron-log'
 import { and, asc, desc, eq, gte, inArray, isNull, lt } from 'drizzle-orm'
+import { merchWeekIsMarked } from '../summary/summaryWeekCache'
 import { IPC } from './channels'
 import { getDb } from '../db/client'
 import {
@@ -443,16 +444,14 @@ export function schedulePushes(opts: {
   }
 }
 
+/** Vale solo si se bajó con la semana ya terminada (ver `merchWeekIsMarked`). */
 function weekPullMarked(
   db: ReturnType<typeof getDb>,
   storeId: string,
   weekStartIso: string,
+  weekEndIso: string,
 ): boolean {
-  const row = db.select({ storeId: merchWeekPulls.storeId }).from(merchWeekPulls).where(and(
-    eq(merchWeekPulls.storeId, storeId),
-    eq(merchWeekPulls.weekStartIso, weekStartIso),
-  )).get()
-  return row != null
+  return merchWeekIsMarked(db, storeId, weekStartIso, weekEndIso)
 }
 
 function markWeekPull(db: ReturnType<typeof getDb>, storeId: string, weekStartIso: string): void {
@@ -601,7 +600,7 @@ export function registerMerchIntakeHandlers(): void {
 
       let refreshFailed = false
       const closedAndCached = parsed.data.weekOffset !== 0
-        && storeIds.every(storeId => weekPullMarked(db, storeId, bounds.startIso))
+        && storeIds.every(storeId => weekPullMarked(db, storeId, bounds.startIso, bounds.endIso))
 
       if (!closedAndCached) {
         if (!isFirebaseAvailable()) {
@@ -609,7 +608,7 @@ export function registerMerchIntakeHandlers(): void {
         } else {
           const config = getBusinessConfig()
           for (const storeId of storeIds) {
-            if (parsed.data.weekOffset !== 0 && weekPullMarked(db, storeId, bounds.startIso)) continue
+            if (parsed.data.weekOffset !== 0 && weekPullMarked(db, storeId, bounds.startIso, bounds.endIso)) continue
             try {
               await pullMerchandiseIntakesForStoreWeek(
                 config.tenant_id,

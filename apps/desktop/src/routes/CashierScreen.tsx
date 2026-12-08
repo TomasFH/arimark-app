@@ -1405,7 +1405,7 @@ export default function CashierScreen({
                       )}
                     >
                       {item.pluNumber ? (
-                        <span className="w-9 shrink-0 rounded-md bg-hover px-1.5 py-0.5 text-center font-mono text-[10px] font-bold text-muted tabular-nums">
+                        <span className="w-9 shrink-0 rounded-md border border-[color-mix(in_srgb,var(--text)_16%,transparent)] bg-[color-mix(in_srgb,var(--text)_9%,transparent)] text-[color-mix(in_srgb,var(--text)_80%,transparent)] px-1.5 py-0.5 text-center font-mono text-[10px] font-bold tabular-nums">
                           {item.pluNumber}
                         </span>
                       ) : (
@@ -1418,7 +1418,7 @@ export default function CashierScreen({
                             {item.productName}
                           </span>
                           {item.manualEntry && (
-                            <span className="shrink-0 rounded bg-hover px-1 py-0.5 text-[10px] text-muted">
+                            <span className="shrink-0 rounded border border-[color-mix(in_srgb,var(--text)_16%,transparent)] bg-[color-mix(in_srgb,var(--text)_9%,transparent)] text-[color-mix(in_srgb,var(--text)_80%,transparent)] px-1 py-0.5 text-[10px] font-medium">
                               manual
                             </span>
                           )}

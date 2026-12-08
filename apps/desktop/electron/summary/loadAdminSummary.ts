@@ -11,7 +11,6 @@ import {
   delanteroVisits,
   isMediaResLine,
   mediaResVisits,
-  mondayWeekRange,
   mondayWeeksInRange,
   parseMerchWeightsJson,
   parseSoldHoursJson,
@@ -52,6 +51,7 @@ import {
   type RemoteSummaryShift,
 } from '../licensing/summaryRemote'
 import {
+  merchWeekIsMarked,
   patchCachedSummaryShift,
   readCachedSummaryWeek,
   replaceSummaryWeek,
@@ -554,18 +554,21 @@ async function collectRemoteWeeks(
   endIso: string,
   now: Date,
 ): Promise<{ shifts: RemoteSummaryShift[]; fetched: FetchedWeek[] }> {
-  const currentStart = mondayWeekRange(0, now).startIso
+  const nowIso = now.toISOString()
   const shifts: RemoteSummaryShift[] = []
   const fetched: FetchedWeek[] = []
   for (const week of mondayWeeksInRange(startIso, endIso)) {
-    const current = week.startIso === currentStart
+    // Una semana que todavía no empezó no tiene turnos: no se pide ni se marca.
+    if (week.startIso > nowIso) continue
+    // Solo se guarda una semana terminada. La en curso se vuelve a pedir siempre.
+    const ended = week.endIso <= nowIso
     let rows: RemoteSummaryShift[]
-    if (!current && summaryWeekIsMarked(db, storeId, week.startIso)) {
+    if (ended && summaryWeekIsMarked(db, storeId, week.startIso, week.endIso)) {
       rows = readCachedSummaryWeek(db, storeId, week.startIso, week.endIso)
     } else {
       const downloaded = await fetchRemoteSummaryShifts(storeId, week.startIso, week.endIso)
       rows = downloaded.filter(row => row.startedAt >= week.startIso && row.startedAt < week.endIso)
-      if (!current) fetched.push({ startIso: week.startIso, endIso: week.endIso, shifts: rows })
+      if (ended) fetched.push({ startIso: week.startIso, endIso: week.endIso, shifts: rows })
     }
     for (const row of rows) {
       if (row.startedAt < startIso || row.startedAt >= endIso) continue
@@ -615,14 +618,6 @@ function applyResolved(shifts: RemoteSummaryShift[], cards: SummaryShiftCard[]):
   })
 }
 
-function weekMarked(db: AppDb, storeId: string, weekStartIso: string): boolean {
-  const row = db.select({ storeId: merchWeekPulls.storeId }).from(merchWeekPulls).where(and(
-    eq(merchWeekPulls.storeId, storeId),
-    eq(merchWeekPulls.weekStartIso, weekStartIso),
-  )).get()
-  return row != null
-}
-
 function markWeek(db: AppDb, storeId: string, weekStartIso: string, pulledAt: string): void {
   db.insert(merchWeekPulls).values({ storeId, weekStartIso, pulledAt }).onConflictDoUpdate({
     target: [merchWeekPulls.storeId, merchWeekPulls.weekStartIso],
@@ -643,14 +638,15 @@ async function loadVisits(
   purchases: SummaryPurchaseIntake[]
   warning: string | null
 }> {
-  const currentStart = mondayWeekRange(0, now).startIso
+  const nowIso = now.toISOString()
   let warning: string | null = null
   const tenant = isFirebaseAvailable() ? getBusinessConfig().tenant_id : null
   for (const week of mondayWeeksInRange(startIso, endIso)) {
-    const current = week.startIso === currentStart
-    if (!current && weekMarked(db, storeId, week.startIso)) continue
+    if (week.startIso > nowIso) continue
+    const ended = week.endIso <= nowIso
+    if (ended && merchWeekIsMarked(db, storeId, week.startIso, week.endIso)) continue
     if (!tenant) {
-      if (current) warning = 'Puede faltar mercadería cargada en otra caja.'
+      if (!ended) warning = 'Puede faltar mercadería cargada en otra caja.'
       continue
     }
     try {

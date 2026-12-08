@@ -1181,7 +1181,7 @@ describe('merchIntake.handler visita', () => {
     db.insert(merchWeekPulls).values({
       storeId: 'store-001',
       weekStartIso: previous.startIso,
-      pulledAt: createdAt,
+      pulledAt: previous.endIso,
     }).run()
     insertWeekIntake({
       id: 'old-1',
@@ -1198,6 +1198,27 @@ describe('merchIntake.handler visita', () => {
     expect(result.ok).toBe(true)
     expect(result.data.providers.map(p => p.providerName)).toEqual(['Guido'])
     expect(vi.mocked(pullMerchandiseIntakesForStoreWeek)).not.toHaveBeenCalled()
+  })
+
+  it('semana marcada antes de terminar se vuelve a pedir', async () => {
+    asAdmin()
+    vi.mocked(isFirebaseAvailable).mockReturnValue(true)
+    const previous = mondayWeekRange(-1)
+    const midWeek = new Date(new Date(previous.startIso).getTime() + 3_600_000).toISOString()
+    db.insert(merchWeekPulls).values({
+      storeId: 'store-001',
+      weekStartIso: previous.startIso,
+      pulledAt: midWeek,
+    }).run()
+    const result = await getHandler('ipc:list-merch-week')(null, {
+      weekOffset: -1,
+      storeIdFilter: 'store-001',
+    }) as { ok: boolean }
+    expect(result.ok).toBe(true)
+    expect(vi.mocked(pullMerchandiseIntakesForStoreWeek)).toHaveBeenCalledTimes(1)
+    const marks = db.select().from(merchWeekPulls).all()
+    expect(marks).toHaveLength(1)
+    expect(marks[0].pulledAt >= previous.endIso).toBe(true)
   })
 
   it('la primera consulta de una semana vacía deja marca', async () => {
