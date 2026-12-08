@@ -839,7 +839,7 @@ export default function StockCountModal({ onClose, storeId, countDate, onSaved }
             <p className="text-sm text-muted">
               {countStatus === 'final'
                 ? `Se actualiza el conteo${storeName ? ` de ${storeName}` : ''}. La anotación original de la cajera se conserva para comparar.`
-                : `Queda registrado${storeName ? ` para ${storeName}` : ''}. Mientras la caja no esté cerrada se puede volver a abrir y corregir (cliente de último minuto). El admin también puede editarlo después; esa edición queda marcada aparte.`}
+                : `Queda registrado${storeName ? ` para ${storeName}` : ''}. Mientras la caja no esté cerrada se puede volver a abrir y corregir (cliente de último minuto). Un jefe también puede editarlo después; esa edición queda marcada aparte.`}
             </p>
             <div className="flex gap-3 pt-1">
               <button

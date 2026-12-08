@@ -594,7 +594,7 @@ export default function PaymentModal({
       <div className="mb-4">
         {priceChanged && (
           <p className="mb-1.5 text-xs text-danger">
-            Hay productos con un precio distinto al de la lista. Queda anotado para el admin.
+            Hay productos con un precio distinto al de la lista. Queda anotado para los jefes.
           </p>
         )}
         <label htmlFor="sale-notes" className="mb-1 block text-xs text-muted">

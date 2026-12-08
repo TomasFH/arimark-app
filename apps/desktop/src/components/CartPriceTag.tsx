@@ -1,6 +1,7 @@
 /**
  * Etiqueta de la línea del carrito cuando el precio no es el de la lista.
- * Lo mismo queda guardado en la venta para que el admin lo vea.
+ * Lo mismo queda guardado en la venta para que los jefes lo vean.
+ * Ámbar y no rojo: la fila marcada del carrito ya es coral.
  */
 import { formatARS } from '../lib/datetime'
 import type { CartPriceCheck } from '../lib/cartPrice'
@@ -14,7 +15,7 @@ export default function CartPriceTag({ check, unit }: { check: CartPriceCheck | 
     : `Lista ${formatARS(check.listPrice ?? 0)}/${per} · se cobra ${formatARS(check.charged)}/${per}. Queda anotado en la venta.`
   return (
     <span
-      className="shrink-0 rounded px-1 py-0.5 text-[10px] text-danger bg-[color-mix(in_srgb,var(--danger)_12%,transparent)]"
+      className="shrink-0 rounded border border-[color-mix(in_srgb,var(--warning)_35%,transparent)] bg-warning-soft text-warning px-1 py-0.5 text-[10px] font-medium"
       title={title}
     >
       {noList ? 'sin precio de lista' : 'precio cambiado'}

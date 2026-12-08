@@ -441,7 +441,7 @@ export function registerProvidersHandlers(): void {
 
     const session = getActiveSession()
     if (!session) return { ok: false, error: 'No hay sesión activa.', code: 'NO_SESSION' }
-    if (session.role !== 'admin') return { ok: false, error: 'Solo disponible para admins.', code: 'FORBIDDEN' }
+    if (session.role !== 'admin') return { ok: false, error: 'Solo disponible para los jefes.', code: 'FORBIDDEN' }
 
     const { id } = parsed.data
     const now = new Date().toISOString()
@@ -489,7 +489,7 @@ export function registerProvidersHandlers(): void {
 
     const session = getActiveSession()
     if (!session) return { ok: false, error: 'No hay sesión activa.', code: 'NO_SESSION' }
-    if (session.role !== 'admin') return { ok: false, error: 'Solo disponible para admins.', code: 'FORBIDDEN' }
+    if (session.role !== 'admin') return { ok: false, error: 'Solo disponible para los jefes.', code: 'FORBIDDEN' }
 
     const { id } = parsed.data
     const now = new Date().toISOString()
@@ -566,7 +566,7 @@ export function registerProvidersHandlers(): void {
 
     const session = getActiveSession()
     if (!session) return { ok: false, error: 'No hay sesión activa.', code: 'NO_SESSION' }
-    if (session.role !== 'admin') return { ok: false, error: 'Solo disponible para admins.', code: 'FORBIDDEN' }
+    if (session.role !== 'admin') return { ok: false, error: 'Solo disponible para los jefes.', code: 'FORBIDDEN' }
 
     const { providerId, amount, storeId: payloadStoreId } = parsed.data
     // El storeId del pago: si viene en el payload, usarlo (el admin eligió un local específico
@@ -640,7 +640,7 @@ export function registerProvidersHandlers(): void {
 
     const session = getActiveSession()
     if (!session) return { ok: false, error: 'No hay sesión activa.', code: 'NO_SESSION' }
-    if (session.role !== 'admin') return { ok: false, error: 'Solo disponible para admins.', code: 'FORBIDDEN' }
+    if (session.role !== 'admin') return { ok: false, error: 'Solo disponible para los jefes.', code: 'FORBIDDEN' }
 
     const { providerId, storeId, type, amount, notes } = parsed.data
     const now = new Date().toISOString()
@@ -702,7 +702,7 @@ export function registerProvidersHandlers(): void {
     const session = getActiveSession()
     if (!session) return { ok: false, error: 'No hay sesión activa.', code: 'NO_SESSION' }
     if (session.role !== 'admin' && !session.shiftId) {
-      return { ok: false, error: 'Solo disponible para admins o con turno abierto.', code: 'FORBIDDEN' }
+      return { ok: false, error: 'Solo disponible para los jefes o con el turno abierto.', code: 'FORBIDDEN' }
     }
 
     const { providerId } = parsed.data
@@ -874,7 +874,7 @@ export function registerProvidersHandlers(): void {
 
     const session = getActiveSession()
     if (!session) return { ok: false, error: 'No hay sesión activa.', code: 'NO_SESSION' }
-    if (session.role !== 'admin') return { ok: false, error: 'Solo disponible para admins.', code: 'FORBIDDEN' }
+    if (session.role !== 'admin') return { ok: false, error: 'Solo disponible para los jefes.', code: 'FORBIDDEN' }
 
     const includeArchived = parsed.data.includeArchived === true
 

@@ -1,9 +1,9 @@
 /**
  * Precio fuera de la lista en una venta ya guardada: etiqueta de la venta,
- * detalle por producto, cuántas ventas del turno y la nota de la cajera.
+ * detalle por producto y la nota de la cajera. En ámbar: es un aviso, no un error.
  * Lo usan Ventas de «Consultar turno» y el Historial.
  */
-import { chargedUnitPrice, countPriceChangedSales, type SalePriceFlag, type SalePriceOrigin } from '@carniceria/shared'
+import { chargedUnitPrice, type SalePriceFlag, type SalePriceOrigin } from '@carniceria/shared'
 import { formatARS } from '../lib/datetime'
 
 interface PricedItem {
@@ -22,7 +22,7 @@ const ORIGIN_LABEL: Record<SalePriceOrigin, string> = {
   ticket: 'ticket de balanza',
 }
 
-const TAG_CLASS = 'rounded px-1.5 py-0.5 text-[10px] font-medium text-danger bg-[color-mix(in_srgb,var(--danger)_12%,transparent)]'
+const TAG_CLASS = 'rounded border border-[color-mix(in_srgb,var(--warning)_35%,transparent)] bg-warning-soft text-warning px-1.5 py-0.5 text-[10px] font-medium'
 
 export function saleHasPriceFlag(sale: { items: readonly { priceFlag?: SalePriceFlag | null }[] }): boolean {
   return sale.items.some(item => item.priceFlag != null)
@@ -45,20 +45,7 @@ export function ItemPriceNote({ item }: { item: PricedItem }) {
   const text = item.priceFlag === 'no_list' || item.listPrice == null
     ? `Sin precio de lista · cobrado ${formatARS(charged)}/${per}${origin}`
     : `Lista ${formatARS(item.listPrice)}/${per} → cobrado ${formatARS(charged)}/${per}${origin}`
-  return <p className="text-[11px] text-danger">{text}</p>
-}
-
-/** «2 ventas con precio distinto a la lista». Las anuladas no cuentan. */
-export function PriceChangedCount({ sales }: {
-  sales: readonly { status: string; items: readonly { priceFlag?: SalePriceFlag | null }[] }[]
-}) {
-  const count = countPriceChangedSales(sales.filter(s => s.status !== 'cancelled'))
-  if (count === 0) return null
-  return (
-    <p className="text-xs text-danger">
-      {count === 1 ? '1 venta' : `${count} ventas`} con precio distinto a la lista
-    </p>
-  )
+  return <p className="text-[11px] text-warning">{text}</p>
 }
 
 export function SaleNotesLine({ notes }: { notes?: string | null }) {

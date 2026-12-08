@@ -18,6 +18,7 @@ import {
   emptyDepositTotals,
 } from '../lib/depositPayments'
 import { finiteAmount } from '../db/shiftCloseAmounts'
+import { sumProviderExpenseTotal, type ProviderExpenseRow, type ProviderPaymentSlice } from '../db/providerExpenseTotal'
 
 const IN_LIMIT = 30
 
@@ -394,4 +395,80 @@ export async function writeRemoteShiftMoney(
     ...(typeof parts.providerAccountTotal === 'number' ? { providerAccountTotal: parts.providerAccountTotal } : {}),
     moneySnapshottedAt: at,
   }, { merge: true })
+}
+
+/**
+ * Lo pagado a proveedores de turnos cuya ficha no lo trae (fichas viejas o
+ * cerradas por una PC con una versión anterior). Misma cuenta que la PC del
+ * local: gastos del turno, ingresos confirmados con su gasto y pagos del libro.
+ * Pide solo esos turnos, de a 30. El que llama guarda el número para no
+ * volver a pedirlo.
+ */
+export async function fetchRemoteProviderExpenseTotals(shiftIds: string[]): Promise<Map<string, number>> {
+  const result = new Map<string, number>()
+  if (shiftIds.length === 0) return result
+  const wanted = new Set(shiftIds)
+  const tenant = getBusinessConfig().tenant_id
+  const firestore = getFirestore(getFirebaseApp())
+  const expensesCol = collection(firestore, 'licenses', tenant, 'expenses')
+  const intakesCol = collection(firestore, 'licenses', tenant, 'merchandiseIntakes')
+  const eventsCol = collection(firestore, 'licenses', tenant, 'providerDebtEvents')
+
+  const expenseRows = new Map<string, ProviderExpenseRow[]>()
+  const intakeExpenseIds = new Map<string, string[]>()
+  const payments = new Map<string, ProviderPaymentSlice[]>()
+  for (const id of shiftIds) {
+    expenseRows.set(id, [])
+    intakeExpenseIds.set(id, [])
+    payments.set(id, [])
+  }
+
+  for (const ids of chunk(shiftIds)) {
+    const [expenseSnap, intakeSnap, eventSnap] = await Promise.all([
+      getDocs(query(expensesCol, where('shiftId', 'in', ids))),
+      getDocs(query(intakesCol, where('shiftId', 'in', ids))),
+      getDocs(query(eventsCol, where('shiftId', 'in', ids))),
+    ])
+    for (const docSnap of expenseSnap.docs) {
+      const data = docSnap.data() as Record<string, unknown>
+      if (data['deleted'] === true) continue
+      if (typeof data['voidedAt'] === 'string' && data['voidedAt']) continue
+      const shiftId = text(data['shiftId'])
+      if (!shiftId || !wanted.has(shiftId)) continue
+      expenseRows.get(shiftId)?.push({
+        id: docSnap.id,
+        amount: finiteAmount(data['amount']) ?? 0,
+        kind: text(data['kind']),
+      })
+    }
+    for (const docSnap of intakeSnap.docs) {
+      const data = docSnap.data() as Record<string, unknown>
+      if (data['deleted'] === true) continue
+      if (data['status'] === 'draft') continue
+      const shiftId = text(data['shiftId'])
+      const expenseId = text(data['expenseId'])
+      if (!shiftId || !expenseId || !wanted.has(shiftId)) continue
+      intakeExpenseIds.get(shiftId)?.push(expenseId)
+    }
+    for (const docSnap of eventSnap.docs) {
+      const data = docSnap.data() as Record<string, unknown>
+      if (data['deleted'] === true) continue
+      if (data['type'] !== 'payment') continue
+      const shiftId = text(data['shiftId'])
+      if (!shiftId || !wanted.has(shiftId)) continue
+      payments.get(shiftId)?.push({
+        expenseId: text(data['expenseId']),
+        amount: finiteAmount(data['amount']) ?? 0,
+      })
+    }
+  }
+
+  for (const id of shiftIds) {
+    result.set(id, sumProviderExpenseTotal(
+      expenseRows.get(id) ?? [],
+      intakeExpenseIds.get(id) ?? [],
+      payments.get(id) ?? [],
+    ))
+  }
+  return result
 }

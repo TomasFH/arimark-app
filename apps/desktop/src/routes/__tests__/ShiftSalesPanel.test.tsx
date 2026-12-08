@@ -187,8 +187,8 @@ describe('Consultar turno, pestaña Ventas — precio fuera de la lista', () => 
     } as unknown as typeof window.hw
     renderConsult()
 
-    expect(await screen.findByText('1 venta con precio distinto a la lista')).toBeInTheDocument()
-    expect(screen.getAllByText('Precio cambiado')).toHaveLength(1)
+    expect(await screen.findAllByText('Precio cambiado')).toHaveLength(1)
+    expect(screen.queryByText(/con precio distinto a la lista/)).not.toBeInTheDocument()
     fireEvent.click(screen.getAllByText('▸')[0]!)
     expect(screen.getByText(text => text.startsWith('Lista ') && text.includes('/kg → cobrado ') && text.endsWith('/kg · precio del pedido'))).toBeInTheDocument()
     expect(screen.getByText('Precio del pedido de la semana pasada')).toBeInTheDocument()

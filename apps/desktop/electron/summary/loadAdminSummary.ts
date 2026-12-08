@@ -3,7 +3,7 @@
  * La semana en curso de mercadería se vuelve a pedir. Una semana cerrada, una vez.
  * Pollo y medias salen de las mismas visitas ya leídas. No hay otra lectura.
  */
-import { and, eq, gte, inArray, lt } from 'drizzle-orm'
+import { and, eq, gte, inArray, isNull, lt } from 'drizzle-orm'
 import log from 'electron-log'
 import {
   chickenVisits,
@@ -45,6 +45,7 @@ import { isFirebaseAvailable } from '../licensing/firebase'
 import { getBusinessConfig } from '../businessConfig'
 import { pullMerchandiseIntakesForStoreWeek } from '../licensing/merchIntakeSync'
 import {
+  fetchRemoteProviderExpenseTotals,
   fetchRemoteShiftMoney,
   fetchRemoteSummaryShifts,
   writeRemoteShiftMoney,
@@ -478,6 +479,8 @@ async function loadShifts(
       : knownProvider(local?.priceChangedSales, cloud?.priceChangedSales)
   }
 
+  await fillMissingProviderTotals(db, cards, localById)
+
   cards.sort((a, b) => a.startedAt.localeCompare(b.startedAt))
   for (const week of remoteBundle.fetched) {
     replaceSummaryWeek(
@@ -491,6 +494,51 @@ async function loadShifts(
   }
   for (const card of cards) patchCachedSummaryShift(db, card)
   return cards
+}
+
+/**
+ * Lo pagado a proveedores que la ficha no trae (cerrada por otra PC con una
+ * versión anterior, o completada después desde la nube). Sin esto, «Ventas
+ * menos compras y gastos» deja el turno afuera y dice «incompleta».
+ * Sin gastos es cero, sin leer nada. Con gastos, se pide a la nube solo para
+ * esos turnos; si el turno ya cerró, queda guardado y no se vuelve a pedir.
+ */
+async function fillMissingProviderTotals(
+  db: AppDb,
+  cards: SummaryShiftCard[],
+  localById: Map<string, typeof shifts.$inferSelect>,
+): Promise<void> {
+  const missing: SummaryShiftCard[] = []
+  for (const card of cards) {
+    if (typeof card.providerExpenseTotal === 'number') continue
+    if (card.soldTotal == null) continue
+    if (typeof card.expenseTotal !== 'number' || !Number.isFinite(card.expenseTotal)) continue
+    if (Math.round(card.expenseTotal) <= 0) {
+      card.providerExpenseTotal = 0
+      continue
+    }
+    const local = localById.get(card.id) ?? null
+    if (local && shouldSnapshotShiftMoney(db, local)) continue
+    missing.push(card)
+  }
+  if (missing.length === 0 || !isFirebaseAvailable()) return
+  let totals: Map<string, number>
+  try {
+    totals = await fetchRemoteProviderExpenseTotals(missing.map(card => card.id))
+  } catch (err) {
+    log.warn('[summary] No se pudo completar lo pagado a proveedores', err)
+    return
+  }
+  for (const card of missing) {
+    const total = totals.get(card.id)
+    if (typeof total !== 'number') continue
+    card.providerExpenseTotal = total
+    if (card.live || !card.closedAt || !localById.has(card.id)) continue
+    db.update(shifts)
+      .set({ providerExpenseTotal: total })
+      .where(and(eq(shifts.id, card.id), isNull(shifts.providerExpenseTotal)))
+      .run()
+  }
 }
 
 interface FetchedWeek {

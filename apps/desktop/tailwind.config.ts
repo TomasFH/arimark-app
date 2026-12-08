@@ -32,6 +32,10 @@ const config: Config = {
         },
         danger: 'var(--danger)',
         success: 'var(--success)',
+        warning: {
+          DEFAULT: 'var(--warning)',
+          soft: 'var(--warning-soft)',
+        },
         pay: {
           cash: 'var(--pay-cash)',
           'cash-soft': 'var(--pay-cash-soft)',

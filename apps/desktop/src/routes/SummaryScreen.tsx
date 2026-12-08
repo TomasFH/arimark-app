@@ -1,6 +1,7 @@
 /**
- * Resumen del admin. Arranca en todos los locales y en esta semana.
- * Hoy filtra esa semana, sin otra consulta. El mes corta por el lunes.
+ * Resumen de los jefes. Arranca en todos los locales y en esta semana.
+ * El período se elige con «Día / Semana / Mes» y flechas para ir atrás.
+ * Un día filtra su semana, sin otra consulta. El mes corta por el lunes.
  * El modo de prueba solo existe con VITE_APP_ENV=dev y no consulta ni escribe.
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -19,12 +20,12 @@ import {
   onCivilDay,
   paymentsInCivilRange,
   summaryMoneyView,
-  summaryMonthStep,
   summaryNewDebt,
   summarizeExpenses,
   summaryPaymentBreakdown,
-  summaryPeriodDates,
-  summaryPeriodQuery,
+  samePick,
+  summaryPickDates,
+  summaryPickQuery,
   inclusiveCivilSpan,
   mondayWeekRange,
   mondayWeeksInRange,
@@ -40,7 +41,7 @@ import {
   type SummaryPurchaseIntake,
   type SummaryFiadoSlice,
   type PeriodFiadoAccount,
-  type SummaryPeriod,
+  type SummaryPeriodPick,
   type SummaryPreviewVisit,
   type SummaryShiftCard,
 } from '@carniceria/shared'
@@ -54,6 +55,7 @@ import { accountKey, owes } from '../lib/debtsBoard'
 import { SummaryGlance } from './summary/SummaryGlance'
 import { SummaryMerchandisePanel } from './summary/SummaryMerchandisePanel'
 import { SummaryNav, type SummarySectionId } from './summary/SummaryNav'
+import { SummaryPeriodPicker } from './summary/SummaryPeriodPicker'
 import { SummarySalesPanel } from './summary/SummarySalesPanel'
 import type { AdminSummaryResult, StoreRow, StoreTransferRow } from '../types/hw-api'
 
@@ -67,11 +69,8 @@ interface Props {
   onOpenDebts?: (storeId: string) => void
 }
 
-const PERIOD_OPTIONS: { id: SummaryPeriod; label: string }[] = [
-  { id: 'today', label: 'Hoy' },
-  { id: 'week', label: 'Esta semana' },
-  { id: 'month', label: 'Este mes' },
-]
+/** Espera antes de consultar, para no pedir cada semana que se pasa con las flechas. */
+const PICK_SETTLE_MS = 250
 
 const EMPTY_FIADO: SummaryFiadoSlice = { debtNow: null, payments: null }
 
@@ -84,7 +83,9 @@ export default function SummaryScreen({ onBack, onLogout, onOpenDebts }: Props) 
   const [storesReady, setStoresReady] = useState(false)
   const [storesAttempt, setStoresAttempt] = useState(0)
   const [storeId, setStoreId] = useState('all')
-  const [period, setPeriod] = useState<SummaryPeriod>('week')
+  const [pick, setPick] = useState<SummaryPeriodPick>({ kind: 'week', offset: 0 })
+  /** El período que ya se consulta. Sigue a `pick` con una pausa corta. */
+  const [settled, setSettled] = useState<SummaryPeriodPick>(pick)
   const [refreshToken, setRefreshToken] = useState(0)
   const [data, setData] = useState<AdminSummaryResult | null>(null)
   const [loadedExpenses, setLoadedExpenses] = useState<SummaryExpenseInput[] | null>(null)
@@ -116,8 +117,16 @@ export default function SummaryScreen({ onBack, onLogout, onOpenDebts }: Props) 
 
   const allowPreview = devPreviewEnabled()
   const previewOn = allowPreview && preview
-  const queried: SummaryPeriod = period === 'today' ? 'week' : period
+  const settling = !samePick(pick, settled)
+  const query = summaryPickQuery(settled)
+  const isDay = settled.kind === 'day'
   const previewPack = useMemo(() => (previewOn ? summaryPreview() : null), [previewOn])
+
+  useEffect(() => {
+    if (samePick(pick, settled)) return
+    const timer = window.setTimeout(() => setSettled(pick), PICK_SETTLE_MS)
+    return () => window.clearTimeout(timer)
+  }, [pick, settled])
 
   useEffect(() => {
     if (!previewPack) {
@@ -162,7 +171,7 @@ export default function SummaryScreen({ onBack, onLogout, onOpenDebts }: Props) 
       setError(null)
       return
     }
-    const range = summaryPeriodQuery(queried)
+    const range = { startIso: query.startIso, endIso: query.endIso }
     let cancelled = false
     setLoading(true)
     setLoadedExpenses(null)
@@ -218,7 +227,7 @@ export default function SummaryScreen({ onBack, onLogout, onOpenDebts }: Props) 
       setLoading(false)
     })
     return () => { cancelled = true }
-  }, [storesReady, storesError, stores, storeId, queried, refreshToken, previewOn])
+  }, [storesReady, storesError, stores, storeId, query.startIso, query.endIso, refreshToken, previewOn])
 
   useEffect(() => {
     if (previewOn || !storesReady || storesError) return
@@ -241,9 +250,9 @@ export default function SummaryScreen({ onBack, onLogout, onOpenDebts }: Props) 
     return listen(pull)
   }, [previewOn, storesReady, storesError, stores, storeId])
 
-  const previousMonth = summaryMonthStep(1)
-  const dates = summaryPeriodDates(period)
-  const caption = formatSummaryRange(dates.startYmd, dates.endYmd)
+  const dates = summaryPickDates(settled)
+  const pickedDates = summaryPickDates(pick)
+  const caption = formatSummaryRange(pickedDates.startYmd, pickedDates.endYmd)
 
   useEffect(() => {
     setPeriodFiado(null)
@@ -368,30 +377,30 @@ export default function SummaryScreen({ onBack, onLogout, onOpenDebts }: Props) 
   const shownShifts = useMemo(() => {
     const shifts = selected?.shifts ?? data?.shifts ?? []
     if (!selected) {
-      return period === 'today' ? shifts.filter(shift => onCivilDay(shift.startedAt, civilYmd())) : shifts
+      return isDay ? shifts.filter(shift => onCivilDay(shift.startedAt, dates.startYmd)) : shifts
     }
     return shifts.filter(shift => ymdInRange(civilYmd(new Date(shift.startedAt)), dates.startYmd, dates.endYmd))
-  }, [selected, data, period, dates.startYmd, dates.endYmd])
+  }, [selected, data, isDay, dates.startYmd, dates.endYmd])
 
   const shownVisits = useMemo(() => {
     const visits: SummaryPreviewVisit[] | AdminSummaryResult['visits'] = selected?.visits ?? data?.visits ?? []
-    if (!selected) return period === 'today' ? visits.filter(visit => visit.ymd === civilYmd()) : visits
+    if (!selected) return isDay ? visits.filter(visit => visit.ymd === dates.startYmd) : visits
     return visits.filter(visit => ymdInRange(visit.ymd, dates.startYmd, dates.endYmd))
-  }, [selected, data, period, dates.startYmd, dates.endYmd])
+  }, [selected, data, isDay, dates.startYmd, dates.endYmd])
 
   const shownDelantero = useMemo(() => {
     if (selected) return []
     const rows = data?.delantero ?? []
-    if (period === 'today') return rows.filter(visit => visit.ymd === civilYmd())
+    if (isDay) return rows.filter(visit => visit.ymd === dates.startYmd)
     return rows
-  }, [selected, data, period])
+  }, [selected, data, isDay, dates.startYmd])
 
   const shownChicken = useMemo(() => {
     if (selected) return []
     const rows = data?.chicken ?? []
-    if (period === 'today') return rows.filter(visit => visit.ymd === civilYmd())
+    if (isDay) return rows.filter(visit => visit.ymd === dates.startYmd)
     return rows
-  }, [selected, data, period])
+  }, [selected, data, isDay, dates.startYmd])
   const chicken = chickenTotals(shownChicken)
 
   const providers = useMemo(() => mediaResProviders(shownVisits), [shownVisits])
@@ -401,7 +410,6 @@ export default function SummaryScreen({ onBack, onLogout, onOpenDebts }: Props) 
     [shownVisits, providerFilter],
   )
   const account = useMemo(() => {
-    const today = civilYmd()
     const intakes = selected
       ? shownVisits.map(visit => ({
           createdAt: visit.createdAt,
@@ -411,7 +419,7 @@ export default function SummaryScreen({ onBack, onLogout, onOpenDebts }: Props) 
             mediaRes: true,
           }],
         }))
-      : (data?.purchases ?? []).filter(row => period !== 'today' || onCivilDay(row.createdAt, today))
+      : (data?.purchases ?? []).filter(row => !isDay || onCivilDay(row.createdAt, dates.startYmd))
     return coverageAccount({
       fichas: shownShifts.map(shift => ({
         soldTotal: shift.soldTotal,
@@ -420,7 +428,7 @@ export default function SummaryScreen({ onBack, onLogout, onOpenDebts }: Props) 
       })),
       intakes,
     })
-  }, [selected, shownVisits, data, period, shownShifts])
+  }, [selected, shownVisits, data, isDay, dates.startYmd, shownShifts])
   const money = useMemo(() => summaryMoneyView(shownShifts), [shownShifts])
   const payment = useMemo(() => summaryPaymentBreakdown(shownShifts), [shownShifts])
   const expenseDetail = useMemo(() => {
@@ -541,7 +549,7 @@ export default function SummaryScreen({ onBack, onLogout, onOpenDebts }: Props) 
   const ready = previewOn
     ? !loading
     : !loading && !storesError && !error && data != null
-  const showHours = period === 'today' && !previewOn
+  const showHours = isDay && !previewOn
   const pendingShown = (pending?.rows ?? []).filter(row =>
     storeId === 'all' || row.fromStoreId === storeId || row.toStoreId === storeId,
   )
@@ -591,24 +599,8 @@ export default function SummaryScreen({ onBack, onLogout, onOpenDebts }: Props) 
                 />
               </div>
               <div className="min-w-0">
-                <label className="mb-1 block text-xs text-muted" htmlFor="summary-period">Período</label>
-                <select
-                  id="summary-period"
-                  value={period}
-                  onChange={event => {
-                    const value = event.target.value
-                    if (value === 'today' || value === 'week' || value === 'month' || value === 'previous') {
-                      setPeriod(value)
-                    }
-                  }}
-                  className="h-9 w-full min-w-0 truncate rounded-lg border border-line bg-input px-2 text-sm text-ink focus:border-line-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
-                >
-                  {PERIOD_OPTIONS.map(option => (
-                    <option key={option.id} value={option.id}>{option.label}</option>
-                  ))}
-                  <option value="previous">{previousMonth.name}</option>
-                </select>
-                <p className="mt-1 truncate text-xs text-muted" title={caption}>{caption}</p>
+                <p className="mb-1 block text-xs text-muted">Período</p>
+                <SummaryPeriodPicker pick={pick} onChange={setPick} caption={caption} />
               </div>
             </div>
             {allowPreview && (
@@ -630,7 +622,8 @@ export default function SummaryScreen({ onBack, onLogout, onOpenDebts }: Props) 
               role="tabpanel"
               id={`summary-panel-${section}`}
               aria-labelledby={`summary-tab-${section}`}
-              className="min-h-0 min-w-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]"
+              aria-busy={settling || loading}
+              className={`min-h-0 min-w-0 flex-1 overflow-y-auto transition-opacity duration-150 [scrollbar-gutter:stable] ${settling ? 'opacity-60' : ''}`}
             >
           {!previewOn && storesReady && stores.length === 0 && !loading && !storesError && (
             <p className="text-sm text-ink">No hay locales.</p>

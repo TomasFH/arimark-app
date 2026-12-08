@@ -4,7 +4,7 @@ Identidad Operate: mostrador, no marketing. El **claro** es la fuente de verdad;
 
 ## Tokens
 
-`:root` = light. `[data-theme="dark"]` = par. Clases Tailwind: `bg-app`, `bg-panel`, `bg-raised`, `bg-input`, `bg-hover`, `bg-accent-soft`, `text-ink`, `text-muted`, `text-subtle`, `border-line`, `border-line-strong`, `border-line-accent`, `bg-accent`, `text-accent`, `text-accent-fg`, `danger`, `success`, `bg-overlay`.
+`:root` = light. `[data-theme="dark"]` = par. Clases Tailwind: `bg-app`, `bg-panel`, `bg-raised`, `bg-input`, `bg-hover`, `bg-accent-soft`, `text-ink`, `text-muted`, `text-subtle`, `border-line`, `border-line-strong`, `border-line-accent`, `bg-accent`, `text-accent`, `text-accent-fg`, `danger`, `success`, `warning` / `bg-warning-soft` (aviso que no es error, p. ej. «precio cambiado»: se lee sobre la fila marcada en coral), `bg-overlay`.
 
 ### Claro
 
@@ -19,6 +19,7 @@ Identidad Operate: mostrador, no marketing. El **claro** es la fuente de verdad;
 | Wash selección | `#FDE8E3` |
 | Peligro | `#C0362C` |
 | Éxito | `#1F7A38` |
+| Aviso (ámbar) | `#8A5300` sobre `#FBECCB` |
 
 ### Oscuro
 
@@ -31,6 +32,7 @@ Identidad Operate: mostrador, no marketing. El **claro** es la fuente de verdad;
 | Muted | `#A39C98` |
 | Borde | `#3A3432` |
 | Acento | el mismo `#E85D4C` |
+| Aviso (ámbar) | `#F2C46D` sobre ámbar al 16 % |
 
 No cablear `business.json.theme.accent` desde este archivo: un accent por cliente rompería el par claro/oscuro.
 

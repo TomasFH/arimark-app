@@ -17,6 +17,15 @@ export function isAdminAdjustNote(notes: string | null | undefined): boolean {
   return typeof notes === 'string' && notes.startsWith(ADMIN_ADJUST_NOTE_PREFIX)
 }
 
+/**
+ * Cómo se lee en pantalla. La nota guardada conserva el prefijo de siempre:
+ * la PC y el celu lo usan para reconocer el ajuste.
+ */
+export function adminAdjustNoteText(notes: string): string {
+  if (!isAdminAdjustNote(notes)) return notes
+  return `Ajuste de un jefe${notes.slice(ADMIN_ADJUST_NOTE_PREFIX.length)}`
+}
+
 function authorSuffix(adminName?: string): string {
   const name = adminName?.trim()
   return name ? ` (${name})` : ''

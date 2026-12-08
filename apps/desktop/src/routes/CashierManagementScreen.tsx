@@ -92,7 +92,7 @@ export default function CashierManagementScreen({ onBack, embedded = false, onCa
           <p className="font-medium">{error}</p>
           {error.includes('Firestore') && (
             <p className="text-xs text-red-400/70">
-              Es necesario configurar las reglas de seguridad de Firestore para que los admins puedan leer y escribir la subcolección de usuarios.
+              Es necesario configurar las reglas de seguridad de Firestore para que los jefes puedan leer y escribir la subcolección de usuarios.
             </p>
           )}
         </div>

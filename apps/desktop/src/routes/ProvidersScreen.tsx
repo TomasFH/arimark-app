@@ -9,7 +9,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { formatARS, toLocalDateTime, utcToLocalYmd } from '../lib/datetime'
 import { formatIntegerWithDots, parseNumericInput } from '../lib/numericInput'
 import NumericInput from '../components/NumericInput'
-import { isAdminAdjustNote, formatAdminAdjustNote, providerAccountSaleLabel } from '../lib/providerLedgerNotes'
+import { isAdminAdjustNote, formatAdminAdjustNote, adminAdjustNoteText, providerAccountSaleLabel } from '../lib/providerLedgerNotes'
 import { normalizeProviderAccount } from '../lib/providerAccount'
 import type { ProviderWithDebtRow, ProviderRow, ProviderAccountHistory, ProviderDebtEventRow, StoreRow } from '../types/hw-api'
 import { formatPhoneInput, parsePhoneNumber, digitsOnly } from '../lib/phoneInput'
@@ -957,7 +957,7 @@ function ProviderDebtHistoryModal({ provider, initialStoreId, onClose, onSettled
                       </div>
                       {isAdjust && evt.notes && (
                         <p className="text-xs text-violet-200/90 min-w-0" title={evt.notes}>
-                          {evt.notes}
+                          {adminAdjustNoteText(evt.notes)}
                         </p>
                       )}
                       {isCargo && evt.concept && (
@@ -1349,7 +1349,7 @@ function AdminAdjustDebtOverlay({
         </div>
         <p className="text-xs text-muted">
           Salida de emergencia: fijá el saldo que corresponde hoy, sin justificar los movimientos anteriores.
-          Queda en el historial que un admin lo determinó, con su nombre.
+          Queda en el historial que un jefe lo determinó, con su nombre.
         </p>
         <LedgerStoreSelect stores={stores} value={storeId} onChange={id => { setStoreId(id); setError(null) }} />
         {storeId ? (

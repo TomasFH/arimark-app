@@ -5,7 +5,7 @@
  * - ShiftSalesTable (default): la planilla. Cada venta confirmada se puede
  *   anular, con una ventana que pide confirmación.
  */
-import { ItemPriceNote, PriceChangedCount, SaleNotesLine, SalePriceChangedTag, saleHasPriceFlag } from '../components/SalePriceInfo'
+import { ItemPriceNote, SaleNotesLine, SalePriceChangedTag, saleHasPriceFlag } from '../components/SalePriceInfo'
 import { Fragment, useState } from 'react'
 import { exceptionalDiscountLabel } from '@carniceria/shared'
 import type { ShiftSaleRow } from '../types/hw-api'
@@ -124,7 +124,6 @@ export default function ShiftSalesTable({ sales, error, onReload, onCancelled }:
         <p className="py-6 text-center text-sm text-muted">Todavía no hay ventas en este turno.</p>
       ) : (
       <>
-      <div className="mb-2"><PriceChangedCount sales={sales} /></div>
       <table className="w-full text-sm">
         <thead className="sticky top-0 bg-hover">
           <tr className="h-6 border-b border-line text-left text-xs text-muted">

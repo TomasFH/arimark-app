@@ -221,6 +221,19 @@ export {
 } from './weekRange'
 export type { CalendarMonthRange, MondayWeekRange, SummaryMonthSpan, SummaryPeriod } from './weekRange'
 export {
+  SUMMARY_PICK_MIN_OFFSET,
+  samePick,
+  summaryPickBackLabel,
+  summaryPickCanStep,
+  summaryPickConvert,
+  summaryPickDates,
+  summaryPickLabel,
+  summaryPickMonth,
+  summaryPickQuery,
+  summaryPickStep,
+} from './summaryPeriodPick'
+export type { SummaryPeriodKind, SummaryPeriodPick } from './summaryPeriodPick'
+export {
   amountPatch,
   closingCashFromParts,
   displayedCashLeft,

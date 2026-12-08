@@ -61,6 +61,7 @@ vi.mock('../../licensing/summaryRemote', () => ({
   fetchRemoteSummaryShifts: vi.fn(async () => []),
   fetchRemoteShiftMoney: vi.fn(async () => new Map()),
   fetchRemoteExpenseLines: vi.fn(async () => []),
+  fetchRemoteProviderExpenseTotals: vi.fn(async () => new Map()),
   writeRemoteShiftMoney: vi.fn(async () => {}),
 }))
 
@@ -88,6 +89,7 @@ import { registerSummaryHandlers } from '../summary.handler'
 import type { AdminSummaryData } from '../../summary/loadAdminSummary'
 import {
   fetchRemoteExpenseLines,
+  fetchRemoteProviderExpenseTotals,
   fetchRemoteShiftMoney,
   fetchRemoteSummaryShifts,
   writeRemoteShiftMoney,
@@ -803,6 +805,56 @@ describe('summary.handler', () => {
     expect(view.boxes).toHaveLength(4)
     expect(view.lines[0]?.amount).toBe(2_853_219 + 2_803_899 + 2_141_692 + 7)
     expect(new Set(view.boxes.map(row => row.cashierName))).toEqual(new Set(['Ana']))
+  })
+
+  it('completa lo pagado a proveedores que la ficha no trae y no lo vuelve a pedir', async () => {
+    vi.mocked(isFirebaseAvailable).mockReturnValue(true)
+    const week = mondayWeekRange(-2)
+    const base = {
+      storeId: STORE_ID,
+      userId: USER_ID,
+      shiftType: 'morning' as const,
+      openingCash: 0,
+      cashTotal: 0,
+      cardWalletTotal: 0,
+      debtTotal: 0,
+      contributionTotal: 0,
+      walletCashTotal: 0,
+      moneySnapshottedAt: week.startIso,
+      openedLocally: false,
+      providerExpenseTotal: null,
+    }
+    const day1 = new Date(Date.parse(week.startIso) + 12 * 3_600_000).toISOString()
+    const day2 = new Date(Date.parse(week.startIso) + 36 * 3_600_000).toISOString()
+    // Turno sin gastos: cero sin leer nada.
+    db.insert(shifts).values({ ...base, id: 'sin-gastos', startedAt: day1, closedAt: day1, soldTotal: 0, expenseTotal: 0 }).run()
+    // Turno con gastos y sin el número: se pide a la nube una vez.
+    db.insert(shifts).values({ ...base, id: 'con-gastos', startedAt: day2, closedAt: day2, soldTotal: 3_000_000, expenseTotal: 2_700_000 }).run()
+    vi.mocked(fetchRemoteProviderExpenseTotals).mockResolvedValue(new Map([['con-gastos', 2_700_000]]))
+
+    const payload = { storeId: STORE_ID, startIso: week.startIso, endIso: week.endIso }
+    const res = await getHandler()(null, payload)
+    expect(res.ok).toBe(true)
+    expect(fetchRemoteProviderExpenseTotals).toHaveBeenCalledTimes(1)
+    expect(fetchRemoteProviderExpenseTotals).toHaveBeenCalledWith(['con-gastos'])
+    const byId = new Map((res.data?.shifts ?? []).map(shift => [shift.id, shift]))
+    expect(byId.get('sin-gastos')?.providerExpenseTotal).toBe(0)
+    expect(byId.get('con-gastos')?.providerExpenseTotal).toBe(2_700_000)
+    const account = coverageAccount({
+      fichas: (res.data?.shifts ?? []).map(shift => ({
+        soldTotal: shift.soldTotal,
+        expenseTotal: shift.expenseTotal,
+        providerExpenseTotal: shift.providerExpenseTotal ?? null,
+      })),
+      intakes: [],
+    })
+    expect(account.shiftsLeftOut).toBe(0)
+    expect(account.sales).toBe(3_000_000)
+    expect(account.otherExpenses).toBe(0)
+    expect(db.select().from(shifts).where(eq(shifts.id, 'con-gastos')).get()?.providerExpenseTotal).toBe(2_700_000)
+
+    await getHandler()(null, payload)
+    expect(fetchRemoteProviderExpenseTotals).toHaveBeenCalledTimes(1)
   })
 
   it('suma los turnos remotos del mismo local aunque esta PC solo tenga uno', async () => {

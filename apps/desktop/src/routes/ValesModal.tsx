@@ -593,7 +593,7 @@ export default function ValesModal({ onClose, onSaved, storeId, viewerRole, view
                       {loadingProducts ? (
                         <p className="text-xs text-muted">Cargando catálogo…</p>
                       ) : products.length === 0 ? (
-                        <p className="text-xs text-muted">Sin productos con precio. Configurá el catálogo desde el panel admin.</p>
+                        <p className="text-xs text-muted">Sin productos con precio. Configurá el catálogo desde el panel de administración.</p>
                       ) : (
                         <>
                           <form

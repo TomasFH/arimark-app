@@ -28,6 +28,8 @@
   --accent: #e85d4c;
   --danger: #c0362c;
   --success: #1f7a38;
+  --warning: #8a5300;
+  --warning-soft: #fbeccb;
   --pay-cash: #1f7a38;
   --pay-cash-soft: #e5f4ea;
   --pay-debit: #1d4e89;
@@ -65,6 +67,8 @@
   --accent: #e85d4c;
   --danger: #c0362c;
   --success: #1f7a38;
+  --warning: #f2c46d;
+  --warning-soft: rgba(242, 196, 109, 0.16);
   --pay-cash: #8ed4a8;
   --pay-cash-soft: rgba(31, 122, 56, 0.28);
   --pay-debit: #9ec0e6;

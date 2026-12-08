@@ -557,7 +557,7 @@ export default function SpecialCustomersScreen({ onBack, onLogout, isAdmin = fal
       {/* Header */}
       <AdminSectionHeader
         title="Clientes especiales"
-        subtitle={`Precios de referencia · ${isAdmin ? 'modo admin' : 'solo lectura'}`}
+        subtitle={`Precios de referencia · ${isAdmin ? 'se puede editar' : 'solo lectura'}`}
         onBack={onBack}
         onLogout={onLogout}
         actions={isAdmin ? (

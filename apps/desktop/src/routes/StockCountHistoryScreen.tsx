@@ -212,7 +212,7 @@ export default function StockCountHistoryScreen({ onBack, onLogout }: Props) {
                       className="shrink-0 rounded-md bg-input border border-line-strong px-1.5 py-0.5 text-[10px] font-medium text-ink truncate max-w-[10rem]"
                       title={row.lastEditedByName ?? undefined}
                     >
-                      Editado por {row.lastEditedByName ?? 'admin'}
+                      Editado por {row.lastEditedByName ?? 'un jefe'}
                     </span>
                   )}
                 </div>
@@ -278,7 +278,7 @@ export default function StockCountHistoryScreen({ onBack, onLogout }: Props) {
                   <p className="text-[10px] text-muted truncate" title={detail.storeName}>
                     {toLocalDate(`${detail.countDate}T12:00:00.000Z`)} · {detail.storeName}
                     {detail.lastEditedBy && detail.lastEditedBy !== detail.recordedBy
-                      ? ` · Anotó ${detail.recordedByName} · Editó ${detail.lastEditedByName ?? 'admin'}`
+                      ? ` · Anotó ${detail.recordedByName} · Editó ${detail.lastEditedByName ?? 'un jefe'}`
                       : ` · ${detail.recordedByName}`}
                   </p>
                 )}

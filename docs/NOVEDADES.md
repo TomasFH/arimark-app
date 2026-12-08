@@ -1,6 +1,6 @@
 # Novedades de la app
 
-Qué cambió para las cajeras y los admins, versión por versión. No es documentación técnica: es «antes pasaba esto, ahora se puede esto otro».
+Qué cambió para las cajeras y los jefes, versión por versión. No es documentación técnica: es «antes pasaba esto, ahora se puede esto otro».
 
 Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado se anota en «En preparación». Cuando se arma el instalador, esa sección pasa a ser la versión nueva.
 
@@ -20,7 +20,10 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
   - **Gastos** es lo que antes estaba en Menú → «Gastos del turno»: se abre, se edita, se elimina y se corrige la visita igual que antes. Ese ítem ya no está en el Menú.
 
 - **Un precio distinto al de la lista queda marcado.**
-  Antes, si se cobraba un producto a otro precio (escrito a mano, el precio viejo de un pedido, un producto sin precio de lista), en el carrito a veces aparecía una etiqueta «precio», pero al cobrar se perdía: la venta no recordaba cuál era el precio de lista. Ahora el carrito marca siempre esos productos con «precio cambiado» o «sin precio de lista», y en la ventana de cobro aparece la pregunta **«¿Por qué cambió el precio?»**. Es opcional: si no se escribe nada, se cobra igual. La venta guarda el precio de lista de ese momento.
+  Antes, si se cobraba un producto a otro precio (escrito a mano, el precio viejo de un pedido, un producto sin precio de lista), en el carrito a veces aparecía una etiqueta «precio», pero al cobrar se perdía: la venta no recordaba cuál era el precio de lista. Ahora el carrito marca siempre esos productos con «precio cambiado» o «sin precio de lista», en color ámbar para que se lea bien sobre el producto marcado (que ya es rojizo), y en la ventana de cobro aparece la pregunta **«¿Por qué cambió el precio?»**. Es opcional: si no se escribe nada, se cobra igual. La venta guarda el precio de lista de ese momento.
+
+- **Los avisos hablan de «los jefes».**
+  Antes, algunos textos decían «admin» (por ejemplo, al cobrar con un precio cambiado: «Queda anotado para el admin.», o «Plata que mandan los admin.» en los aportes). Ahora dicen «los jefes».
 
 - **La seña de un pedido nuevo se ve en «en caja» al instante.**
   Antes, al cargar un pedido desde la caja con seña en efectivo, «en caja» no cambiaba hasta la actualización automática (hasta 30 segundos después), y parecía que la seña no había entrado. Ahora se actualiza apenas se guarda el pedido.
@@ -34,7 +37,7 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 ### Turnos cerrados (historial)
 
 - **Ventas con precio cambiado, a la vista.**
-  En Ventas de «Consultar turno» y del historial, la venta con algún precio fuera de la lista lleva la etiqueta «Precio cambiado», y arriba dice cuántas hubo en el turno. Al abrir la venta, cada producto dice «Lista $10.000/kg → cobrado $9.000/kg» y de dónde salió el precio (escrito a mano, precio del pedido o ticket de balanza). También se ve la nota que dejó la cajera al cobrar. Antes esas notas se guardaban pero no se mostraban en ningún lado. Las ventas de antes de esta versión no tienen el dato.
+  En Ventas de «Consultar turno» y del historial, la venta con algún precio fuera de la lista lleva la etiqueta «Precio cambiado». Al abrir la venta, cada producto dice «Lista $10.000/kg → cobrado $9.000/kg» y de dónde salió el precio (escrito a mano, precio del pedido o ticket de balanza). También se ve la nota que dejó la cajera al cobrar. Antes esas notas se guardaban pero no se mostraban en ningún lado. Las ventas de antes de esta versión no tienen el dato.
 
 - **La línea «Fiados» del resumen da bien.**
   Antes sumaba todo junto: los fiados nuevos, los cobros (que restaban) y los anulados. Por ejemplo, un fiado de $30.000 y un cobro de $12.000 se veían como «Fiados (2) $18.000». Ahora cuenta solo lo que se vendió fiado en ese turno, sin las ventas anuladas: «Fiados (1) $30.000», igual que en el cierre de caja. Los cobros se ven en la pestaña Fiados, en «Cobros de fiado».
@@ -42,7 +45,13 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 - **Fiados, separados.**
   Antes, la pestaña Fiados mezclaba los fiados nuevos con los cobros. Ahora son dos partes, «Fiados creados» y «Cobros de fiado», con el medio de pago de cada cobro.
 
-### Para el admin
+### Para los jefes
+
+- **El Resumen se puede ver por día, semana o mes, para atrás.**
+  Antes, el período era una lista con «Hoy», «Esta semana», «Este mes» y solo el mes anterior: no había forma de ver una semana vieja ni un mes de hace dos meses. Ahora se elige **Día, Semana o Mes**, y con las flechas se va para atrás (hasta unos dos años) o para adelante (hasta hoy). Debajo se ven las fechas exactas y, si no se está en el período actual, un atajo «Ir a hoy» (o «Ir a esta semana» / «Ir a este mes»). Al pasar de Semana a Mes, la app se queda en el mes de esa semana.
+
+- **«Ventas menos compras y gastos» ya no dice «incompleta» por turnos cerrados en otra PC.**
+  Antes, si un turno lo había cerrado otra PC con una versión vieja, su ficha no tenía lo pagado a proveedores y el Resumen lo dejaba afuera: la cuenta decía «incompleta» y Ventas podía quedar en $0 aunque «Vendió» mostrara plata. Ahora la app completa ese dato una sola vez (un turno sin gastos cuenta cero, sin pedir nada) y lo guarda. Si el turno sigue abierto en otra PC, se calcula cada vez con lo que ya subió.
 
 - **Resumen → Ventas: «Ventas con precio cambiado».** Un número más, junto a efectivo y tarjeta, para ver cuántas ventas se cobraron fuera de la lista en el período. Cuenta desde esta versión.
 
@@ -86,7 +95,7 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 - **Corregir el importe de un ingreso.**
   Antes solo se podía anular entero. Ahora, en el turno cerrado (esta semana y la anterior), junto a «Anular ingreso» está **«Corregir importe»**. Queda anotado en «Correcciones», con el motivo y quién lo hizo.
 
-### Para el admin
+### Para los jefes
 
 - **Precio del delantero.**
   Antes, en Mercadería recibida solo se le podía poner precio a la media res. Ahora también al delantero, cada uno con su monto. La cajera no ve esos montos.
@@ -192,7 +201,7 @@ Acá está todo lo que cambió desde la **0.6.9** hasta la **0.7.1**.
 - **El filtro «hasta» del historial incluye todo el día.**
   Antes dejaba afuera lo de la noche del último día.
 
-### Para el admin
+### Para los jefes
 
 - **Resumen → Fiados, más corto.**
   Antes listaba a todos los clientes con todos sus movimientos. Ahora muestra los totales y los 5 que más deben, con un botón «Ver todos en Fiados».

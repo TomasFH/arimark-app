@@ -4,7 +4,7 @@
  * Panel izquierdo: lista de turnos (abiertos y cerrados) con filtro por rango de fechas.
  * Panel derecho: detalle completo del turno seleccionado.
  */
-import { ItemPriceNote, PriceChangedCount, SaleNotesLine, SalePriceChangedTag, saleHasPriceFlag } from '../components/SalePriceInfo'
+import { ItemPriceNote, SaleNotesLine, SalePriceChangedTag, saleHasPriceFlag } from '../components/SalePriceInfo'
 import { useState, useEffect, useCallback, useRef } from 'react'
 import CashHandoverAuditCard from '../components/CashHandoverAuditCard'
 import { Button } from '../components/ui'
@@ -712,7 +712,6 @@ function ShiftDetail({
             </div>
           )}
           {sales.length === 0 && <p className="text-muted text-sm py-4 text-center">Sin ventas en este turno.</p>}
-          <PriceChangedCount sales={sales} />
           {sales.map(sale => {
             const apartLabel = sale.discountException
               ? exceptionalDiscountLabel(sale.discountPercent ?? 0)

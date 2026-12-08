@@ -101,7 +101,7 @@ export default function CashInjectModal({ onCancel, onSaved }: Props) {
           />
           <span className="min-w-0">
             <span className="block text-sm text-ink">{INJECT_REASON_DISPLAY.aporte}</span>
-            <span className="block text-xs text-muted">Plata que mandan los admin.</span>
+            <span className="block text-xs text-muted">Plata que mandan los jefes.</span>
           </span>
         </label>
         <label className={reasonOptionClass(injectReason === 'sobre_aparte')}>

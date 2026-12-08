@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import {
   addDaysYmd,
@@ -10,6 +10,7 @@ import {
   summaryMonthStep,
   summaryPeriodDates,
   summaryPeriodQuery,
+  summaryPickLabel,
   soldHoursFromAmounts,
   type SummaryShiftCard,
 } from '@carniceria/shared'
@@ -88,6 +89,19 @@ async function openSummaryTab(name: 'Resumen' | 'Ventas' | 'Gastos' | 'Mercader�
   await userEvent.setup().click(tab)
 }
 
+type OldPeriod = 'today' | 'week' | 'month' | 'previous'
+
+/** Elige el período con «Día / Semana / Mes» y las flechas, y espera la pausa antes de consultar. */
+async function choosePeriod(user: ReturnType<typeof userEvent.setup>, period: OldPeriod): Promise<void> {
+  const kind = period === 'today' ? 'Día' : period === 'week' ? 'Semana' : 'Mes'
+  const radio = await screen.findByRole('radio', { name: kind })
+  if (radio.getAttribute('aria-checked') !== 'true') await user.click(radio)
+  const back = screen.queryByRole('button', { name: /^Ir a / })
+  if (back) await user.click(back)
+  if (period === 'previous') await user.click(screen.getByRole('button', { name: 'Anterior' }))
+  await act(() => new Promise(resolve => setTimeout(resolve, 300)))
+}
+
 function labeledValue(label: string): Element {
   const node = screen.getAllByText(label).find(el => !el.closest('[role="tab"]'))
   if (!node?.nextElementSibling) throw new Error(`Falta el valor de ${label}`)
@@ -155,18 +169,19 @@ describe('SummaryScreen', () => {
     expect(screen.getByRole('button', { name: 'Local' })).toHaveTextContent('Todos los locales')
     expect(screen.queryByRole('option', { name: 'Archivado' })).not.toBeInTheDocument()
 
-    const period = screen.getByRole('combobox', { name: 'Período' })
-    expect(period).toHaveValue('week')
     const previousName = summaryMonthStep(1).name
-    expect(screen.getByRole('option', { name: 'Hoy' })).toBeInTheDocument()
-    expect(screen.getByRole('option', { name: 'Esta semana' })).toBeInTheDocument()
-    expect(screen.getByRole('option', { name: 'Este mes' })).toBeInTheDocument()
-    expect(screen.getByRole('option', { name: previousName })).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: 'Semana' })).toHaveAttribute('aria-checked', 'true')
+    expect(screen.getByRole('radio', { name: 'Día' })).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: 'Mes' })).toBeInTheDocument()
+    expect(screen.getByText('Esta semana')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Siguiente' })).toBeDisabled()
 
-    await user.selectOptions(period, 'today')
+    await choosePeriod(user, 'today')
+    expect(screen.getByText('Hoy')).toBeInTheDocument()
+    // Hoy cae en la semana que ya se bajó: no se vuelve a pedir.
     expect(window.hw.getAdminSummary).toHaveBeenCalledTimes(2)
 
-    await user.selectOptions(period, 'previous')
+    await choosePeriod(user, 'previous')
     const previous = summaryPeriodQuery('previous')
     await waitFor(() => expect(window.hw.getAdminSummary).toHaveBeenCalledTimes(4))
     expect(window.hw.getAdminSummary).toHaveBeenCalledWith({
@@ -174,10 +189,35 @@ describe('SummaryScreen', () => {
       startIso: previous.startIso,
       endIso: previous.endIso,
     })
-    expect(screen.getByRole('option', { name: 'Este mes' })).toBeInTheDocument()
-    expect(screen.getByRole('option', { name: previousName })).toBeInTheDocument()
+    expect(screen.getByText(previousName)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Ir a este mes' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Hoy' })).not.toBeInTheDocument()
     expect(screen.queryByText(/puede faltar plata/i)).not.toBeInTheDocument()
+  })
+
+  it('las flechas van para atrás y solo consulta la semana donde se frena', async () => {
+    const user = userEvent.setup()
+    render(<SummaryScreen onBack={vi.fn()} />)
+    await waitFor(() => expect(window.hw.getAdminSummary).toHaveBeenCalled())
+    await screen.findByRole('radio', { name: 'Semana' })
+    const before = vi.mocked(window.hw.getAdminSummary).mock.calls.length
+
+    await user.click(screen.getByRole('button', { name: 'Anterior' }))
+    await user.click(screen.getByRole('button', { name: 'Anterior' }))
+    expect(screen.getByText(summaryPickLabel({ kind: 'week', offset: -2 }))).toBeInTheDocument()
+    await act(() => new Promise(resolve => setTimeout(resolve, 300)))
+
+    const target = mondayWeekRange(-2)
+    await waitFor(() => expect(window.hw.getAdminSummary).toHaveBeenCalledWith(
+      expect.objectContaining({ startIso: target.startIso, endIso: target.endIso }),
+    ))
+    const asked = vi.mocked(window.hw.getAdminSummary).mock.calls.slice(before).map(call => call[0].startIso)
+    expect(asked.length).toBeGreaterThan(0)
+    expect(asked.every(iso => iso === target.startIso)).toBe(true)
+
+    await user.click(screen.getByRole('button', { name: 'Ir a esta semana' }))
+    expect(screen.getByText('Esta semana')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Siguiente' })).toBeDisabled()
   })
 
   it('suma los turnos del período y separa la caja sin ficha de la que cerró bien', async () => {
@@ -310,7 +350,7 @@ describe('SummaryScreen', () => {
     expect(screen.queryByText(/ya están en efectivo/i)).not.toBeInTheDocument()
     expect(screen.queryByText(/efectivo o tarjeta/i)).not.toBeInTheDocument()
 
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Período' }), 'today')
+    await choosePeriod(user, 'today')
     expect(screen.getByText('Deuda de ahora').parentElement?.textContent?.replace(/\D/g, '')).toBe('77000')
   })
 
@@ -388,7 +428,7 @@ describe('SummaryScreen', () => {
     expect(asked[0]?.startIso).toBe(asked[1]?.startIso)
     expect(asked[0]?.endIso).toBe(asked[1]?.endIso)
 
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Período' }), 'previous')
+    await choosePeriod(user, 'previous')
     await waitFor(() => {
       expect(screen.getByText('Fiado nuevo').parentElement?.textContent?.replace(/\D/g, '')).toBe('9000')
     })
@@ -717,7 +757,7 @@ describe('SummaryScreen', () => {
 
     render(<SummaryScreen onBack={vi.fn()} />)
     await openSummaryTab('Gastos')
-    await user.selectOptions(await screen.findByRole('combobox', { name: 'Período' }), 'today')
+    await choosePeriod(user, 'today')
     await waitFor(() => expect(screen.getByRole('button', { name: 'Ver detalle de gastos' })).toBeEnabled())
     await user.click(screen.getByRole('button', { name: 'Ver detalle de gastos' }))
 
@@ -777,7 +817,7 @@ describe('SummaryScreen', () => {
     }))
 
     render(<SummaryScreen onBack={vi.fn()} />)
-    await user.selectOptions(await screen.findByRole('combobox', { name: 'Período' }), 'today')
+    await choosePeriod(user, 'today')
     await openSummaryTab('Ventas')
 
     expect(await screen.findByRole('heading', { name: 'Ventas por hora' })).toBeInTheDocument()
@@ -807,7 +847,7 @@ describe('SummaryScreen', () => {
     }))
 
     render(<SummaryScreen onBack={vi.fn()} />)
-    await user.selectOptions(await screen.findByRole('combobox', { name: 'Período' }), 'today')
+    await choosePeriod(user, 'today')
     const section = within(await hourSection())
     expect(section.getByText('Tarde · Local Norte · Ana: Disponible cuando se cierre el turno')).toBeInTheDocument()
     expect(section.queryByText('12h')).not.toBeInTheDocument()
@@ -830,7 +870,7 @@ describe('SummaryScreen', () => {
     }))
 
     render(<SummaryScreen onBack={vi.fn()} />)
-    await user.selectOptions(await screen.findByRole('combobox', { name: 'Período' }), 'today')
+    await choosePeriod(user, 'today')
     const section = within(await hourSection())
     expect(section.getByText('sin dato')).toBeInTheDocument()
     expect(section.queryByText('12h')).not.toBeInTheDocument()
@@ -851,7 +891,7 @@ describe('SummaryScreen', () => {
     }))
 
     render(<SummaryScreen onBack={vi.fn()} />)
-    await user.selectOptions(await screen.findByRole('combobox', { name: 'Período' }), 'today')
+    await choosePeriod(user, 'today')
     const section = within(await hourSection())
     expect(section.getByText('No hay ventas en este día')).toBeInTheDocument()
     expect(section.queryByText('sin dato')).not.toBeInTheDocument()
@@ -875,7 +915,7 @@ describe('SummaryScreen', () => {
     }))
 
     render(<SummaryScreen onBack={vi.fn()} />)
-    await user.selectOptions(await screen.findByRole('combobox', { name: 'Período' }), 'today')
+    await choosePeriod(user, 'today')
     const section = within(await hourSection())
     expect(section.getByText('12h')).toBeInTheDocument()
     expect(section.getByText('Tarde · Local Norte · Luis: Disponible cuando se cierre el turno')).toBeInTheDocument()
@@ -1052,7 +1092,7 @@ describe('SummaryScreen', () => {
     expect(within(filtered).queryByText('Pollo')).not.toBeInTheDocument()
     expect(within(filtered).getByText('incompleta')).toBeInTheDocument()
 
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Período' }), 'today')
+    await choosePeriod(user, 'today')
     const today = inclusiveCivilSpan(
       summaryPeriodDates('today').startYmd,
       summaryPeriodDates('today').endYmd,
@@ -1168,7 +1208,7 @@ describe('SummaryScreen', () => {
     }))
     const afterCurrent = vi.mocked(window.hw.listStoreTransfers).mock.calls.length
 
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Período' }), 'previous')
+    await choosePeriod(user, 'previous')
     await waitFor(() => {
       for (const week of oldWeeks) {
         expect(window.hw.listStoreTransfers).toHaveBeenCalledWith({
@@ -1181,7 +1221,7 @@ describe('SummaryScreen', () => {
     const afterOld = vi.mocked(window.hw.listStoreTransfers).mock.calls.length
     expect(afterOld).toBe(afterCurrent + oldWeeks.length)
 
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Período' }), 'week')
+    await choosePeriod(user, 'week')
     await waitFor(() => expect(window.hw.listStoreTransfers).toHaveBeenCalledTimes(afterOld + 1))
     expect(window.hw.listStoreTransfers).toHaveBeenLastCalledWith({
       startIso: current.startIso,
@@ -1189,7 +1229,7 @@ describe('SummaryScreen', () => {
       refresh: true,
     })
 
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Período' }), 'previous')
+    await choosePeriod(user, 'previous')
     await openSummaryTab('Mercadería')
     await screen.findByRole('heading', { name: 'Detalle de transferencias' })
     expect(window.hw.listStoreTransfers).toHaveBeenCalledTimes(afterOld + 1)
