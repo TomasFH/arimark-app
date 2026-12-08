@@ -222,7 +222,7 @@ Infraestructura ya implementada (remanente de fases previas):
 
 Completado en esta iteración (29/06/2026):
 - [x] **Migración 0003**: columna `plu_number integer unique` en `products`.
-- [x] **Rangos de PLU acordados**: 1–99 vacunos, 100–149 pollo, 150–199 cerdo, 200–249 embutidos, 250–299 especiales, 300+ reservado.
+- [x] **Rangos de PLU acordados** (bloques fijos en `packages/shared/src/pluBlocks.ts`): 1–99 vacuno, 100–149 pollo, 150–199 cerdo, 200–249 embutidos y achuras, 250–299 otros, 300–399 ofertas en pack, 400–499 ofertas por pieza, 500–599 congelados y almacén, 600–899 sin bloque, 900–999 bolsas y especiales.
 - [x] **Seed actualizado** con catálogo realista (~34 productos) + precios de referencia en `product_prices`.
 - [x] **PLU → producto**: resolución por `plu_number`; el código de barras del ticket se parsea a PLU + precio.
 - [x] **Entrada por código de barras** (`EmergencyBarcodeInput`): auto-submit al detectar 13 dígitos → **compatible con lector USB keyboard-wedge sin cambios**.
