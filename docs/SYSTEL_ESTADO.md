@@ -4,7 +4,8 @@ Resumen de todo lo que se sabe de la Systel hasta hoy. Es la puerta de entrada: 
 
 | Documento | Para qué |
 |---|---|
-| [SYSTEL_IMPLEMENTACION_PLAN.md](./SYSTEL_IMPLEMENTACION_PLAN.md) | Alcance y etapas (1 a 6) |
+| [SYSTEL_PLAN_CATALOGO.md](./SYSTEL_PLAN_CATALOGO.md) | **Plan vigente**: llevarlo a la app real con carga masiva del catálogo |
+| [SYSTEL_IMPLEMENTACION_PLAN.md](./SYSTEL_IMPLEMENTACION_PLAN.md) | Plan anterior, etapas 1 a 6 (1, 2, 4 y 5 hechas) |
 | [SYSTEL_IMPLEMENTACION_HANDOFF.md](./SYSTEL_IMPLEMENTACION_HANDOFF.md) | Decisiones y lo prohibido |
 | [SYSTEL_CUORA_MAX_PROTOCOLO.md](./SYSTEL_CUORA_MAX_PROTOCOLO.md) | Protocolo. La sección 0 (prueba del 28/11) manda sobre el resto |
 | [SYSTEL_PRUEBA_EN_EL_LOCAL.md](./SYSTEL_PRUEBA_EN_EL_LOCAL.md) | Paso a paso de la prueba con `pnpm dev` en el local |
