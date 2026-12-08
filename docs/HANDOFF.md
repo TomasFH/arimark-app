@@ -1,4 +1,4 @@
-# Handoff — 2026-11-29
+# Handoff — 2026-12-08
 
 Para seguir en Claude Code. No publica reglas ni arma instalador.
 
@@ -9,7 +9,7 @@ Para seguir en Claude Code. No publica reglas ni arma instalador.
 - Versión **0.7.5** (2026-12-08: «Consultar turno» con pestañas; anular fiados y cobros; precio fuera de la lista marcado y guardado; «Vendió» con la seña; Resumen con calendario, mes del 1 al último día, «incompleta» y semanas viejas resueltas; «los jefes» en los textos). Instalador: `apps/desktop/release/Arimark App Setup 0.7.5.exe`. Migraciones locales nuevas desde la 0.7.4: `0075` y `0076` (se aplican solas). Sin cambios de reglas ni índices: no hubo que publicar. No se llama 1.0 todavía, por decisión del desarrollador.
 - Reglas: el deploy del 2026-12-01 dijo que la nube ya tenía las de `firebase/firestore.rules` (incluye `shiftRevisions` y `providerAccountTotal`). `firebase/firestore.rules.backup-2026-12-01` son las de la 0.6.20, por si hay que volver a esa versión.
 - Para correr `pnpm test:rules` en esta PC, Java necesita `JAVA_TOOL_OPTIONS=-Djdk.net.unixdomain.tmpdir=<una carpeta temporal corta>`; sin eso el emulador se cae al arrancar.
-- `main` sigue sin moverse hasta que el desarrollador confirme la 0.7 instalada y probada.
+- **Checkpoint 2026-12-08:** el desarrollador confirmó la **0.7.7** instalada en los locales y que a los jefes les gusta. `main` se adelantó hasta la 0.7.7 (mismo punto que `rediseno-informacion` con este archivo). De acá en adelante, `main` se vuelve a mover solo cuando se confirme instalada y probada una versión nueva.
 
 ## Ramas
 
@@ -33,8 +33,7 @@ Para seguir en Claude Code. No publica reglas ni arma instalador.
   - `3d62002` chore(reglas): guardar las reglas de la 0.6.19
   - `22768e3` docs(plan): el quedó en la caja se muestra dos veces
   - más el commit de este archivo
-- `main` y `origin/main` están en `1a1f86e`. `apps/desktop/package.json` dice `0.6.19`. No adelantar `main`: se mueve cuando el desarrollador confirma que esa versión quedó instalada y probada.
-- Camarones tiene instalada la **0.6.19**. La versión instalada en San Martín no está anotada en el repo.
+- (Histórico, antes del checkpoint del 2026-12-08: `main` estaba en `1a1f86e`, versión 0.6.19.)
 - PowerShell: no usar `&&`. Git en esta carpeta: `git -c safe.directory=E:/Users/Tomas/Desktop/Proyectos/Arimark/carniceria-app`. Nunca `git config`. Nunca `--force`.
 
 ## B1
