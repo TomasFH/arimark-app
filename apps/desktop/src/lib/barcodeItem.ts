@@ -1,13 +1,37 @@
 /**
- * Utilidades para construir SaleItemDraft a partir de códigos de barras KRETZ.
+ * Utilidades para construir SaleItemDraft a partir de tickets de balanza
+ * (Kretz con prefijo 20, Systel con 23 pesable y 21 unitario).
  *
  * Extraído como módulo compartido para ser usado tanto por el hook global
  * (useBarcodeScanner) como por el componente ScanInput en modo manual.
  */
 
-import { centsToARS, floorTicketPesos, parseKretzBarcode } from '@carniceria/shared'
+import { centsToARS, floorTicketPesos, parseKretzBarcode, parseSystelBarcode } from '@carniceria/shared'
 import type { SaleItemDraft, ProductRow } from '../types/hw-api'
 import { formatIntegerWithDots, formatKgQuantity } from './numericInput'
+
+/** Lo que la caja necesita de un ticket de balanza, sea de la marca que sea. */
+export interface ScaleTicket {
+  pluNumber: number
+  /** Importe del ticket en pesos. Kretz puede traer centavos; Systel, pesos enteros. */
+  totalARS: number
+}
+
+/**
+ * Lee un ticket de balanza. `20` es Kretz (PLU de 3 + centavos de 7);
+ * `23` y `21` son Systel (PLU de 4 + pesos de 6). Una suma Systel (`22`)
+ * o cualquier otro código devuelve `null`: no se cobra.
+ */
+export function readScaleTicket(digits: string): ScaleTicket | null {
+  const kretz = parseKretzBarcode(digits)
+  if (kretz) {
+    const pluNumber = Number.parseInt(kretz.pluNumber, 10)
+    return { pluNumber, totalARS: centsToARS(kretz.totalCents) }
+  }
+  const systel = parseSystelBarcode(digits)
+  if (systel) return { pluNumber: systel.pluNumber, totalARS: systel.totalPesos }
+  return null
+}
 
 /** Precio de lista 0: la línea no entra hasta que se tipea el precio de esa venta. */
 export interface OpenPriceRequest {
@@ -186,13 +210,12 @@ export function valeLineFromBarcode(
   digits: string,
   catalog: readonly ProductRow[],
 ): ValeLineFromBarcode {
-  const parsed = parseKretzBarcode(digits)
-  if (!parsed) return { ok: false, error: 'Código inválido.' }
-  const plu = Number.parseInt(parsed.pluNumber, 10)
-  if (!Number.isFinite(plu)) return { ok: false, error: 'Código inválido.' }
+  const ticket = readScaleTicket(digits)
+  if (!ticket) return { ok: false, error: 'Código inválido.' }
+  const plu = ticket.pluNumber
   const product = catalog.find(p => p.pluNumber === plu)
   if (!product) return { ok: false, error: `PLU ${plu} no está en el catálogo.` }
-  const total = centsToARS(parsed.totalCents)
+  const total = ticket.totalARS
   if (floorTicketPesos(total) <= 0) return { ok: false, error: 'El ticket no tiene precio.' }
   const resolved = resolveScannedItem(plu, total, product)
   if (resolved.status === 'needsPrice') return { ok: false, needsPrice: resolved.request }

@@ -9,6 +9,7 @@
 import { useState, useEffect, useRef } from 'react'
 import PluManagerPanel from './PluManagerPanel'
 import { clearShiftConsultCache } from '../lib/shiftConsultCache'
+import SystelTestPanel from './SystelTestPanel'
 import type { HardwareStatus, HardwareConfig } from '../types/hw-api'
 
 const APP_ENV = import.meta.env['VITE_APP_ENV'] as string
@@ -17,7 +18,7 @@ const APP_ENV = import.meta.env['VITE_APP_ENV'] as string
 // Tipos internos
 // ---------------------------------------------------------------------------
 
-type TabId = 'hardware' | 'plus' | 'sales'
+type TabId = 'hardware' | 'plus' | 'sales' | 'systel'
 
 interface LogEntry {
   id: number
@@ -441,6 +442,18 @@ export default function DevToolsPanel({ onDataChanged }: { onDataChanged?: () =>
             >
               Ventas
             </button>
+            {isSandbox && (
+              <button
+                onClick={() => setTab('systel')}
+                className={`flex-1 rounded py-1 text-[10px] font-semibold transition-colors ${
+                  tab === 'systel'
+                    ? 'bg-input text-ink'
+                    : 'bg-raised text-muted hover:bg-hover'
+                }`}
+              >
+                Systel
+              </button>
+            )}
           </div>
 
           {tab === 'hardware' && (
@@ -453,6 +466,12 @@ export default function DevToolsPanel({ onDataChanged }: { onDataChanged?: () =>
           {tab === 'plus' && (
             <div className="max-h-[70vh] overflow-y-auto pr-1">
               <PluManagerPanel />
+            </div>
+          )}
+
+          {tab === 'systel' && isSandbox && (
+            <div className="max-h-[75vh] overflow-y-auto pr-1">
+              <SystelTestPanel />
             </div>
           )}
 

@@ -33,8 +33,8 @@ import type { SaleItemDraft, SaleItemPayload, SalePaymentPayload, ShiftInfo, Ses
 import { formatARS, formatKg } from '../lib/datetime'
 import { applyColorScheme, type ColorScheme } from '../lib/theme'
 import { useBarcodeScanner } from '../lib/useBarcodeScanner'
-import { argentinaMidnightIso, parseKretzBarcode, centsToARS, normalizeCashDiscountRule, parseCashDiscountSchedule, resolveCashDiscountRule, weekdayInTimeZone, type CashDiscountBlock } from '@carniceria/shared'
-import { applySpecialUnitPrice, assignCatalogProduct, buildItemFromBarcode, linkSaleCut, resolveScannedItem, type OpenPriceRequest } from '../lib/barcodeItem'
+import { argentinaMidnightIso, normalizeCashDiscountRule, parseCashDiscountSchedule, resolveCashDiscountRule, weekdayInTimeZone, type CashDiscountBlock } from '@carniceria/shared'
+import { applySpecialUnitPrice, assignCatalogProduct, buildItemFromBarcode, linkSaleCut, readScaleTicket, resolveScannedItem, type OpenPriceRequest } from '../lib/barcodeItem'
 import { addBagToCart, collapseDuplicateBags, removeBagQuantity } from '../lib/bags'
 import { useCatalogSyncReload } from '../lib/useCatalogSyncReload'
 import CatalogQuickSearch from '../components/CatalogQuickSearch'
@@ -808,11 +808,11 @@ export default function CashierScreen({
   }, [])
 
   const handleGlobalScan = useCallback((digits: string) => {
-    const parsed = parseKretzBarcode(digits)
-    if (!parsed) return
-    const plu = parseInt(parsed.pluNumber, 10)
+    const ticket = readScaleTicket(digits)
+    if (!ticket) return
+    const plu = ticket.pluNumber
     const product = products.find(p => p.pluNumber === plu)
-    const totalARS = centsToARS(parsed.totalCents)
+    const totalARS = ticket.totalARS
     const special = product?.id ? specialPriceByProductId[product.id] : undefined
     const resolved = resolveScannedItem(plu, totalARS, product, special)
     if (resolved.status === 'needsPrice') {

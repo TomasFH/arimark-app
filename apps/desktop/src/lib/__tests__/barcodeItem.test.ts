@@ -3,7 +3,8 @@
  */
 
 import { describe, it, expect } from 'vitest'
-import { buildItemFromBarcode, applySpecialUnitPrice, assignCatalogProduct, linkSaleCut, resolveScannedItem, valeLineFromBarcode, valeLineFromTypedPrice } from '../barcodeItem'
+import { ean13CheckDigit } from '@carniceria/shared'
+import { buildItemFromBarcode, applySpecialUnitPrice, assignCatalogProduct, linkSaleCut, readScaleTicket, resolveScannedItem, valeLineFromBarcode, valeLineFromTypedPrice } from '../barcodeItem'
 import type { ProductRow } from '../../types/hw-api'
 
 const kgProduct: ProductRow = {
@@ -259,11 +260,103 @@ describe('valeLineFromTypedPrice', () => {
 
 function kretzBarcode(plu: number, pesos: number): string {
   const body = `20${String(plu).padStart(3, '0')}${String(pesos * 100).padStart(7, '0')}`
-  let sum = 0
-  for (let i = 0; i < 12; i++) {
-    const digit = Number(body[i])
-    sum += i % 2 === 0 ? digit : digit * 3
-  }
-  const check = (10 - (sum % 10)) % 10
-  return body + String(check)
+  return body + String(ean13CheckDigit(body))
 }
+
+/** Etiqueta Systel: prefijo + PLU (4) + importe en pesos enteros (6) + control. */
+function systelLabel(prefix: '21' | '22' | '23', plu: number, pesos: number): string {
+  const body = `${prefix}${String(plu).padStart(4, '0')}${String(pesos).padStart(6, '0')}`
+  return body + String(ean13CheckDigit(body))
+}
+
+describe('readScaleTicket', () => {
+  it('20 es Kretz: PLU de 3 e importe en centavos', () => {
+    expect(readScaleTicket('2000517535000')).toEqual({ pluNumber: 5, totalARS: 17535 })
+  })
+
+  it('23 es Systel pesable: PLU de 4 e importe en pesos', () => {
+    expect(readScaleTicket(systelLabel('23', 999, 7500))).toEqual({ pluNumber: 999, totalARS: 7500 })
+  })
+
+  it('21 es Systel unitario', () => {
+    expect(readScaleTicket(systelLabel('21', 1, 12000))).toEqual({ pluNumber: 1, totalARS: 12000 })
+  })
+
+  it('22 es la suma de la Systel y no se cobra', () => {
+    expect(readScaleTicket(systelLabel('22', 5, 21000))).toBeNull()
+  })
+
+  it('un código que no es de balanza no se cobra', () => {
+    expect(readScaleTicket('7790001000004')).toBeNull()
+  })
+})
+
+describe('ticket Systel en la caja', () => {
+  it('cobra la etiqueta real impresa el 8/12: PLU 999, $1.650, 0,110 kg', () => {
+    const prueba: ProductRow = { ...kgProduct, id: 'p999', pluNumber: 999, name: 'Prueba', price: 15000 }
+    const ticket = readScaleTicket('2309990016502')
+    expect(ticket).toEqual({ pluNumber: 999, totalARS: 1650 })
+    const resolved = resolveScannedItem(ticket!.pluNumber, ticket!.totalARS, prueba)
+    expect(resolved.status).toBe('ready')
+    if (resolved.status !== 'ready') return
+    expect(resolved.item.subtotal).toBe(1650)
+    expect(resolved.item.weightKg).toBeCloseTo(0.11, 3)
+    expect(resolved.item.unitPrice).toBe(15000)
+  })
+
+  it('cobra la etiqueta real por unidad del 8/12: PLU 997, 1 unidad, $1.000', () => {
+    const unidad: ProductRow = { ...unitProduct, id: 'p997', pluNumber: 997, name: 'Prueba unidad', price: 1000 }
+    const ticket = readScaleTicket('2109970010007')
+    expect(ticket).toEqual({ pluNumber: 997, totalARS: 1000 })
+    const resolved = resolveScannedItem(ticket!.pluNumber, ticket!.totalARS, unidad)
+    expect(resolved.status === 'ready' && resolved.item).toMatchObject({ weightKg: 1, subtotal: 1000, unitPrice: 1000 })
+  })
+
+  it('la etiqueta real con 20 se lee como Kretz y daría un precio equivocado', () => {
+    // Por esto la Systel tiene que imprimir 23: con 20 sale producto 99 a $90.310,50.
+    expect(readScaleTicket('2009990310500')).toEqual({ pluNumber: 99, totalARS: 90310.5 })
+  })
+
+  it('el ticket de suma real (22) no se cobra', () => {
+    expect(readScaleTicket('2201000310504')).toBeNull()
+  })
+
+  it('un pesable saca los kilos del importe y el precio de lista', () => {
+    const ticket = readScaleTicket(systelLabel('23', 5, 10500))!
+    const resolved = resolveScannedItem(ticket.pluNumber, ticket.totalARS, kgProduct)
+    expect(resolved.status).toBe('ready')
+    if (resolved.status !== 'ready') return
+    expect(resolved.item.productName).toBe('Vacío')
+    expect(resolved.item.weightKg).toBeCloseTo(0.5, 3)
+    expect(resolved.item.subtotal).toBe(10500)
+  })
+
+  it('un unitario cuenta las unidades', () => {
+    const ticket = readScaleTicket(systelLabel('21', 1, 12000))!
+    const resolved = resolveScannedItem(ticket.pluNumber, ticket.totalARS, unitProduct)
+    expect(resolved.status === 'ready' && resolved.item.weightKg).toBe(2)
+  })
+
+  it('con lista en 0 pide el precio de esa venta', () => {
+    const abierto: ProductRow = { ...kgProduct, id: 'open', pluNumber: 998, price: 0 }
+    const ticket = readScaleTicket(systelLabel('23', 998, 10000))!
+    expect(resolveScannedItem(ticket.pluNumber, ticket.totalARS, abierto)).toEqual({
+      status: 'needsPrice',
+      request: { product: abierto, totalARS: 10000 },
+    })
+  })
+
+  it('arma la línea del vale', () => {
+    expect(valeLineFromBarcode(systelLabel('23', 5, 10500), [kgProduct])).toMatchObject({
+      ok: true,
+      subtotal: 10500,
+    })
+  })
+
+  it('el vale no acepta la suma de la Systel', () => {
+    expect(valeLineFromBarcode(systelLabel('22', 5, 10500), [kgProduct])).toEqual({
+      ok: false,
+      error: 'Código inválido.',
+    })
+  })
+})
