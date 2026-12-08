@@ -5,13 +5,15 @@
  * Cajera: solo su local (precio, visibilidad, KRETZ); puede crear/editar ficha.
  * Versiones y retiro global: solo admin.
  */
-import { useEffect, useState, useCallback, useRef } from 'react'
+import { useEffect, useMemo, useState, useCallback, useRef } from 'react'
 import {
   KRETZ_MAX_PRICE,
   PRICE_ADJUST_SKIP_LABELS,
   catalogPendingGap,
   catalogPendingLabel,
   compareWithCatalogPending,
+  diffPluAssignments,
+  movePlu,
   multiKgPackSize,
   planPriceAdjustment,
 } from '@carniceria/shared'
@@ -20,8 +22,13 @@ import NumericInput from '../components/NumericInput'
 import KretzSyncModal from '../components/KretzSyncModal'
 import BulkPriceBar from '../components/catalog/BulkPriceBar'
 import PluField, { pluStatusOf } from '../components/catalog/PluField'
+import PluMap from '../components/catalog/PluMap'
+import PluPickerModal from '../components/catalog/PluPickerModal'
+import PluProductPanel from '../components/catalog/PluProductPanel'
+import type { PluPanelStoreInfo } from '../components/catalog/PluProductPanel'
+import PluMovesConfirmModal from '../components/catalog/PluMovesConfirmModal'
 import CatalogToggle from '../components/CatalogToggle'
-import { ActionMenu, Button, Modal } from '../components/ui'
+import { ActionMenu, Button, Modal, ModalCloseButton } from '../components/ui'
 import { AdminSectionHeader } from '../components/AdminSectionHeader'
 import { parseNumericInput, formatNumericInputValue } from '../lib/numericInput'
 import { useAvailabilityToggle } from '../lib/useAvailabilityToggle'
@@ -198,14 +205,7 @@ function BulkAdjustNoticeBox({ notice, onClose }: { notice: BulkAdjustNotice; on
           </p>
         )}
       </div>
-      <button
-        type="button"
-        onClick={onClose}
-        aria-label="Cerrar aviso"
-        className="shrink-0 rounded px-1 text-muted hover:text-ink"
-      >
-        ×
-      </button>
+      <ModalCloseButton onClick={onClose} />
     </div>
   )
 }
@@ -260,6 +260,20 @@ export default function AdminScreen({ session, onLogout, onReturnToHub }: Props)
   const [pendingRepeat, setPendingRepeat] = useState<{ storeId: string; steps: BulkAdjustStep[] } | null>(null)
   /** Local de los productos cargados en pantalla (para no repetir sobre precios de otro). */
   const [productsStoreId, setProductsStoreId] = useState('')
+
+  // Mapa de números
+  const [view, setView] = useState<'list' | 'map'>('list')
+  /** Números con cambios sin guardar (productId → PLU). null = sin cambios. */
+  const [pluDraft, setPluDraft] = useState<Map<string, number | null> | null>(null)
+  const [mapSelectedId, setMapSelectedId] = useState<string | null>(null)
+  const [movingId, setMovingId] = useState<string | null>(null)
+  const [moveMessage, setMoveMessage] = useState<string | null>(null)
+  const [showMovesConfirm, setShowMovesConfirm] = useState(false)
+  const [movesSaving, setMovesSaving] = useState(false)
+  const [movesError, setMovesError] = useState<string | null>(null)
+  const [movesSavedCount, setMovesSavedCount] = useState<number | null>(null)
+  /** Precio y visibilidad en los otros locales, para la ficha del mapa (solo jefes). */
+  const [otherStoreRows, setOtherStoreRows] = useState<Record<string, Map<string, AdminProductRow>>>({})
 
   // Filtro
   const [filterText, setFilterText] = useState('')
@@ -386,6 +400,8 @@ export default function AdminScreen({ session, onLogout, onReturnToHub }: Props)
   }
 
   function enterBulkMode() {
+    setView('list')
+    setMovingId(null)
     setBulkMode(true)
     setBulkDraft(new Map())
     setSelectedIds(new Set())
@@ -540,6 +556,112 @@ export default function AdminScreen({ session, onLogout, onReturnToHub }: Props)
     ? stores.filter(s => s.id !== savedNotice.storeId)
     : []
 
+  // ---- Mapa de números: mover e intercambiar ----
+
+  const baseAssignment = useMemo(
+    () => new Map(products.map(p => [p.id, p.pluNumber] as const)),
+    [products],
+  )
+  /** Lo guardado más los cambios pendientes (los productos nuevos de otra PC quedan como están). */
+  const assignment = useMemo(() => {
+    if (!pluDraft) return baseAssignment
+    const merged = new Map(baseAssignment)
+    for (const [id, plu] of pluDraft) if (merged.has(id)) merged.set(id, plu)
+    return merged
+  }, [baseAssignment, pluDraft])
+  const pluChanges = useMemo(
+    () => (pluDraft ? diffPluAssignments(baseAssignment, assignment) : []),
+    [pluDraft, baseAssignment, assignment],
+  )
+  const productById = useMemo(() => new Map(products.map(p => [p.id, p])), [products])
+  const nameOf = useCallback((id: string) => productById.get(id)?.name ?? 'Producto', [productById])
+
+  useEffect(() => {
+    if (view !== 'map' || !isAdmin || stores.length <= 1) return
+    let cancelled = false
+    const others = stores.filter(s => s.id !== selectedStoreId)
+    void Promise.all(others.map(s => window.hw.getAllProducts(s.id))).then(results => {
+      if (cancelled) return
+      const next: Record<string, Map<string, AdminProductRow>> = {}
+      others.forEach((s, i) => {
+        const r = results[i]
+        if (r?.ok) next[s.id] = new Map(r.data.map(p => [p.id, p]))
+      })
+      setOtherStoreRows(next)
+    })
+    return () => { cancelled = true }
+  }, [view, isAdmin, stores, selectedStoreId])
+
+  function moveTo(target: number) {
+    if (!movingId) return
+    const result = movePlu(assignment, movingId, target)
+    if (!result.ok) {
+      if (result.reason === 'same_number') setMoveMessage('Ya tiene ese número.')
+      else if (result.reason === 'swap_needs_number') {
+        setMoveMessage(`${nameOf(movingId)} no tiene número: elegí uno libre.`)
+      } else setMoveMessage('No se pudo mover a ese número.')
+      return
+    }
+    setPluDraft(result.next)
+    setMovesSavedCount(null)
+    setMoveMessage(result.swappedWith
+      ? `${nameOf(movingId)} y ${nameOf(result.swappedWith)} intercambiaron números. Falta guardar.`
+      : `${nameOf(movingId)} pasa al ${target}. Falta guardar.`)
+    setMapSelectedId(movingId)
+    setMovingId(null)
+  }
+
+  function handleMapProductClick(productId: string) {
+    if (movingId) {
+      const target = assignment.get(productId) ?? null
+      if (target !== null) moveTo(target)
+      return
+    }
+    setMoveMessage(null)
+    setMapSelectedId(prev => (prev === productId ? null : productId))
+  }
+
+  function discardPluChanges() {
+    setPluDraft(null)
+    setMovingId(null)
+    setMoveMessage(null)
+  }
+
+  async function confirmPluChanges() {
+    const moves = pluChanges
+      .filter((c): c is typeof c & { to: number } => c.to !== null)
+      .map(c => ({ productId: c.productId, pluNumber: c.to }))
+    if (moves.length === 0) { discardPluChanges(); setShowMovesConfirm(false); return }
+    setMovesSaving(true)
+    setMovesError(null)
+    const r = await window.hw.applyPluMoves({ moves })
+    setMovesSaving(false)
+    if (!r.ok) {
+      setMovesError(r.error)
+      return
+    }
+    setShowMovesConfirm(false)
+    setPluDraft(null)
+    setMoveMessage(null)
+    setMovesSavedCount(r.data.changed)
+    void loadProducts(selectedStoreId, { silent: true })
+  }
+
+  const mapSelected = mapSelectedId ? productById.get(mapSelectedId) ?? null : null
+  const panelStores: PluPanelStoreInfo[] = mapSelected
+    ? stores
+        .filter(s => isAdmin || s.id === selectedStoreId)
+        .map(s => {
+          const row = s.id === selectedStoreId ? mapSelected : otherStoreRows[s.id]?.get(mapSelected.id)
+          return {
+            storeId: s.id,
+            storeName: s.name,
+            price: row ? row.price : undefined,
+            available: row ? row.available : undefined,
+          }
+        })
+    : []
+
   const catalogOverflow = [
     ...(isAdmin
       ? [{ id: 'revisions', label: 'Versiones', onSelect: () => setShowRevisions(true) }]
@@ -581,13 +703,45 @@ export default function AdminScreen({ session, onLogout, onReturnToHub }: Props)
         )}
         <input
           type="text"
-          placeholder="Buscar por nombre o PLU…"
+          placeholder={view === 'map' && !bulkMode ? 'Buscar número o nombre…' : 'Buscar por nombre o PLU…'}
+          aria-label="Buscar"
           value={filterText}
           onChange={e => setFilterText(e.target.value)}
           className="min-w-0 flex-1 rounded-lg border border-line bg-input px-3 py-2 text-sm text-ink placeholder:text-muted focus:outline-none focus:border-line-accent"
         />
 
-        {bulkMode ? (
+        {!bulkMode && (
+          <div
+            className="flex shrink-0 gap-1"
+            role="group"
+            aria-label="Vista"
+            title={pluChanges.length > 0 ? 'Guardá o descartá los cambios de número primero' : undefined}
+          >
+            {(['list', 'map'] as const).map(v => (
+              <Button
+                key={v}
+                size="sm"
+                variant={view === v ? 'primary' : 'secondary'}
+                aria-pressed={view === v}
+                disabled={pluChanges.length > 0 && view !== v}
+                onClick={() => { setView(v); setMovingId(null); setMoveMessage(null) }}
+              >
+                {v === 'list' ? 'Lista' : 'Mapa'}
+              </Button>
+            ))}
+          </div>
+        )}
+
+        {!bulkMode && pluChanges.length > 0 ? (
+          <>
+            <Button variant="secondary" size="sm" onClick={discardPluChanges}>
+              Descartar cambios
+            </Button>
+            <Button size="sm" onClick={() => { setMovesError(null); setMovingId(null); setShowMovesConfirm(true) }}>
+              {pluChanges.length === 1 ? 'Guardar 1 cambio' : `Guardar ${pluChanges.length} cambios`}
+            </Button>
+          </>
+        ) : bulkMode ? (
           <>
             <Button
               variant="secondary"
@@ -654,14 +808,23 @@ export default function AdminScreen({ session, onLogout, onReturnToHub }: Props)
               Repetir en {s.name}
             </Button>
           ))}
-          <button
-            type="button"
-            onClick={() => setSavedNotice(null)}
-            aria-label="Cerrar aviso"
-            className="shrink-0 rounded px-1 text-muted hover:text-ink"
-          >
-            ×
-          </button>
+          <ModalCloseButton onClick={() => setSavedNotice(null)} />
+        </div>
+      )}
+
+      {!bulkMode && movesSavedCount !== null && (
+        <div
+          role="status"
+          className="mx-6 mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-line-accent bg-accent-soft px-4 py-2.5 text-xs text-ink"
+        >
+          <p className="min-w-0 flex-1">
+            {movesSavedCount === 1 ? 'Número cambiado.' : `${movesSavedCount} números cambiados.`}
+            {' '}Para que la balanza los use, cargala en cada local.
+          </p>
+          <Button size="sm" onClick={() => setSyncStoreId(selectedStoreId)}>
+            Cargar en balanza
+          </Button>
+          <ModalCloseButton onClick={() => setMovesSavedCount(null)} />
         </div>
       )}
 
@@ -676,6 +839,80 @@ export default function AdminScreen({ session, onLogout, onReturnToHub }: Props)
           {loading ? (
             <div className="flex h-40 items-center justify-center">
               <div className="h-6 w-6 animate-spin rounded-full border-2 border-line-strong border-t-transparent" />
+            </div>
+          ) : view === 'map' && !bulkMode ? (
+            <div className="flex h-full min-h-0">
+              <div className="min-h-0 min-w-0 flex-1 overflow-y-auto bg-app p-4 [scrollbar-gutter:stable]">
+                {movingId && (
+                  <div className="sticky top-0 z-10 -mx-4 -mt-4 mb-3 flex items-center gap-3 border-b border-line-accent bg-accent-soft px-4 py-3">
+                    <p className="min-w-0 flex-1 truncate text-sm text-ink" title={nameOf(movingId)}>
+                      Moviendo <span className="font-semibold">{nameOf(movingId)}</span>
+                      {(assignment.get(movingId) ?? null) !== null ? ` (${assignment.get(movingId)})` : ''}.
+                      {' '}Tocá un número libre{(assignment.get(movingId) ?? null) !== null ? ' o un producto para intercambiar' : ''}.
+                    </p>
+                    <Button size="sm" variant="secondary" onClick={() => setMovingId(null)}>
+                      No mover
+                    </Button>
+                  </div>
+                )}
+                {moveMessage && !movingId && (
+                  <p role="status" className="mb-3 rounded-lg border border-line bg-panel px-4 py-2 text-sm text-ink">
+                    {moveMessage}
+                  </p>
+                )}
+                {moveMessage && movingId && (
+                  <p role="alert" className="mb-3 rounded-lg bg-warning-soft px-4 py-2 text-sm text-warning">
+                    {moveMessage}
+                  </p>
+                )}
+                <PluMap
+                  products={products}
+                  assignment={assignment}
+                  baseAssignment={baseAssignment}
+                  query={filterText}
+                  selectedId={mapSelectedId}
+                  targetMode={movingId ? 'move' : 'none'}
+                  activeId={movingId}
+                  onNumberClick={moveTo}
+                  onProductClick={handleMapProductClick}
+                />
+              </div>
+              <div className="w-80 shrink-0 border-l border-line bg-panel">
+                {mapSelected ? (
+                  <PluProductPanel
+                    product={mapSelected}
+                    plu={assignment.get(mapSelected.id) ?? null}
+                    savedPlu={mapSelected.pluNumber}
+                    categoryLabel={CATEGORY_LABELS[mapSelected.category]}
+                    baseProductName={mapSelected.baseProductId ? productById.get(mapSelected.baseProductId)?.name ?? null : null}
+                    stores={panelStores}
+                    moving={movingId === mapSelected.id}
+                    onMove={() => { setMoveMessage(null); setMovingId(mapSelected.id) }}
+                    onCancelMove={() => setMovingId(null)}
+                    onEdit={() => setEditProduct(mapSelected)}
+                    onClose={() => { setMapSelectedId(null); setMovingId(null) }}
+                  />
+                ) : (
+                  <div className="space-y-4 px-5 py-6">
+                    <p className="text-sm text-ink">Tocá un producto para ver su ficha, moverlo o cambiarle el número.</p>
+                    <ul className="space-y-2 text-xs text-muted" aria-label="Referencias">
+                      <li className="flex items-center gap-2">
+                        <span className="h-5 w-8 shrink-0 rounded border border-line bg-raised" aria-hidden />
+                        Número en uso
+                      </li>
+                      <li className="flex items-center gap-2">
+                        <span className="h-5 w-8 shrink-0 rounded border border-dashed border-line-strong bg-panel" aria-hidden />
+                        Número libre
+                      </li>
+                      <li className="flex items-center gap-2">
+                        <span className="h-5 w-8 shrink-0 rounded border border-[color-mix(in_srgb,var(--warning)_45%,transparent)] bg-warning-soft" aria-hidden />
+                        Cambio sin guardar
+                      </li>
+                    </ul>
+                    <p className="text-xs text-muted">Nada cambia hasta que apretás «Guardar».</p>
+                  </div>
+                )}
+              </div>
             </div>
           ) : filtered.length === 0 ? (
             <p className="mt-16 text-center text-sm text-muted">
@@ -865,6 +1102,16 @@ export default function AdminScreen({ session, onLogout, onReturnToHub }: Props)
       )}
       {priceProduct && (
         <PriceModal product={priceProduct} storeId={selectedStoreId} onClose={() => setPriceProduct(null)} onSaved={() => { setPriceProduct(null); void loadProducts(selectedStoreId, { silent: true }) }} />
+      )}
+      {showMovesConfirm && pluChanges.length > 0 && (
+        <PluMovesConfirmModal
+          changes={pluChanges}
+          nameOf={nameOf}
+          saving={movesSaving}
+          error={movesError}
+          onConfirm={() => void confirmPluChanges()}
+          onCancel={() => setShowMovesConfirm(false)}
+        />
       )}
       {syncStoreId && (
         <KretzSyncModal storeId={syncStoreId} store={stores.find(s => s.id === syncStoreId)} onClose={() => setSyncStoreId(null)} />
@@ -1073,6 +1320,7 @@ export function ProductFormModal({ storeId, stores, product, catalogProducts, on
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [pluError, setPluError] = useState<string | null>(null)
+  const [showPluPicker, setShowPluPicker] = useState(false)
   const pluRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
@@ -1301,6 +1549,7 @@ export function ProductFormModal({ storeId, stores, product, catalogProducts, on
               ownProductId={product?.id}
               ownPlu={product?.pluNumber}
               error={pluError}
+              onOpenMap={catalogProducts ? () => setShowPluPicker(true) : undefined}
               className={PRODUCT_FIELD}
             />
           </div>
@@ -1355,6 +1604,20 @@ export function ProductFormModal({ storeId, stores, product, catalogProducts, on
             </div>
         </div>
         {error && <div className="mt-3 rounded-lg border border-danger/40 bg-danger/10 px-3 py-2 text-sm text-danger">{error}</div>}
+        {showPluPicker && catalogProducts && (
+          <PluPickerModal
+            products={catalogProducts}
+            category={category}
+            ownProductId={product?.id}
+            onPick={n => {
+              setPluRaw(String(n))
+              setPluError(null)
+              setShowPluPicker(false)
+              requestAnimationFrame(() => pluRef.current?.focus())
+            }}
+            onClose={() => setShowPluPicker(false)}
+          />
+        )}
         {isEdit && product && (
           <ProductHistoryDisclosure productId={product.id} storeId={storeId} />
         )}

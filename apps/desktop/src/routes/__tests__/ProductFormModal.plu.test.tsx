@@ -147,6 +147,8 @@ describe('ProductFormModal — campo PLU que ayuda', () => {
       />,
     )
     expect(screen.getByText('Es su número actual · Vacuno.')).toBeInTheDocument()
+    // Espera los precios que la ventana pide al abrir en modo edición.
+    expect(await screen.findByDisplayValue('10.000')).toBeInTheDocument()
   })
 
   it('sin la lista del catálogo sigue validando el rango al guardar', async () => {
