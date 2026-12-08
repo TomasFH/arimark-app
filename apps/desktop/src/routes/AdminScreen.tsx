@@ -6,9 +6,19 @@
  * Versiones y retiro global: solo admin.
  */
 import { useEffect, useState, useCallback, useRef } from 'react'
-import { catalogPendingGap, catalogPendingLabel, compareWithCatalogPending } from '@carniceria/shared'
+import {
+  KRETZ_MAX_PRICE,
+  PRICE_ADJUST_SKIP_LABELS,
+  catalogPendingGap,
+  catalogPendingLabel,
+  compareWithCatalogPending,
+  multiKgPackSize,
+  planPriceAdjustment,
+} from '@carniceria/shared'
+import type { PriceAdjustment, PriceAdjustSkipReason } from '@carniceria/shared'
 import NumericInput from '../components/NumericInput'
 import KretzSyncModal from '../components/KretzSyncModal'
+import BulkPriceBar from '../components/catalog/BulkPriceBar'
 import CatalogToggle from '../components/CatalogToggle'
 import { ActionMenu, Button, Modal } from '../components/ui'
 import { AdminSectionHeader } from '../components/AdminSectionHeader'
@@ -46,17 +56,156 @@ function fmtARS(n: number) {
   return `$${n.toLocaleString('es-AR')}`
 }
 
-function CatalogColgroup() {
+function CatalogColgroup({ bulk = false }: { bulk?: boolean }) {
   return (
     <colgroup>
+      {bulk && <col className="w-12" />}
       <col className="w-16" />
       <col />
       <col className="w-28" />
       <col className="w-20" />
-      <col className="w-28" />
+      <col className={bulk ? 'w-56' : 'w-28'} />
       <col className="w-24" />
       <col className="w-20" />
     </colgroup>
+  )
+}
+
+/** Un «Aplicar» de la barra de precios: se repite igual en otro local. */
+interface BulkAdjustStep {
+  adjustment: PriceAdjustment
+  ids: ReadonlySet<string>
+}
+
+interface BulkAdjustNotice {
+  /** Si viene de «Repetir en…», el local donde se repitió. */
+  repeatedIn?: string
+  applied: number
+  unchanged: number
+  skipped: Array<{ id: string; name: string; reason: PriceAdjustSkipReason }>
+  packs: string[]
+}
+
+interface BulkSavedNotice {
+  storeId: string
+  storeName: string
+  count: number
+  steps: BulkAdjustStep[]
+}
+
+/** Cuántos nombres se listan en el aviso antes de cortar con «y N más». */
+const NOTICE_NAME_LIMIT = 6
+
+/**
+ * Aplica un ajuste sobre los precios guardados de los productos tildados.
+ * Los que cambian pasan al borrador; los que quedan igual salen del borrador;
+ * los salteados no se tocan.
+ */
+function applyStepToDraft(
+  draft: ReadonlyMap<string, string>,
+  products: readonly AdminProductRow[],
+  step: BulkAdjustStep,
+): { draft: Map<string, string>; notice: BulkAdjustNotice } {
+  const rows = products
+    .filter(p => step.ids.has(p.id))
+    .map(p => ({ id: p.id, name: p.name, price: p.price }))
+  const plan = planPriceAdjustment(rows, step.adjustment)
+  const next = new Map(draft)
+  for (const c of plan.changes) next.set(c.id, formatNumericInputValue(String(c.to)))
+  for (const u of plan.unchanged) next.delete(u.id)
+  return {
+    draft: next,
+    notice: {
+      applied: plan.changes.length,
+      unchanged: plan.unchanged.length,
+      skipped: plan.skipped.map(s => ({ id: s.id, name: s.name, reason: s.reason })),
+      packs: plan.changes.filter(c => multiKgPackSize(c.name) !== null).map(c => c.name),
+    },
+  }
+}
+
+/** Repite todos los «Aplicar» en orden, desde los precios guardados de otro local. */
+function replaySteps(
+  products: readonly AdminProductRow[],
+  steps: readonly BulkAdjustStep[],
+  storeName: string,
+): { draft: Map<string, string>; notice: BulkAdjustNotice } {
+  let draft = new Map<string, string>()
+  const skipped = new Map<string, BulkAdjustNotice['skipped'][number]>()
+  const packs = new Set<string>()
+  for (const step of steps) {
+    const result = applyStepToDraft(draft, products, step)
+    draft = result.draft
+    for (const s of result.notice.skipped) skipped.set(s.id, s)
+    for (const name of result.notice.packs) packs.add(name)
+  }
+  const changedNames = new Set(products.filter(p => draft.has(p.id)).map(p => p.name))
+  return {
+    draft,
+    notice: {
+      repeatedIn: storeName,
+      applied: draft.size,
+      unchanged: 0,
+      skipped: [...skipped.values()].filter(s => !draft.has(s.id)),
+      packs: [...packs].filter(name => changedNames.has(name)),
+    },
+  }
+}
+
+function namesWithLimit(names: string[]): string {
+  if (names.length <= NOTICE_NAME_LIMIT) return names.join(', ')
+  const rest = names.length - NOTICE_NAME_LIMIT
+  return `${names.slice(0, NOTICE_NAME_LIMIT).join(', ')} y ${rest} más`
+}
+
+function BulkAdjustNoticeBox({ notice, onClose }: { notice: BulkAdjustNotice; onClose: () => void }) {
+  const skippedByReason = new Map<PriceAdjustSkipReason, string[]>()
+  for (const s of notice.skipped) {
+    skippedByReason.set(s.reason, [...(skippedByReason.get(s.reason) ?? []), s.name])
+  }
+  const appliedText = notice.applied === 1 ? '1 precio nuevo' : `${notice.applied} precios nuevos`
+  return (
+    <div
+      role="status"
+      className="mx-6 mb-3 flex items-start gap-3 rounded-lg border border-line bg-raised px-4 py-2.5 text-xs text-ink"
+    >
+      <div className="min-w-0 flex-1 space-y-1">
+        <p>
+          {notice.repeatedIn
+            ? `Se repitió el ajuste en ${notice.repeatedIn}: ${appliedText} en la lista. Los retoques a mano no se copian.`
+            : `${appliedText} en la lista, resaltados.`}
+          {notice.unchanged > 0 && ` ${notice.unchanged} quedaron igual.`}
+          {notice.applied > 0 && ' Revisalos y apretá «Guardar».'}
+        </p>
+        {notice.skipped.length > 0 && (
+          <div className="text-warning">
+            <p>
+              {notice.skipped.length === 1 ? 'Se salteó 1:' : `Se saltearon ${notice.skipped.length}:`}
+            </p>
+            <ul className="ml-4 list-disc">
+              {[...skippedByReason.entries()].map(([reason, names]) => (
+                <li key={reason}>
+                  {namesWithLimit(names)} — {PRICE_ADJUST_SKIP_LABELS[reason]}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {notice.packs.length > 0 && (
+          <p className="text-warning">
+            Revisá a mano las ofertas de varios kilos, el total del pack puede no quedar redondo: {namesWithLimit(notice.packs)}.
+          </p>
+        )}
+      </div>
+      <button
+        type="button"
+        onClick={onClose}
+        aria-label="Cerrar aviso"
+        className="shrink-0 rounded px-1 text-muted hover:text-ink"
+      >
+        ×
+      </button>
+    </div>
   )
 }
 
@@ -71,9 +220,6 @@ function fmtDate(iso: string) {
 function normalize(s: string): string {
   return s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 }
-
-/** Precio máximo soportado por la balanza KRETZ (6 dígitos con 1 decimal implícito). */
-const KRETZ_MAX_PRICE = 99_999
 
 interface Props {
   session: SessionInfo
@@ -93,7 +239,8 @@ export default function AdminScreen({ session, onLogout, onReturnToHub }: Props)
   const [editProduct, setEditProduct] = useState<AdminProductRow | null>(null)
   const [showCreate, setShowCreate] = useState(false)
   const [priceProduct, setPriceProduct] = useState<AdminProductRow | null>(null)
-  const [showSync, setShowSync] = useState(false)
+  /** Local de la ventana «Cargar en balanza»; null = cerrada. */
+  const [syncStoreId, setSyncStoreId] = useState<string | null>(null)
   const [historyProduct, setHistoryProduct] = useState<AdminProductRow | null>(null)
   
   const [showRevisions, setShowRevisions] = useState(false)
@@ -105,6 +252,13 @@ export default function AdminScreen({ session, onLogout, onReturnToHub }: Props)
   const [bulkDraft, setBulkDraft] = useState<Map<string, string>>(new Map())
   const [bulkSaving, setBulkSaving] = useState(false)
   const [pendingStoreId, setPendingStoreId] = useState<string | null>(null)
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
+  const [bulkSteps, setBulkSteps] = useState<BulkAdjustStep[]>([])
+  const [adjustNotice, setAdjustNotice] = useState<BulkAdjustNotice | null>(null)
+  const [savedNotice, setSavedNotice] = useState<BulkSavedNotice | null>(null)
+  const [pendingRepeat, setPendingRepeat] = useState<{ storeId: string; steps: BulkAdjustStep[] } | null>(null)
+  /** Local de los productos cargados en pantalla (para no repetir sobre precios de otro). */
+  const [productsStoreId, setProductsStoreId] = useState('')
 
   // Filtro
   const [filterText, setFilterText] = useState('')
@@ -135,8 +289,12 @@ export default function AdminScreen({ session, onLogout, onReturnToHub }: Props)
     setError(null)
     const r = await window.hw.getAllProducts(storeId)
     if (!r) return
-    if (r.ok) setProducts(r.data)
-    else setError(r.error)
+    if (r.ok) {
+      setProducts(r.data)
+      setProductsStoreId(storeId)
+    } else {
+      setError(r.error)
+    }
     if (!opts?.silent) setLoading(false)
     if (scrollTop !== null) {
       requestAnimationFrame(() => {
@@ -226,7 +384,25 @@ export default function AdminScreen({ session, onLogout, onReturnToHub }: Props)
     })
   }
 
-  async function handleBulkSave() {
+  function enterBulkMode() {
+    setBulkMode(true)
+    setBulkDraft(new Map())
+    setSelectedIds(new Set())
+    setBulkSteps([])
+    setAdjustNotice(null)
+    setSavedNotice(null)
+  }
+
+  function exitBulkMode() {
+    setBulkMode(false)
+    setBulkDraft(new Map())
+    setSelectedIds(new Set())
+    setBulkSteps([])
+    setAdjustNotice(null)
+  }
+
+  /** Guarda el borrador del local en pantalla. Devuelve false si falló (el borrador queda). */
+  async function handleBulkSave(): Promise<boolean> {
     const changes: { productId: string; price: number }[] = []
     for (const [productId, raw] of bulkDraft.entries()) {
       const parsed = parseNumericInput(raw)
@@ -235,15 +411,33 @@ export default function AdminScreen({ session, onLogout, onReturnToHub }: Props)
       if (parsed === original) continue
       changes.push({ productId, price: parsed })
     }
-    if (changes.length === 0) { setBulkMode(false); setBulkDraft(new Map()); return }
+    if (changes.length === 0) { exitBulkMode(); return true }
 
+    const tooHigh = products.find(p => changes.some(c => c.productId === p.id && c.price > KRETZ_MAX_PRICE))
+    if (tooHigh) {
+      setError(`El precio de "${tooHigh.name}" pasa de ${fmtARS(KRETZ_MAX_PRICE)}, lo máximo que acepta la balanza. Corregilo antes de guardar.`)
+      return false
+    }
+
+    const storeId = selectedStoreId
+    const steps = bulkSteps
     setBulkSaving(true)
-    const r = await window.hw.setProductPrices({ storeId: selectedStoreId, items: changes })
+    const r = await window.hw.setProductPrices({ storeId, items: changes })
     setBulkSaving(false)
-    setBulkMode(false)
-    setBulkDraft(new Map())
-    if (!r.ok) setError(r.error)
-    void loadProducts(selectedStoreId, { silent: true })
+    if (!r.ok) {
+      setError(r.error)
+      return false
+    }
+    setError(null)
+    exitBulkMode()
+    setSavedNotice({
+      storeId,
+      storeName: stores.find(s => s.id === storeId)?.name ?? 'este local',
+      count: changes.length,
+      steps,
+    })
+    void loadProducts(storeId, { silent: true })
+    return true
   }
 
   const pendingChanges = [...bulkDraft.entries()].filter(([productId, raw]) => {
@@ -253,12 +447,104 @@ export default function AdminScreen({ session, onLogout, onReturnToHub }: Props)
     return parsed !== original
   }).length
 
+  // ---- Tildar y ajustar en tanda ----
+
+  const selectedCount = products.reduce((n, p) => (selectedIds.has(p.id) ? n + 1 : n), 0)
+
+  const categoryShortcuts = CATEGORIES.map(c => {
+    const inCategory = products.filter(p => p.category === c.value)
+    return {
+      key: c.value,
+      label: c.label,
+      count: inCategory.length,
+      allSelected: inCategory.length > 0 && inCategory.every(p => selectedIds.has(p.id)),
+    }
+  })
+
+  function toggleSelected(productId: string) {
+    setSelectedIds(prev => {
+      const next = new Set(prev)
+      if (next.has(productId)) next.delete(productId)
+      else next.add(productId)
+      return next
+    })
+  }
+
+  /** Atajo por categoría: tilda todo lo de esa categoría (ofertas incluidas) o lo destilda. */
+  function toggleCategory(key: string) {
+    const shortcut = categoryShortcuts.find(c => c.key === key)
+    if (!shortcut) return
+    const ids = products.filter(p => p.category === key).map(p => p.id)
+    setSelectedIds(prev => {
+      const next = new Set(prev)
+      for (const id of ids) {
+        if (shortcut.allSelected) next.delete(id)
+        else next.add(id)
+      }
+      return next
+    })
+  }
+
+  function applyAdjustment(adjustment: PriceAdjustment) {
+    const step: BulkAdjustStep = {
+      adjustment,
+      ids: new Set(products.filter(p => selectedIds.has(p.id)).map(p => p.id)),
+    }
+    const result = applyStepToDraft(bulkDraft, products, step)
+    setBulkDraft(result.draft)
+    setBulkSteps(prev => [...prev, step])
+    setAdjustNotice(result.notice)
+  }
+
+  function repeatInStore(storeId: string) {
+    if (!savedNotice) return
+    const steps = savedNotice.steps
+    const ids = new Set<string>()
+    for (const step of steps) for (const id of step.ids) ids.add(id)
+    setSavedNotice(null)
+    setBulkMode(true)
+    setBulkDraft(new Map())
+    setBulkSteps(steps)
+    setSelectedIds(ids)
+    setAdjustNotice(null)
+    setPendingRepeat({ storeId, steps })
+    setSelectedStoreId(storeId)
+  }
+
+  // «Repetir en…»: espera a que estén los precios del otro local y rehace los ajustes.
+  useEffect(() => {
+    if (!pendingRepeat || loading || productsStoreId !== pendingRepeat.storeId) return
+    const storeName = stores.find(s => s.id === pendingRepeat.storeId)?.name ?? 'el otro local'
+    const result = replaySteps(products, pendingRepeat.steps, storeName)
+    setPendingRepeat(null)
+    setBulkDraft(result.draft)
+    setAdjustNotice(result.notice)
+  }, [pendingRepeat, loading, productsStoreId, products, stores])
+
+  const visibleAllSelected = filtered.length > 0 && filtered.every(p => selectedIds.has(p.id))
+  const visibleSomeSelected = filtered.some(p => selectedIds.has(p.id))
+
+  function toggleVisible() {
+    setSelectedIds(prev => {
+      const next = new Set(prev)
+      for (const p of filtered) {
+        if (visibleAllSelected) next.delete(p.id)
+        else next.add(p.id)
+      }
+      return next
+    })
+  }
+
+  const otherStores = isAdmin && savedNotice
+    ? stores.filter(s => s.id !== savedNotice.storeId)
+    : []
+
   const catalogOverflow = [
     ...(isAdmin
       ? [{ id: 'revisions', label: 'Versiones', onSelect: () => setShowRevisions(true) }]
       : []),
-    { id: 'bulk', label: 'Editar precios', onSelect: () => { setBulkMode(true); setBulkDraft(new Map()) } },
-    { id: 'sync', label: 'Cargar en balanza', onSelect: () => setShowSync(true) },
+    { id: 'bulk', label: 'Editar precios', onSelect: enterBulkMode },
+    { id: 'sync', label: 'Cargar en balanza', onSelect: () => setSyncStoreId(selectedStoreId) },
   ]
 
   return (
@@ -281,8 +567,8 @@ export default function AdminScreen({ session, onLogout, onReturnToHub }: Props)
                 if (bulkMode && pendingChanges > 0) {
                   setPendingStoreId(next)
                 } else {
-                  setBulkMode(false)
-                  setBulkDraft(new Map())
+                  exitBulkMode()
+                  setPendingRepeat(null)
                   setSelectedStoreId(next)
                 }
               }}
@@ -305,7 +591,7 @@ export default function AdminScreen({ session, onLogout, onReturnToHub }: Props)
             <Button
               variant="secondary"
               size="sm"
-              onClick={() => { setBulkMode(false); setBulkDraft(new Map()) }}
+              onClick={() => { exitBulkMode(); setPendingRepeat(null) }}
               disabled={bulkSaving}
             >
               Cancelar
@@ -332,8 +618,49 @@ export default function AdminScreen({ session, onLogout, onReturnToHub }: Props)
       </div>
 
       {bulkMode && (
-        <div className="mx-6 mb-3 rounded-lg border border-amber-900/50 bg-amber-950/30 px-4 py-2 text-xs text-amber-400/90">
-          Modo edición masiva activo — modificá los precios en la tabla y guardá todos los cambios de una vez.
+        <div className="mx-6 mb-3">
+          <p className="mb-2 text-xs text-muted">
+            Escribí los precios en la lista, o tildá productos y subilos o bajalos de una vez. Nada cambia hasta que apretás «Guardar».
+          </p>
+          <BulkPriceBar
+            selectedCount={selectedCount}
+            categories={categoryShortcuts}
+            onToggleCategory={toggleCategory}
+            onClearSelection={() => setSelectedIds(new Set())}
+            onApply={applyAdjustment}
+          />
+        </div>
+      )}
+
+      {bulkMode && adjustNotice && (
+        <BulkAdjustNoticeBox notice={adjustNotice} onClose={() => setAdjustNotice(null)} />
+      )}
+
+      {!bulkMode && savedNotice && (
+        <div
+          role="status"
+          className="mx-6 mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-line-accent bg-accent-soft px-4 py-2.5 text-xs text-ink"
+        >
+          <p className="min-w-0 flex-1">
+            {savedNotice.count === 1 ? 'Precio guardado' : `${savedNotice.count} precios guardados`} en {savedNotice.storeName}.
+            {' '}Para que la balanza cobre los nuevos, cargala.
+          </p>
+          <Button size="sm" onClick={() => setSyncStoreId(savedNotice.storeId)}>
+            Cargar en balanza
+          </Button>
+          {savedNotice.steps.length > 0 && otherStores.map(s => (
+            <Button key={s.id} size="sm" variant="secondary" onClick={() => repeatInStore(s.id)}>
+              Repetir en {s.name}
+            </Button>
+          ))}
+          <button
+            type="button"
+            onClick={() => setSavedNotice(null)}
+            aria-label="Cerrar aviso"
+            className="shrink-0 rounded px-1 text-muted hover:text-ink"
+          >
+            ×
+          </button>
         </div>
       )}
 
@@ -357,9 +684,22 @@ export default function AdminScreen({ session, onLogout, onReturnToHub }: Props)
             <>
               <div className="shrink-0 [scrollbar-gutter:stable]">
                 <table className="w-full table-fixed border-separate border-spacing-0 text-sm">
-                  <CatalogColgroup />
+                  <CatalogColgroup bulk={bulkMode} />
                   <thead>
                     <tr className="text-left text-ink">
+                      {bulkMode && (
+                        <th className="bg-raised py-2.5 pl-4">
+                          <input
+                            type="checkbox"
+                            aria-label={filterText ? 'Tildar todo lo que se ve' : 'Tildar todo'}
+                            title={filterText ? 'Tildar todo lo que se ve' : 'Tildar todo'}
+                            checked={visibleAllSelected}
+                            ref={el => { if (el) el.indeterminate = !visibleAllSelected && visibleSomeSelected }}
+                            onChange={toggleVisible}
+                            className="h-4 w-4 accent-[var(--accent)]"
+                          />
+                        </th>
+                      )}
                       {([
                         { key: 'plu' as const, label: 'PLU' },
                         { key: 'name' as const, label: 'Nombre' },
@@ -370,7 +710,7 @@ export default function AdminScreen({ session, onLogout, onReturnToHub }: Props)
                       ]).map(col => (
                         <th
                           key={col.key}
-                          className={`bg-raised px-3 py-2.5 font-medium first:pl-4 ${col.cls ?? ''}`}
+                          className={`bg-raised px-3 py-2.5 font-medium ${bulkMode ? '' : 'first:pl-4'} ${col.cls ?? ''}`}
                         >
                           <button
                             type="button"
@@ -391,7 +731,7 @@ export default function AdminScreen({ session, onLogout, onReturnToHub }: Props)
               </div>
               <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]">
                 <table className="w-full table-fixed border-separate border-spacing-0 text-sm">
-                  <CatalogColgroup />
+                  <CatalogColgroup bulk={bulkMode} />
                   <tbody>
                 {filtered.map((p, i) => {
                   const draftRaw = bulkDraft.get(p.id)
@@ -405,12 +745,28 @@ export default function AdminScreen({ session, onLogout, onReturnToHub }: Props)
 
                   return (
                     <tr key={p.id} className="group">
-                      <td className={`border-t border-line px-3 py-2.5 pl-4 tabular-nums text-muted ${rowBg}`}>
+                      {bulkMode && (
+                        <td className={`border-t border-line py-2.5 pl-4 ${rowBg}`}>
+                          <input
+                            type="checkbox"
+                            aria-label={`Tildar ${p.name}`}
+                            checked={selectedIds.has(p.id)}
+                            onChange={() => toggleSelected(p.id)}
+                            className="h-4 w-4 accent-[var(--accent)]"
+                          />
+                        </td>
+                      )}
+                      <td className={`border-t border-line px-3 py-2.5 tabular-nums text-muted ${bulkMode ? '' : 'pl-4'} ${rowBg}`}>
                         {p.pluNumber ?? <span className="text-subtle">—</span>}
                       </td>
                       <td className={`min-w-0 border-t border-line px-3 py-2.5 font-medium ${rowBg}`}>
                         <span className="flex min-w-0 items-center gap-2">
                           <span className="min-w-0 flex-1 truncate" title={p.name}>{p.name}</span>
+                          {bulkMode && p.baseProductId && (
+                            <span className="shrink-0 rounded border border-[color-mix(in_srgb,var(--warning)_35%,transparent)] bg-warning-soft px-1 py-0.5 text-[10px] font-medium text-warning">
+                              oferta
+                            </span>
+                          )}
                           {catalogPendingLabel(catalogPendingGap(p)) && (
                             <span className="shrink-0 text-[10px] font-normal text-subtle" title={catalogPendingLabel(catalogPendingGap(p)) ?? undefined}>
                               {catalogPendingLabel(catalogPendingGap(p))}
@@ -426,12 +782,20 @@ export default function AdminScreen({ session, onLogout, onReturnToHub }: Props)
                       </td>
                       <td className={`border-t border-line px-3 py-1.5 text-right ${rowBg}`}>
                         {bulkMode ? (
-                          <NumericInput
-                            value={draftRaw ?? (p.price != null ? formatNumericInputValue(String(p.price)) : '')}
-                            onChange={v => handleBulkDraftChange(p.id, v)}
-                            className={`w-28 rounded border bg-raised px-2 py-1 text-right text-sm text-ink focus:outline-none focus:ring-1 ${isChanged ? 'border-line-accent focus:ring-accent/40' : 'border-line-strong focus:ring-accent/30'}`}
-                            placeholder="—"
-                          />
+                          <div className="flex items-center justify-end gap-2">
+                            {isChanged && p.price != null && (
+                              <span className="tabular-nums text-xs text-subtle line-through" title="Precio guardado">
+                                {fmtARS(p.price)}
+                              </span>
+                            )}
+                            <NumericInput
+                              value={draftRaw ?? (p.price != null ? formatNumericInputValue(String(p.price)) : '')}
+                              onChange={v => handleBulkDraftChange(p.id, v)}
+                              aria-label={`Precio de ${p.name}`}
+                              className={`w-28 rounded border bg-raised px-2 py-1 text-right text-sm text-ink focus:outline-none focus:ring-1 ${isChanged ? 'border-line-accent focus:ring-accent/40' : 'border-line-strong focus:ring-accent/30'}`}
+                              placeholder="—"
+                            />
+                          </div>
                         ) : (
                           <div className="flex items-center justify-end gap-1">
                             <button
@@ -500,8 +864,8 @@ export default function AdminScreen({ session, onLogout, onReturnToHub }: Props)
       {priceProduct && (
         <PriceModal product={priceProduct} storeId={selectedStoreId} onClose={() => setPriceProduct(null)} onSaved={() => { setPriceProduct(null); void loadProducts(selectedStoreId, { silent: true }) }} />
       )}
-      {showSync && (
-        <KretzSyncModal storeId={selectedStoreId} store={stores.find(s => s.id === selectedStoreId)} onClose={() => setShowSync(false)} />
+      {syncStoreId && (
+        <KretzSyncModal storeId={syncStoreId} store={stores.find(s => s.id === syncStoreId)} onClose={() => setSyncStoreId(null)} />
       )}
       {historyProduct && (
         <PriceHistoryModal product={historyProduct} storeId={selectedStoreId} onClose={() => setHistoryProduct(null)} />
@@ -525,13 +889,13 @@ export default function AdminScreen({ session, onLogout, onReturnToHub }: Props)
       {pendingStoreId && (
         <UnsavedChangesModal
           pendingChanges={pendingChanges}
-          onSave={() => void handleBulkSave().then(() => {
-            setSelectedStoreId(pendingStoreId)
+          onSave={() => void handleBulkSave().then(saved => {
+            if (saved) setSelectedStoreId(pendingStoreId)
             setPendingStoreId(null)
           })}
           onDiscard={() => {
-            setBulkMode(false)
-            setBulkDraft(new Map())
+            exitBulkMode()
+            setPendingRepeat(null)
             setSelectedStoreId(pendingStoreId)
             setPendingStoreId(null)
           }}
