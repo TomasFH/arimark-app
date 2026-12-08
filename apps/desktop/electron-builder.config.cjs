@@ -16,6 +16,7 @@ module.exports = {
     'drizzle/**/*',
     '!dist-electron/**/__mocks__/**',
     '!dist-electron/**/__tests__/**',
+    '!dist-electron/**/*.tsbuildinfo',
   ],
   // Fuera del asar: business.json, catálogo maestro y env de Firebase (proceso main).
   extraResources: [

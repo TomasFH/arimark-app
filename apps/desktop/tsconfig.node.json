@@ -12,6 +12,7 @@
     "outDir": "dist-electron",
     "rootDir": ".",
     "skipLibCheck": true,
+    "incremental": true,
     "esModuleInterop": true,
     "baseUrl": ".",
     "paths": {
