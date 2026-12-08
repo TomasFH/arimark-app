@@ -4,7 +4,7 @@ Para seguir en Claude Code. No publica reglas ni arma instalador.
 
 ## Estado al 2026-12-01 (manda sobre lo de abajo)
 
-- Versión **0.7.4** (fiar un pedido al cobrarlo; ingresos en renglones con su historia; corregir y anular ingresos desde «en caja» y «en sobre»; delantero en Mercadería; entrega parcial; nombre del negocio desde `business_name` de `config/business.json`). Instalador: `apps/desktop/release/Arimark App Setup 0.7.4.exe`. No se llama 1.0 todavía, por decisión del desarrollador.
+- Versión **0.7.5** (2026-12-08: «Consultar turno» con pestañas; anular fiados y cobros; precio fuera de la lista marcado y guardado; «Vendió» con la seña; Resumen con calendario, mes del 1 al último día, «incompleta» y semanas viejas resueltas; «los jefes» en los textos). Instalador: `apps/desktop/release/Arimark App Setup 0.7.5.exe`. Migraciones locales nuevas desde la 0.7.4: `0075` y `0076` (se aplican solas). Sin cambios de reglas ni índices: no hubo que publicar. No se llama 1.0 todavía, por decisión del desarrollador.
 - Reglas: el deploy del 2026-12-01 dijo que la nube ya tenía las de `firebase/firestore.rules` (incluye `shiftRevisions` y `providerAccountTotal`). `firebase/firestore.rules.backup-2026-12-01` son las de la 0.6.20, por si hay que volver a esa versión.
 - Para correr `pnpm test:rules` en esta PC, Java necesita `JAVA_TOOL_OPTIONS=-Djdk.net.unixdomain.tmpdir=<una carpeta temporal corta>`; sin eso el emulador se cae al arrancar.
 - `main` sigue sin moverse hasta que el desarrollador confirme la 0.7 instalada y probada.
