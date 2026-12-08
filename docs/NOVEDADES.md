@@ -19,6 +19,9 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
   - **Gastos** ahora se ve igual que Aportes: la flechita para desplegar va a la derecha, junto al importe, el detalle se abre con animación y el movimiento abierto queda en una tarjeta gris que incluye sus botones (en Aportes también). Los botones se llaman igual en todas las pestañas: «Corregir» y «Anular» (antes en Gastos eran «Editar» y «Eliminar»). «Anular» lleva el borde rojo y, en Gastos, pide confirmar en una ventana aparte antes de sacar el gasto.
   - **Gastos** es lo que antes estaba en Menú → «Gastos del turno»: se abre, se edita, se elimina y se corrige la visita igual que antes. Ese ítem ya no está en el Menú.
 
+- **Un precio distinto al de la lista queda marcado.**
+  Antes, si se cobraba un producto a otro precio (escrito a mano, el precio viejo de un pedido, un producto sin precio de lista), en el carrito a veces aparecía una etiqueta «precio», pero al cobrar se perdía: la venta no recordaba cuál era el precio de lista. Ahora el carrito marca siempre esos productos con «precio cambiado» o «sin precio de lista», y en la ventana de cobro aparece la pregunta **«¿Por qué cambió el precio?»**. Es opcional: si no se escribe nada, se cobra igual. La venta guarda el precio de lista de ese momento.
+
 - **La seña de un pedido nuevo se ve en «en caja» al instante.**
   Antes, al cargar un pedido desde la caja con seña en efectivo, «en caja» no cambiaba hasta la actualización automática (hasta 30 segundos después), y parecía que la seña no había entrado. Ahora se actualiza apenas se guarda el pedido.
 
@@ -30,6 +33,9 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 
 ### Turnos cerrados (historial)
 
+- **Ventas con precio cambiado, a la vista.**
+  En Ventas de «Consultar turno» y del historial, la venta con algún precio fuera de la lista lleva la etiqueta «Precio cambiado», y arriba dice cuántas hubo en el turno. Al abrir la venta, cada producto dice «Lista $10.000/kg → cobrado $9.000/kg» y de dónde salió el precio (escrito a mano, precio del pedido o ticket de balanza). También se ve la nota que dejó la cajera al cobrar. Antes esas notas se guardaban pero no se mostraban en ningún lado. Las ventas de antes de esta versión no tienen el dato.
+
 - **La línea «Fiados» del resumen da bien.**
   Antes sumaba todo junto: los fiados nuevos, los cobros (que restaban) y los anulados. Por ejemplo, un fiado de $30.000 y un cobro de $12.000 se veían como «Fiados (2) $18.000». Ahora cuenta solo lo que se vendió fiado en ese turno, sin las ventas anuladas: «Fiados (1) $30.000», igual que en el cierre de caja. Los cobros se ven en la pestaña Fiados, en «Cobros de fiado».
 
@@ -37,6 +43,8 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
   Antes, la pestaña Fiados mezclaba los fiados nuevos con los cobros. Ahora son dos partes, «Fiados creados» y «Cobros de fiado», con el medio de pago de cada cobro.
 
 ### Para el admin
+
+- **Resumen → Ventas: «Ventas con precio cambiado».** Un número más, junto a efectivo y tarjeta, para ver cuántas ventas se cobraron fuera de la lista en el período. Cuenta desde esta versión.
 
 - **«Vendió» cuenta la seña de los pedidos.**
   Antes, un pedido de $100.000 con $20.000 de seña figuraba como vendido por $80.000 (salvo que se cobrara con descuento por efectivo). La seña aparecía en lo que entró, pero nunca en «Vendió». Ahora la venta figura por su valor entero, $100.000. Lo que entró en efectivo y en tarjeta no cambia. Las ventas de antes quedan como estaban.

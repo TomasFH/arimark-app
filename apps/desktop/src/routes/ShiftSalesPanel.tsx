@@ -5,6 +5,7 @@
  * - ShiftSalesTable (default): la planilla. Cada venta confirmada se puede
  *   anular, con una ventana que pide confirmación.
  */
+import { ItemPriceNote, PriceChangedCount, SaleNotesLine, SalePriceChangedTag, saleHasPriceFlag } from '../components/SalePriceInfo'
 import { Fragment, useState } from 'react'
 import { exceptionalDiscountLabel } from '@carniceria/shared'
 import type { ShiftSaleRow } from '../types/hw-api'
@@ -122,6 +123,8 @@ export default function ShiftSalesTable({ sales, error, onReload, onCancelled }:
       ) : sales.length === 0 ? (
         <p className="py-6 text-center text-sm text-muted">Todavía no hay ventas en este turno.</p>
       ) : (
+      <>
+      <div className="mb-2"><PriceChangedCount sales={sales} /></div>
       <table className="w-full text-sm">
         <thead className="sticky top-0 bg-hover">
           <tr className="h-6 border-b border-line text-left text-xs text-muted">
@@ -193,6 +196,7 @@ export default function ShiftSalesTable({ sales, error, onReload, onCancelled }:
                         {s.manualEntry && (
                           <span className="ml-2 text-[10px] rounded bg-amber-900/50 px-1.5 py-0.5 text-amber-300">manual</span>
                         )}
+                        {saleHasPriceFlag(s) && <SalePriceChangedTag className="ml-2" />}
                       </>
                     )}
                     {apartLabel && (
@@ -237,20 +241,24 @@ export default function ShiftSalesTable({ sales, error, onReload, onCancelled }:
                     <td colSpan={7} className="py-2 pr-3">
                       <ul className="space-y-1">
                         {s.items.map((it, idx) => (
-                          <li key={idx} className="flex justify-between text-xs text-muted">
-                            <span>
-                              {it.productName}
-                              <span className="text-muted">
-                                {' · '}
-                                {it.unit === 'kg' ? formatKg(it.quantity) : `${it.quantity} u`}
-                                {' × '}
-                                {formatARS(it.unitPrice)}
+                          <li key={idx} className="text-xs text-muted">
+                            <div className="flex justify-between">
+                              <span>
+                                {it.productName}
+                                <span className="text-muted">
+                                  {' · '}
+                                  {it.unit === 'kg' ? formatKg(it.quantity) : `${it.quantity} u`}
+                                  {' × '}
+                                  {formatARS(it.unitPrice)}
+                                </span>
                               </span>
-                            </span>
-                            <span className="text-ink">{formatARS(it.subtotal)}</span>
+                              <span className="text-ink">{formatARS(it.subtotal)}</span>
+                            </div>
+                            <ItemPriceNote item={it} />
                           </li>
                         ))}
                       </ul>
+                      {s.notes && <div className="mt-1.5"><SaleNotesLine notes={s.notes} /></div>}
                     </td>
                   </tr>
                 )}
@@ -259,6 +267,7 @@ export default function ShiftSalesTable({ sales, error, onReload, onCancelled }:
           })}
         </tbody>
       </table>
+      </>
       )}
 
       <CancelSaleDialog

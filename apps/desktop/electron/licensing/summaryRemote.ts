@@ -49,6 +49,8 @@ export interface RemoteSummaryShift {
   sobreAparteTotal?: number | null
   /** Ausente o null = la ficha no trajo las ventas a cuenta de proveedor. 0 es un dato. */
   providerAccountTotal?: number | null
+  /** Ventas con precio fuera de la lista. Null = la ficha no lo tiene. */
+  priceChangedSales?: number | null
 }
 
 function sealedHoursField(value: unknown): string | null {
@@ -131,6 +133,7 @@ export async function fetchRemoteSummaryShifts(
       providerExpenseTotal: finiteAmount(data['providerExpenseTotal']),
       sobreAparteTotal: finiteAmount(data['sobreAparteTotal']),
       providerAccountTotal: finiteAmount(data['providerAccountTotal']),
+      priceChangedSales: finiteAmount(data['priceChangedSales']),
     })
   }
   return shifts

@@ -345,6 +345,8 @@ export const shifts = sqliteTable(
      * No es efectivo ni tarjeta. Null = la ficha no lo tiene. 0 es un dato.
      */
     providerAccountTotal: real('provider_account_total'),
+    /** Ventas con algún producto fuera de la lista. Null = la ficha no lo tiene. 0 es un dato. */
+    priceChangedSales: integer('price_changed_sales'),
   },
   table => [index('idx_shifts_store').on(table.storeId, table.startedAt)]
 )
@@ -405,6 +407,12 @@ export const saleItems = sqliteTable(
     unitPrice: real('unit_price').notNull(),
     subtotal: real('subtotal').notNull(),
     notes: text('notes'),
+    /** Precio de lista del local al cobrar. Null = sin lista, o venta de antes de guardarlo. */
+    listPrice: real('list_price'),
+    /** 'changed' = cobrado distinto a la lista; 'no_list' = sin precio de lista. Null = a lista (o venta vieja). */
+    priceFlag: text('price_flag', { enum: ['changed', 'no_list'] }),
+    /** De dónde salió el precio: 'typed' (escrito), 'order' (pedido), 'ticket' (balanza). */
+    priceOrigin: text('price_origin', { enum: ['typed', 'order', 'ticket'] }),
     syncedAt: text('synced_at'),
   },
   table => [index('idx_sale_items_sale').on(table.saleId)]
@@ -1152,6 +1160,8 @@ export const summaryShiftCache = sqliteTable(
      * No es efectivo ni tarjeta. Null = la ficha no lo tiene. 0 es un dato.
      */
     providerAccountTotal: real('provider_account_total'),
+    /** Copia de ventas con precio fuera de la lista. Null = la ficha no lo tenía. */
+    priceChangedSales: integer('price_changed_sales'),
   },
   table => [
     index('idx_summary_shift_cache_store').on(table.storeId, table.startedAt),

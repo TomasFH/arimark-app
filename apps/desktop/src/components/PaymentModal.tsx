@@ -45,6 +45,8 @@ interface Props {
   cartLines?: readonly CartLine[]
   onAddBag?: (product: ProductRow, quantity: number) => void
   onRemoveBag?: (productId: string, quantity: number) => void
+  /** Hay productos con precio distinto a la lista: la nota pregunta por qué (opcional). */
+  priceChanged?: boolean
   onConfirm: (
     payments: SalePaymentPayload[],
     notes?: string,
@@ -119,6 +121,7 @@ export default function PaymentModal({
   cartLines = [],
   onAddBag,
   onRemoveBag,
+  priceChanged = false,
   onConfirm,
   onFiado,
   onProviderAccount,
@@ -589,14 +592,19 @@ export default function PaymentModal({
       )}
 
       <div className="mb-4">
+        {priceChanged && (
+          <p className="mb-1.5 text-xs text-danger">
+            Hay productos con un precio distinto al de la lista. Queda anotado para el admin.
+          </p>
+        )}
         <label htmlFor="sale-notes" className="mb-1 block text-xs text-muted">
-          Notas de la venta <span className="text-subtle">(opcional)</span>
+          {priceChanged ? '¿Por qué cambió el precio?' : 'Notas de la venta'} <span className="text-subtle">(opcional)</span>
         </label>
         <textarea
           id="sale-notes"
           value={notes}
           onChange={e => setNotes(e.target.value)}
-          placeholder="ej. precio especial a familiar, pedido para retirar…"
+          placeholder={priceChanged ? 'ej. le dejé el precio del pedido, precio a un familiar…' : 'ej. pedido para retirar…'}
           rows={2}
           maxLength={500}
           className={`${fieldClass} resize-none`}

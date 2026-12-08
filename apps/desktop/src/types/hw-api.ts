@@ -4,7 +4,7 @@
  * Todo pasa por este contrato.
  */
 
-import type { BillLine, CashDiscountBlock, CashHandoverAudit, ChickenVisit, CustomerHistoryPage, MediaResVisit, MerchIntakeLineSnapshot, MerchIntakePaymentKind, MerchIntakeTemplate, MerchIntakeUnit, MerchVisitFormLine, MerchVisitLineDraft, MerchVisitRevision, MerchWeekBook, ShiftRevisionView, PeriodFiadoAccount, ProviderIntakeKind, StoreHoursBlock, SummaryExpenseInput, SummaryFiadoSlice, SummaryPurchaseIntake, SummaryShiftCard } from '@carniceria/shared'
+import type { BillLine, CashDiscountBlock, CashHandoverAudit, ChickenVisit, CustomerHistoryPage, MediaResVisit, MerchIntakeLineSnapshot, MerchIntakePaymentKind, MerchIntakeTemplate, MerchIntakeUnit, MerchVisitFormLine, MerchVisitLineDraft, MerchVisitRevision, MerchWeekBook, ShiftRevisionView, PeriodFiadoAccount, SalePriceFlag, SalePriceOrigin, ProviderIntakeKind, StoreHoursBlock, SummaryExpenseInput, SummaryFiadoSlice, SummaryPurchaseIntake, SummaryShiftCard } from '@carniceria/shared'
 
 export type { BillLine, CashDiscountBlock, CashHandoverAudit, MerchIntakeLineSnapshot, MerchIntakePaymentKind, MerchIntakeTemplate, MerchIntakeUnit, MerchVisitFormLine, MerchVisitLineDraft, MerchWeekBook, ProviderIntakeKind }
 
@@ -358,6 +358,8 @@ export interface SaleItemDraft {
    * Indica que el precio en la balanza difiere del precio registrado en la app.
    */
   priceDiscrepancy?: boolean
+  /** La cajera escribió el precio de esta venta (producto sin precio de lista). */
+  typedPrice?: boolean
 }
 
 // ---------------------------------------------------------------------------
@@ -504,6 +506,8 @@ export interface SaleItemPayload {
   quantity: number
   unitPrice: number
   subtotal: number
+  /** De dónde salió el precio: escrito por la cajera, del pedido o del ticket. */
+  priceOrigin?: SalePriceOrigin
 }
 
 export interface SalePaymentPayload {
@@ -559,6 +563,11 @@ export interface ShiftSaleItem {
   unit: 'kg' | 'unit'
   unitPrice: number
   subtotal: number
+  /** Precio de lista al cobrar. Null = sin lista, o venta de antes de guardarlo. */
+  listPrice?: number | null
+  /** Cobrado fuera de la lista. Null = a lista, o venta vieja sin el dato. */
+  priceFlag?: SalePriceFlag | null
+  priceOrigin?: SalePriceOrigin | null
 }
 
 export interface ShiftSaleRow {
@@ -589,6 +598,8 @@ export interface ShiftSaleRow {
   discountPercent?: number
   /** Pesos descontados. 0 si la venta se cobró al precio de lista. */
   discountAmount: number
+  /** Notas que escribió la cajera al cobrar. */
+  notes?: string | null
   items: ShiftSaleItem[]
 }
 
@@ -1437,6 +1448,11 @@ export interface HistorySaleItem {
   unit: 'kg' | 'unit'
   unitPrice: number
   subtotal: number
+  /** Precio de lista al cobrar. Null = sin lista, o venta de antes de guardarlo. */
+  listPrice?: number | null
+  /** Cobrado fuera de la lista. Null = a lista, o venta vieja sin el dato. */
+  priceFlag?: SalePriceFlag | null
+  priceOrigin?: SalePriceOrigin | null
 }
 
 export interface HistorySaleRow {
@@ -1457,6 +1473,8 @@ export interface HistorySaleRow {
   /** True solo si el tilde de excepción estuvo activo. El descuento de la regla no lo marca. */
   discountException?: boolean
   discountPercent?: number
+  /** Notas que escribió la cajera al cobrar. */
+  notes?: string | null
   items: HistorySaleItem[]
 }
 

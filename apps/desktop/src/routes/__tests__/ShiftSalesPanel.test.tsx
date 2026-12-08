@@ -165,3 +165,32 @@ function leafWithAmount(amount: number): HTMLElement {
   if (!match) throw new Error(`No está el monto ${amount}`)
   return match
 }
+describe('Consultar turno, pestaña Ventas — precio fuera de la lista', () => {
+  it('muestra la etiqueta, lista → cobrado y la nota de la cajera', async () => {
+    window.hw = {
+      ...CONSULT_STUBS,
+      getShiftSales: vi.fn().mockResolvedValue({
+        ok: true,
+        data: [
+          sale({
+            id: 'cambiada',
+            total: 13500,
+            notes: 'Precio del pedido de la semana pasada',
+            items: [{
+              productName: 'Vacío', quantity: 1.5, unit: 'kg', unitPrice: 9000, subtotal: 13500,
+              listPrice: 10000, priceFlag: 'changed', priceOrigin: 'order',
+            }],
+          }),
+          sale({ id: 'normal', total: 10000 }),
+        ],
+      }),
+    } as unknown as typeof window.hw
+    renderConsult()
+
+    expect(await screen.findByText('1 venta con precio distinto a la lista')).toBeInTheDocument()
+    expect(screen.getAllByText('Precio cambiado')).toHaveLength(1)
+    fireEvent.click(screen.getAllByText('▸')[0]!)
+    expect(screen.getByText(text => text.startsWith('Lista ') && text.includes('/kg → cobrado ') && text.endsWith('/kg · precio del pedido'))).toBeInTheDocument()
+    expect(screen.getByText('Precio del pedido de la semana pasada')).toBeInTheDocument()
+  })
+})

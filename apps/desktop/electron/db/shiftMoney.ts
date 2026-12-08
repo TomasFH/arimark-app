@@ -5,10 +5,10 @@
  * (openedLocally falso), aunque tenga una seña o una venta, no se calcula:
  * un cero o un parcial pisaría la ficha ya cerrada en la otra PC.
  */
-import { and, eq, isNull, ne } from 'drizzle-orm'
+import { and, eq, isNotNull, isNull, ne } from 'drizzle-orm'
 import log from 'electron-log'
 import { getDb } from './client'
-import { debtEvents, expenses, orders, sales, salePayments, shifts } from './schema'
+import { debtEvents, expenses, orders, saleItems, sales, salePayments, shifts } from './schema'
 import { isSobreAparte, sealedSoldHoursJson, type PaymentSplit } from '@carniceria/shared'
 import { addDepositToTotals, emptyDepositTotals } from '../lib/depositPayments'
 import { readProviderExpenseTotal } from './providerExpenseTotal'
@@ -38,6 +38,8 @@ export interface ShiftMoneySnapshot {
    * el resto de la ficha se sella igual.
    */
   providerExpenseTotal: number | null
+  /** Ventas confirmadas con algún producto fuera de la lista. */
+  priceChangedSales: number
 }
 
 function isWalletCash(row: { injectReason: string | null; concept: string | null }): boolean {
@@ -64,7 +66,7 @@ export function shouldSnapshotShiftMoney(
 export function computeShiftMoney(
   db: AppDb,
   shiftId: string,
-): Omit<ShiftMoneySnapshot, 'moneySnapshottedAt' | 'debitTotal' | 'walletTotal' | 'creditTotal'> & { paymentSplit: PaymentSplit } {
+): Omit<ShiftMoneySnapshot, 'moneySnapshottedAt' | 'debitTotal' | 'walletTotal' | 'creditTotal' | 'priceChangedSales'> & { paymentSplit: PaymentSplit } {
   const confirmed = db
     .select({ status: sales.status, createdAt: sales.createdAt, total: sales.total })
     .from(sales)
@@ -213,6 +215,17 @@ function addCardMethod(
   return false
 }
 
+/** Ventas confirmadas del turno con algún producto cobrado fuera de la lista. */
+export function priceChangedSalesInShift(db: AppDb, shiftId: string): number {
+  return db
+    .selectDistinct({ saleId: saleItems.saleId })
+    .from(saleItems)
+    .innerJoin(sales, eq(saleItems.saleId, sales.id))
+    .where(and(eq(sales.shiftId, shiftId), eq(sales.status, 'confirmed'), isNotNull(saleItems.priceFlag)))
+    .all()
+    .length
+}
+
 /** Null si esta base no tiene los movimientos del turno. */
 export function snapshotShiftMoney(
   db: AppDb,
@@ -227,6 +240,7 @@ export function snapshotShiftMoney(
     debitTotal: paymentSplit.debit,
     walletTotal: paymentSplit.wallet,
     creditTotal: paymentSplit.credit,
+    priceChangedSales: priceChangedSalesInShift(db, shift.id),
     moneySnapshottedAt: at,
   }
 }

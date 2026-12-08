@@ -2,6 +2,8 @@ import { useState, useEffect, useCallback, useRef, useMemo, type ReactNode } fro
 import DevToolsPanel from '../components/DevToolsPanel'
 import ScanInput from '../components/ScanInput'
 import OpenPriceModal from '../components/OpenPriceModal'
+import CartPriceTag from '../components/CartPriceTag'
+import { cartItemPriceCheck, cartItemPriceOrigin } from '../lib/cartPrice'
 import PaymentModal, { paymentMethodFromFunctionKey, type PaymentMethod } from '../components/PaymentModal'
 import CatalogAssignField from '../components/CatalogAssignField'
 import BagsPanel from '../components/BagsPanel'
@@ -27,7 +29,7 @@ import DebtModal from '../components/DebtModal'
 import ProviderAccountModal from '../components/ProviderAccountModal'
 import ChangePasswordModal from '../components/ChangePasswordModal'
 import { BrandMark, Button, ListRow, Modal, ScreenHeader, cx } from '../components/ui'
-import type { SaleItemDraft, SalePaymentPayload, ShiftInfo, SessionInfo, ProductRow, SpecialCustomerRow } from '../types/hw-api'
+import type { SaleItemDraft, SaleItemPayload, SalePaymentPayload, ShiftInfo, SessionInfo, ProductRow, SpecialCustomerRow } from '../types/hw-api'
 import { formatARS, formatKg } from '../lib/datetime'
 import { applyColorScheme, type ColorScheme } from '../lib/theme'
 import { useBarcodeScanner } from '../lib/useBarcodeScanner'
@@ -825,7 +827,7 @@ export default function CashierScreen({
       openPriceScan.product,
       unitPrice,
     )
-    const item = cut ? linkSaleCut(priced, cut) : priced
+    const item = { ...(cut ? linkSaleCut(priced, cut) : priced), typedPrice: true }
     setOpenPriceScan(null)
     addItem(item)
     flashScannedName(item.productName)
@@ -877,7 +879,7 @@ export default function CashierScreen({
   }
 
   function saleItemsFromCart() {
-    const items: Array<{ productId: string; quantity: number; unitPrice: number; subtotal: number }> = []
+    const items: SaleItemPayload[] = []
     for (const item of cart) {
       if (!item.productId) return null
       items.push({
@@ -885,6 +887,7 @@ export default function CashierScreen({
         quantity: item.unit === 'unit' ? Math.round(item.weightKg) : item.weightKg,
         unitPrice: item.unitPrice,
         subtotal: item.subtotal,
+        priceOrigin: cartItemPriceOrigin(item),
       })
     }
     return items
@@ -1419,14 +1422,7 @@ export default function CashierScreen({
                               manual
                             </span>
                           )}
-                          {item.priceDiscrepancy && (
-                            <span
-                              className="shrink-0 rounded px-1 py-0.5 text-[10px] text-danger bg-[color-mix(in_srgb,var(--danger)_12%,transparent)]"
-                              title="El precio no coincide con la lista. La venta usa el precio del ticket."
-                            >
-                              precio
-                            </span>
-                          )}
+                          <CartPriceTag check={cartItemPriceCheck(item, products)} unit={item.unit} />
                         </div>
                         {!item.productId && (
                           <CatalogAssignField
@@ -1747,6 +1743,7 @@ export default function CashierScreen({
           cartLines={cart}
           onAddBag={addBag}
           onRemoveBag={removeBag}
+          priceChanged={cart.some(item => cartItemPriceCheck(item, products) != null)}
           onConfirm={handleConfirmSale}
           onFiado={cartNetTotal > 0 ? handleOpenFiado : undefined}
           onProviderAccount={activeOrder ? undefined : handleOpenProviderAccount}

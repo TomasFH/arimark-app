@@ -28,6 +28,7 @@ import type {
   HistoryValeRow,
   RemoteEmployeeValeRow,
   ValeItem,
+  HistorySaleItem,
 } from '../../src/types/hw-api'
 import { cashAmountFromDeposit, digitalAmountFromDeposit } from '../lib/depositPayments'
 import { argentinaEndOfDayIso, argentinaMidnightIso, buildCashHandoverAudit, cashierHistoryWindow, civilYmd, coerceInjectReason, isSobreAparte, sobreAparteShown } from '@carniceria/shared'
@@ -231,6 +232,7 @@ export function registerHistoryHandlers(): void {
           discountPercent: sales.discountPercent,
           discountAmount: sales.discountAmount,
           customerId: sales.customerId,
+          notes: sales.notes,
         })
         .from(sales)
         .where(eq(sales.shiftId, shiftId))
@@ -241,7 +243,7 @@ export function registerHistoryHandlers(): void {
       const saleIdList = salesRows.map(s => s.id)
 
       // Items
-      type ItemMap = Map<string, Array<{ productName: string; quantity: number; unit: 'kg' | 'unit'; unitPrice: number; subtotal: number }>>
+      type ItemMap = Map<string, HistorySaleItem[]>
       const itemsMap: ItemMap = new Map()
       if (saleIdList.length > 0) {
         const itemRows = db
@@ -251,6 +253,9 @@ export function registerHistoryHandlers(): void {
             unitPrice: saleItems.unitPrice,
             subtotal: saleItems.subtotal,
             productId: saleItems.productId,
+            listPrice: saleItems.listPrice,
+            priceFlag: saleItems.priceFlag,
+            priceOrigin: saleItems.priceOrigin,
           })
           .from(saleItems)
           .all()
@@ -271,6 +276,9 @@ export function registerHistoryHandlers(): void {
             unit: (prod?.unit ?? 'kg') as 'kg' | 'unit',
             unitPrice: item.unitPrice,
             subtotal: item.subtotal,
+            listPrice: item.listPrice ?? null,
+            priceFlag: item.priceFlag ?? null,
+            priceOrigin: item.priceOrigin ?? null,
           })
         }
       }
@@ -322,6 +330,7 @@ export function registerHistoryHandlers(): void {
           discountPercent: s.discountPercent,
           discountAmount: s.discountAmount,
           customerName: null as string | null,
+          notes: s.notes ?? null,
           items: itemsMap.get(s.id) ?? [],
         }
       })

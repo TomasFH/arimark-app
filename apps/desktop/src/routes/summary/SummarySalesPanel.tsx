@@ -54,6 +54,20 @@ function HourChart({
   )
 }
 
+/** Solo estadística: cuántas ventas se cobraron fuera de la lista. */
+function PriceChangedRow({ shifts }: { shifts: Array<Pick<SummaryShiftCard, 'priceChangedSales'>> }) {
+  const known = shifts.filter(shift => typeof shift.priceChangedSales === 'number')
+  if (shifts.length === 0) return null
+  const total = known.reduce((sum, shift) => sum + (shift.priceChangedSales ?? 0), 0)
+  const text = known.length === 0 ? 'sin dato' : String(total)
+  return (
+    <div className="flex min-w-0 items-baseline gap-3">
+      <span className="min-w-0 flex-1 truncate text-sm text-ink">Ventas con precio cambiado</span>
+      <span className="shrink-0 text-sm font-semibold tabular-nums text-ink" title={text}>{text}</span>
+    </div>
+  )
+}
+
 export function SummarySalesPanel({
   showHours,
   hourView,
@@ -78,7 +92,7 @@ export function SummarySalesPanel({
   digital: number | null
   sobre: number | null
   payment: SummaryPaymentBreakdown
-  shifts: Array<Pick<SummaryShiftCard, 'id' | 'cashierName'>>
+  shifts: Array<Pick<SummaryShiftCard, 'id' | 'cashierName' | 'priceChangedSales'>>
   moneyReady: boolean
 }) {
   return (
@@ -119,6 +133,7 @@ export function SummarySalesPanel({
                 : `${payment.totalOnlyCount} turnos solo tienen el total`}
             </p>
           )}
+          <PriceChangedRow shifts={shifts} />
           {payment.gaps.map(gap => {
             const who = shifts.find(shift => shift.id === gap.shiftId)?.cashierName ?? 'Un turno'
             const text = `${who}: diferencia ${formatARS(gap.difference)}. ${gap.cause}`

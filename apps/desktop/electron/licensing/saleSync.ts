@@ -51,6 +51,9 @@ export async function pushUnsyncedSales(tenantId: string): Promise<void> {
           unitPrice: saleItems.unitPrice,
           subtotal: saleItems.subtotal,
           notes: saleItems.notes,
+          listPrice: saleItems.listPrice,
+          priceFlag: saleItems.priceFlag,
+          priceOrigin: saleItems.priceOrigin,
         })
         .from(saleItems)
         .leftJoin(products, eq(saleItems.productId, products.id))
@@ -97,6 +100,9 @@ export async function pushUnsyncedSales(tenantId: string): Promise<void> {
           unitPrice: i.unitPrice,
           subtotal: i.subtotal,
           notes: i.notes ?? null,
+          listPrice: i.listPrice ?? null,
+          priceFlag: i.priceFlag ?? null,
+          priceOrigin: i.priceOrigin ?? null,
         })),
         payments: paymentRows.map(p => ({
           id: p.id,

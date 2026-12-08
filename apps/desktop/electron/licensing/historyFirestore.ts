@@ -23,7 +23,7 @@ import {
   digitalAmountFromDeposit,
   depositPaymentsToJson,
 } from '../lib/depositPayments'
-import { argentinaCivilDay, argentinaEndOfDayIso, argentinaMidnightIso, buildCashHandoverAudit, coerceInjectReason, isSobreAparte, parseBillLines, parseMerchLinesFromUnknown, sobreAparteShown } from '@carniceria/shared'
+import { argentinaCivilDay, argentinaEndOfDayIso, argentinaMidnightIso, buildCashHandoverAudit, coerceInjectReason, isSobreAparte, parseBillLines, parseMerchLinesFromUnknown, sobreAparteShown, type SalePriceFlag, type SalePriceOrigin } from '@carniceria/shared'
 import { historyListRowFromFicha } from './historyListRow'
 import { parsePartialDeliveries } from '../db/partialDeliveries'
 import { historyVisitLinesFromSnapshots, unpaidArrivalFromIntake } from './historyVisitLines'
@@ -80,6 +80,17 @@ interface FsSaleItem {
   quantity: number
   unitPrice: number
   subtotal: number
+  listPrice?: number | null
+  priceFlag?: string | null
+  priceOrigin?: string | null
+}
+
+function fsPriceFlag(value: unknown): SalePriceFlag | null {
+  return value === 'changed' || value === 'no_list' ? value : null
+}
+
+function fsPriceOrigin(value: unknown): SalePriceOrigin | null {
+  return value === 'typed' || value === 'order' || value === 'ticket' ? value : null
 }
 
 interface FsSalePayment {
@@ -99,6 +110,7 @@ interface FsSale {
   discountException?: boolean
   discountPercent?: number
   discountAmount?: number
+  notes?: string | null
   items?: FsSaleItem[]
   payments?: FsSalePayment[]
 }
@@ -197,12 +209,16 @@ function saleToHistoryRow(s: FsSale): HistorySaleRow {
       ? Math.min(100, Math.max(0, Math.round(s.discountPercent)))
       : 0,
     customerName: null,
+    notes: typeof s.notes === 'string' ? s.notes : null,
     items: (s.items ?? []).map(i => ({
       productName: i.productName ?? '(producto)',
       quantity: i.quantity,
       unit: 'kg' as const,
       unitPrice: i.unitPrice,
       subtotal: i.subtotal,
+      listPrice: typeof i.listPrice === 'number' && Number.isFinite(i.listPrice) ? i.listPrice : null,
+      priceFlag: fsPriceFlag(i.priceFlag),
+      priceOrigin: fsPriceOrigin(i.priceOrigin),
     })),
   }
 }

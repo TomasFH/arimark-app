@@ -51,6 +51,11 @@ export interface SummaryShiftCard {
    * Ausente o null = la ficha no lo tiene. 0 es un dato.
    */
   providerAccountTotal?: number | null
+  /**
+   * Ventas con algún producto cobrado fuera de la lista (solo estadística).
+   * Ausente o null = la ficha no lo tiene.
+   */
+  priceChangedSales?: number | null
   /** Null = la plata de ese turno todavía no llegó. */
   moneySnapshottedAt: string | null
   /** Turno abierto sumado para esta pantalla, sin sellar la ficha. */

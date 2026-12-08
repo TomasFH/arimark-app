@@ -40,7 +40,7 @@ import {
   stores,
   users,
 } from '../db/schema'
-import { computeShiftMoney, shouldSnapshotShiftMoney } from '../db/shiftMoney'
+import { computeShiftMoney, priceChangedSalesInShift, shouldSnapshotShiftMoney } from '../db/shiftMoney'
 import { isFirebaseAvailable } from '../licensing/firebase'
 import { getBusinessConfig } from '../businessConfig'
 import { pullMerchandiseIntakesForStoreWeek } from '../licensing/merchIntakeSync'
@@ -468,6 +468,16 @@ async function loadShifts(
     ))
   }
 
+  // Ventas con precio fuera de la lista: la PC que abrió el turno lo cuenta de sus
+  // ventas (también con el turno abierto); si no, lo que trae la ficha.
+  for (const card of cards) {
+    const local = localById.get(card.id) ?? null
+    const cloud = remoteById.get(card.id) ?? null
+    card.priceChangedSales = local && shouldSnapshotShiftMoney(db, local)
+      ? priceChangedSalesInShift(db, card.id)
+      : knownProvider(local?.priceChangedSales, cloud?.priceChangedSales)
+  }
+
   cards.sort((a, b) => a.startedAt.localeCompare(b.startedAt))
   for (const week of remoteBundle.fetched) {
     replaceSummaryWeek(
@@ -549,6 +559,9 @@ function applyResolved(shifts: RemoteSummaryShift[], cards: SummaryShiftCard[]):
         : {}),
       ...(typeof card.providerAccountTotal === 'number'
         ? { providerAccountTotal: card.providerAccountTotal }
+        : {}),
+      ...(typeof card.priceChangedSales === 'number'
+        ? { priceChangedSales: card.priceChangedSales }
         : {}),
     }
   })

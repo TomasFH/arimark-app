@@ -1,51 +1,15 @@
 import { ipcMain } from 'electron'
 import log from 'electron-log'
-import { and, asc, eq, gt, isNotNull, isNull, lte, or } from 'drizzle-orm'
+import { and, asc, eq, isNotNull } from 'drizzle-orm'
 import { IPC } from './channels'
 import { getDb } from '../db/client'
-import { products, productPrices, storeProducts } from '../db/schema'
+import { products, storeProducts } from '../db/schema'
 import { getActiveSession } from '../activeSession'
 import type { IpcResult, ProductRow } from '../../src/types/hw-api'
+import { buildCurrentPriceMap } from '../db/currentPrices'
 
 /** Mismo ID que seed-sandbox.ts — fallback si no hay sesión activa. */
 const DEFAULT_STORE_ID = '00000000-0000-0000-0000-000000000001'
-
-/**
- * Construye un mapa productId → precio vigente para el local dado.
- * Precio vigente = valid_from <= now AND (valid_to IS NULL OR valid_to > now),
- * desempate por valid_from más reciente.
- */
-function buildCurrentPriceMap(
-  db: ReturnType<typeof getDb>,
-  storeId: string,
-  now: string
-): Map<string, number> {
-  const priceRows = db
-    .select({
-      productId: productPrices.productId,
-      price: productPrices.price,
-      validFrom: productPrices.validFrom,
-    })
-    .from(productPrices)
-    .where(
-      and(
-        eq(productPrices.storeId, storeId),
-        lte(productPrices.validFrom, now),
-        or(isNull(productPrices.validTo), gt(productPrices.validTo, now))
-      )
-    )
-    .all()
-
-  const map = new Map<string, { price: number; validFrom: string }>()
-  for (const row of priceRows) {
-    const prev = map.get(row.productId)
-    if (!prev || row.validFrom > prev.validFrom) {
-      map.set(row.productId, { price: row.price, validFrom: row.validFrom })
-    }
-  }
-
-  return new Map([...map.entries()].map(([id, v]) => [id, v.price]))
-}
 
 /**
  * POS: sin fila de store_products → visible. `false` / 0 → oculto.

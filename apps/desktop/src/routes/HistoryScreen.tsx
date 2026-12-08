@@ -4,6 +4,7 @@
  * Panel izquierdo: lista de turnos (abiertos y cerrados) con filtro por rango de fechas.
  * Panel derecho: detalle completo del turno seleccionado.
  */
+import { ItemPriceNote, PriceChangedCount, SaleNotesLine, SalePriceChangedTag, saleHasPriceFlag } from '../components/SalePriceInfo'
 import { useState, useEffect, useCallback, useRef } from 'react'
 import CashHandoverAuditCard from '../components/CashHandoverAuditCard'
 import { Button } from '../components/ui'
@@ -711,6 +712,7 @@ function ShiftDetail({
             </div>
           )}
           {sales.length === 0 && <p className="text-muted text-sm py-4 text-center">Sin ventas en este turno.</p>}
+          <PriceChangedCount sales={sales} />
           {sales.map(sale => {
             const apartLabel = sale.discountException
               ? exceptionalDiscountLabel(sale.discountPercent ?? 0)
@@ -755,6 +757,7 @@ function ShiftDetail({
                     )}
                     {sale.isDebt && <span className="text-[10px] text-muted font-medium">Fiado</span>}
                     {sale.manualEntry && <span className="text-[10px] text-muted font-medium">Manual</span>}
+                    {sale.status !== 'cancelled' && saleHasPriceFlag(sale) && <SalePriceChangedTag />}
                     {apartLabel && (
                       <span className="max-w-[11rem] truncate text-[10px] font-medium text-muted" title={apartLabel}>
                         {apartLabel}
@@ -792,15 +795,19 @@ function ShiftDetail({
               {sale.items.length > 0 && (
                 <div className="mt-2 space-y-0.5 border-t border-line pt-2">
                   {sale.items.map((item, i) => (
-                    <div key={i} className="flex justify-between text-xs text-muted">
-                      <span className="truncate min-w-0 flex-1" title={item.productName}>
-                        {item.productName} × {item.unit === 'kg' ? formatKg(item.quantity) : item.quantity}
-                      </span>
-                      <span className="shrink-0 ml-2">{formatARS(item.subtotal)}</span>
+                    <div key={i} className="text-xs text-muted">
+                      <div className="flex justify-between">
+                        <span className="truncate min-w-0 flex-1" title={item.productName}>
+                          {item.productName} × {item.unit === 'kg' ? formatKg(item.quantity) : item.quantity}
+                        </span>
+                        <span className="shrink-0 ml-2">{formatARS(item.subtotal)}</span>
+                      </div>
+                      <ItemPriceNote item={item} />
                     </div>
                   ))}
                 </div>
               )}
+              {sale.notes && <div className="mt-1.5"><SaleNotesLine notes={sale.notes} /></div>}
               </div>
               {selected && (
                 <div className="flex justify-end border-t border-line px-3 py-2">

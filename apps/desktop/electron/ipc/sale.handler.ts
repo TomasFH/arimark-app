@@ -5,6 +5,7 @@ import log from 'electron-log'
 import { eq, and, desc, gt, inArray, isNull, ne } from 'drizzle-orm'
 import { IPC } from './channels'
 import { getDb } from '../db/client'
+import { buildCurrentPriceMap } from '../db/currentPrices'
 import { sales, saleItems, salePayments, orders, products, stores, shifts, debtEvents, customers, providers, providerDebtEvents } from '../db/schema'
 import { getActiveSession } from '../activeSession'
 import { getDeviceHint } from '../lib/deviceHint'
@@ -23,6 +24,7 @@ import {
   remainderIncludesCash,
   resolveCashDiscountRule,
   saleTotalFromQuote,
+  salePriceFlag,
   weekdayInTimeZone,
 } from '@carniceria/shared'
 import type { IpcResult, SaleResult, ShiftSaleRow } from '../../src/types/hw-api'
@@ -37,6 +39,8 @@ const saleItemSchema = z.object({
   quantity: z.number().positive(),
   unitPrice: z.number().positive(),
   subtotal: z.number().positive(),
+  /** De dónde salió el precio. Lo informa la caja; la marca la calcula este proceso. */
+  priceOrigin: z.enum(['typed', 'order', 'ticket']).optional(),
 })
 
 const salePaymentSchema = z.object({
@@ -264,6 +268,15 @@ export function registerSaleHandlers(): void {
     const manualApprovedBy: string | null = manualEntry ? session.userId : null
     const manualApprovedAt: string | null = manualEntry ? now : null
 
+    // Precio de lista de cada producto en este local, al momento de cobrar.
+    // Lo compara este proceso, no la caja: la marca no depende de la pantalla.
+    let listPrices = new Map<string, number>()
+    try {
+      listPrices = buildCurrentPriceMap(db, session.storeId, now)
+    } catch (err) {
+      log.error('[ipc:create-sale] No se pudo leer la lista de precios', err)
+    }
+
     // -------------------------------------------------------------------------
     // Fase 1: Transacción SQLite — crear venta + ítems
     // -------------------------------------------------------------------------
@@ -300,6 +313,9 @@ export function registerSaleHandlers(): void {
               unitPrice: item.unitPrice,
               subtotal: item.subtotal,
               notes: null,
+              listPrice: listPrices.get(item.productId) ?? null,
+              priceFlag: salePriceFlag(listPrices.get(item.productId), item.quantity, item.subtotal),
+              priceOrigin: item.priceOrigin ?? null,
             })
             .run()
         }
@@ -415,6 +431,7 @@ export function registerSaleHandlers(): void {
           discountException: sales.discountException,
           discountPercent: sales.discountPercent,
           discountAmount: sales.discountAmount,
+          notes: sales.notes,
           createdAt: sales.createdAt,
           customerName: customers.name,
         })
@@ -441,6 +458,9 @@ export function registerSaleHandlers(): void {
           quantity: saleItems.quantity,
           unitPrice: saleItems.unitPrice,
           subtotal: saleItems.subtotal,
+          listPrice: saleItems.listPrice,
+          priceFlag: saleItems.priceFlag,
+          priceOrigin: saleItems.priceOrigin,
         })
         .from(saleItems)
         .innerJoin(products, eq(saleItems.productId, products.id))
@@ -467,6 +487,9 @@ export function registerSaleHandlers(): void {
           unit: it.unit,
           unitPrice: it.unitPrice,
           subtotal: it.subtotal,
+          listPrice: it.listPrice ?? null,
+          priceFlag: it.priceFlag ?? null,
+          priceOrigin: it.priceOrigin ?? null,
         })
         itemsBySale.set(it.saleId, list)
       }
@@ -536,6 +559,7 @@ export function registerSaleHandlers(): void {
           discountException: s.discountException,
           discountPercent: s.discountPercent,
           discountAmount: s.discountAmount,
+          notes: s.notes ?? null,
           items: itemsBySale.get(s.id) ?? [],
         }
       })
