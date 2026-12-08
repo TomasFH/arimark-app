@@ -38,6 +38,14 @@ describe('parseSystelBarcode', () => {
     })
   })
 
+  it('lee la etiqueta real por unidad del 8/12 (PLU 997, 1 unidad a $1.000)', () => {
+    expect(parseSystelBarcode('2109970010007')).toEqual({
+      pluNumber: 997,
+      totalPesos: 1000,
+      saleType: 'unit',
+    })
+  })
+
   it('la etiqueta real con el pesable todavía en 20 no es Systel', () => {
     expect(parseSystelBarcode('2009990310500')).toBeNull()
   })

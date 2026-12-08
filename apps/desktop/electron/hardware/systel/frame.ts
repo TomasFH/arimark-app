@@ -306,8 +306,7 @@ export function parseF62Data(data: string): SystelPluRead {
   if (!SALE_TYPES.includes(saleType as SystelSaleType)) {
     throw new SystelCodecError(`Tipo de venta inválido: "${saleType}"`)
   }
-  const eanType = numberAt(field('eanType'), 'Tipo de EAN')
-  if (eanType > 3) throw new SystelCodecError(`Tipo de EAN inválido: ${eanType}`)
+  const eanType = parseEanTypeByte(field('eanType'))
   return {
     pluNumber: numberAt(field('pluNumber'), 'Número de PLU'),
     management,
@@ -322,6 +321,20 @@ export function parseF62Data(data: string): SystelPluRead {
     eanType: eanType as SystelEanType,
     eanFormat: field('eanFormat'),
   }
+}
+
+/**
+ * Tipo de EAN leído con F62. Se manda como letra (`'0'`), pero la balanza lo
+ * devuelve como byte crudo (`0x00`): visto en el local el 8/12/2026.
+ * Se aceptan las dos formas.
+ */
+function parseEanTypeByte(value: string): SystelEanType {
+  const code = value.charCodeAt(0)
+  const eanType = code <= 3 ? code : Number(value)
+  if (value.length !== 1 || !Number.isInteger(eanType) || eanType < 0 || eanType > 3) {
+    throw new SystelCodecError(`Tipo de EAN inválido: byte 0x${code.toString(16).padStart(2, '0')}`)
+  }
+  return eanType as SystelEanType
 }
 
 /** Datos de la pregunta F62: el número de PLU en 4 dígitos. */

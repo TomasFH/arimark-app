@@ -177,6 +177,27 @@ describe('F62 — lectura de PLU', () => {
     expect(parseF62Data(withIngredients).pluNumber).toBe(999)
   })
 
+  it('lee la respuesta real del PLU 997 (8/12): el tipo de EAN vuelve como byte 0x00', () => {
+    // Bytes tal como los registró la pestaña de prueba (sin espacios).
+    const hex = (
+      '14 3e 30 39 39 37 31 50 52 55 45 42 41 20 55 4e 49 44 41 44 20 20 20 20 20 30 30 31 30 30 30'
+      + ' 30 30 31 30 30 30 30 30 39 39 37 30 32 30 30 30 30 55 30 30 30 30 30 30 30 30 4e'
+      + ' 30'.repeat(30 + 32 + 12 + 12)
+      + ' 00 32 30 50 50 50 50 49 49 49 49 49 49 4e 7c'
+    ).replace(/ /g, '')
+    const frame = readFrame(Buffer.from(hex, 'hex'))
+    expect(frame).not.toBeNull()
+    const read = parseF62Data(frame!.data)
+    expect(read).toMatchObject({
+      pluNumber: 997, management: '1', name: 'PRUEBA UNIDAD', price1: 1000, price2: 1000,
+      pluCode: 997, sector: 2, saleType: 'U', eanType: 0, eanFormat: '20PPPPIIIIII',
+    })
+    const sent = systelFieldsFromScalePlu(
+      { pluNumber: 997, name: 'PRUEBA UNIDAD', price: 1000, pluCode: 997, saleType: 'unit' }, 2,
+    )
+    expect(diffSystelPlu(sent, read)).toEqual([])
+  })
+
   it('rechaza largos que no son 156 ni 256', () => {
     expect(() => parseF62Data(buildF61Data(fieldPlu))).toThrow(SystelCodecError)
   })
@@ -194,6 +215,7 @@ describe('F62 — lectura de PLU', () => {
     expect(() => parseF62Data(at(4, '7'))).toThrow(SystelCodecError)
     expect(() => parseF62Data(at(F61_OFFSETS.saleType + 1, 'X'))).toThrow(SystelCodecError)
     expect(() => parseF62Data(at(F61_OFFSETS.eanType + 1, '9'))).toThrow(SystelCodecError)
+    expect(() => parseF62Data(at(F61_OFFSETS.eanType + 1, ''))).toThrow(SystelCodecError)
     expect(() => parseF62Data(at(F61_OFFSETS.price1 + 1, '01500A'))).toThrow(SystelCodecError)
   })
 })
