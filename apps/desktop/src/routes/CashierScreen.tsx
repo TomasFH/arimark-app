@@ -1903,7 +1903,8 @@ export default function CashierScreen({
           open
           mode="create"
           onClose={() => setShowOrderForm(false)}
-          onSaved={() => setShowOrderForm(false)}
+          // Una seña en efectivo entra a la caja: «en caja» se actualiza ya, sin esperar.
+          onSaved={() => { setShowOrderForm(false); refreshBalance() }}
           showStoreFilter={false}
           hoursStoreId={session.storeId ?? ''}
           defaultStoreId={session.storeId ?? ''}
