@@ -208,6 +208,31 @@ describe('OrdersScreen — lista Listos / Pendientes', () => {
     expect(screen.getByText('Vacío')).toBeInTheDocument()
   })
 
+  it('al cobrar, lee etiquetas Systel (23) y no cobra el ticket de suma (22)', async () => {
+    vi.mocked(window.hw.getProducts).mockResolvedValue({
+      ok: true,
+      data: [
+        { id: 'p1', name: 'Asado', category: 'beef_cut', unit: 'kg', pluNumber: 1, price: 22000 },
+      ],
+    })
+    const user = userEvent.setup()
+    render(<OrdersScreen isAdmin={false} onBack={() => {}} currentShiftId="shift-1" />)
+    expect(await screen.findByText('Update 3')).toBeInTheDocument()
+
+    await user.click(screen.getByText('Update 3'))
+    const card = document.getElementById('order-ready-1')
+    if (!card) throw new Error('No está la tarjeta del pedido')
+    await user.click(within(card).getByRole('button', { name: 'Cobrar' }))
+    expect(await screen.findByText(/lista de hoy/i)).toBeInTheDocument()
+
+    scanBarcode(systelBarcode('22', 1, 10000))
+    expect(await screen.findByText('Código inválido.')).toBeInTheDocument()
+
+    // El pedido está a $20.000 el kilo: un ticket de $10.000 son 500 g.
+    scanBarcode(systelBarcode('23', 1, 10000))
+    expect(await screen.findByDisplayValue('0,5')).toBeInTheDocument()
+  })
+
   it('pide el precio de una picada antes de pasarla a la caja', async () => {
     vi.mocked(window.hw.listOrders).mockResolvedValue({
       ok: true,
@@ -435,6 +460,17 @@ async function openCharge(
 
 function kretzBarcode(plu: number, pesos: number): string {
   const body = `20${String(plu).padStart(3, '0')}${String(pesos * 100).padStart(7, '0')}`
+  let sum = 0
+  for (let i = 0; i < body.length; i++) {
+    const digit = Number(body[i])
+    sum += i % 2 === 0 ? digit : digit * 3
+  }
+  return `${body}${(10 - (sum % 10)) % 10}`
+}
+
+/** Etiqueta Systel: prefijo, PLU de 4 y pesos de 6. */
+function systelBarcode(prefix: '21' | '22' | '23', plu: number, pesos: number): string {
+  const body = `${prefix}${String(plu).padStart(4, '0')}${String(pesos).padStart(6, '0')}`
   let sum = 0
   for (let i = 0; i < body.length; i++) {
     const digit = Number(body[i])

@@ -47,12 +47,11 @@ import {
   isPickupDueSoon,
   isPickupOutsideHoursOnDate,
   storeHoursSourceFromRecord,
-  centsToARS,
   floorTicketPesos,
-  parseKretzBarcode,
   type StoreHoursSource,
 } from '@carniceria/shared'
 import { buildOrdersView } from '../lib/orderListView'
+import { readScaleTicket } from '../lib/barcodeItem'
 import type { OrderSortContext } from '../lib/orderListSort'
 import type {
   OrderRow, OrderStatus, DepositPayment,
@@ -374,17 +373,13 @@ export default function OrdersScreen({ isAdmin, onBack, currentShiftId, sessionS
   }, [chargeModalOrder])
 
   const handleChargeScan = useCallback((digits: string) => {
-    const parsed = parseKretzBarcode(digits)
-    if (!parsed) {
+    // Mismo lector que la caja y los vales: Kretz (20) y Systel (23 y 21). La suma Systel (22) no.
+    const ticket = readScaleTicket(digits)
+    if (!ticket || !Number.isFinite(ticket.pluNumber)) {
       setChargeNotice('Código inválido.')
       return
     }
-    const pluNumber = Number.parseInt(parsed.pluNumber, 10)
-    if (!Number.isFinite(pluNumber)) {
-      setChargeNotice('Código inválido.')
-      return
-    }
-    const scan = { pluNumber, totalPesos: floorTicketPesos(centsToARS(parsed.totalCents)) }
+    const scan = { pluNumber: ticket.pluNumber, totalPesos: floorTicketPesos(ticket.totalARS) }
     setChargeCartLines(prev => {
       const result = matchOrderTicket(prev, scan, chargeCatalogRef.current)
       pendingNoticeRef.current = result.notice
