@@ -19,6 +19,7 @@ import type { PriceAdjustment, PriceAdjustSkipReason } from '@carniceria/shared'
 import NumericInput from '../components/NumericInput'
 import KretzSyncModal from '../components/KretzSyncModal'
 import BulkPriceBar from '../components/catalog/BulkPriceBar'
+import PluField, { pluStatusOf } from '../components/catalog/PluField'
 import CatalogToggle from '../components/CatalogToggle'
 import { ActionMenu, Button, Modal } from '../components/ui'
 import { AdminSectionHeader } from '../components/AdminSectionHeader'
@@ -848,13 +849,14 @@ export default function AdminScreen({ session, onLogout, onReturnToHub }: Props)
 
       {/* Modales */}
       {showCreate && (
-        <ProductFormModal storeId={selectedStoreId} stores={stores} onClose={() => setShowCreate(false)} onSaved={() => { setShowCreate(false); void loadProducts(selectedStoreId, { silent: true }) }} />
+        <ProductFormModal storeId={selectedStoreId} stores={stores} catalogProducts={products} onClose={() => setShowCreate(false)} onSaved={() => { setShowCreate(false); void loadProducts(selectedStoreId, { silent: true }) }} />
       )}
       {editProduct && (
         <ProductFormModal
           storeId={selectedStoreId}
           stores={stores}
           product={editProduct}
+          catalogProducts={products}
           allowGlobalDelete={isAdmin}
           onClose={() => setEditProduct(null)}
           onSaved={() => { setEditProduct(null); void loadProducts(selectedStoreId, { silent: true }) }}
@@ -914,6 +916,8 @@ interface ProductFormModalProps {
   storeId: string
   stores: StoreRow[]
   product?: AdminProductRow
+  /** Productos activos del catálogo: el campo PLU avisa libres y ocupados al instante. */
+  catalogProducts?: readonly AdminProductRow[]
   onClose: () => void
   onSaved: () => void
   /** Solo admin en edición: abre la confirmación de baja global (libera el PLU). */
@@ -1049,7 +1053,7 @@ const PRODUCT_FIELD =
 const PRODUCT_PRICE_FIELD =
   'w-28 shrink-0 rounded-lg border border-line-strong bg-input px-2 py-1.5 text-right text-sm text-ink focus:outline-none focus:border-line-accent'
 
-export function ProductFormModal({ storeId, stores, product, onClose, onSaved, onRequestGlobalDelete, allowGlobalDelete }: ProductFormModalProps) {
+export function ProductFormModal({ storeId, stores, product, catalogProducts, onClose, onSaved, onRequestGlobalDelete, allowGlobalDelete }: ProductFormModalProps) {
   const isEdit = Boolean(product)
   const initialCategory = product?.category ?? 'beef_cut'
   const [name, setName] = useState(product?.name ?? '')
@@ -1068,6 +1072,8 @@ export function ProductFormModal({ storeId, stores, product, onClose, onSaved, o
   )
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [pluError, setPluError] = useState<string | null>(null)
+  const pluRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     if (!isEdit || !product) return
@@ -1128,13 +1134,25 @@ export function ProductFormModal({ storeId, stores, product, onClose, onSaved, o
     }
   }
 
+  function showPluError(message: string) {
+    setPluError(message)
+    pluRef.current?.focus()
+  }
+
   async function handleSave() {
     setError(null)
+    setPluError(null)
     if (!name.trim()) { setError('El nombre es obligatorio.'); return }
-    const pluNumber = pluRaw !== '' ? parseInt(pluRaw, 10) : null
-    if (pluRaw !== '' && (isNaN(pluNumber!) || pluNumber! < 1 || pluNumber! > 999)) {
-      setError('El PLU debe ser un número entre 1 y 999.'); return
+    const pluStatus = pluStatusOf(pluRaw, catalogProducts ?? [], product?.id, product?.pluNumber)
+    if (pluStatus.kind === 'invalid') {
+      showPluError('El PLU tiene que ser un número del 1 al 999, o quedar vacío.')
+      return
     }
+    if (pluStatus.kind === 'taken') {
+      showPluError(`El ${pluStatus.plu} ya lo tiene ${pluStatus.ownerName}. Elegí otro número o dejalo vacío.`)
+      return
+    }
+    const pluNumber = pluRaw !== '' ? parseInt(pluRaw, 10) : null
     const packContents = unit === 'unit' ? parseNumericInput(packContentsRaw) : null
     const packLabelValue = unit === 'unit' && packContents != null && packContents > 0
       ? (packLabel.trim() || 'Cajón')
@@ -1151,7 +1169,12 @@ export function ProductFormModal({ storeId, stores, product, onClose, onSaved, o
       if (packLabelValue !== (product.purchasePackLabel ?? null)) payload.purchasePackLabel = packLabelValue
       if (packContentsValue !== (product.purchasePackContents ?? null)) payload.purchasePackContents = packContentsValue
       const r = await window.hw.updateProduct(payload)
-      if (!r.ok) { setError(r.error); setSaving(false); return }
+      if (!r.ok) {
+        if (r.code === 'PLU_CONFLICT') showPluError(r.error)
+        else setError(r.error)
+        setSaving(false)
+        return
+      }
       productId = product.id
     } else {
       const payload: CreateProductPayload = {
@@ -1163,7 +1186,12 @@ export function ProductFormModal({ storeId, stores, product, onClose, onSaved, o
         purchasePackContents: packContentsValue,
       }
       const r = await window.hw.createProduct(payload)
-      if (!r.ok) { setError(r.error); setSaving(false); return }
+      if (!r.ok) {
+        if (r.code === 'PLU_CONFLICT') showPluError(r.error)
+        else setError(r.error)
+        setSaving(false)
+        return
+      }
       productId = r.data.id
     }
 
@@ -1264,12 +1292,17 @@ export function ProductFormModal({ storeId, stores, product, onClose, onSaved, o
                 </Field>
               </div>
             )}
-            <Field label="Número de PLU (1–999, opcional)">
-              <input type="text" inputMode="numeric" value={pluRaw}
-                onChange={e => setPluRaw(e.target.value.replace(/\D/g, '').slice(0, 3))}
-                className={PRODUCT_FIELD}
-                placeholder="Sin asignar" />
-            </Field>
+            <PluField
+              ref={pluRef}
+              value={pluRaw}
+              onChange={v => { setPluRaw(v); setPluError(null) }}
+              category={category}
+              catalogProducts={catalogProducts}
+              ownProductId={product?.id}
+              ownPlu={product?.pluNumber}
+              error={pluError}
+              className={PRODUCT_FIELD}
+            />
           </div>
           <div className="space-y-3 rounded-xl border border-line bg-raised p-4">
               <div className="flex items-center justify-between gap-2 min-w-0">

@@ -336,6 +336,7 @@ export default function ProductsListModal({ storeId, storeName, onClose }: Props
         <ProductFormModal
           storeId={storeId}
           stores={formStores}
+          catalogProducts={products}
           onClose={() => setShowCreate(false)}
           onSaved={() => { setShowCreate(false); void loadProducts({ silent: true }) }}
         />
@@ -344,6 +345,7 @@ export default function ProductsListModal({ storeId, storeName, onClose }: Props
         <ProductFormModal
           storeId={storeId}
           stores={formStores}
+          catalogProducts={products}
           product={editProduct}
           onClose={() => setEditProduct(null)}
           onSaved={() => { setEditProduct(null); void loadProducts({ silent: true }) }}
