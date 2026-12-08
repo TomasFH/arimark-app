@@ -6,9 +6,17 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 
 ---
 
-## En preparación (después de la 0.7.6, todavía sin instalar)
+## En preparación (después de la 0.7.7, todavía sin instalar)
 
 - **Balanza Systel (en prueba, aparte):** la app ya sabe hablarle a la Systel y leer sus tickets (los que empiezan con 23 o 21). Se está probando en modo pruebas, en una rama aparte. Todavía no va en el instalador.
+
+---
+
+## 0.7.7 — instalador armado el 8 de diciembre de 2026
+
+### Para los jefes
+
+- **Historial de turnos: la lista de locales se ve entera.** Antes, al abrir el filtro «Local», la lista de locales quedaba tapada por el título del día (por ejemplo «Martes 08/12») y no se podía leer ni elegir bien. Ahora la lista queda arriba de todo.
 
 ---
 

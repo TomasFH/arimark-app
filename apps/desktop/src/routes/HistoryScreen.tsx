@@ -247,7 +247,8 @@ export default function HistoryScreen({
       <div className="flex flex-1 overflow-hidden">
         {/* Panel izquierdo — filtros y lista. El detalle de cada turno no se toca. */}
         <div className="flex w-full sm:w-80 shrink-0 flex-col overflow-hidden border-r border-line bg-panel">
-          <div className="relative z-10 shrink-0 space-y-3 border-b border-line bg-app px-3 py-3">
+          {/* z-20: la lista de locales abierta tiene que quedar arriba del título fijo de cada día (z-10). */}
+          <div className="relative z-20 shrink-0 space-y-3 border-b border-line bg-app px-3 py-3">
             <p className="text-sm font-medium text-ink">Filtros</p>
             {availableStores.length > 0 && (
               <div>
