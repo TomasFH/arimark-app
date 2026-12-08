@@ -1,6 +1,6 @@
 # Plan — Systel en la app real: carga masiva del catálogo (8/12/2026)
 
-**Estado:** etapa A hecha el 8/12 en la rama `systel-catalogo` (sale de la 0.7.7). Siguen B a F.
+**Estado:** etapas A a E hechas el 8/12 en la rama `systel-catalogo` (sale de la 0.7.7), con tests. Falta F (instalador) y la prueba en el local (sección 5).
 
 Qué se quiere: que la Systel se cargue **igual que la Kretz**, con el mismo botón, mandando todo el catálogo del local de una vez, y que la caja, los vales y los pedidos de la app real cobren sus etiquetas. Todo con un instalador nuevo.
 
@@ -50,7 +50,9 @@ Cada etapa cierra con `pnpm -C apps/desktop build:main` y `pnpm test` en verde, 
 - Archivos que tocaron las dos y pueden chocar: `channels.ts`, `ipc/index.ts`, `preload.ts`, `DevToolsPanel.tsx`, `CashierScreen.tsx`, `hw-api.ts`, `packages/shared/src/index.ts` y el test de `HistoryScreen.expenses`.
 - **Listo cuando:** compila, tests verdes, la caja sigue leyendo Kretz (20) y Systel (23/21), y la pestaña Systel del modo dev funciona igual.
 
-### B. Al cargar, saber qué balanza está enchufada
+### B. Al cargar, saber qué balanza está enchufada — HECHA (8/12)
+
+Cómo quedó: `SCALE_DETECT` en `scaleSync.handler.ts`. Busca la Systel en todos los COM con F2 (1,5 s por intento) y revisa F2 y F39 antes de devolver. Mientras habla con la Systel, el manager de la Kretz suelta el COM, frena la reconexión y el sondeo por enchufe (`withPortsReleased`), y al terminar toma como conocido el COM de la Systel para no sondearlo como enchufe nuevo. Ojo: si no hay Kretz, la búsqueda de la Kretz (que corre primero, como siempre) le manda el mensaje R30 también al COM de la Systel; no sabemos qué hace la Systel con eso (lo esperable es que lo ignore). Hay que mirarlo en la prueba: después de cargar, la balanza tiene que seguir igual.
 
 Reemplaza la vieja etapa 3 (`scale.json`): no hace falta configuración por PC.
 
@@ -65,7 +67,9 @@ Reemplaza la vieja etapa 3 (`scale.json`): no hace falta configuración por PC.
 - La búsqueda automática de la Kretz que corre al enchufar algo no tiene que quedarse con el puerto de la Systel durante la carga.
 - **Listo cuando:** con el simulador, la carga reconoce Kretz, Systel lista, Systel en 20 (no carga y explica) y nada enchufado.
 
-### C. Carga masiva del catálogo a la Systel
+### C. Carga masiva del catálogo a la Systel — HECHA (8/12)
+
+Cómo quedó: `SYSTEL_SYNC_CATALOG`. Vuelve a buscar la Systel (primero en el COM de la búsqueda anterior), revisa F2 y F39 otra vez y manda todo con el puerto abierto una sola vez. Si tres PLUs seguidos no tienen respuesta, corta y dice cuántos quedaron sin mandar. El detalle byte a byte queda en `systel-carga.log`, en la carpeta de datos de la app (se pisa en cada búsqueda o carga). Calculado: unos 200 a 250 ms por PLU, cerca de un minuto para 300 productos.
 
 Lo mismo que `kretzSync.handler.ts`, para la Systel.
 
@@ -78,13 +82,15 @@ Lo mismo que `kretzSync.handler.ts`, para la Systel.
 - Test del handler: payload válido, payload malformado, sin balanza, firma distinta, formato en 20, precio fuera de rango, un PLU que no relee igual.
 - **Listo cuando:** con el simulador, una carga de 300 productos da el resumen correcto.
 
-### D. Pedidos leen etiquetas Systel
+### D. Pedidos leen etiquetas Systel — HECHA (8/12)
 
 - La pantalla de pedidos de la PC (cobrar un pedido escaneando, para actualizar peso y precio) pasa a usar el mismo lector de etiquetas que la caja y los vales: Kretz 20, Systel 23/21, suma 22 no.
 - Revisar que no haya otro lugar de la PC que lea etiquetas. Hoy son tres: caja, vales y pedidos.
 - Celu: no se toca (lee solo Kretz; queda anotado para después de la 1.0).
 
-### E. La pantalla de carga
+### E. La pantalla de carga — HECHA (8/12)
+
+Cómo quedó: el mismo `KretzSyncModal`. Dice qué balanza encontró y en qué COM; si es Systel y hay nombres repetidos, los muestra con «Cancelar» o «Cargar igual». El resumen agrega «La balanza los guardó distinto» (con qué campo) y, si se cortó, cuántos quedaron sin mandar. Usa los mismos colores que el modal de antes; falta mirarlo en claro y en oscuro en la app.
 
 - **El mismo botón y el mismo modal** que hoy cargan la Kretz (`KretzSyncModal`, en la lista de productos y en el panel de admin). El modal dice qué balanza encontró. No se hace una pantalla nueva.
 - Si es Systel, antes de empezar: **lista de productos que quedan con el mismo nombre** al cortar a 18 letras (por ejemplo «Matambre de cerdo especial» y «Matambre de cerdo común»), con cómo se va a ver cada nombre. Los jefes confirman o vuelven a cambiar nombres.

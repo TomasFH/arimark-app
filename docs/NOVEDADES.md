@@ -8,7 +8,8 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 
 ## En preparación (después de la 0.7.7, todavía sin instalar)
 
-- **Balanza Systel (en prueba, aparte):** la app ya sabe hablarle a la Systel y leer sus tickets (los que empiezan con 23 o 21). Se está probando en modo pruebas, en una rama aparte. Todavía no va en el instalador.
+- **Cargar el catálogo en una balanza Systel.** Antes, «Cargar en balanza» solo funcionaba con la Kretz. Ahora el mismo botón sirve para las dos: la app se da cuenta sola de qué balanza está enchufada y lo dice en la ventana. Si es una Systel, antes de cargar muestra los productos que en la balanza se verían con el mismo nombre (la Systel muestra solo 18 letras), para cargar igual o cancelar y cambiar los nombres. Al final dice cuántos quedaron bien, cuáles la balanza guardó distinto, cuáles fallaron y cuáles se saltearon. Una Systel que todavía no fue preparada por el desarrollador no se carga, y la ventana explica por qué.
+- **La caja, los vales y los pedidos cobran las etiquetas de la Systel.** Antes solo se leían las etiquetas de la Kretz (las que empiezan con 20). Ahora también las de la Systel: 23 para lo que se vende por kilo y 21 para lo que se vende por unidad. El ticket de suma de la Systel (empieza con 22) no se cobra, a propósito.
 
 ---
 

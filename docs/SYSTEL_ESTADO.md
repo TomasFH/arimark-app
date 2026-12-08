@@ -1,4 +1,4 @@
-# Systel Cuora Max — estado al 8/12/2026 (tarde)
+# Systel Cuora Max — estado al 8/12/2026 (noche)
 
 Resumen de todo lo que se sabe de la Systel hasta hoy. Es la puerta de entrada: el detalle está en los otros documentos.
 
@@ -68,36 +68,41 @@ El prefijo de la etiqueta lo cambia el operador en el programa oficial de Systel
 
 La visita del 3/12 con la pestaña de prueba no tiene resultados anotados acá.
 
-## Qué está programado (rama `systel-prueba`)
+## Qué está programado (rama `systel-catalogo`)
 
-La rama sale de la **0.7.1** (`rediseno-informacion`). **No está en ningún instalador.** La app instalada en los locales no sabe nada de Systel.
+La rama `systel-catalogo` sale de la **0.7.7** y trae todo lo de `systel-prueba`. **Todavía no está en ningún instalador.** La app instalada en los locales no sabe nada de Systel.
 
 | Etapa | Qué hace | Estado |
 |---|---|---|
 | 1 | Armar y leer los mensajes de la balanza: alta de PLU (F61, 155 bytes por posiciones), lectura de PLU (F62), firma (F2). Nombres de 18 letras: mayúsculas, sin tildes, ñ→N. Simulador para tests | Hecho, con tests |
 | 2 | La caja cobra la etiqueta Systel: **23** por peso y **21** por unidad (producto de 4 cifras + importe de 6 cifras en pesos). **20** sigue siendo Kretz. **22** (suma) no se cobra. Vale para la caja, los vales y el precio abierto | Hecho, con tests. **Probado el 8/12 con etiquetas reales** con 23 (por peso) y 21 (por unidad), y con el código de suma (22), en el modo dev |
-| 3 | Leer `scale.json` con marca, puerto, dirección y sector | **No hecho** |
+| 3 | ~~`scale.json`~~ Reemplazada: la marca se averigua al cargar (plan nuevo, etapa B). Dirección y sector en `business.json` | Hecho, con tests. **Falta probar en el local** |
 | 4 y 5 | Hablar con la balanza: leer firma y formato de etiqueta, mandar el PLU 999 y releerlo | Hecho **solo como pestaña de prueba en modo dev** (DEV — SANDBOX → Systel). El puerto, la dirección y el sector se eligen en la pestaña. En producción esa pestaña no existe |
-| 6 | Mandar todo el catálogo, con la lista de nombres que quedan repetidos para que los jefes confirmen | **No hecho** |
+| 6 | Mandar todo el catálogo desde el botón «Cargar en balanza», con la lista de nombres que quedan repetidos (plan nuevo, etapas C y E) | Hecho, con tests. **Falta probar en el local** |
+| — | Pedidos (cobrar escaneando) leen 23 y 21 como la caja (plan nuevo, etapa D) | Hecho, con tests |
 
 Archivos principales:
 
 - `apps/desktop/electron/hardware/scaleDriver.ts` — lo mínimo que tiene que saber hacer una balanza: leer firma, leer PLU, escribir PLU.
 - `apps/desktop/electron/hardware/systel/` — `frame.ts` (mensajes), `systelName.ts` (nombres), `systelDriver.ts` (puerto serie), `__mocks__/mockSystel.ts` (simulador).
 - `apps/desktop/electron/ipc/systelTool.handler.ts` + `src/components/SystelTestPanel.tsx` — la pestaña de prueba (solo dev). Deja registro en `userData/dev/systel.log`.
+- `apps/desktop/electron/ipc/scaleSync.handler.ts` — qué balanza está enchufada (`SCALE_DETECT`) y carga de la Systel (`SYSTEL_SYNC_CATALOG`). Deja el detalle byte a byte de la última búsqueda o carga en `userData/systel-carga.log` (se pisa cada vez).
+- `apps/desktop/electron/hardware/systel/systelCatalog.ts` — del catálogo a los PLUs de la Systel, y los nombres repetidos.
+- `apps/desktop/electron/ipc/scaleCatalog.ts` — la consulta del catálogo, compartida con la Kretz.
+- `src/components/KretzSyncModal.tsx` — el mismo modal de siempre, ahora para las dos marcas.
 - `packages/shared/src/systelBarcode.ts` y `readScaleTicket` en `apps/desktop/src/lib/barcodeItem.ts` — lectura del ticket en la caja.
 
 ## Cómo se configura
 
-**Hoy (prueba):** en la pestaña Systel del modo dev se eligen el puerto, la dirección (20) y el sector (2).
+**Pestaña de prueba (solo dev):** se eligen el puerto, la dirección (20) y el sector (2).
 
-**Plan (etapa 3):** un archivo en la carpeta de datos de **esa** PC, al lado de la base. No va a SQLite, ni a Firestore, ni tiene pantalla:
+**App real:** no hay configuración por PC. Al tocar «Cargar en balanza», la app pregunta primero como Kretz y, si no contesta ninguna, como Systel en todos los COM. Dirección y sector salen de `business.json`:
 
 ```json
-{ "brand": "systel", "port": "COM12", "address": 20, "sector": "02" }
+"systel": { "address": 20, "sector": 2 }
 ```
 
-En `userData/scale.json` (en dev, `userData/dev/scale.json`). Si no está, o dice `kretz`, todo sigue como hoy con la Kretz. Nada de puerto ni dirección escrito en el código.
+Si el archivo no lo tiene, usa 20 y 2. Si la Systel no contesta en esa dirección, prueba con 0.
 
 ## Qué se decidió
 
@@ -108,7 +113,7 @@ En `userData/scale.json` (en dev, `userData/dev/scale.json`). Si no está, o dic
 - **El prefijo lo configura una persona con el programa oficial (función 8), no la app.** Cada Systel nueva tiene que quedar con pesable 23 antes de usarla con la caja.
 - **Número de PLU = código de PLU** (lo recomienda Systel).
 - **La Kretz no se toca**: ni comportamiento ni lugar en el código.
-- **Pedidos y celu quedan afuera**: siguen leyendo solo tickets Kretz (20).
+- **Celu queda afuera**: sigue leyendo solo tickets Kretz (20). Pedidos de la PC ya lee Systel (etapa D del plan nuevo).
 - Nada de la Systel va a Firestore.
 
 ## Lo que falta probar
@@ -119,7 +124,7 @@ En la app instalada (0.7.1) la etiqueta con 23 se ignora: no se cobra, pero tamp
 
 Lo de la balanza quedó probado el 8/12: leer firma y formato, mandar por peso y por unidad, releer, y que la caja cobre 23 y 21 y no cobre 22.
 
-Después de eso sigue la etapa 3 (`scale.json`) y la 6 (catálogo).
+Lo que sigue es la prueba de la carga del catálogo en el local: ver la sección 5 de [SYSTEL_PLAN_CATALOGO.md](./SYSTEL_PLAN_CATALOGO.md).
 
 ## Dudas abiertas
 
