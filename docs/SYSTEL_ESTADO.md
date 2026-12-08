@@ -49,6 +49,9 @@ El prefijo de la etiqueta lo cambia el operador en el programa oficial de Systel
 | Cambio del pesable con la **función 8** desde el programa oficial, datos `P23PPPPIIIIII` | Respondió **ACK**. La función 39 después dice `E_P=23PPPPIIIIII` |
 | Etiqueta del PLU 999 después del cambio | **Empieza con 23.** El formato general de la balanza gana sobre el que va dentro del PLU (tipo de EAN `0`). No hace falta cambiar cómo la app manda los productos |
 
+| Etiqueta real `2309990016502` (PLU 999, $1.650, 0,110 kg) escaneada en la **caja del modo dev**, en la PC del local con el lector enchufado ahí | **Funciona.** Aparece «PLU 999» por $1.650 y pide asignar un producto (el catálogo de prueba de esa PC no tiene el 999). Queda como test automático |
+| La misma prueba por TeamViewer | No hace nada. El lector llega lento por TeamViewer (más de 50 ms entre teclas) y la caja lo toma como alguien tipeando. **No es un problema de la app**: con el lector enchufado en la PC donde corre, anda |
+
 **Por qué importaba:** con 20, la caja confunde la etiqueta Systel con una Kretz (que usa 3 cifras de producto y centavos). `2009990310500` se leería como producto 99 a $90.310,50. Con 23 no hay confusión.
 
 **Para volver atrás:** función 8 con `P20PPPPIIIIII` desde el programa oficial.
@@ -62,7 +65,7 @@ La rama sale de la **0.7.1** (`rediseno-informacion`). **No está en ningún ins
 | Etapa | Qué hace | Estado |
 |---|---|---|
 | 1 | Armar y leer los mensajes de la balanza: alta de PLU (F61, 155 bytes por posiciones), lectura de PLU (F62), firma (F2). Nombres de 18 letras: mayúsculas, sin tildes, ñ→N. Simulador para tests | Hecho, con tests |
-| 2 | La caja cobra la etiqueta Systel: **23** por peso y **21** por unidad (producto de 4 cifras + importe de 6 cifras en pesos). **20** sigue siendo Kretz. **22** (suma) no se cobra. Vale para la caja, los vales y el precio abierto | Hecho, con tests. **Nunca se probó con una etiqueta real** |
+| 2 | La caja cobra la etiqueta Systel: **23** por peso y **21** por unidad (producto de 4 cifras + importe de 6 cifras en pesos). **20** sigue siendo Kretz. **22** (suma) no se cobra. Vale para la caja, los vales y el precio abierto | Hecho, con tests. **Probado el 8/12 con una etiqueta real con 23** en el modo dev. Falta probar una con 21 |
 | 3 | Leer `scale.json` con marca, puerto, dirección y sector | **No hecho** |
 | 4 y 5 | Hablar con la balanza: leer firma y formato de etiqueta, mandar el PLU 999 y releerlo | Hecho **solo como pestaña de prueba en modo dev** (DEV — SANDBOX → Systel). El puerto, la dirección y el sector se eligen en la pestaña. En producción esa pestaña no existe |
 | 6 | Mandar todo el catálogo, con la lista de nombres que quedan repetidos para que los jefes confirmen | **No hecho** |
@@ -100,8 +103,10 @@ En `userData/scale.json` (en dev, `userData/dev/scale.json`). Si no está, o dic
 
 ## Lo que falta probar
 
-1. **Escanear una etiqueta con 23 en la caja del modo dev.** Tiene que mostrar el importe de la etiqueta. En la app instalada (0.7.1) la etiqueta con 23 se ignora: no se cobra, pero tampoco se cobra mal.
-2. Una etiqueta de un producto **por unidad** (tiene que empezar con 21) escaneada en la caja del modo dev.
+En la app instalada (0.7.1) la etiqueta con 23 se ignora: no se cobra, pero tampoco se cobra mal. Para cobrarla hace falta un instalador con esta rama.
+
+1. Una etiqueta de un producto **por unidad** (tiene que empezar con 21) escaneada en la caja del modo dev.
+2. El ticket de suma (22) escaneado en la caja del modo dev: no tiene que pasar nada.
 3. Con la pestaña de prueba: «Leer balanza» (0060 y 0 decimales) y «Mandar y releer» el PLU 999 (tiene que quedar igual). Traer el registro (botón «Copiar» o `systel.log`).
 
 Después de eso sigue la etapa 3 (`scale.json`) y la 6 (catálogo).
