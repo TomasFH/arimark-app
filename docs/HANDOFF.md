@@ -1,9 +1,11 @@
-# Handoff — 2026-12-08
+# Handoff — 2026-12-09
 
 Para seguir en Claude Code. No publica reglas ni arma instalador.
 
 ## Estado al 2026-12-01 (manda sobre lo de abajo)
 
+- Versión **0.7.9** (2026-12-09, rama `kretz-pesos-enteros`: una PC nueva ya no pisa los precios de todos los locales con la lista de fábrica; antes de publicar un catálogo se suma el historial de precios de la nube). Instalador: `apps/desktop/release/Arimark App Setup 0.7.9.exe`. Sin migraciones ni cambios de reglas. **No instalar la 0.7.8 ni anteriores en una PC nueva:** tienen el bug (pasó el 13/11 con la PC de San Martín y el 8/12 con la de los jefes).
+- Versión **0.7.8** (2026-12-08: carga del catálogo en la Systel, etiquetas 23 y 21 en la caja, importe de la Kretz en pesos enteros). Instalador: `apps/desktop/release/Arimark App Setup 0.7.8.exe`.
 - Versión **0.7.7** (2026-12-08: en el Historial de turnos, la lista del filtro «Local» ya no queda tapada por el título de cada día). Instalador: `apps/desktop/release/Arimark App Setup 0.7.7.exe`. Sin migraciones ni cambios de reglas desde la 0.7.6.
 - Versión **0.7.6** (2026-12-08: Catálogo con precios en tanda, Deshacer y Rehacer, campo PLU que avisa libres y ocupados, mapa de números con ficha al costado y mover o intercambiar; las cajeras llegan desde Menú → Catálogo → «Editar precios y números»). Instalador: `apps/desktop/release/Arimark App Setup 0.7.6.exe`. Sin migraciones locales nuevas y sin cambios de reglas ni índices desde la 0.7.5. Canal nuevo del proceso principal: `APPLY_PLU_MOVES`. No se probó en `dev:prod` antes de armar el instalador: solo en modo pruebas.
 - Versión **0.7.5** (2026-12-08: «Consultar turno» con pestañas; anular fiados y cobros; precio fuera de la lista marcado y guardado; «Vendió» con la seña; Resumen con calendario, mes del 1 al último día, «incompleta» y semanas viejas resueltas; «los jefes» en los textos). Instalador: `apps/desktop/release/Arimark App Setup 0.7.5.exe`. Migraciones locales nuevas desde la 0.7.4: `0075` y `0076` (se aplican solas). Sin cambios de reglas ni índices: no hubo que publicar. No se llama 1.0 todavía, por decisión del desarrollador.
