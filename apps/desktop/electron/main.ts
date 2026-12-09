@@ -17,6 +17,7 @@ import {
   ensureMasterCatalogProducts,
   seedCatalogOntoStore,
 } from './db/seedStoreCatalog'
+import { retireUnnumberedDuplicates } from './db/catalogDuplicates'
 import { signInAnon } from './licensing/installation'
 import { STORE_SYNC_BOOTSTRAP } from './licensing/storeSyncMarkers'
 import { setInitStatus } from './ipc/initStatus.handler'
@@ -190,6 +191,12 @@ app.whenReady().then(async () => {
   //     Idempotente: no pisa productos ni un local ya existente.
   ensureMasterCatalogProducts()
   ensureDefaultStore(initStatus.defaultStoreId, initStatus.businessName)
+  // Copias repetidas sin PLU (original del local + copia de la lista): baja de la sin número.
+  try {
+    retireUnnumberedDuplicates()
+  } catch (err) {
+    log.error('[main] No se pudieron revisar las copias repetidas sin PLU', err)
+  }
 
   // 3. Inicializar hardware y registrar handlers IPC.
   //    La balanza KRETZ se usa exclusivamente para gestión de PLUs (admins).

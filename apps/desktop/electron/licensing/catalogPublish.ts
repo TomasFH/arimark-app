@@ -435,6 +435,25 @@ export function clearScheduledCatalogPublishes(): void {
  * local (cajera que mueve un PLU, PC recién instalada) ya no sube precios viejos.
  * Un restore se respeta tal cual: ahí la nube manda y no se mezcla.
  */
+/**
+ * Bajas a publicar: las de esta PC más las que ya estaban en la nube (salvo las que
+ * acá siguen activas). Cada PC conoce bajas distintas; si cada una publicara solo las
+ * suyas, la lista cambiaría en cada publicación y el catálogo se resubiría sin fin.
+ */
+export function unionDeletedProductIds(localDeleted: readonly string[], remoteDeleted: unknown): string[] {
+  const remote = Array.isArray(remoteDeleted)
+    ? remoteDeleted.filter((id): id is string => typeof id === 'string' && id.length > 0)
+    : []
+  const out = new Set(localDeleted)
+  if (remote.length > 0) {
+    const activeIds = new Set(
+      getDb().select({ id: products.id }).from(products).where(eq(products.active, true)).all().map(r => r.id),
+    )
+    for (const id of remote) if (!activeIds.has(id)) out.add(id)
+  }
+  return [...out].sort()
+}
+
 function mergeRemotePricesBeforePublish(storeId: string, data: unknown): boolean {
   const raw = data && typeof data === 'object' ? (data as Record<string, unknown>) : {}
   if (typeof raw['restoredAt'] === 'string' && raw['restoredAt'].trim()) return false
@@ -490,6 +509,7 @@ async function publishCatalogNow(
       }
       const remoteProducts = Array.isArray(data.products) ? data.products : []
       const remoteDeleted = Array.isArray(data.deletedProductIds) ? data.deletedProductIds : []
+      deletedProductIds = unionDeletedProductIds(deletedProductIds, remoteDeleted)
       const localFp = catalogContentFingerprint(catalogProducts, deletedProductIds)
       const remoteFp = catalogContentFingerprint(remoteProducts, remoteDeleted)
       if (localFp === remoteFp) {

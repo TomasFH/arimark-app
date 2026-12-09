@@ -6,6 +6,16 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 
 ---
 
+## En preparación
+
+### Catálogo (cajeras y jefes)
+
+- **Los productos repetidos sin número se limpian solos.** Antes, algunos productos aparecían dos veces en el catálogo del local: uno con número y otro sin número (por ejemplo Aceite, Bastón de merluza, Bastón espinaca). Pasó porque esos productos se crearon a mano en octubre y después se agregaron a la lista de fábrica como si fueran otros. Ahora, al abrir la app, la copia sin número se da de baja sola y queda la del número, que es la que usa la balanza. Solo se hace cuando las dos tienen el mismo nombre y el mismo precio, y la copia no tiene mercadería cargada. Si alguna repetida queda, es porque tiene otro precio: un jefe tiene que mirar cuál vale y dar de baja la otra. En el historial de la copia queda anotado «Copia repetida sin PLU… dada de baja», firmado «Sistema (catálogo)».
+- **El envase del proveedor ahora pasa de una PC a otra.** Antes, el envase que se anotaba en la ficha del producto (por ejemplo «Caja x12») se quedaba en la PC donde se anotó, y a veces se borraba solo. Ahora llega a todas las PCs como el nombre o el precio.
+- **El catálogo ya no se sube a la nube una y otra vez sin cambios.** Antes, dos PCs que no tenían exactamente los mismos datos (el envase, o productos dados de baja que una conocía y la otra no) volvían a subir el catálogo cada vez que se sincronizaban; el 8 de diciembre pasó 8 veces en 9 minutos. Ahora, cuando no cambió nada, no se sube.
+
+---
+
 ## 0.7.9 — instalador armado el 9 de diciembre de 2026
 
 ### Catálogo (cajeras y jefes)

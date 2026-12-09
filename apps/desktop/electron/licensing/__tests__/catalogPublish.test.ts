@@ -413,6 +413,43 @@ describe('catalogPublish', () => {
     expect(payloads.some(p => Array.isArray(p.products) && !('archivedAt' in p))).toBe(true)
   })
 
+  describe('bajas que ya estaban en la nube', () => {
+    function seedOne(): void {
+      db.insert(products).values([
+        { id: 'prod-aceite', name: 'Aceite', category: 'other', unit: 'unit', pluNumber: 555, active: true, createdAt: '2026-10-01T00:00:00.000Z' },
+        { id: 'prod-baja-local', name: 'Viejo', category: 'other', unit: 'unit', pluNumber: null, active: false, createdAt: '2026-10-01T00:00:00.000Z' },
+        { id: 'prod-reactivado', name: 'Vuelve', category: 'other', unit: 'unit', pluNumber: 556, active: true, createdAt: '2026-10-01T00:00:00.000Z' },
+      ]).run()
+      db.insert(productPrices).values([
+        { id: 'price-aceite', productId: 'prod-aceite', storeId: STORE, price: 10000, validFrom: '2026-10-01T00:00:00.000Z', validTo: null, createdBy: 'user-001' },
+        { id: 'price-vuelve', productId: 'prod-reactivado', storeId: STORE, price: 2000, validFrom: '2026-10-01T00:00:00.000Z', validTo: null, createdBy: 'user-001' },
+      ]).run()
+    }
+
+    function publishedDeleted(): string[] | undefined {
+      const payload = mockSetDoc.mock.calls
+        .map(c => c[1] as { deletedProductIds?: string[]; archivedAt?: string })
+        .find(p => Array.isArray(p.deletedProductIds) && !('archivedAt' in p))
+      return payload?.deletedProductIds
+    }
+
+    it('publica las bajas de esta PC y conserva las de la nube, salvo las que acá están activas', async () => {
+      seedOne()
+      mockGetDoc.mockResolvedValue({
+        exists: () => true,
+        data: () => ({
+          products: [{ productId: 'prod-aceite', pluNumber: 555, name: 'Aceite', category: 'other', unit: 'unit', price: 9000 }],
+          deletedProductIds: ['prod-baja-otra-pc', 'prod-reactivado'],
+          updatedAt: '2026-12-01T00:00:00.000Z',
+        }),
+      })
+
+      await publishCatalog(TENANT, STORE, { archive: false })
+
+      expect(publishedDeleted()).toEqual(['prod-baja-local', 'prod-baja-otra-pc'])
+    })
+  })
+
   describe('copia atrasada de un local', () => {
     function seedStaleCopy(): void {
       db.insert(products).values([

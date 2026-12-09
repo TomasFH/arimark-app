@@ -933,6 +933,165 @@ describe('catalogSync', () => {
     })
   })
 
+  describe('envase del proveedor y bajas entre PCs', () => {
+    function addAceite(updatedAt: string, pack: { label: string | null; contents: number | null } = { label: null, contents: null }): void {
+      db.insert(products).values({
+        id: 'prod-aceite',
+        name: 'Aceite',
+        category: 'other',
+        unit: 'unit',
+        pluNumber: 555,
+        active: true,
+        createdAt: '2026-10-01T00:00:00.000Z',
+        updatedAt,
+        purchasePackLabel: pack.label,
+        purchasePackContents: pack.contents,
+      }).run()
+      addPrice('prod-aceite', STORE, 'price-aceite', '2026-10-01T00:00:00.000Z', 10000)
+    }
+
+    function aceiteRemote(updatedAt: string, label: string | null, contents: number | null) {
+      return {
+        productId: 'prod-aceite',
+        pluNumber: 555,
+        name: 'Aceite',
+        category: 'other',
+        unit: 'unit',
+        price: 10000,
+        updatedAt,
+        priceUpdatedAt: '2026-10-01T00:00:00.000Z',
+        purchasePackLabel: label,
+        purchasePackContents: contents,
+      }
+    }
+
+    function aceiteRow() {
+      return db.select().from(products).all().find(r => r.id === 'prod-aceite')
+    }
+
+    it('aplica el envase cuando la ficha de la nube es más nueva y no vuelve a publicar', async () => {
+      addAceite('2026-10-01T00:00:00.000Z')
+      mockGetDoc.mockResolvedValue(remoteSnap(
+        [aceiteRemote('2026-12-01T00:00:00.000Z', 'Caja', 12)],
+        '2026-12-05T00:00:00.000Z',
+      ))
+
+      await syncCatalogWithFirestore(TENANT, STORE)
+
+      expect(aceiteRow()?.purchasePackLabel).toBe('Caja')
+      expect(aceiteRow()?.purchasePackContents).toBe(12)
+      expect(mockPublishCatalog).not.toHaveBeenCalled()
+    })
+
+    it('borra el envase si en la otra PC lo sacaron', async () => {
+      addAceite('2026-10-01T00:00:00.000Z', { label: 'Caja', contents: 12 })
+      mockGetDoc.mockResolvedValue(remoteSnap(
+        [aceiteRemote('2026-12-01T00:00:00.000Z', null, null)],
+        '2026-12-05T00:00:00.000Z',
+      ))
+
+      await syncCatalogWithFirestore(TENANT, STORE)
+
+      expect(aceiteRow()?.purchasePackLabel).toBeNull()
+      expect(aceiteRow()?.purchasePackContents).toBeNull()
+    })
+
+    it('con la misma ficha completa el envase que falta, sin pisar uno que ya está', async () => {
+      addAceite('2026-12-01T00:00:00.000Z')
+      db.insert(products).values({
+        id: 'prod-carbon',
+        name: 'Carbón chico',
+        category: 'other',
+        unit: 'unit',
+        pluNumber: 551,
+        active: true,
+        createdAt: '2026-10-01T00:00:00.000Z',
+        updatedAt: '2026-12-01T00:00:00.000Z',
+        purchasePackLabel: 'Bolsa',
+        purchasePackContents: 10,
+      }).run()
+      addPrice('prod-carbon', STORE, 'price-carbon', '2026-10-01T00:00:00.000Z', 4000)
+      mockGetDoc.mockResolvedValue(remoteSnap([
+        aceiteRemote('2026-12-01T00:00:00.000Z', 'Caja', 12),
+        {
+          productId: 'prod-carbon',
+          pluNumber: 551,
+          name: 'Carbón chico',
+          category: 'other',
+          unit: 'unit',
+          price: 4000,
+          updatedAt: '2026-12-01T00:00:00.000Z',
+          priceUpdatedAt: '2026-10-01T00:00:00.000Z',
+          purchasePackLabel: 'Pallet',
+          purchasePackContents: 50,
+        },
+      ], '2026-12-05T00:00:00.000Z'))
+
+      await syncCatalogWithFirestore(TENANT, STORE)
+
+      expect(aceiteRow()?.purchasePackLabel).toBe('Caja')
+      expect(aceiteRow()?.purchasePackContents).toBe(12)
+      const carbon = db.select().from(products).all().find(r => r.id === 'prod-carbon')
+      expect(carbon?.purchasePackLabel).toBe('Bolsa')
+      expect(carbon?.purchasePackContents).toBe(10)
+    })
+
+    it('un snapshot viejo sin campos de envase no borra el envase local', async () => {
+      addAceite('2026-10-01T00:00:00.000Z', { label: 'Caja', contents: 12 })
+      const { purchasePackLabel: _l, purchasePackContents: _c, ...sinEnvase } = aceiteRemote('2026-12-01T00:00:00.000Z', null, null)
+      mockGetDoc.mockResolvedValue(remoteSnap([sinEnvase], '2026-12-05T00:00:00.000Z'))
+
+      await syncCatalogWithFirestore(TENANT, STORE)
+
+      expect(aceiteRow()?.purchasePackLabel).toBe('Caja')
+      expect(aceiteRow()?.purchasePackContents).toBe(12)
+    })
+
+    it('bajas que solo conoce la nube no hacen resubir el catálogo', async () => {
+      addAceite('2026-12-01T00:00:00.000Z')
+      db.insert(products).values({
+        id: 'prod-baja-local',
+        name: 'Producto viejo',
+        category: 'other',
+        unit: 'unit',
+        pluNumber: null,
+        active: false,
+        createdAt: '2026-10-01T00:00:00.000Z',
+      }).run()
+      mockGetDoc.mockResolvedValue(remoteSnap(
+        [aceiteRemote('2026-12-01T00:00:00.000Z', null, null)],
+        '2026-12-05T00:00:00.000Z',
+        ['prod-baja-otra-pc', 'prod-baja-local'],
+      ))
+
+      await syncCatalogWithFirestore(TENANT, STORE)
+
+      expect(mockPublishCatalog).not.toHaveBeenCalled()
+    })
+
+    it('una baja nueva de esta PC sí se publica', async () => {
+      addAceite('2026-12-01T00:00:00.000Z')
+      db.insert(products).values({
+        id: 'prod-baja-local',
+        name: 'Producto viejo',
+        category: 'other',
+        unit: 'unit',
+        pluNumber: null,
+        active: false,
+        createdAt: '2026-10-01T00:00:00.000Z',
+      }).run()
+      mockGetDoc.mockResolvedValue(remoteSnap(
+        [aceiteRemote('2026-12-01T00:00:00.000Z', null, null)],
+        '2026-12-05T00:00:00.000Z',
+        ['prod-baja-otra-pc'],
+      ))
+
+      await syncCatalogWithFirestore(TENANT, STORE)
+
+      expect(mockPublishCatalog).toHaveBeenCalledWith(TENANT, STORE, { archive: false })
+    })
+  })
+
   describe('startCatalogSyncListener', () => {
     function snapshotHandler(): (snap: unknown) => Promise<unknown> {
       const call = mockOnSnapshot.mock.calls[0]

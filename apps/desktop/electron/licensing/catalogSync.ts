@@ -25,7 +25,7 @@ import { getDb } from '../db/client'
 import { catalogAuditEvents, products, productPrices, storeProducts, stores } from '../db/schema'
 import { getFirebaseApp, isFirebaseAvailable } from './firebase'
 import { getActiveSession } from '../activeSession'
-import { publishCatalog, buildPublishedCatalog, catalogContentFingerprint } from './catalogPublish'
+import { publishCatalog, buildPublishedCatalog, catalogContentFingerprint, unionDeletedProductIds } from './catalogPublish'
 import { notifyRenderer } from './notifyRenderer'
 import { IPC } from '../ipc/channels'
 import { ensureUserStubWith } from './syncUserStub'
@@ -55,6 +55,30 @@ interface CatalogProduct {
    * Null = el producto es su propia mercadería.
    */
   baseProductId?: string | null
+  /** Envase del proveedor. Ausente = snapshot viejo: no pisar el valor local. */
+  purchasePackLabel?: string | null
+  purchasePackContents?: number | null
+}
+
+/**
+ * Envase del proveedor de un ítem remoto, solo los campos que vinieron y son válidos.
+ * Antes no se aplicaba nunca: dos PCs con distinto envase se republicaban sin fin.
+ */
+function remotePackFields(p: CatalogProduct): { purchasePackLabel?: string | null; purchasePackContents?: number | null } {
+  const out: { purchasePackLabel?: string | null; purchasePackContents?: number | null } = {}
+  if ('purchasePackLabel' in p) {
+    const label = p.purchasePackLabel
+    if (label === null) out.purchasePackLabel = null
+    else if (typeof label === 'string' && label.trim().length <= 40) out.purchasePackLabel = label.trim() || null
+  }
+  if ('purchasePackContents' in p) {
+    const contents = p.purchasePackContents
+    if (contents === null) out.purchasePackContents = null
+    else if (typeof contents === 'number' && Number.isInteger(contents) && contents > 0 && contents <= 99_999) {
+      out.purchasePackContents = contents
+    }
+  }
+  return out
 }
 
 /** Texto o null. Un número u otro tipo no es un id y no se aplica. */
@@ -151,6 +175,7 @@ function applyRemoteIdentity(tx: DbTx, p: CatalogProduct, now: string): void {
     .where(and(eq(products.pluNumber, p.pluNumber), ne(products.id, p.productId)))
     .run()
 
+  const pack = remotePackFields(p)
   tx.insert(products)
     .values({
       id: p.productId,
@@ -161,6 +186,7 @@ function applyRemoteIdentity(tx: DbTx, p: CatalogProduct, now: string): void {
       active: true,
       createdAt: now,
       updatedAt: p.updatedAt ?? now,
+      ...pack,
     })
     .onConflictDoUpdate({
       target: products.id,
@@ -171,6 +197,7 @@ function applyRemoteIdentity(tx: DbTx, p: CatalogProduct, now: string): void {
         unit: p.unit as 'kg' | 'unit',
         active: true,
         updatedAt: p.updatedAt ?? now,
+        ...pack,
       },
     })
     .run()
@@ -272,6 +299,28 @@ function applyRemoteProduct(
   applyRemoteIdentity(tx, p, now)
   if (!opts?.skipPrice) applyRemotePrice(tx, p.productId, storeId, p.price, userId, now)
   if (p.available !== undefined) applyRemoteAvailability(tx, p.productId, storeId, p.available)
+}
+
+/**
+ * Misma ficha en las dos PCs pero el envase solo en una (versiones viejas no lo
+ * aplicaban): completar el que falta. No pisa un envase local que ya existe.
+ */
+function fillMissingPackFromRemote(tx: DbTx, p: CatalogProduct): void {
+  const pack = remotePackFields(p)
+  if (pack.purchasePackLabel == null && pack.purchasePackContents == null) return
+  const row = tx
+    .select({ label: products.purchasePackLabel, contents: products.purchasePackContents })
+    .from(products)
+    .where(eq(products.id, p.productId))
+    .get()
+  if (!row || row.label != null || row.contents != null) return
+  tx.update(products)
+    .set({
+      purchasePackLabel: pack.purchasePackLabel ?? null,
+      purchasePackContents: pack.purchasePackContents ?? null,
+    })
+    .where(eq(products.id, p.productId))
+    .run()
 }
 
 function localIdentityTs(tx: DbTx, productId: string): string | null {
@@ -617,6 +666,7 @@ function mergeRemoteIntoLocal(
         || localListPriceDiffers(t, p.productId, storeId, p.price)
 
       if (identityFromRemote) applyRemoteIdentity(t, p, now)
+      else fillMissingPackFromRemote(t, p)
       if (!skipPrice && priceFromRemote) applyRemotePrice(t, p.productId, storeId, p.price, userId, now)
       if (p.available !== undefined && applyRemoteAvailability(t, p.productId, storeId, p.available)) {
         availabilityChanged += 1
@@ -762,7 +812,8 @@ export async function syncCatalogWithFirestore(licenseKey: string, storeId: stri
   log.info('[catalogSync] Merge catálogo', { storeId, ...stats, remoteCount: remote.products.length })
 
   const local = buildPublishedCatalog(storeId)
-  const localFp = catalogContentFingerprint(local.products, local.deletedProductIds)
+  const localDeleted = unionDeletedProductIds(local.deletedProductIds, remote.deletedProductIds)
+  const localFp = catalogContentFingerprint(local.products, localDeleted)
   const remoteFp = catalogContentFingerprint(remote.products, remote.deletedProductIds)
   if (localFp === remoteFp) {
     log.info('[catalogSync] Catálogo igual al remoto — no se publica (login/↺ no genera versión)', { storeId })
