@@ -16,6 +16,7 @@ vi.mock('electron-log', () => ({
 
 import { getDb } from '../client'
 import {
+  CATALOG_SEED_VALID_FROM,
   ensureCatalogSeedUser,
   ensureMasterCatalogProducts,
   FALLBACK_PRODUCT_ID,
@@ -51,7 +52,6 @@ describe('seedCatalogOntoStore', () => {
     const seeded = seedCatalogOntoStore({
       storeId: 'store-new',
       createdByUserId: 'user-1',
-      now,
       listPricesByPlu: new Map([[1, 20000]]),
     })
 
@@ -62,6 +62,8 @@ describe('seedCatalogOntoStore', () => {
       isNull(productPrices.validTo),
     )).get()
     expect(price?.price).toBe(20000)
+    // Fecha vieja fija: un precio real de la nube siempre le gana a la lista.
+    expect(price?.validFrom).toBe(CATALOG_SEED_VALID_FROM)
   })
 
   it('no duplica si el local ya tiene precio vigente', () => {
@@ -81,7 +83,6 @@ describe('seedCatalogOntoStore', () => {
     const seeded = seedCatalogOntoStore({
       storeId: 'store-new',
       createdByUserId: 'user-1',
-      now,
       listPricesByPlu: new Map([[1, 20000]]),
     })
     expect(seeded).toBe(0)
@@ -162,7 +163,6 @@ describe('seedCatalogOntoStore', () => {
     const seeded = seedCatalogOntoStore({
       storeId: 'store-new',
       createdByUserId: 'user-1',
-      now,
       listPricesByPlu: new Map(),
     })
     expect(seeded).toBe(0)

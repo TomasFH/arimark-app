@@ -402,8 +402,10 @@ describe('orders.handler', () => {
 
     it('retorna los pedidos creados del local', () => {
       const createHandler = getHandler('ipc:create-order')
-      createHandler(null, { customerName: 'A', items: 'Asado', pickupDate: '2026-12-01' })
-      createHandler(null, { customerName: 'B', items: 'Pollo', pickupDate: '2026-12-02' })
+      // Fechas relativas: un retiro de hace más de una semana se borra solo al listar.
+      const today = todayLocalYmd()
+      createHandler(null, { customerName: 'A', items: 'Asado', pickupDate: addDaysYmd(today, 1) })
+      createHandler(null, { customerName: 'B', items: 'Pollo', pickupDate: addDaysYmd(today, 2) })
 
       const listHandler = getHandler('ipc:list-orders')
       const res = listHandler(null) as { ok: boolean; data: { customerName: string }[] }

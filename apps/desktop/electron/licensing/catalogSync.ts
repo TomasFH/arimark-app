@@ -8,6 +8,8 @@
  *  - Precio/nombre más nuevo gana por ítem.
  *  - Baja global (soft-delete) se propaga vía deletedProductIds.
  *  - Visibilidad por local (`available`) viaja en cada ítem del catálogo de ese local.
+ *  - Un precio de la lista de fábrica («Sistema (catálogo)») es solo un relleno de PC
+ *    nueva: lleva una fecha vieja y cualquier precio publicado le gana.
  * Después del merge one-shot se republica el union **solo si el contenido
  * (precios/ficha/visibilidad) difiere**, y sin archivar versión. El login/↺
  * no genera entradas en Versiones. El listener en vivo
@@ -20,13 +22,15 @@ import { z } from 'zod'
 import log from 'electron-log'
 import { and, eq, isNull, ne } from 'drizzle-orm'
 import { getDb } from '../db/client'
-import { catalogAuditEvents, products, productPrices, storeProducts, stores, users } from '../db/schema'
+import { catalogAuditEvents, products, productPrices, storeProducts, stores } from '../db/schema'
 import { getFirebaseApp, isFirebaseAvailable } from './firebase'
 import { getActiveSession } from '../activeSession'
 import { publishCatalog, buildPublishedCatalog, catalogContentFingerprint } from './catalogPublish'
 import { notifyRenderer } from './notifyRenderer'
 import { IPC } from '../ipc/channels'
 import { ensureUserStubWith } from './syncUserStub'
+import { mergeRemotePriceHistory, parseRemotePriceHistory, type RemotePriceHistoryRow } from './priceHistoryMerge'
+import { CATALOG_SEED_USER_ID } from '../db/seedStoreCatalog'
 
 /**
  * Listener en vivo (BLOQUE I-A). El renderer recarga lista/POS con
@@ -95,16 +99,6 @@ interface RemoteAuditEvent {
   actorName: string
   summary: string
   createdAt: string
-}
-
-interface RemotePriceHistoryRow {
-  id: string
-  productId: string
-  price: number
-  validFrom: string
-  validTo: string | null
-  createdBy: string
-  createdByName: string
 }
 
 interface RemoteCatalog {
@@ -305,6 +299,41 @@ function localPriceTs(tx: DbTx, productId: string, storeId: string): string | nu
   return price?.validFrom ?? null
 }
 
+/**
+ * true si el precio vigente local es de la lista de fábrica y la nube trae otro.
+ * La lista es solo un relleno para una PC nueva: el catálogo publicado siempre le gana.
+ */
+function localListPriceDiffers(tx: DbTx, productId: string, storeId: string, remotePrice: number): boolean {
+  const open = tx
+    .select({ price: productPrices.price, createdBy: productPrices.createdBy })
+    .from(productPrices)
+    .where(
+      and(
+        eq(productPrices.productId, productId),
+        eq(productPrices.storeId, storeId),
+        isNull(productPrices.validTo),
+      ),
+    )
+    .get()
+  return open?.createdBy === CATALOG_SEED_USER_ID && open.price !== remotePrice
+}
+
+/** Sin precio vigente local, o solo el de la lista de fábrica: tomar el del ítem remoto. */
+function needsRemoteItemPrice(tx: DbTx, productId: string, storeId: string, remotePrice: number): boolean {
+  const open = tx
+    .select({ id: productPrices.id })
+    .from(productPrices)
+    .where(
+      and(
+        eq(productPrices.productId, productId),
+        eq(productPrices.storeId, storeId),
+        isNull(productPrices.validTo),
+      ),
+    )
+    .get()
+  return !open || localListPriceDiffers(tx, productId, storeId, remotePrice)
+}
+
 function isBatchStamp(p: CatalogProduct, remote: RemoteCatalog): boolean {
   return p.updatedAt != null && remote.updatedAt != null && p.updatedAt === remote.updatedAt
 }
@@ -393,31 +422,6 @@ function parseRemoteAuditEvents(raw: unknown): RemoteAuditEvent[] | null {
   return rows
 }
 
-function parseRemotePriceHistory(raw: unknown): RemotePriceHistoryRow[] | null {
-  if (!Array.isArray(raw)) return null
-  const rows: RemotePriceHistoryRow[] = []
-  for (const item of raw) {
-    if (!item || typeof item !== 'object') continue
-    const r = item as Record<string, unknown>
-    const id = typeof r.id === 'string' ? r.id : ''
-    const productId = typeof r.productId === 'string' ? r.productId : ''
-    const createdBy = typeof r.createdBy === 'string' ? r.createdBy : ''
-    const validFrom = typeof r.validFrom === 'string' ? r.validFrom : ''
-    const price = typeof r.price === 'number' && Number.isFinite(r.price) ? r.price : NaN
-    if (!id || !productId || !createdBy || !validFrom || !Number.isFinite(price)) continue
-    rows.push({
-      id,
-      productId,
-      price,
-      validFrom,
-      validTo: typeof r.validTo === 'string' ? r.validTo : null,
-      createdBy,
-      createdByName: typeof r.createdByName === 'string' && r.createdByName.trim() ? r.createdByName : createdBy,
-    })
-  }
-  return rows
-}
-
 function mergeRemoteAuditEvents(tx: DbTx, storeId: string, events: RemoteAuditEvent[]): void {
   for (const event of events) {
     ensureUserStubWith(tx, event.actorUserId, storeId, event.actorName)
@@ -443,111 +447,6 @@ function mergeRemoteAuditEvents(tx: DbTx, storeId: string, events: RemoteAuditEv
       log.warn('[catalogSync] Auditoría remota omitida', { id: event.id, productId: event.productId, err })
     }
   }
-}
-
-function mergeRemotePriceHistory(
-  tx: DbTx,
-  storeId: string,
-  rows: RemotePriceHistoryRow[],
-): boolean {
-  const storeRow = tx.select({ id: stores.id }).from(stores).where(eq(stores.id, storeId)).get()
-  if (!storeRow) {
-    log.warn('[catalogSync] Historial de precios omitido: local ausente', { storeId })
-    return false
-  }
-
-  let changed = false
-  for (const row of rows) {
-    const product = tx.select({ id: products.id }).from(products).where(eq(products.id, row.productId)).get()
-    if (!product) {
-      log.warn('[catalogSync] Historial de precio omitido: producto ausente', {
-        productId: row.productId,
-        storeId,
-      })
-      continue
-    }
-
-    ensureUserStubWith(tx, row.createdBy, storeId, row.createdByName)
-    const actor = tx.select({ id: users.id }).from(users).where(eq(users.id, row.createdBy)).get()
-    if (!actor) {
-      log.warn('[catalogSync] Historial de precio omitido: autor ausente', {
-        createdBy: row.createdBy,
-        productId: row.productId,
-      })
-      continue
-    }
-
-    const existing = tx
-      .select({
-        id: productPrices.id,
-        price: productPrices.price,
-        validTo: productPrices.validTo,
-      })
-      .from(productPrices)
-      .where(eq(productPrices.id, row.id))
-      .get()
-    if (existing) {
-      const remoteTo = row.validTo
-      const localTo = existing.validTo ?? null
-      if (existing.price !== row.price || localTo !== remoteTo) {
-        try {
-          tx.update(productPrices)
-            .set({ price: row.price, validTo: remoteTo })
-            .where(eq(productPrices.id, row.id))
-            .run()
-          changed = true
-        } catch (err) {
-          log.warn('[catalogSync] No se pudo actualizar precio remoto', { id: row.id, err })
-        }
-      }
-      continue
-    }
-    try {
-      tx.insert(productPrices)
-        .values({
-          id: row.id,
-          productId: row.productId,
-          storeId,
-          price: row.price,
-          validFrom: row.validFrom,
-          validTo: row.validTo,
-          createdBy: row.createdBy,
-        })
-        .run()
-      changed = true
-    } catch (err) {
-      log.warn('[catalogSync] Precio remoto omitido', { id: row.id, productId: row.productId, storeId, err })
-    }
-  }
-
-  const productIds = [...new Set(rows.map(r => r.productId))]
-  for (const productId of productIds) {
-    const open = tx
-      .select({ id: productPrices.id, validFrom: productPrices.validFrom })
-      .from(productPrices)
-      .where(
-        and(
-          eq(productPrices.productId, productId),
-          eq(productPrices.storeId, storeId),
-          isNull(productPrices.validTo),
-        ),
-      )
-      .all()
-      .sort((a, b) => (a.validFrom < b.validFrom ? 1 : a.validFrom > b.validFrom ? -1 : 0))
-    for (const extra of open.slice(1)) {
-      try {
-        tx.update(productPrices)
-          .set({ validTo: open[0]?.validFrom ?? extra.validFrom })
-          .where(eq(productPrices.id, extra.id))
-          .run()
-        changed = true
-      } catch (err) {
-        log.warn('[catalogSync] No se pudo cerrar precio duplicado', { id: extra.id, err })
-      }
-    }
-  }
-
-  return changed
 }
 
 function applySnapshotForced(
@@ -638,18 +537,7 @@ export async function pullCatalogFromFirestore(licenseKey: string, storeId: stri
       if (remote.priceHistory) mergeRemotePriceHistory(t, storeId, remote.priceHistory)
       if (skipPrice) {
         for (const p of remote.products) {
-          const hasPrice = t
-            .select({ id: productPrices.id })
-            .from(productPrices)
-            .where(
-              and(
-                eq(productPrices.productId, p.productId),
-                eq(productPrices.storeId, storeId),
-                isNull(productPrices.validTo),
-              ),
-            )
-            .get()
-          if (!hasPrice) {
+          if (needsRemoteItemPrice(t, p.productId, storeId, p.price)) {
             try {
               applyRemotePrice(t, p.productId, storeId, p.price, userId, now)
             } catch (err) {
@@ -724,7 +612,9 @@ function mergeRemoteIntoLocal(
 
       const localPTs = localPriceTs(t, p.productId, storeId)
       const remotePTs = p.priceUpdatedAt ?? (isBatchStamp(p, remote) ? '' : (p.updatedAt ?? ''))
-      const priceFromRemote = localPTs == null || (remotePTs !== '' && remotePTs > localPTs)
+      const priceFromRemote = localPTs == null
+        || (remotePTs !== '' && remotePTs > localPTs)
+        || localListPriceDiffers(t, p.productId, storeId, p.price)
 
       if (identityFromRemote) applyRemoteIdentity(t, p, now)
       if (!skipPrice && priceFromRemote) applyRemotePrice(t, p.productId, storeId, p.price, userId, now)
@@ -753,18 +643,7 @@ function mergeRemoteIntoLocal(
     }
     if (skipPrice) {
       for (const p of remote.products) {
-        const hasPrice = t
-          .select({ id: productPrices.id })
-          .from(productPrices)
-          .where(
-            and(
-              eq(productPrices.productId, p.productId),
-              eq(productPrices.storeId, storeId),
-              isNull(productPrices.validTo),
-            ),
-          )
-          .get()
-        if (!hasPrice) {
+        if (needsRemoteItemPrice(t, p.productId, storeId, p.price)) {
           try {
             applyRemotePrice(t, p.productId, storeId, p.price, userId, now)
           } catch (err) {

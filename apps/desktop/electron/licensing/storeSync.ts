@@ -27,7 +27,7 @@ import { isNull, eq, desc, or } from 'drizzle-orm'
 import { getDb } from '../db/client'
 import { cashDiscountAudits, stores } from '../db/schema'
 import { ensureCatalogSeedUser, seedCatalogOntoStore } from '../db/seedStoreCatalog'
-import { publishCatalog } from './catalogPublish'
+import { syncCatalogWithFirestore } from './catalogSync'
 import { getFirebaseApp, isFirebaseAvailable } from './firebase'
 import { STORE_SYNC_BOOTSTRAP, STORE_SYNC_UNARCHIVE } from './storeSyncMarkers'
 import { normalizeCashDiscountRule, parseCashDiscountSchedule, parseHoursSchedule, serializeCashDiscountSchedule, serializeHoursSchedule } from '@carniceria/shared'
@@ -208,11 +208,13 @@ function upsertStoreFromRemote(data: RemoteStoreDoc, docId: string, tenantId: st
   mergeRemoteAudits(id, parseRemoteAudits(data.cashDiscountAudits))
 
   if (isNew) {
+    // El local ya existe en la nube: la lista de fábrica es solo un relleno
+    // (fecha vieja) y no se publica. Se baja el catálogo real del local, que le gana.
     const seedUserId = ensureCatalogSeedUser(now)
-    const seeded = seedCatalogOntoStore({ storeId: id, createdByUserId: seedUserId, now })
-    if (seeded > 0) {
-      publishCatalog(tenantId, id, { archive: false }).catch(err =>
-        log.warn('[storeSync] publishCatalog al alta remota falló (no bloqueante)', { id, err }),
+    seedCatalogOntoStore({ storeId: id, createdByUserId: seedUserId })
+    if (!remoteArchived) {
+      syncCatalogWithFirestore(tenantId, id).catch(err =>
+        log.warn('[storeSync] Sync del catálogo al alta remota falló (no bloqueante)', { id, err }),
       )
     }
   }

@@ -18,7 +18,6 @@ import {
   seedCatalogOntoStore,
 } from './db/seedStoreCatalog'
 import { signInAnon } from './licensing/installation'
-import { publishCatalog } from './licensing/catalogPublish'
 import { STORE_SYNC_BOOTSTRAP } from './licensing/storeSyncMarkers'
 import { setInitStatus } from './ipc/initStatus.handler'
 import type { InitStatus } from '../src/types/hw-api'
@@ -129,7 +128,7 @@ async function computeInitStatus(): Promise<InitStatus> {
  * syncedAt = bootstrap: no es una edición del usuario. Si Firestore ya tiene
  * ese local (aunque esté eliminado), el pull lo pisa y no se vuelve a publicar.
  */
-function ensureDefaultStore(storeId: string, businessName: string, tenantId: string): void {
+function ensureDefaultStore(storeId: string, businessName: string): void {
   try {
     const db = getDb()
     const existing = db.select().from(stores).where(eq(stores.id, storeId)).limit(1).all()[0]
@@ -147,14 +146,11 @@ function ensureDefaultStore(storeId: string, businessName: string, tenantId: str
       .run()
     log.info('[main] Local por defecto creado en SQLite', { storeId })
 
+    // Relleno con fecha vieja y sin publicar: si la nube ya tiene este local, su
+    // catálogo le gana al sincronizar; si no lo tiene, el sync lo publica.
     const seedUserId = ensureCatalogSeedUser(now)
-    const seeded = seedCatalogOntoStore({ storeId, createdByUserId: seedUserId, now })
+    const seeded = seedCatalogOntoStore({ storeId, createdByUserId: seedUserId })
     log.info('[main] Catálogo maestro copiado al local por defecto', { storeId, seeded })
-    if (seeded > 0) {
-      publishCatalog(tenantId, storeId, { archive: false }).catch(err =>
-        log.warn('[main] publishCatalog del local por defecto falló (no bloqueante)', err),
-      )
-    }
   } catch (err) {
     log.error('[main] No se pudo garantizar el local por defecto', err)
   }
@@ -193,7 +189,7 @@ app.whenReady().then(async () => {
   // 2b. Catálogo maestro (JSON embebido) + local por defecto de business.json.
   //     Idempotente: no pisa productos ni un local ya existente.
   ensureMasterCatalogProducts()
-  ensureDefaultStore(initStatus.defaultStoreId, initStatus.businessName, initStatus.licenseKey)
+  ensureDefaultStore(initStatus.defaultStoreId, initStatus.businessName)
 
   // 3. Inicializar hardware y registrar handlers IPC.
   //    La balanza KRETZ se usa exclusivamente para gestión de PLUs (admins).

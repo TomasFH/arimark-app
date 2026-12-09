@@ -74,6 +74,7 @@ import {
   readRemoteBaseProductId,
   remoteBaseProductIdSchema,
 } from '../catalogSync'
+import { CATALOG_SEED_USER_ID, CATALOG_SEED_VALID_FROM } from '../../db/seedStoreCatalog'
 
 const TENANT = 'test-tenant'
 const STORE = 'store-001'
@@ -806,6 +807,130 @@ describe('catalogSync', () => {
 
     const current = db.select().from(productPrices).all().find(p => p.productId === 'prod-a' && p.validTo == null)
     expect(current?.price).toBe(18000)
+  })
+
+  describe('PC nueva con la lista de fábrica', () => {
+    function addListSeed(productId: string, price: number): void {
+      db.insert(users).values({
+        id: CATALOG_SEED_USER_ID,
+        name: 'Sistema (catálogo)',
+        storeId: null,
+        role: 'cashier',
+        active: true,
+        createdAt: '2026-12-08T18:00:00.000Z',
+      }).onConflictDoNothing().run()
+      db.insert(productPrices).values({
+        id: `seed-${productId}`,
+        productId,
+        storeId: STORE,
+        price,
+        validFrom: CATALOG_SEED_VALID_FROM,
+        validTo: null,
+        createdBy: CATALOG_SEED_USER_ID,
+      }).run()
+    }
+
+    function addMaple(): void {
+      db.insert(products).values({
+        id: 'prod-maple',
+        name: 'Maple',
+        category: 'other',
+        unit: 'unit',
+        pluNumber: 260,
+        active: true,
+        createdAt: '2026-12-08T18:00:00.000Z',
+      }).run()
+    }
+
+    const mapleRemote = {
+      productId: 'prod-maple',
+      pluNumber: 260,
+      name: 'Maple',
+      category: 'other',
+      unit: 'unit',
+      price: 6000,
+    }
+
+    it('el precio real de la nube le gana a la lista y no se vuelve a publicar', async () => {
+      addMaple()
+      addListSeed('prod-maple', 5500)
+      mockGetDoc.mockResolvedValue(remoteSnap([mapleRemote], '2026-12-04T21:19:23.406Z', [], {
+        priceHistory: [{
+          id: 'price-maple-real',
+          productId: 'prod-maple',
+          price: 6000,
+          validFrom: '2026-11-23T14:12:40.218Z',
+          validTo: null,
+          createdBy: 'admin-uid',
+          createdByName: 'Admin Prueba',
+        }],
+      }))
+
+      await syncCatalogWithFirestore(TENANT, STORE)
+
+      const open = db.select().from(productPrices).all()
+        .filter(p => p.productId === 'prod-maple' && p.validTo == null)
+      expect(open).toHaveLength(1)
+      expect(open[0]?.price).toBe(6000)
+      expect(open[0]?.createdBy).toBe('admin-uid')
+      expect(mockPublishCatalog).not.toHaveBeenCalled()
+    })
+
+    it('si el historial no trae el producto, toma el precio del ítem remoto en vez del de lista', async () => {
+      addMaple()
+      addListSeed('prod-maple', 5500)
+      mockGetDoc.mockResolvedValue(remoteSnap([mapleRemote], '2026-12-04T21:19:23.406Z', [], {
+        priceHistory: [{
+          id: 'price-otro',
+          productId: 'prod-otro-inexistente',
+          price: 1,
+          validFrom: '2026-11-23T14:12:40.218Z',
+          validTo: null,
+          createdBy: 'admin-uid',
+          createdByName: 'Admin Prueba',
+        }],
+      }))
+
+      await syncCatalogWithFirestore(TENANT, STORE)
+
+      const open = db.select().from(productPrices).all()
+        .filter(p => p.productId === 'prod-maple' && p.validTo == null)
+      expect(open).toHaveLength(1)
+      expect(open[0]?.price).toBe(6000)
+      expect(mockPublishCatalog).not.toHaveBeenCalled()
+    })
+
+    it('un snapshot viejo sin historial tampoco deja el precio de lista', async () => {
+      addMaple()
+      addListSeed('prod-maple', 5500)
+      // Sello de lote: sin priceUpdatedAt propio, antes no le ganaba al precio local.
+      mockGetDoc.mockResolvedValue(remoteSnap(
+        [{ ...mapleRemote, updatedAt: '2026-12-04T21:19:23.406Z' }],
+        '2026-12-04T21:19:23.406Z',
+      ))
+
+      await syncCatalogWithFirestore(TENANT, STORE)
+
+      const open = db.select().from(productPrices).all()
+        .filter(p => p.productId === 'prod-maple' && p.validTo == null)
+      expect(open).toHaveLength(1)
+      expect(open[0]?.price).toBe(6000)
+    })
+
+    it('un precio puesto por una persona no se toca aunque la nube traiga otro sin historial', async () => {
+      addMaple()
+      addPrice('prod-maple', STORE, 'price-maple-local', '2026-12-09T15:31:00.000Z', 6200)
+      mockGetDoc.mockResolvedValue(remoteSnap(
+        [{ ...mapleRemote, updatedAt: '2026-12-04T21:19:23.406Z' }],
+        '2026-12-04T21:19:23.406Z',
+      ))
+
+      await syncCatalogWithFirestore(TENANT, STORE)
+
+      const open = db.select().from(productPrices).all()
+        .filter(p => p.productId === 'prod-maple' && p.validTo == null)
+      expect(open[0]?.price).toBe(6200)
+    })
   })
 
   describe('startCatalogSyncListener', () => {

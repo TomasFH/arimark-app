@@ -8,7 +8,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { createInMemoryDb } from '../../db/__tests__/helpers/inMemoryDb'
-import { stores } from '../../db/schema'
+import { productPrices, products, stores } from '../../db/schema'
 import { isNull, isNotNull } from 'drizzle-orm'
 
 const { mockSetDoc, mockDoc, mockOnSnapshot, mockGetDocs } = vi.hoisted(() => ({
@@ -36,6 +36,10 @@ vi.mock('../catalogPublish', () => ({
   publishCatalog: vi.fn().mockResolvedValue(undefined),
 }))
 
+vi.mock('../catalogSync', () => ({
+  syncCatalogWithFirestore: vi.fn().mockResolvedValue(undefined),
+}))
+
 vi.mock('electron-log', () => ({
   default: { error: vi.fn(), info: vi.fn(), warn: vi.fn(), debug: vi.fn() },
 }))
@@ -46,6 +50,9 @@ vi.mock('../../db/client', () => ({
 
 import { getDb } from '../../db/client'
 import { isFirebaseAvailable } from '../firebase'
+import { publishCatalog } from '../catalogPublish'
+import { syncCatalogWithFirestore } from '../catalogSync'
+import { CATALOG_SEED_VALID_FROM } from '../../db/seedStoreCatalog'
 import {
   pushUnsyncedStores,
   startStoreSyncListener,
@@ -220,6 +227,28 @@ describe('storeSync', () => {
       expect(row).toBeDefined()
       expect(row!.name).toBe('Local Actualizado')
       expect(row!.address).toBe('Calle 1')
+    })
+
+    it('un local nuevo en esta PC no sube la lista de fábrica: baja el catálogo real', async () => {
+      db.insert(products).values({
+        id: 'prod-asado', name: 'Asado', category: 'beef_cut', unit: 'kg', pluNumber: 1, active: true,
+        createdAt: '2026-12-08T18:00:00.000Z',
+      }).run()
+      mockGetDocs.mockResolvedValueOnce({
+        size: 1,
+        docs: [{
+          id: 'store-camarones',
+          data: () => ({ id: 'store-camarones', name: 'Camarones', createdAt: '2026-10-08T01:58:28.055Z', archivedAt: null }),
+        }],
+      })
+
+      await pullStoresFromFirestore(TENANT)
+
+      expect(publishCatalog).not.toHaveBeenCalled()
+      expect(syncCatalogWithFirestore).toHaveBeenCalledWith(TENANT, 'store-camarones')
+      const seeded = db.select().from(productPrices).all().filter(p => p.storeId === 'store-camarones')
+      expect(seeded).toHaveLength(1)
+      expect(seeded[0]?.validFrom).toBe(CATALOG_SEED_VALID_FROM)
     })
 
     it('no pisa un store local con syncedAt=null (outbox pendiente de push)', async () => {

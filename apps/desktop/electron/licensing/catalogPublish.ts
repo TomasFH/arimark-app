@@ -27,6 +27,7 @@ import { getDb } from '../db/client'
 import { catalogAuditEvents, products, productPrices, storeProducts, stores, users } from '../db/schema'
 import { and, desc, eq, gt, isNotNull, isNull, lte, or } from 'drizzle-orm'
 import { getFirebaseApp, isFirebaseAvailable } from './firebase'
+import { mergeRemotePriceHistory, parseRemotePriceHistory } from './priceHistoryMerge'
 
 const MAX_CATALOG_REVISIONS = 10
 /** Tope por documento (1 lectura Spark). Cubre días de operación, no años. */
@@ -428,6 +429,30 @@ export function clearScheduledCatalogPublishes(): void {
   scheduledPublish.clear()
 }
 
+/**
+ * Antes de sobrescribir el documento, suma a SQLite los precios que la nube
+ * tiene y esta PC no (gana el más nuevo). Una PC con la copia atrasada de otro
+ * local (cajera que mueve un PLU, PC recién instalada) ya no sube precios viejos.
+ * Un restore se respeta tal cual: ahí la nube manda y no se mezcla.
+ */
+function mergeRemotePricesBeforePublish(storeId: string, data: unknown): boolean {
+  const raw = data && typeof data === 'object' ? (data as Record<string, unknown>) : {}
+  if (typeof raw['restoredAt'] === 'string' && raw['restoredAt'].trim()) return false
+  const rows = parseRemotePriceHistory(raw['priceHistory'])
+  if (!rows || rows.length === 0) return false
+  let changed = false
+  try {
+    getDb().transaction(tx => {
+      changed = mergeRemotePriceHistory(tx as unknown as ReturnType<typeof getDb>, storeId, rows)
+    })
+  } catch (err) {
+    log.warn('[catalogPublish] No se pudieron sumar los precios de la nube antes de publicar', { storeId, err })
+    return false
+  }
+  if (changed) log.info('[catalogPublish] Precios más nuevos de la nube sumados antes de publicar', { storeId })
+  return changed
+}
+
 async function publishCatalogNow(
   licenseKey: string,
   storeId: string,
@@ -442,7 +467,7 @@ async function publishCatalogNow(
 
   try {
     const now = new Date().toISOString()
-    const { products: catalogProducts, deletedProductIds } = buildPublishedCatalog(storeId)
+    let { products: catalogProducts, deletedProductIds } = buildPublishedCatalog(storeId)
 
     if (catalogProducts.length === 0) {
       log.info('[catalogPublish] Sin productos con PLU y precio — publicación omitida', { storeId })
@@ -453,6 +478,11 @@ async function publishCatalogNow(
     const firestore = getFirestore(app)
     const catalogRef = doc(firestore, 'licenses', licenseKey, 'catalog', storeId)
     const currentSnap = await getDoc(catalogRef)
+    if (currentSnap.exists() && mergeRemotePricesBeforePublish(storeId, currentSnap.data())) {
+      const rebuilt = buildPublishedCatalog(storeId)
+      catalogProducts = rebuilt.products
+      deletedProductIds = rebuilt.deletedProductIds
+    }
     if (currentSnap.exists()) {
       const data = currentSnap.data() as {
         products?: CatalogProduct[]

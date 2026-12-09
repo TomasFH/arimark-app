@@ -412,4 +412,68 @@ describe('catalogPublish', () => {
     expect(payloads.some(p => typeof p.productCount === 'number')).toBe(false)
     expect(payloads.some(p => Array.isArray(p.products) && !('archivedAt' in p))).toBe(true)
   })
+
+  describe('copia atrasada de un local', () => {
+    function seedStaleCopy(): void {
+      db.insert(products).values([
+        { id: 'prod-maple', name: 'Maple', category: 'other', unit: 'unit', pluNumber: 260, active: true, createdAt: '2026-10-01T00:00:00.000Z' },
+        { id: 'prod-nuevo', name: 'Nuevo', category: 'other', unit: 'unit', pluNumber: 900, active: true, createdAt: '2026-12-09T00:00:00.000Z' },
+      ]).run()
+      db.insert(productPrices).values([
+        { id: 'price-maple-viejo', productId: 'prod-maple', storeId: STORE, price: 5500, validFrom: '2026-10-08T00:00:00.000Z', validTo: null, createdBy: 'user-001' },
+        { id: 'price-nuevo', productId: 'prod-nuevo', storeId: STORE, price: 100, validFrom: '2026-12-09T00:00:00.000Z', validTo: null, createdBy: 'user-001' },
+      ]).run()
+    }
+
+    const cloudHistory = [
+      { id: 'price-maple-viejo', productId: 'prod-maple', price: 5500, validFrom: '2026-10-08T00:00:00.000Z', validTo: '2026-11-23T14:12:40.218Z', createdBy: 'user-001', createdByName: 'Cajera' },
+      { id: 'price-maple-nube', productId: 'prod-maple', price: 6000, validFrom: '2026-11-23T14:12:40.218Z', validTo: null, createdBy: 'admin-uid', createdByName: 'Admin Prueba' },
+    ]
+
+    function publishedProducts(): Array<{ productId: string; price: number }> {
+      const payload = mockSetDoc.mock.calls
+        .map(c => c[1] as { products?: Array<{ productId: string; price: number }>; archivedAt?: string })
+        .find(p => Array.isArray(p.products) && !('archivedAt' in p))
+      return payload?.products ?? []
+    }
+
+    it('suma el precio más nuevo de la nube antes de publicar y no sube el viejo', async () => {
+      seedStaleCopy()
+      mockGetDoc.mockResolvedValue({
+        exists: () => true,
+        data: () => ({
+          products: [{ productId: 'prod-maple', pluNumber: 260, name: 'Maple', category: 'other', unit: 'unit', price: 6000 }],
+          updatedAt: '2026-11-23T14:12:40.218Z',
+          priceHistory: cloudHistory,
+        }),
+      })
+
+      await publishCatalog(TENANT, STORE, { archive: false })
+
+      const published = publishedProducts()
+      expect(published.find(p => p.productId === 'prod-maple')?.price).toBe(6000)
+      expect(published.find(p => p.productId === 'prod-nuevo')?.price).toBe(100)
+      const open = db.select().from(productPrices).all()
+        .filter(p => p.productId === 'prod-maple' && p.validTo == null)
+      expect(open).toHaveLength(1)
+      expect(open[0]?.price).toBe(6000)
+    })
+
+    it('un restore en la nube no se mezcla: se respeta la copia local', async () => {
+      seedStaleCopy()
+      mockGetDoc.mockResolvedValue({
+        exists: () => true,
+        data: () => ({
+          products: [{ productId: 'prod-maple', pluNumber: 260, name: 'Maple', category: 'other', unit: 'unit', price: 6000 }],
+          updatedAt: '2026-11-23T14:12:40.218Z',
+          restoredAt: '2026-11-23T14:12:40.218Z',
+          priceHistory: cloudHistory,
+        }),
+      })
+
+      await publishCatalog(TENANT, STORE, { archive: false })
+
+      expect(publishedProducts().find(p => p.productId === 'prod-maple')?.price).toBe(5500)
+    })
+  })
 })

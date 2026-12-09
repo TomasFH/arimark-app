@@ -2,6 +2,11 @@
  * Catálogo maestro embebido (JSON) → SQLite.
  * Al crear un local vacío, copia productos activos y les pone precio de lista
  * (o el precio vigente de otro local si el JSON no tiene ese PLU).
+ *
+ * Esos precios son solo un relleno: llevan la fecha fija de la lista
+ * (`CATALOG_SEED_VALID_FROM`), anterior a cualquier precio cargado en la app,
+ * para que el precio real de la nube siempre les gane al sincronizar.
+ * Fecharlos «ahora» hacía que una PC nueva pisara los precios de todos los locales.
  */
 import fs from 'node:fs'
 import path from 'node:path'
@@ -14,6 +19,12 @@ import { productPrices, products, storeProducts, users } from './schema'
 export const CATALOG_SEED_USER_ID = 'seed-system-user-production-0000001'
 export const FALLBACK_PRODUCT_ID = '00000000-0000-0000-0002-000000000099'
 export const MASTER_CATALOG_FILENAME = 'catalog-2026-08.json'
+/**
+ * Fecha de todos los precios de lista sembrados. Es la de la lista de agosto 2026,
+ * anterior al primer precio cargado en la app: no cambiarla por una más nueva
+ * aunque se reemplace la lista, o la lista volvería a ganarle a precios reales.
+ */
+export const CATALOG_SEED_VALID_FROM = '2026-08-03T12:00:00.000Z'
 
 const CATEGORIES = new Set(['beef_cut', 'poultry', 'pork', 'other', 'bags'] as const)
 const UNITS = new Set(['kg', 'unit'] as const)
@@ -191,11 +202,9 @@ export function ensureCatalogSeedUser(now = new Date().toISOString()): string {
 export function seedCatalogOntoStore(params: {
   storeId: string
   createdByUserId: string
-  now?: string
   listPricesByPlu?: Map<number, number>
 }): number {
   const db = getDb()
-  const now = params.now ?? new Date().toISOString()
   const listPrices = params.listPricesByPlu ?? loadMasterCatalogPricesByPlu()
 
   const active = db.select().from(products).where(eq(products.active, true)).all()
@@ -247,7 +256,7 @@ export function seedCatalogOntoStore(params: {
       productId: product.id,
       storeId: params.storeId,
       price,
-      validFrom: now,
+      validFrom: CATALOG_SEED_VALID_FROM,
       validTo: null,
       createdBy: params.createdByUserId,
     }).run()

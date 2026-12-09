@@ -6,6 +6,15 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 
 ---
 
+## En preparación
+
+### Catálogo (cajeras y jefes)
+
+- **Abrir la app en una computadora nueva ya no vuelve los precios atrás.** Antes, la primera vez que se abría la app en una PC nueva, les ponía a todos los productos de todos los locales los precios de la lista de fábrica de agosto, firmados «Sistema (catálogo)», y los subía a la nube. Como eran los más nuevos, les ganaban a los precios reales en todas las PCs: así volvieron el maple a $5.500 y el maple x2 a $11.000. Ahora la lista de fábrica es solo un relleno: la PC nueva primero baja los precios de la nube, y esos siempre ganan. Los precios que ya volvieron atrás hay que corregirlos una vez, a mano.
+- **Mover números o editar un producto ya no puede dejar en la nube precios viejos del otro local.** Antes, hacerlo desde una PC con la copia atrasada del otro local podía subir esa copia vieja. Ahora, antes de subir el catálogo de un local, la PC suma los precios más nuevos que haya en la nube.
+
+---
+
 ## 0.7.8 — instalador armado el 8 de diciembre de 2026
 
 - **Cargar el catálogo en una balanza Systel.** Antes, «Cargar en balanza» solo funcionaba con la Kretz. Ahora el mismo botón sirve para las dos: la app se da cuenta sola de qué balanza está enchufada y lo dice en la ventana. Si es una Systel, antes de cargar muestra los productos que en la balanza se verían con el mismo nombre (la Systel muestra solo 18 letras), para cargar igual o cancelar y cambiar los nombres. Al final dice cuántos quedaron bien, cuáles la balanza guardó distinto, cuáles fallaron y cuáles se saltearon. Una Systel que todavía no fue preparada por el desarrollador no se carga, y la ventana explica por qué.
