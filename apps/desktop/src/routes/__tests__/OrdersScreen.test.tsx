@@ -459,7 +459,7 @@ async function openCharge(
 }
 
 function kretzBarcode(plu: number, pesos: number): string {
-  const body = `20${String(plu).padStart(3, '0')}${String(pesos * 100).padStart(7, '0')}`
+  const body = `20${String(plu).padStart(3, '0')}${String(pesos).padStart(7, '0')}`
   let sum = 0
   for (let i = 0; i < body.length; i++) {
     const digit = Number(body[i])

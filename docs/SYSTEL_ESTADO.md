@@ -62,7 +62,7 @@ El prefijo de la etiqueta lo cambia el operador en el programa oficial de Systel
 | Código de suma (22) escaneado en la caja del modo dev | No hace nada, como se espera |
 | La misma prueba por TeamViewer | No hace nada. El lector llega lento por TeamViewer (más de 50 ms entre teclas) y la caja lo toma como alguien tipeando. **No es un problema de la app**: con el lector enchufado en la PC donde corre, anda |
 
-**Por qué importaba:** con 20, la caja confunde la etiqueta Systel con una Kretz (que usa 3 cifras de producto y centavos). `2009990310500` se leería como producto 99 a $90.310,50. Con 23 no hay confusión.
+**Por qué importaba:** con 20, la caja confunde la etiqueta Systel con una Kretz (que usa 3 cifras de producto y 7 de importe). `2009990310500` se leería como producto 99 a $9.031.050 en vez del PLU 999 a $31.050. Con 23 no hay confusión. *(Actualizado el 8/12/2026: el importe de la Kretz pasó de centavos a pesos enteros; antes esa misma etiqueta daba $90.310,50.)*
 
 **Para volver atrás:** función 8 con `P20PPPPIIIIII` desde el programa oficial.
 

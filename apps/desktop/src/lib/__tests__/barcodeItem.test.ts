@@ -215,7 +215,7 @@ describe('resolveScannedItem — precio abierto', () => {
 
 describe('valeLineFromBarcode', () => {
   it('agrega el producto del ticket a la lista del vale', () => {
-    const line = valeLineFromBarcode('2000517535000', [kgProduct])
+    const line = valeLineFromBarcode(kretzBarcode(5, 17535), [kgProduct])
     expect(line.ok).toBe(true)
     if (!line.ok) return
     expect(line.product.id).toBe(kgProduct.id)
@@ -258,8 +258,9 @@ describe('valeLineFromTypedPrice', () => {
   })
 })
 
+/** Ticket Kretz: 20 + PLU (3) + importe en pesos enteros (7) + control. */
 function kretzBarcode(plu: number, pesos: number): string {
-  const body = `20${String(plu).padStart(3, '0')}${String(pesos * 100).padStart(7, '0')}`
+  const body = `20${String(plu).padStart(3, '0')}${String(pesos).padStart(7, '0')}`
   return body + String(ean13CheckDigit(body))
 }
 
@@ -270,8 +271,9 @@ function systelLabel(prefix: '21' | '22' | '23', plu: number, pesos: number): st
 }
 
 describe('readScaleTicket', () => {
-  it('20 es Kretz: PLU de 3 e importe en centavos', () => {
-    expect(readScaleTicket('2000517535000')).toEqual({ pluNumber: 5, totalARS: 17535 })
+  it('20 es Kretz: PLU de 3 e importe en pesos enteros', () => {
+    // Etiqueta real del 8/12/2026: Asado, 2,125 kg x $20.001 = $42.502,1 -> 0042502.
+    expect(readScaleTicket('2000100425022')).toEqual({ pluNumber: 1, totalARS: 42502 })
   })
 
   it('23 es Systel pesable: PLU de 4 e importe en pesos', () => {
@@ -284,6 +286,16 @@ describe('readScaleTicket', () => {
 
   it('22 es la suma de la Systel y no se cobra', () => {
     expect(readScaleTicket(systelLabel('22', 5, 21000))).toBeNull()
+  })
+
+  it('el total del ticket Kretz (PLU 999) no se cobra', () => {
+    // Totales reales del 8/12: $193.409,60 y $378.397,30.
+    expect(readScaleTicket('2099901934093')).toBeNull()
+    expect(readScaleTicket('2099903783972')).toBeNull()
+  })
+
+  it('el PLU 999 de la Systel sí se cobra: la regla es solo para el 20', () => {
+    expect(readScaleTicket(systelLabel('23', 999, 7500))).toEqual({ pluNumber: 999, totalARS: 7500 })
   })
 
   it('un código que no es de balanza no se cobra', () => {
@@ -313,8 +325,9 @@ describe('ticket Systel en la caja', () => {
   })
 
   it('la etiqueta real con 20 se lee como Kretz y daría un precio equivocado', () => {
-    // Por esto la Systel tiene que imprimir 23: con 20 sale producto 99 a $90.310,50.
-    expect(readScaleTicket('2009990310500')).toEqual({ pluNumber: 99, totalARS: 90310.5 })
+    // Por esto la Systel tiene que imprimir 23: leída como Kretz (PLU de 3 e
+    // importe de 7) sale producto 99 a $9.031.050, en vez del PLU 999 a $31.050.
+    expect(readScaleTicket('2009990310500')).toEqual({ pluNumber: 99, totalARS: 9031050 })
   })
 
   it('el ticket de suma real (22) no se cobra', () => {

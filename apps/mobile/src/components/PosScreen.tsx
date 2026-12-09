@@ -206,8 +206,8 @@ export function PosScreen({ shift, catalog, storeName, viewerRole, viewerName, o
       return
     }
 
-    const totalCents = parsed.totalCents
-    const totalPesos = totalCents / 100
+    // El código de la Kretz trae el importe en pesos enteros (ver kretzBarcode.ts).
+    const totalPesos = parsed.totalPesos
     const weightKg = product.unit === 'kg' && product.price > 0
       ? Math.round((totalPesos / product.price) * 1000) / 1000
       : null

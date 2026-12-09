@@ -2,9 +2,9 @@ export {
   parseKretzBarcode,
   ean13CheckDigit,
   verifyEan13CheckDigit,
-  centsToARS,
   floorTicketPesos,
   KRETZ_BARCODE_PREFIX,
+  KRETZ_SUM_PLU,
   KRETZ_BARCODE_LENGTH,
 } from './kretzBarcode'
 export type { KretzTicketBarcode } from './kretzBarcode'

@@ -1,32 +1,35 @@
 /**
  * Utilidades para construir SaleItemDraft a partir de tickets de balanza
  * (Kretz con prefijo 20, Systel con 23 pesable y 21 unitario).
+ * En las dos marcas el importe del código viene en pesos enteros.
  *
  * Extraído como módulo compartido para ser usado tanto por el hook global
  * (useBarcodeScanner) como por el componente ScanInput en modo manual.
  */
 
-import { centsToARS, floorTicketPesos, parseKretzBarcode, parseSystelBarcode } from '@carniceria/shared'
+import { floorTicketPesos, parseKretzBarcode, parseSystelBarcode } from '@carniceria/shared'
 import type { SaleItemDraft, ProductRow } from '../types/hw-api'
 import { formatIntegerWithDots, formatKgQuantity } from './numericInput'
 
 /** Lo que la caja necesita de un ticket de balanza, sea de la marca que sea. */
 export interface ScaleTicket {
   pluNumber: number
-  /** Importe del ticket en pesos. Kretz puede traer centavos; Systel, pesos enteros. */
+  /** Importe del ticket en pesos enteros. Las dos marcas imprimen sin centavos. */
   totalARS: number
 }
 
 /**
- * Lee un ticket de balanza. `20` es Kretz (PLU de 3 + centavos de 7);
- * `23` y `21` son Systel (PLU de 4 + pesos de 6). Una suma Systel (`22`)
- * o cualquier otro código devuelve `null`: no se cobra.
+ * Lee un ticket de balanza. `20` es Kretz (PLU de 3 + pesos de 7), salvo el
+ * total del ticket (PLU `999`), que no se cobra;
+ * `23` y `21` son Systel (PLU de 4 + pesos de 6). Las dos marcas imprimen el
+ * importe en pesos enteros. Una suma Systel (`22`) o cualquier otro código
+ * devuelve `null`: no se cobra.
  */
 export function readScaleTicket(digits: string): ScaleTicket | null {
   const kretz = parseKretzBarcode(digits)
   if (kretz) {
     const pluNumber = Number.parseInt(kretz.pluNumber, 10)
-    return { pluNumber, totalARS: centsToARS(kretz.totalCents) }
+    return { pluNumber, totalARS: kretz.totalPesos }
   }
   const systel = parseSystelBarcode(digits)
   if (systel) return { pluNumber: systel.pluNumber, totalARS: systel.totalPesos }

@@ -34,7 +34,7 @@ Workspace pnpm (`apps/*`, `packages/*`). Gestor exclusivo: **pnpm**.
 
 **Shared** (Vite consume source TS; el main Electron requiere CJS via `packages/shared/dist-cjs/`):
 
-- `kretzBarcode.ts` — EAN-13 prefijo `20` (PLU 3 díg + precio 7 díg en centavos)
+- `kretzBarcode.ts` — EAN-13 prefijo `20` (PLU 3 díg + importe 7 díg en **pesos enteros**, desde el 8/12/2026; antes centavos)
 - `catalogSearch.ts`, `cashDiscount.ts`, `billDenominations.ts`
 - `homeRoster.ts`, `orderQty.ts`, `budgetItems.ts`
 - `pickupHours.ts`, `storeHours.ts`, `weekRange.ts`, `injectReason.ts`
@@ -183,7 +183,9 @@ Mocks con fallos inyectables (`timeout`, `garbage`, `disconnect`, `malformed_res
 
 ### Escaneo de tickets (flujo de venta)
 
-Formato validado: EAN-13 prefijo `20`.
+Formatos validados: EAN-13 prefijo `20` (Kretz: PLU de 3 + importe de 7 en pesos enteros) y `23` / `21` (Systel: PLU de 4 + importe de 6 en pesos enteros). El `22` de la Systel es la suma del ticket y no se cobra.
+
+El importe de la Kretz venía en centavos hasta el 8/12/2026, con tope $99.999,99: los tickets de más de $100.000 no imprimían código. Se puso «Decimales truncados en Importe = 2» en iTegra y los mismos 7 dígitos pasaron a ser pesos enteros (tope $9.999.999). Los dos formatos son indistinguibles a simple vista, así que el cambio en las balanzas y el de la app van juntos. Detalle en `docs/privado/KRETZ_CODIGO_DE_BARRAS_EN_TALON.md`.
 
 1. **Principal en PC:** lector USB keyboard-wedge → `useBarcodeScanner` en `CashierScreen` (captura global, sin foco).
 2. **Manual:** PLU + precio, o búsqueda de producto.
@@ -245,7 +247,7 @@ Pausado / oculto:
 | 5 Cierre / gastos | Completa |
 | 6 Fiados / especiales | Completa |
 | 7 Pedidos / historial / carnicero | Hecho en código; cierre formal de fase incompleto en PLAN |
-| 8 Stock “completo” (ingreso de mercadería) | Diseño en `docs/STOCK_DOMINIO_FUNCIONAL.md` — **bloqueado** |
+| 8 Stock “completo” (ingreso de mercadería) | Sin código. Diseño revisado el 2026-12-03 en `docs/STOCK_DOMINIO_FUNCIONAL.md`; bloqueadas solo sus decisiones pendientes |
 | 9 Empleados / vales | Cubierto; asistencia UI pausada |
 | 10 Dashboard web remoto | Pendiente (el admin móvil cubre parte) |
 

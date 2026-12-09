@@ -21,7 +21,7 @@ El protocolo de campo sigue en [SYSTEL_CUORA_MAX_PROTOCOLO.md](./SYSTEL_CUORA_MA
 - Lectura mínima: F2 (tiene que decir `0060` y `D0`) y F62. F39 solo para anotar `E_P` y `E_U` en el log, sin escribir.
 - F61 de 155 bytes, armado por offsets, releído con F62 y comparado campo a campo.
 - Nombres de 18: mayúsculas, sin tildes, `ñ`→N. Si dos quedan iguales, se muestran y el admin confirma antes de enviar.
-- Parser de la caja: `23` pesable y `21` unitario son Systel (`PPPP` + `IIIIII`, pesos enteros). `20` sigue siendo Kretz (PLU de 3 + centavos de 7). `22` (sumas) no se cobra.
+- Parser de la caja: `23` pesable y `21` unitario son Systel (`PPPP` + `IIIIII`, pesos enteros). `20` sigue siendo Kretz (PLU de 3 + importe de 7; en pesos enteros desde el 8/12/2026). `22` (sumas) no se cobra.
 
 ## Configuración mínima
 
