@@ -6,7 +6,7 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 
 ---
 
-## En preparación (después de la 0.7.7, todavía sin instalar)
+## 0.7.8 — instalador armado el 8 de diciembre de 2026
 
 - **Cargar el catálogo en una balanza Systel.** Antes, «Cargar en balanza» solo funcionaba con la Kretz. Ahora el mismo botón sirve para las dos: la app se da cuenta sola de qué balanza está enchufada y lo dice en la ventana. Si es una Systel, antes de cargar muestra los productos que en la balanza se verían con el mismo nombre (la Systel muestra solo 18 letras), para cargar igual o cancelar y cambiar los nombres. Al final dice cuántos quedaron bien, cuáles la balanza guardó distinto, cuáles fallaron y cuáles se saltearon. Una Systel que todavía no fue preparada por el desarrollador no se carga, y la ventana explica por qué.
 - **Los tickets de más de $100.000 ya salen con código de barras.** Antes, cuando un producto o el total del ticket pasaban los $99.999,99, la balanza Kretz no imprimía el código y la cajera tenía que cargar ese renglón a mano. Ahora sale siempre: la balanza imprime el importe sin los centavos, que igual se cobran. Para que funcione, el desarrollador tiene que cambiar una opción en cada balanza Kretz; hasta que estén todas cambiadas, la app vieja y la nueva no se pueden mezclar.
