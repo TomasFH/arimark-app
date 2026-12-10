@@ -56,6 +56,7 @@ function skipReason(skip: KretzSyncSkipped, brand: Brand | null): string {
     case 'price_too_high': return brand === 'systel' ? 'precio supera $999.999' : 'precio supera $99.999'
     case 'bad_name': return 'el nombre no tiene letras que la balanza pueda mostrar'
     case 'bad_plu': return 'número de PLU fuera de rango'
+    case 'sum_code': return 'en esta balanza el 999 es el total del ticket; se escribe en la caja'
   }
 }
 

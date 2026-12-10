@@ -242,6 +242,33 @@ describe('kretzSync.handler — KRETZ_SYNC_CATALOG', () => {
     }))
   })
 
+  it('no manda el 999 («Otros»): en la Kretz es el código del total del ticket', async () => {
+    const manager = makeManager()
+    vi.mocked(getDb).mockReturnValue(makeDb(
+      [
+        { id: 'p0', name: 'Precio especial', unit: 'kg', pluNumber: 998 },
+        { id: 'p9', name: 'Otros', unit: 'unit', pluNumber: 999 },
+      ],
+      [
+        { productId: 'p0', price: 0, validFrom: '2026-01-01T00:00:00.000Z' },
+        { productId: 'p9', price: 0, validFrom: '2026-01-01T00:00:00.000Z' },
+      ],
+    ))
+    registerKretzSyncHandler(manager)
+    const { event } = makeEvent()
+
+    const result = await getHandler('ipc:kretz-sync-catalog')(event, STORE_ID) as {
+      ok: boolean
+      data: { total: number; succeeded: number; skipped: { reason: string; pluNumber: number | null }[] }
+    }
+
+    expect(result.ok).toBe(true)
+    expect(result.data.total).toBe(1)
+    expect(result.data.skipped).toEqual([expect.objectContaining({ pluNumber: 999, reason: 'sum_code' })])
+    expect(manager.kretzSendPlu).toHaveBeenCalledTimes(1)
+    expect(manager.kretzSendPlu).not.toHaveBeenCalledWith(expect.objectContaining({ pluNumber: '999' }))
+  })
+
   it('convierte el precio a raw (pesos × 10) y setea pesable según la unidad', async () => {
     const manager = makeManager()
     vi.mocked(getDb).mockReturnValue(makeDb(

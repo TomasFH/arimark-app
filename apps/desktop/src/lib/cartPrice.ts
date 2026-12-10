@@ -6,6 +6,12 @@
 import { chargedUnitPrice, salePriceFlag, type SalePriceFlag, type SalePriceOrigin } from '@carniceria/shared'
 import type { ProductRow, SaleItemDraft } from '../types/hw-api'
 
+/**
+ * PLU de «Otros», la salida de emergencia de la caja: la cajera escribe solo el
+ * importe, sin kilos ni cantidad. La línea se guarda como 1 × ese importe.
+ */
+export const OTHER_PLU = 999
+
 /** Cantidad que se guarda en la venta: por unidad, entera. */
 export function cartItemQuantity(item: Pick<SaleItemDraft, 'unit' | 'weightKg'>): number {
   return item.unit === 'unit' ? Math.round(item.weightKg) : item.weightKg

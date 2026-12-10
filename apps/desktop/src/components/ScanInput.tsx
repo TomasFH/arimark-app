@@ -10,6 +10,7 @@
  *     precio especial (precio por unidad editable, arranca en el de lista).
  *   - Sin precio de lista usable: por unidad se pide el precio por unidad;
  *     por kg el unitario de la línea es total ÷ peso. Nunca queda en 0.
+ *   - «Otros» (PLU 999): solo el importe. Se guarda como 1 × ese importe.
  */
 
 import { useEffect, useRef, useState } from 'react'
@@ -26,6 +27,7 @@ import {
 } from '../lib/numericInput'
 import type { SaleItemDraft, ProductRow } from '../types/hw-api'
 import { formatARS, formatKg } from '../lib/datetime'
+import { OTHER_PLU } from '../lib/cartPrice'
 
 interface Props {
   onAddItem: (item: SaleItemDraft) => void
@@ -182,6 +184,7 @@ export default function ScanInput({ onAddItem, products, specialPriceByProductId
     : catalogPrice != null && catalogPrice > 0
       ? catalogPrice
       : null
+  const isOther = pluNum === OTHER_PLU
   const isUnit = matchedProduct?.unit === 'unit'
   const needsTypedUnitPrice = isUnit && usablePrice == null
 
@@ -213,7 +216,8 @@ export default function ScanInput({ onAddItem, products, specialPriceByProductId
     setWeightRaw('')
     setPriceRaw('')
     setSpecialPrice(false)
-    setTimeout(() => weightInputRef.current?.focus(), 50)
+    const next = p.pluNumber === OTHER_PLU ? priceInputRef : weightInputRef
+    setTimeout(() => next.current?.focus(), 50)
   }
 
   function moveHighlight(step: number) {
@@ -332,6 +336,19 @@ export default function ScanInput({ onAddItem, products, specialPriceByProductId
       return
     }
 
+    if (isOther) {
+      const amount = parseNumericInput(priceRaw)
+      if (amount == null || amount <= 0) {
+        setManualError('Escribí el importe.')
+        priceInputRef.current?.focus()
+        return
+      }
+      onAddItem(buildItemFromManual(plu, 1, amount, matchedProduct, false, amount))
+      resetManual()
+      setTimeout(() => pluInputRef.current?.focus(), 50)
+      return
+    }
+
     if (isUnit) {
       const qty = parseNumericInput(weightRaw)
       if (qty === null || qty <= 0) {
@@ -406,6 +423,8 @@ export default function ScanInput({ onAddItem, products, specialPriceByProductId
   // Validación del botón submit
   const canSubmit = (() => {
     if (!pluRaw.trim()) return false
+    // «Otros»: el botón queda activo; sin importe, lleva al campo y lo marca.
+    if (isOther) return true
     if (isUnit) {
       const qty = parseNumericInput(weightRaw)
       if (!qty || qty <= 0) return false
@@ -486,7 +505,7 @@ export default function ScanInput({ onAddItem, products, specialPriceByProductId
               <span className={`shrink-0 rounded px-1 py-0.5 text-[9px] font-semibold ${
                 isUnit ? 'bg-raised text-muted' : 'bg-raised text-muted'
               }`}>
-                {isUnit ? 'Por unidad' : 'Por kg'}
+                {isOther ? 'Solo importe' : isUnit ? 'Por unidad' : 'Por kg'}
               </span>
             </div>
           )}
@@ -494,8 +513,26 @@ export default function ScanInput({ onAddItem, products, specialPriceByProductId
             <p className="text-[10px] text-muted">PLU {pluNum} — no encontrado en el catálogo</p>
           )}
 
-          {/* ── Campos: productos por unidad ── */}
-          {isUnit ? (
+          {/* ── Campo: «Otros», solo el importe ── */}
+          {isOther ? (
+            <div>
+              <label htmlFor="manual-other-amount" className="block text-[9px] text-muted mb-0.5">Importe ($)</label>
+              <NumericInput
+                id="manual-other-amount"
+                ref={priceInputRef}
+                value={priceRaw}
+                onChange={v => {
+                  setPriceRaw(v)
+                  setManualError('')
+                }}
+                placeholder=""
+                aria-invalid={manualError ? true : undefined}
+                className={`w-full rounded-md border bg-app px-2 py-1.5 text-xs text-ink placeholder:text-subtle focus:outline-none ${
+                  manualError ? 'border-danger' : 'border-line focus:border-line-accent'
+                }`}
+              />
+            </div>
+          ) : isUnit ? (
             <div className="space-y-2">
               <div>
                 <label htmlFor="manual-unit-qty" className="block text-[9px] text-muted mb-0.5">Cantidad</label>
@@ -647,6 +684,7 @@ export default function ScanInput({ onAddItem, products, specialPriceByProductId
             </div>
           )}
 
+          {!isOther && (
           <div className="space-y-1.5">
             <label className="flex items-center gap-2 select-none">
               <input
@@ -666,9 +704,10 @@ export default function ScanInput({ onAddItem, products, specialPriceByProductId
               </p>
             )}
           </div>
+          )}
 
           {/* Preview del cálculo (productos por kg, sin precio especial) */}
-          {!isUnit && !specialPrice && (() => {
+          {!isOther && !isUnit && !specialPrice && (() => {
             const w = parseDecimalInput(weightRaw)
             const p = parseDecimalInput(priceRaw)
             if (!w || !p) return null

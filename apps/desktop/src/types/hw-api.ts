@@ -1795,8 +1795,9 @@ export interface KretzSyncSkipped {
   /**
    * `price_too_high`: más que lo que entra en la balanza ($99.999 Kretz, $999.999 Systel).
    * `bad_name` y `bad_plu`: solo Systel (nombre sin letras usables, PLU fuera de rango).
+   * `sum_code`: solo Kretz. El PLU es el código del total del ticket (999).
    */
-  reason: 'no_price' | 'price_too_high' | 'bad_name' | 'bad_plu'
+  reason: 'no_price' | 'price_too_high' | 'bad_name' | 'bad_plu' | 'sum_code'
 }
 
 /** Producto que falló al enviarse a la balanza. */

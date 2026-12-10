@@ -6,6 +6,18 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 
 ---
 
+## En preparación
+
+### Caja
+
+- **«Otros» pide solo el importe.** Antes, para cobrar algo con «Otros» (999) desde «Manual», había que escribir 1 kg y el total para que el precio diera bien. Ahora, al elegir el 999, aparece un solo campo, «Importe ($)». En el carrito la línea dice «Importe escrito a mano», sin kilos. Si querés explicar por qué se usó, están las notas de siempre.
+
+### Balanzas
+
+- **«Otros» (999) ya no se carga en las Kretz.** Antes, al cargar el catálogo en una Kretz, también se mandaba «Otros». En la Kretz el 999 es el número del total del ticket: si un carnicero lo usaba, esa línea salía con el mismo código que el total y la caja no la cobraba. Ahora la carga lo saltea y lo muestra en la lista de omitidos con el motivo. «Otros» sigue igual en la caja. El 999 que ya quedó cargado en las Kretz no se borra: la app todavía no sabe borrar productos de la balanza.
+
+---
+
 ## 0.7.11 — instalador armado el 10 de diciembre de 2026
 
 ### Caja (cajeras y jefes)

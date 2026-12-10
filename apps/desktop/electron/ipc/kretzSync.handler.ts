@@ -13,6 +13,9 @@
  *  4. Devuelve un resumen: enviados OK, fallidos (con motivo) y omitidos
  *     (sin precio — null — o precio fuera de rango). Un precio de $0 sí se envía:
  *     en la KRETZ un PLU a 0 permite escribir el importe a mano.
+ *     El PLU 999 («Otros») nunca se envía: en la Kretz es el código de suma, y
+ *     una línea con ese PLU imprime un código igual al del total del ticket,
+ *     que la caja no cobra. «Otros» se escribe solo en la caja.
  *
  * Estrategia de sincronización: upsert. El comando 2005 crea el PLU si no
  * existe y lo sobreescribe si ya existe. Nunca borra PLUs de la balanza que
@@ -29,6 +32,7 @@ import { z } from 'zod'
 import { IPC } from './channels'
 import { getDb } from '../db/client'
 import { readCatalogForStore, type CatalogPluRow } from './scaleCatalog'
+import { KRETZ_SUM_PLU } from '@carniceria/shared'
 import { getActiveSession } from '../activeSession'
 import type { HardwareManager } from '../hardware/hardwareManager'
 import type {
@@ -41,6 +45,9 @@ import type {
 
 /** Precio máximo cargable: 6 dígitos con 1 decimal implícito (raw ≤ 999999). */
 const MAX_PESOS = 99999
+
+/** El código de suma de las Kretz (hoy 999): ningún producto puede usar ese PLU en la balanza. */
+const SUM_PLU_NUMBER = Number.parseInt(KRETZ_SUM_PLU, 10)
 
 const NO_SCALE_ERROR =
   'No hay ninguna balanza conectada. Enchufala por USB y cerrá iTegra si está abierto. No se cargó el catálogo.'
@@ -114,7 +121,9 @@ export function registerKretzSyncHandler(manager: HardwareManager): void {
       const skipped: KretzSyncSkipped[] = []
       const sendable: CatalogPluRow[] = []
       for (const p of catalog) {
-        if (p.price === null) {
+        if (p.pluNumber === SUM_PLU_NUMBER) {
+          skipped.push({ pluNumber: p.pluNumber, name: p.name, reason: 'sum_code' })
+        } else if (p.price === null) {
           skipped.push({ pluNumber: p.pluNumber, name: p.name, reason: 'no_price' })
         } else if (p.price > MAX_PESOS) {
           skipped.push({ pluNumber: p.pluNumber, name: p.name, reason: 'price_too_high' })

@@ -3,7 +3,7 @@ import DevToolsPanel from '../components/DevToolsPanel'
 import ScanInput from '../components/ScanInput'
 import OpenPriceModal from '../components/OpenPriceModal'
 import CartPriceTag from '../components/CartPriceTag'
-import { cartItemPriceCheck, cartItemPriceOrigin } from '../lib/cartPrice'
+import { OTHER_PLU, cartItemPriceCheck, cartItemPriceOrigin } from '../lib/cartPrice'
 import PaymentModal, { paymentMethodFromFunctionKey, type PaymentMethod } from '../components/PaymentModal'
 import CatalogAssignField from '../components/CatalogAssignField'
 import BagsPanel from '../components/BagsPanel'
@@ -1435,9 +1435,11 @@ export default function CashierScreen({
                           />
                         )}
                         <p className="mt-0.5 font-mono text-[11px] text-muted tabular-nums">
-                          {item.unit === 'unit'
-                            ? `${Math.round(item.weightKg)} u. × ${formatARS(item.unitPrice)}/u.`
-                            : `${formatKg(item.weightKg)} @ ${formatARS(item.unitPrice)}/kg`}
+                          {item.manualEntry && item.pluNumber === OTHER_PLU
+                            ? 'Importe escrito a mano'
+                            : item.unit === 'unit'
+                              ? `${Math.round(item.weightKg)} u. × ${formatARS(item.unitPrice)}/u.`
+                              : `${formatKg(item.weightKg)} @ ${formatARS(item.unitPrice)}/kg`}
                         </p>
                       </div>
 

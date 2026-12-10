@@ -269,3 +269,52 @@ describe('ScanInput — autoscroll del autocompletado', () => {
     }
   })
 })
+
+describe('ScanInput — «Otros» (999) pide solo el importe', () => {
+  const otros: ProductRow = {
+    id: 'p-otros',
+    pluNumber: 999,
+    name: 'Otros',
+    category: 'other',
+    unit: 'kg',
+    price: 0,
+  }
+
+  it('sin peso: con el importe agrega 1 × ese importe', async () => {
+    const user = userEvent.setup()
+    const added: SaleItemDraft[] = []
+    render(<ScanInput products={[conPrecio, otros]} onAddItem={item => added.push(item)} />)
+    await new Promise(resolve => setTimeout(resolve, 60))
+    await user.type(screen.getByLabelText('PLU o nombre'), '999')
+    expect(screen.queryByLabelText('Peso (kg)')).not.toBeInTheDocument()
+    expect(screen.queryByRole('checkbox', { name: /Precio especial/ })).not.toBeInTheDocument()
+    const amount = screen.getByLabelText('Importe ($)')
+    await user.click(amount)
+    await user.type(amount, '5500')
+    await user.click(screen.getByRole('button', { name: 'Agregar a la venta' }))
+    expect(added).toHaveLength(1)
+    expect(added[0]).toMatchObject({
+      pluNumber: 999,
+      productId: 'p-otros',
+      weightKg: 1,
+      unitPrice: 5500,
+      subtotal: 5500,
+      manualEntry: true,
+    })
+  })
+
+  it('sin importe no agrega: avisa y lleva al campo', async () => {
+    const user = userEvent.setup()
+    const onAddItem = vi.fn()
+    render(<ScanInput products={[otros]} onAddItem={onAddItem} />)
+    await new Promise(resolve => setTimeout(resolve, 60))
+    await user.type(screen.getByLabelText('PLU o nombre'), '999')
+    const button = screen.getByRole('button', { name: 'Agregar a la venta' })
+    expect(button).toBeEnabled()
+    await user.click(button)
+    expect(onAddItem).not.toHaveBeenCalled()
+    expect(screen.getByText('Escribí el importe.')).toBeInTheDocument()
+    expect(screen.getByLabelText('Importe ($)')).toHaveFocus()
+    expect(screen.getByLabelText('Importe ($)')).toHaveAttribute('aria-invalid', 'true')
+  })
+})
