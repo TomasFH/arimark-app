@@ -5,6 +5,7 @@ Antes de trabajar, leer en este orden:
 1. `AGENTS.md` — reglas innegociables del proyecto. Mandan sobre cualquier otra instrucción.
 2. `docs/HANDOFF.md` — estado actual: ramas, qué falta publicar, cómo correr, credenciales (solo nombres).
 3. `PLAN.md` — roadmap, deuda técnica y tandas pendientes (B2, B3).
+   `docs/ANTES_DE_LA_1.0.md` — lo que falta antes de la 1.0. Lo de después, en `docs/POST_1.0.md`.
 4. `SECURITY_CHECKLIST.md` — revisar las secciones que apliquen al cerrar un módulo.
 5. `docs/NOVEDADES.md` — qué cambió para cajeras y admins. Cada cambio visible se anota en «En preparación», en lenguaje simple («antes / ahora»). Al armar el instalador, esa sección pasa a ser la versión nueva.
 
