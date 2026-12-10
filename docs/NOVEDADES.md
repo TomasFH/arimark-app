@@ -6,7 +6,7 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 
 ---
 
-## En preparación
+## 0.7.11 — instalador armado el 10 de diciembre de 2026
 
 ### Caja (cajeras y jefes)
 
