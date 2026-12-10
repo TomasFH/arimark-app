@@ -13,7 +13,8 @@ Identidad Operate: mostrador, no marketing. El **claro** es la fuente de verdad;
 | Canvas | `#F4F5F7` |
 | Panel / card | `#FFFFFF` |
 | Texto | `#1C1C1E` |
-| Muted | `#8A8A93` |
+| Muted | `#63636B` (5,9:1 sobre blanco) |
+| Subtle (placeholders, pistas) | `#7C7C85` |
 | Borde | `#E6E6EB` |
 | Acento (coral-rojo) | `#E85D4C` |
 | Wash selección | `#FDE8E3` |
@@ -49,6 +50,8 @@ Una acción primaria por contexto; el resto en hamburguesa o `ActionMenu`.
 Caja — riel: Menú, Venta, Registrar pedido, Registrar vale, Registrar gasto, Consultar turno. Dos palabras van en dos líneas centradas (10px); una palabra, en una línea (11px). Hamburguesa: Ingreso, Cebo, Saldar + consultas/operación/apariencia/sesión.
 
 Tema: `UiSettings.colorScheme` (`light` default), `applyColorScheme` al boot.
+
+En claro, los números finos en fuente mono que tienen que leerse de lejos (p. ej. «$ … en caja») llevan `.light-strong`: más grosor solo en claro; el oscuro no cambia.
 
 ## Movimiento — estirar
 

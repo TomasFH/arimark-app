@@ -17,8 +17,9 @@
   --bg-accent-soft: #fde8e3;
 
   --text: #1c1c1e;
-  --text-muted: #8a8a93;
-  --text-subtle: #aeaeb2;
+  /* Grises más oscuros que el par oscuro: sobre blanco, #8a8a93 daba 3,4:1 y no se leía bien. */
+  --text-muted: #63636b;
+  --text-subtle: #7c7c85;
   --accent-fg: #ffffff;
 
   --border: #e6e6eb;
@@ -330,4 +331,9 @@
   .summary-pie {
     animation: none;
   }
+}
+
+/* Solo modo claro: los números finos (fuente mono) se pierden sobre el blanco. El oscuro queda igual. */
+:root:not([data-theme='dark']) .light-strong {
+  font-weight: 600;
 }
