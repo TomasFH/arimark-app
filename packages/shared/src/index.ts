@@ -186,8 +186,10 @@ export {
   cashDiscountPreconditions,
   emptyDiscountBlock,
   exceptionalDiscountLabel,
+  normalizeButcherValeDiscountRule,
   normalizeCashDiscountRule,
   parseCashDiscountSchedule,
+  quoteButcherValeDiscount,
   goodsCoveredByCash,
   quoteCashDiscount,
   remainderIncludesCash,
@@ -200,6 +202,8 @@ export {
   updateDiscountBlockSlot,
 } from './cashDiscount'
 export type {
+  ButcherValeDiscountQuote,
+  ButcherValeDiscountRule,
   CashDiscountBlock,
   CashDiscountQuote,
   CashDiscountRule,

@@ -284,3 +284,49 @@ export function updateDiscountBlockSlot(
       : { ...block, afternoon: next }
   })
 }
+
+/**
+ * Descuento de los vales en mercadería de los empleados, carniceros y cajeras (regla del local).
+ * Se llama «butcher» por historia: al principio era solo para carniceros.
+ * Si el total del vale llega a `minAmount` va `percentAbove`; si no, `percentBelow`.
+ * Todo en 0 = sin descuento. No hay valores fijos: los cargan las cajeras o los jefes.
+ */
+export interface ButcherValeDiscountRule {
+  minAmount: number
+  percentAbove: number
+  percentBelow: number
+}
+
+export interface ButcherValeDiscountQuote {
+  /** % aplicado (0 = sin descuento). */
+  percent: number
+  /** Pesos descontados. */
+  discountAmount: number
+  /** Lo que se descuenta del sueldo: total de la mercadería menos el descuento. */
+  total: number
+}
+
+function clampPercent(value: unknown): number {
+  return typeof value === 'number' && Number.isFinite(value)
+    ? Math.min(100, Math.max(0, Math.round(value)))
+    : 0
+}
+
+export function normalizeButcherValeDiscountRule(
+  minAmount: unknown,
+  percentAbove: unknown,
+  percentBelow: unknown,
+): ButcherValeDiscountRule {
+  const min = typeof minAmount === 'number' && Number.isFinite(minAmount)
+    ? Math.max(0, Math.round(minAmount))
+    : 0
+  return { minAmount: min, percentAbove: clampPercent(percentAbove), percentBelow: clampPercent(percentBelow) }
+}
+
+export function quoteButcherValeDiscount(rule: ButcherValeDiscountRule, itemTotal: number): ButcherValeDiscountQuote {
+  const total = Math.max(0, Math.round(itemTotal))
+  const normalized = normalizeButcherValeDiscountRule(rule.minAmount, rule.percentAbove, rule.percentBelow)
+  const percent = total >= normalized.minAmount ? normalized.percentAbove : normalized.percentBelow
+  const discountAmount = roundCashDiscount(total, percent)
+  return { percent: discountAmount > 0 ? percent : 0, discountAmount, total: total - discountAmount }
+}

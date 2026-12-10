@@ -102,13 +102,14 @@ describe('storeSync', () => {
       expect(synced).toHaveLength(2)
     })
 
-    it('incluye regla de descuento efectivo en el push', async () => {
+    it('incluye regla de descuento efectivo en el push si se cambió acá', async () => {
       db.insert(stores).values({
         id: 'store-disc',
         name: 'Local D',
         createdAt: new Date().toISOString(),
         cashDiscountMinAmount: 50000,
         cashDiscountPercent: 10,
+        discountRulesPending: true,
       }).run()
 
       await pushUnsyncedStores(TENANT)
@@ -199,6 +200,172 @@ describe('storeSync', () => {
       startStoreSyncListener(TENANT)
       startStoreSyncListener(TENANT)
       expect(mockOnSnapshot).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  describe('descuentos: gana el cambio más nuevo', () => {
+    const CREATED = '2026-10-01T00:00:00.000Z'
+
+    function addCamarones(extra: Partial<typeof stores.$inferInsert> = {}): void {
+      db.insert(stores).values({
+        id: 'store-camarones',
+        name: 'Camarones',
+        createdAt: CREATED,
+        cashDiscountMinAmount: 40000,
+        cashDiscountPercent: 10,
+        discountRulesUpdatedAt: '2026-11-01T00:00:00.000Z',
+        syncedAt: '2026-11-01T00:00:00.000Z',
+        ...extra,
+      }).run()
+    }
+
+    function remoteDoc(data: Record<string, unknown>) {
+      mockGetDocs.mockResolvedValueOnce({
+        size: 1,
+        docs: [{
+          id: 'store-camarones',
+          data: () => ({ id: 'store-camarones', name: 'Camarones', createdAt: CREATED, archivedAt: null, ...data }),
+        }],
+      })
+    }
+
+    function camarones() {
+      return db.select().from(stores).all().find(s => s.id === 'store-camarones')!
+    }
+
+    it('el cambio más nuevo de la nube pisa el viejo de esta PC', async () => {
+      addCamarones()
+      remoteDoc({
+        cashDiscountMinAmount: 60000,
+        cashDiscountPercent: 10,
+        butcherValeMinAmount: 30000,
+        butcherValePercentAbove: 10,
+        butcherValePercentBelow: 5,
+        discountRulesUpdatedAt: '2026-12-09T15:00:00.000Z',
+      })
+
+      await pullStoresFromFirestore(TENANT)
+
+      const row = camarones()
+      expect(row.cashDiscountMinAmount).toBe(60000)
+      expect(row.butcherValeMinAmount).toBe(30000)
+      expect(row.butcherValePercentAbove).toBe(10)
+      expect(row.butcherValePercentBelow).toBe(5)
+      expect(row.discountRulesUpdatedAt).toBe('2026-12-09T15:00:00.000Z')
+      expect(row.discountRulesPending).toBe(false)
+    })
+
+    it('un dato viejo de la nube no pisa el más nuevo de esta PC: se vuelve a subir', async () => {
+      addCamarones({ cashDiscountMinAmount: 60000, discountRulesUpdatedAt: '2026-12-09T15:00:00.000Z' })
+      remoteDoc({
+        cashDiscountMinAmount: 40000,
+        cashDiscountPercent: 10,
+        discountRulesUpdatedAt: '2026-11-01T00:00:00.000Z',
+      })
+
+      await pullStoresFromFirestore(TENANT)
+
+      const row = camarones()
+      expect(row.cashDiscountMinAmount).toBe(60000)
+      expect(row.discountRulesPending).toBe(true)
+      expect(row.syncedAt).toBeNull()
+    })
+
+    it('documento viejo sin fecha: vale el último cambio anotado', async () => {
+      addCamarones()
+      remoteDoc({
+        cashDiscountMinAmount: 60000,
+        cashDiscountPercent: 10,
+        cashDiscountAudits: [{
+          id: 'audit-60000',
+          createdAt: '2026-12-09T15:00:00.000Z',
+          actorUserId: 'cajera-1',
+          actorName: 'Cajera Camarones',
+          previousMinAmount: 40000,
+          previousPercent: 10,
+          nextMinAmount: 60000,
+          nextPercent: 10,
+        }],
+      })
+
+      await pullStoresFromFirestore(TENANT)
+
+      expect(camarones().cashDiscountMinAmount).toBe(60000)
+    })
+
+    it('documento viejo con cambios anotados más viejos que los de esta PC: no pisa', async () => {
+      addCamarones({ cashDiscountMinAmount: 60000, discountRulesUpdatedAt: '2026-12-09T15:00:00.000Z' })
+      remoteDoc({
+        cashDiscountMinAmount: 40000,
+        cashDiscountPercent: 10,
+        cashDiscountAudits: [{
+          id: 'audit-viejo',
+          createdAt: '2026-11-01T00:00:00.000Z',
+          previousMinAmount: 0,
+          previousPercent: 0,
+          nextMinAmount: 40000,
+          nextPercent: 10,
+        }],
+      })
+
+      await pullStoresFromFirestore(TENANT)
+
+      expect(camarones().cashDiscountMinAmount).toBe(60000)
+    })
+
+    it('un horario editado sin subir no frena un descuento nuevo de la nube', async () => {
+      addCamarones({ name: 'Camarones (nombre local)', syncedAt: null })
+      remoteDoc({
+        cashDiscountMinAmount: 60000,
+        cashDiscountPercent: 10,
+        discountRulesUpdatedAt: '2026-12-09T15:00:00.000Z',
+      })
+
+      await pullStoresFromFirestore(TENANT)
+
+      const row = camarones()
+      expect(row.cashDiscountMinAmount).toBe(60000)
+      expect(row.name).toBe('Camarones (nombre local)')
+      expect(row.syncedAt).toBeNull()
+    })
+
+    it('subir un horario sin cambiar descuentos no manda los descuentos', async () => {
+      addCamarones({ syncedAt: null })
+
+      await pushUnsyncedStores(TENANT)
+
+      const payload = mockSetDoc.mock.calls[0]?.[1] as Record<string, unknown>
+      expect(payload.name).toBe('Camarones')
+      expect(payload).not.toHaveProperty('cashDiscountMinAmount')
+      expect(payload).not.toHaveProperty('butcherValeMinAmount')
+      expect(payload).not.toHaveProperty('cashDiscountAudits')
+    })
+
+    it('un descuento cambiado acá sube con su fecha y queda al día', async () => {
+      addCamarones({
+        cashDiscountMinAmount: 60000,
+        butcherValeMinAmount: 30000,
+        butcherValePercentAbove: 10,
+        butcherValePercentBelow: 5,
+        discountRulesUpdatedAt: '2026-12-09T15:00:00.000Z',
+        discountRulesPending: true,
+        syncedAt: null,
+      })
+
+      await pushUnsyncedStores(TENANT)
+
+      expect(mockSetDoc).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({
+          cashDiscountMinAmount: 60000,
+          butcherValeMinAmount: 30000,
+          butcherValePercentAbove: 10,
+          butcherValePercentBelow: 5,
+          discountRulesUpdatedAt: '2026-12-09T15:00:00.000Z',
+        }),
+        { merge: true },
+      )
+      expect(camarones().discountRulesPending).toBe(false)
     })
   })
 

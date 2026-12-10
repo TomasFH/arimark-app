@@ -292,6 +292,8 @@ export async function pushUnsyncedVales(tenantId: string): Promise<void> {
         amount: row.amount,
         description: row.description ?? null,
         items: parseValeItemsJson(row.items),
+        discountPercent: row.discountPercent ?? null,
+        discountAmount: row.discountAmount ?? null,
         paidAt: row.paidAt,
         recordedBy: row.recordedBy,
         createdAt: row.createdAt,

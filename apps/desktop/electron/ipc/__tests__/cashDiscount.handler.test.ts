@@ -162,4 +162,37 @@ describe('cashDiscount.handler', () => {
     const store = db.select().from(stores).all()[0]
     expect(store?.cashDiscountSchedule).toContain('"percent":20')
   })
+
+  it('SET guarda los números de los vales de carniceros, con fecha, y anota quién', () => {
+    const set = getHandler('ipc:set-cash-discount-rule')
+    const result = set(null, {
+      minAmount: 0,
+      percent: 0,
+      butcherVale: { minAmount: 60000, percentAbove: 10, percentBelow: 5 },
+    }) as { ok: boolean; data: { butcherVale: { minAmount: number; percentAbove: number; percentBelow: number } } }
+
+    expect(result.ok).toBe(true)
+    expect(result.data.butcherVale).toEqual({ minAmount: 60000, percentAbove: 10, percentBelow: 5 })
+    const store = db.select().from(stores).all()[0]!
+    expect(store.butcherValeMinAmount).toBe(60000)
+    expect(store.discountRulesPending).toBe(true)
+    expect(store.discountRulesUpdatedAt).not.toBeNull()
+    expect(store.syncedAt).toBeNull()
+    const audit = db.select().from(cashDiscountAudits).all().find(a => a.kind === 'butcher_vale')
+    expect(audit?.actorName).toBe('Ana')
+    expect(audit?.nextMinAmount).toBe(60000)
+    expect(audit?.nextPercent).toBe(10)
+    expect(audit?.nextPercentBelow).toBe(5)
+  })
+
+  it('SET sin cambios no marca nada para subir', () => {
+    db.update(stores).set({ syncedAt: '2026-12-01T00:00:00.000Z' }).run()
+    const set = getHandler('ipc:set-cash-discount-rule')
+    const result = set(null, { minAmount: 0, percent: 0 }) as { ok: boolean }
+    expect(result.ok).toBe(true)
+    const store = db.select().from(stores).all()[0]!
+    expect(store.discountRulesPending).toBe(false)
+    expect(store.syncedAt).toBe('2026-12-01T00:00:00.000Z')
+    expect(db.select().from(cashDiscountAudits).all()).toHaveLength(0)
+  })
 })

@@ -29,6 +29,19 @@ export const stores = sqliteTable('stores', {
   cashDiscountPercent: integer('cash_discount_percent').notNull().default(0),
   /** JSON de CashDiscountBlock[]: min+% por grupos de días y turno. Null = solo la regla general. */
   cashDiscountSchedule: text('cash_discount_schedule'),
+  /** Vales en mercadería de carniceros: desde este total (pesos) va el % «si llega». */
+  butcherValeMinAmount: integer('butcher_vale_min_amount').notNull().default(0),
+  /** % entero 0–100 si el vale llega al monto. 0 = sin descuento. */
+  butcherValePercentAbove: integer('butcher_vale_percent_above').notNull().default(0),
+  /** % entero 0–100 si el vale no llega al monto. 0 = sin descuento. */
+  butcherValePercentBelow: integer('butcher_vale_percent_below').notNull().default(0),
+  /**
+   * Cuándo se cambiaron por última vez los descuentos (efectivo y vales). Entre PCs
+   * gana el más nuevo; así una PC atrasada no pisa el dato verdadero.
+   */
+  discountRulesUpdatedAt: text('discount_rules_updated_at'),
+  /** true = los descuentos de esta PC todavía no se subieron. */
+  discountRulesPending: integer('discount_rules_pending', { mode: 'boolean' }).notNull().default(false),
   /** null = pendiente de push a Firestore; ISO string = ya sincronizado. */
   syncedAt: text('synced_at'),
 })
@@ -814,6 +827,9 @@ export const employeeVales = sqliteTable(
      * Items del vale en formato JSON (ValeItem[]). null = adelanto en efectivo sin productos.
      */
     items: text('items'),
+    /** Vale en mercadería de carnicero con descuento: % aplicado y pesos descontados. */
+    discountPercent: integer('discount_percent'),
+    discountAmount: integer('discount_amount'),
     paidAt: text('paid_at').notNull(),
     recordedBy: text('recorded_by')
       .notNull()
@@ -924,6 +940,11 @@ export const cashDiscountAudits = sqliteTable(
     previousPercent: integer('previous_percent').notNull(),
     nextMinAmount: integer('next_min_amount').notNull(),
     nextPercent: integer('next_percent').notNull(),
+    /** 'cash' = descuento en efectivo; 'butcher_vale' = vales de carniceros (percent = «si llega»). */
+    kind: text('kind', { enum: ['cash', 'butcher_vale'] }).notNull().default('cash'),
+    /** Solo 'butcher_vale': % «si no llega». */
+    previousPercentBelow: integer('previous_percent_below'),
+    nextPercentBelow: integer('next_percent_below'),
   },
   table => [index('idx_cash_discount_audits_store').on(table.storeId, table.createdAt)],
 )

@@ -4,7 +4,7 @@
  * Todo pasa por este contrato.
  */
 
-import type { BillLine, CashDiscountBlock, CashHandoverAudit, ChickenVisit, CustomerHistoryPage, MediaResVisit, MerchIntakeLineSnapshot, MerchIntakePaymentKind, MerchIntakeTemplate, MerchIntakeUnit, MerchVisitFormLine, MerchVisitLineDraft, MerchVisitRevision, MerchWeekBook, ShiftRevisionView, PeriodFiadoAccount, SalePriceFlag, SalePriceOrigin, ProviderIntakeKind, StoreHoursBlock, SummaryExpenseInput, SummaryFiadoSlice, SummaryPurchaseIntake, SummaryShiftCard } from '@carniceria/shared'
+import type { BillLine, ButcherValeDiscountRule, CashDiscountBlock, CashHandoverAudit, ChickenVisit, CustomerHistoryPage, MediaResVisit, MerchIntakeLineSnapshot, MerchIntakePaymentKind, MerchIntakeTemplate, MerchIntakeUnit, MerchVisitFormLine, MerchVisitLineDraft, MerchVisitRevision, MerchWeekBook, ShiftRevisionView, PeriodFiadoAccount, SalePriceFlag, SalePriceOrigin, ProviderIntakeKind, StoreHoursBlock, SummaryExpenseInput, SummaryFiadoSlice, SummaryPurchaseIntake, SummaryShiftCard } from '@carniceria/shared'
 
 export type { BillLine, CashDiscountBlock, CashHandoverAudit, MerchIntakeLineSnapshot, MerchIntakePaymentKind, MerchIntakeTemplate, MerchIntakeUnit, MerchVisitFormLine, MerchVisitLineDraft, MerchWeekBook, ProviderIntakeKind }
 
@@ -1278,6 +1278,30 @@ export interface ListAttendancePayload {
   employeeId?: string
 }
 
+/** Un cambio de descuentos: quién, cuándo, antes y después. */
+export interface DiscountAuditView {
+  id: string
+  createdAt: string
+  actorName: string
+  previousMinAmount: number
+  previousPercent: number
+  nextMinAmount: number
+  nextPercent: number
+  /** 'cash' = efectivo; 'butcher_vale' = vales de carniceros (percent = «si llega»). */
+  kind: 'cash' | 'butcher_vale'
+  previousPercentBelow: number | null
+  nextPercentBelow: number | null
+}
+
+/** Descuentos del local: efectivo y vales en mercadería de carniceros. */
+export interface DiscountRulesView {
+  minAmount: number
+  percent: number
+  schedule: CashDiscountBlock[]
+  butcherVale: ButcherValeDiscountRule
+  audits: DiscountAuditView[]
+}
+
 export interface EmployeeValeRow {
   id: string
   employeeId: string
@@ -1286,6 +1310,10 @@ export interface EmployeeValeRow {
   description: string | null
   /** Ítems registrados (solo vales con productos). null = adelanto en efectivo. */
   items: ValeItem[] | null
+  /** Vale en mercadería de carnicero: % de descuento aplicado. null = sin descuento. */
+  discountPercent: number | null
+  /** Pesos descontados de la mercadería. `amount` ya los tiene restados. */
+  discountAmount: number | null
   paidAt: string
   recordedBy: string
   createdAt: string
@@ -2204,38 +2232,13 @@ export interface HwApi {
    */
   getExpenseCategories: () => Promise<IpcResult<string[]>>
 
-  getCashDiscountRule: () => Promise<IpcResult<{
-    minAmount: number
-    percent: number
-    schedule: CashDiscountBlock[]
-    audits: Array<{
-      id: string
-      createdAt: string
-      actorName: string
-      previousMinAmount: number
-      previousPercent: number
-      nextMinAmount: number
-      nextPercent: number
-    }>
-  }>>
+  getCashDiscountRule: () => Promise<IpcResult<DiscountRulesView>>
   setCashDiscountRule: (payload: {
     minAmount: number
     percent: number
     schedule: CashDiscountBlock[]
-  }) => Promise<IpcResult<{
-    minAmount: number
-    percent: number
-    schedule: CashDiscountBlock[]
-    audits: Array<{
-      id: string
-      createdAt: string
-      actorName: string
-      previousMinAmount: number
-      previousPercent: number
-      nextMinAmount: number
-      nextPercent: number
-    }>
-  }>>
+    butcherVale?: ButcherValeDiscountRule
+  }) => Promise<IpcResult<DiscountRulesView>>
 
   listShiftCebo: (payload?: { weekOffset?: number }) => Promise<IpcResult<Array<{
     id: string

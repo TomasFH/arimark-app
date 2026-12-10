@@ -6,6 +6,20 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 
 ---
 
+## En preparación
+
+### Caja (cajeras y jefes)
+
+- **Descuento para los vales de mercadería de los empleados.** Antes, cuando un empleado (carnicero o cajera) se llevaba mercadería como vale, se le descontaba del sueldo el precio entero. Ahora se le puede aplicar un descuento según cuánto se lleva. En Menú → **Descuentos** (antes «Desc. efectivo») hay una sección nueva, «Vales de empleados», con tres números: desde qué monto, qué % va si el vale llega a ese monto y qué % va si no llega. Vienen en 0, sin descuento: los carga la cajera o un jefe. Al armar el vale se ve el total, el descuento y lo que se descuenta del sueldo. En la lista de vales de la semana queda anotado el descuento de cada uno. Los adelantos en efectivo no llevan este descuento.
+- **El cartel de Descuentos, más corto y claro.** Antes tenía párrafos de explicación, los montos aparecían sin el punto de los miles (60000) y la lista de cambios crecía sin fin. Ahora cada bloque tiene sus campos en una fila y abajo una frase que dice lo que quedó cargado (por ejemplo «10% desde $ 60.000»). Los montos se ven con punto (60.000). «Otro descuento algunos días» tiene su propio botón, a la vista. En «Últimos cambios» se ven los 2 más nuevos, y «Ver anteriores» muestra el resto.
+- **Un descuento viejo de otra PC ya no pisa el que está bien.** Antes, si una PC tenía algo del local sin subir (por ejemplo, un cambio de horario), al subirlo mandaba también su descuento en efectivo, aunque fuera viejo, y pisaba en la nube el que había cargado otra cajera. Ahora cada cambio de descuentos lleva su fecha, y entre PCs gana el más nuevo. Cambiar el horario ya no manda los descuentos. Los descuentos que ya estaban cargados toman la fecha de su último cambio anotado: el cambio de Camarones queda como el más nuevo.
+
+### Modo claro
+
+- **Los textos grises se leen mejor en modo claro.** Antes, los textos secundarios (los nombres del costado de la caja, el «Escaneá un producto para empezar», las etiquetas de los campos) tenían un gris muy suave sobre el blanco. Ahora son un poco más oscuros, y el «$ … en caja» de arriba a la derecha tiene la letra más gruesa. El modo oscuro no cambió.
+
+---
+
 ## 0.7.10 — instalador armado el 9 de diciembre de 2026
 
 ### Catálogo (cajeras y jefes)

@@ -14,7 +14,8 @@ import log from 'electron-log'
 import { and, eq, gte, lte, sql, isNull } from 'drizzle-orm'
 import { IPC } from './channels'
 import { getDb } from '../db/client'
-import { employees, employeeVales, expenses, shifts } from '../db/schema'
+import { employees, employeeVales, expenses, shifts, stores } from '../db/schema'
+import { normalizeButcherValeDiscountRule, quoteButcherValeDiscount } from '@carniceria/shared'
 import { getActiveSession } from '../activeSession'
 import { getBusinessConfig } from '../businessConfig'
 import { pushUnsyncedExpenses } from '../licensing/expenseSync'
@@ -88,6 +89,8 @@ function toValeRow(row: typeof employeeVales.$inferSelect): EmployeeValeRow {
     amount: row.amount,
     description: row.description ?? null,
     items: parsedItems,
+    discountPercent: row.discountPercent ?? null,
+    discountAmount: row.discountAmount ?? null,
     paidAt: row.paidAt,
     recordedBy: row.recordedBy,
     createdAt: row.createdAt,
@@ -113,7 +116,7 @@ export function registerValesHandlers(): void {
       return { ok: false, error: 'Se requiere un turno abierto para registrar un vale.', code: 'NO_SHIFT' }
     }
 
-    const { employeeId, amount } = parsed.data
+    const { employeeId } = parsed.data
     const description = parsed.data.description === undefined
       ? null
       : (parsed.data.description || null)
@@ -132,6 +135,36 @@ export function registerValesHandlers(): void {
       const now = new Date().toISOString()
       const valeId = uuidv4()
       const isProductVale = Boolean(items && items.length > 0)
+
+      // Mercadería de cualquier empleado (carnicero o cajera): descuento según los números del local (los cargan
+      // las cajeras en Descuentos). El sueldo descuenta el total ya rebajado.
+      let amount = parsed.data.amount
+      let discountPercent: number | null = null
+      let discountAmount: number | null = null
+      if (isProductVale && items) {
+        const itemTotal = items.reduce((sum, item) => sum + item.subtotal, 0)
+        amount = itemTotal
+        const store = db
+          .select({
+            minAmount: stores.butcherValeMinAmount,
+            percentAbove: stores.butcherValePercentAbove,
+            percentBelow: stores.butcherValePercentBelow,
+          })
+          .from(stores)
+          .where(eq(stores.id, session.storeId))
+          .get()
+        if (store) {
+          const quote = quoteButcherValeDiscount(
+            normalizeButcherValeDiscountRule(store.minAmount, store.percentAbove, store.percentBelow),
+            itemTotal,
+          )
+          if (quote.discountAmount > 0) {
+            amount = quote.total
+            discountPercent = quote.percent
+            discountAmount = quote.discountAmount
+          }
+        }
+      }
       const expenseId = isProductVale ? null : uuidv4()
       const concept = `Vale: ${employee.name}`.slice(0, 80)
 
@@ -143,6 +176,8 @@ export function registerValesHandlers(): void {
           amount,
           description,
           items: items ? JSON.stringify(items) : null,
+          discountPercent,
+          discountAmount,
           paidAt: now,
           recordedBy: session.userId,
           createdAt: now,
@@ -176,7 +211,7 @@ export function registerValesHandlers(): void {
         log.warn('[ipc:register-vale] pushUnsyncedVales falló (no bloqueante)', err),
       )
 
-      log.info('[ipc:register-vale] Vale registrado', { valeId, employeeId, amount, expenseId, isProductVale })
+      log.info('[ipc:register-vale] Vale registrado', { valeId, employeeId, amount, discountPercent, expenseId, isProductVale })
       return {
         ok: true,
         data: {
@@ -186,6 +221,8 @@ export function registerValesHandlers(): void {
           amount,
           description,
           items,
+          discountPercent,
+          discountAmount,
           paidAt: now,
           recordedBy: session.userId,
           createdAt: now,

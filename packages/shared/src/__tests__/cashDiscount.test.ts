@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  quoteButcherValeDiscount,
   exceptionalDiscountLabel,
   goodsCoveredByCash,
   quoteCashDiscount,
@@ -260,5 +261,30 @@ describe('resolveCashDiscountRule', () => {
       weekday: 3,
       shiftType: 'morning',
     }).percent).toBe(0)
+  })
+})
+
+describe('quoteButcherValeDiscount', () => {
+  const rule = { minAmount: 60000, percentAbove: 10, percentBelow: 5 }
+
+  it('desde el monto va el % de arriba (llegar justo cuenta)', () => {
+    expect(quoteButcherValeDiscount(rule, 60000)).toEqual({ percent: 10, discountAmount: 6000, total: 54000 })
+  })
+
+  it('debajo del monto va el % de abajo', () => {
+    expect(quoteButcherValeDiscount(rule, 59999)).toEqual({ percent: 5, discountAmount: 3000, total: 56999 })
+  })
+
+  it('todo en 0 no descuenta', () => {
+    expect(quoteButcherValeDiscount({ minAmount: 0, percentAbove: 0, percentBelow: 0 }, 50000))
+      .toEqual({ percent: 0, discountAmount: 0, total: 50000 })
+  })
+
+  it('monto en 0: todos los vales llevan el % de arriba', () => {
+    expect(quoteButcherValeDiscount({ minAmount: 0, percentAbove: 10, percentBelow: 5 }, 1000).percent).toBe(10)
+  })
+
+  it('porcentajes fuera de rango se acotan a 0–100', () => {
+    expect(quoteButcherValeDiscount({ minAmount: 0, percentAbove: 150, percentBelow: 0 }, 1000).total).toBe(0)
   })
 })

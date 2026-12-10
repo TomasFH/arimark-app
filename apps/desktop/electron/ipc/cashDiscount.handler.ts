@@ -10,9 +10,11 @@ import { getActiveSession } from '../activeSession'
 import { getBusinessConfig } from '../businessConfig'
 import { pushUnsyncedStores } from '../licensing/storeSync'
 import {
+  normalizeButcherValeDiscountRule,
   normalizeCashDiscountRule,
   parseCashDiscountSchedule,
   serializeCashDiscountSchedule,
+  type ButcherValeDiscountRule,
   type CashDiscountBlock,
 } from '@carniceria/shared'
 import type { IpcResult } from '../../src/types/hw-api'
@@ -27,12 +29,18 @@ export interface CashDiscountAuditRow {
   previousPercent: number
   nextMinAmount: number
   nextPercent: number
+  /** 'cash' = efectivo; 'butcher_vale' = vales de empleados (percent = «si llega»). */
+  kind: 'cash' | 'butcher_vale'
+  previousPercentBelow: number | null
+  nextPercentBelow: number | null
 }
 
 export interface CashDiscountRulePayload {
   minAmount: number
   percent: number
   schedule: CashDiscountBlock[]
+  /** Vales en mercadería de empleados (carniceros y cajeras). Todo en 0 = sin descuento. Las columnas se llaman butcher_* por historia. */
+  butcherVale: ButcherValeDiscountRule
   audits: CashDiscountAuditRow[]
 }
 
@@ -54,6 +62,11 @@ const setRuleSchema = z.object({
     morning: ruleFieldsSchema,
     afternoon: ruleFieldsSchema,
   })).max(7).optional(),
+  butcherVale: z.object({
+    minAmount: z.number().int().min(0).max(99_999_999),
+    percentAbove: z.number().int().min(0).max(100),
+    percentBelow: z.number().int().min(0).max(100),
+  }).optional(),
 })
 
 function actorNameFromSession(
@@ -76,6 +89,9 @@ function listAudits(db: ReturnType<typeof getDb>, storeId: string): CashDiscount
       previousPercent: cashDiscountAudits.previousPercent,
       nextMinAmount: cashDiscountAudits.nextMinAmount,
       nextPercent: cashDiscountAudits.nextPercent,
+      kind: cashDiscountAudits.kind,
+      previousPercentBelow: cashDiscountAudits.previousPercentBelow,
+      nextPercentBelow: cashDiscountAudits.nextPercentBelow,
     })
     .from(cashDiscountAudits)
     .where(eq(cashDiscountAudits.storeId, storeId))
@@ -96,6 +112,9 @@ export function registerCashDiscountHandlers(): void {
           cashDiscountMinAmount: stores.cashDiscountMinAmount,
           cashDiscountPercent: stores.cashDiscountPercent,
           cashDiscountSchedule: stores.cashDiscountSchedule,
+          butcherValeMinAmount: stores.butcherValeMinAmount,
+          butcherValePercentAbove: stores.butcherValePercentAbove,
+          butcherValePercentBelow: stores.butcherValePercentBelow,
         })
         .from(stores)
         .where(eq(stores.id, session.storeId))
@@ -109,6 +128,11 @@ export function registerCashDiscountHandlers(): void {
           minAmount: rule.minAmount,
           percent: rule.percent,
           schedule: parseCashDiscountSchedule(store.cashDiscountSchedule),
+          butcherVale: normalizeButcherValeDiscountRule(
+            store.butcherValeMinAmount,
+            store.butcherValePercentAbove,
+            store.butcherValePercentBelow,
+          ),
           audits: listAudits(db, session.storeId),
         },
       }
@@ -135,6 +159,9 @@ export function registerCashDiscountHandlers(): void {
           cashDiscountMinAmount: stores.cashDiscountMinAmount,
           cashDiscountPercent: stores.cashDiscountPercent,
           cashDiscountSchedule: stores.cashDiscountSchedule,
+          butcherValeMinAmount: stores.butcherValeMinAmount,
+          butcherValePercentAbove: stores.butcherValePercentAbove,
+          butcherValePercentBelow: stores.butcherValePercentBelow,
         })
         .from(stores)
         .where(eq(stores.id, session.storeId))
@@ -155,14 +182,65 @@ export function registerCashDiscountHandlers(): void {
       const changed = previous.minAmount !== next.minAmount
         || previous.percent !== next.percent
         || previousSchedule !== nextSchedule
+      const previousButcher = normalizeButcherValeDiscountRule(
+        existing.butcherValeMinAmount,
+        existing.butcherValePercentAbove,
+        existing.butcherValePercentBelow,
+      )
+      const nextButcher = parsed.data.butcherVale
+        ? normalizeButcherValeDiscountRule(
+          parsed.data.butcherVale.minAmount,
+          parsed.data.butcherVale.percentAbove,
+          parsed.data.butcherVale.percentBelow,
+        )
+        : previousButcher
+      const butcherChanged = previousButcher.minAmount !== nextButcher.minAmount
+        || previousButcher.percentAbove !== nextButcher.percentAbove
+        || previousButcher.percentBelow !== nextButcher.percentBelow
+
+      if (!changed && !butcherChanged) {
+        return {
+          ok: true,
+          data: {
+            minAmount: previous.minAmount,
+            percent: previous.percent,
+            schedule: parseCashDiscountSchedule(previousSchedule),
+            butcherVale: previousButcher,
+            audits: listAudits(db, session.storeId),
+          },
+        }
+      }
 
       db.transaction(tx => {
+        // La fecha decide entre PCs: gana el cambio más nuevo (ver storeSync).
         tx.update(stores).set({
           cashDiscountMinAmount: next.minAmount,
           cashDiscountPercent: next.percent,
           cashDiscountSchedule: nextSchedule,
+          butcherValeMinAmount: nextButcher.minAmount,
+          butcherValePercentAbove: nextButcher.percentAbove,
+          butcherValePercentBelow: nextButcher.percentBelow,
+          discountRulesUpdatedAt: now,
+          discountRulesPending: true,
           syncedAt: null,
         }).where(eq(stores.id, session.storeId)).run()
+
+        if (butcherChanged) {
+          tx.insert(cashDiscountAudits).values({
+            id: uuidv4(),
+            storeId: session.storeId,
+            actorUserId: session.userId,
+            actorName,
+            createdAt: now,
+            previousMinAmount: previousButcher.minAmount,
+            previousPercent: previousButcher.percentAbove,
+            nextMinAmount: nextButcher.minAmount,
+            nextPercent: nextButcher.percentAbove,
+            kind: 'butcher_vale',
+            previousPercentBelow: previousButcher.percentBelow,
+            nextPercentBelow: nextButcher.percentBelow,
+          }).run()
+        }
 
         if (changed) {
           tx.insert(cashDiscountAudits).values({
@@ -195,6 +273,7 @@ export function registerCashDiscountHandlers(): void {
           minAmount: next.minAmount,
           percent: next.percent,
           schedule: parseCashDiscountSchedule(nextSchedule),
+          butcherVale: nextButcher,
           audits: listAudits(db, session.storeId),
         },
       }

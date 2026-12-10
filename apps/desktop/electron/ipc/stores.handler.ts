@@ -412,6 +412,9 @@ export function registerStoresHandlers(): void {
         afternoonStart: hours.data.afternoonStart,
         afternoonEnd: hours.data.afternoonEnd,
         hoursSchedule: hours.data.hoursSchedule,
+        // Local nuevo: sus descuentos (en 0) tienen que llegar a la nube con su fecha.
+        discountRulesUpdatedAt: new Date().toISOString(),
+        discountRulesPending: true,
       }).run()
 
       const seedUserId = ensureCatalogSeedUser()

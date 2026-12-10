@@ -1264,7 +1264,7 @@ export default function CashierScreen({
                     type="button"
                     onClick={() => setShowCashDetail(true)}
                     disabled={!cashSummary}
-                    className="rounded-md px-1.5 py-0.5 font-mono text-xs tabular-nums text-success hover:bg-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+                    className="light-strong rounded-md px-1.5 py-0.5 font-mono text-xs tabular-nums text-success hover:bg-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
                     title="Ver la cuenta de la caja"
                   >
                     {formatARS(cashInHand)} en caja
@@ -1621,7 +1621,7 @@ export default function CashierScreen({
                       />
                       <ListRow
                         dense
-                        title="Desc. efectivo"
+                        title="Descuentos"
                         leading={menuLeading(<IconCashDiscount />)}
                         onClick={() => { setShowCashDiscountModal(true); closeMenu() }}
                       />

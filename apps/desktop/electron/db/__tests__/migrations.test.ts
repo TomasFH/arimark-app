@@ -1219,4 +1219,48 @@ describe('migrations', () => {
       expect(expenseCols.find(col => col.name === name), name).toMatchObject({ notnull: 0, dflt_value: null })
     }
   })
+
+  it('los descuentos ya cargados quedan con la fecha de su último cambio (migración 0077)', async () => {
+    const journal = JSON.parse(fs.readFileSync(
+      path.resolve(__dirname, '../../../drizzle/meta/_journal.json'),
+      'utf8',
+    )) as { entries: { tag: string }[] }
+    const initSqlJs = (await import('sql.js')).default
+    const sqlJsDir = path.dirname(require.resolve('sql.js'))
+    const SQL = await initSqlJs({ locateFile: (file: string) => path.resolve(sqlJsDir, file) })
+    const db = new SQL.Database()
+    const folder = path.resolve(__dirname, '../../../drizzle')
+    const runFile = (tag: string) => {
+      const sqlText = fs.readFileSync(path.join(folder, `${tag}.sql`), 'utf8')
+      for (const statement of sqlText.split('--> statement-breakpoint')) {
+        const trimmed = statement.trim()
+        if (trimmed) db.run(trimmed)
+      }
+    }
+    for (const entry of journal.entries) {
+      if (entry.tag === '0077_butcher_vale_discount') break
+      runFile(entry.tag)
+    }
+    db.run('PRAGMA foreign_keys = OFF')
+    db.run(`INSERT INTO stores (id, name, created_at, cash_discount_min_amount, cash_discount_percent, synced_at)
+      VALUES ('camarones', 'Camarones', '2026-09-01', 60000, 10, '2026-12-09T16:00:00.000Z')`)
+    db.run(`INSERT INTO stores (id, name, created_at, synced_at) VALUES ('sin-subir', 'Sin subir', '2026-09-01', NULL)`)
+    for (const [id, createdAt] of [['a-viejo', '2026-09-02T10:00:00.000Z'], ['a-nuevo', '2026-12-09T15:00:00.000Z']]) {
+      db.run(`INSERT INTO cash_discount_audits (id, store_id, actor_user_id, actor_name, created_at,
+        previous_min_amount, previous_percent, next_min_amount, next_percent)
+        VALUES ('${id}', 'camarones', 'u', 'Cajera', '${createdAt}', 40000, 10, 60000, 10)`)
+    }
+
+    runFile('0077_butcher_vale_discount')
+
+    const rows = db.exec(`SELECT id, cash_discount_min_amount, discount_rules_updated_at, discount_rules_pending,
+      butcher_vale_min_amount, butcher_vale_percent_above, butcher_vale_percent_below FROM stores ORDER BY id`)[0]!.values
+    expect(rows).toEqual([
+      ['camarones', 60000, '2026-12-09T15:00:00.000Z', 0, 0, 0, 0],
+      ['sin-subir', 0, null, 1, 0, 0, 0],
+    ])
+    const audit = db.exec(`SELECT kind FROM cash_discount_audits WHERE id = 'a-nuevo'`)[0]!.values[0]![0]
+    expect(audit).toBe('cash')
+    db.close()
+  })
 })

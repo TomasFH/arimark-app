@@ -30,7 +30,14 @@ import { ensureCatalogSeedUser, seedCatalogOntoStore } from '../db/seedStoreCata
 import { syncCatalogWithFirestore } from './catalogSync'
 import { getFirebaseApp, isFirebaseAvailable } from './firebase'
 import { STORE_SYNC_BOOTSTRAP, STORE_SYNC_UNARCHIVE } from './storeSyncMarkers'
-import { normalizeCashDiscountRule, parseCashDiscountSchedule, parseHoursSchedule, serializeCashDiscountSchedule, serializeHoursSchedule } from '@carniceria/shared'
+import {
+  normalizeButcherValeDiscountRule,
+  normalizeCashDiscountRule,
+  parseCashDiscountSchedule,
+  parseHoursSchedule,
+  serializeCashDiscountSchedule,
+  serializeHoursSchedule,
+} from '@carniceria/shared'
 import { v4 as uuidv4 } from 'uuid'
 
 const listeners: Unsubscribe[] = []
@@ -52,6 +59,11 @@ interface RemoteStoreDoc {
   cashDiscountPercent?: number | null
   cashDiscountSchedule?: unknown
   cashDiscountAudits?: unknown
+  butcherValeMinAmount?: number | null
+  butcherValePercentAbove?: number | null
+  butcherValePercentBelow?: number | null
+  /** Último cambio de los descuentos. Sin esto (documento viejo) vale el último cambio anotado. */
+  discountRulesUpdatedAt?: string | null
 }
 
 function hoursScheduleForSqlite(raw: unknown): string | null {
@@ -69,6 +81,13 @@ interface RemoteCashDiscountAudit {
   previousPercent: number
   nextMinAmount: number
   nextPercent: number
+  kind: 'cash' | 'butcher_vale'
+  previousPercentBelow: number | null
+  nextPercentBelow: number | null
+}
+
+function optionalNumber(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) ? value : null
 }
 
 function parseRemoteAudits(raw: unknown): RemoteCashDiscountAudit[] {
@@ -87,6 +106,9 @@ function parseRemoteAudits(raw: unknown): RemoteCashDiscountAudit[] {
       previousPercent: Number(rec.previousPercent) || 0,
       nextMinAmount: Number(rec.nextMinAmount) || 0,
       nextPercent: Number(rec.nextPercent) || 0,
+      kind: rec.kind === 'butcher_vale' ? 'butcher_vale' : 'cash',
+      previousPercentBelow: optionalNumber(rec.previousPercentBelow),
+      nextPercentBelow: optionalNumber(rec.nextPercentBelow),
     })
   }
   return out.slice(0, CASH_DISCOUNT_AUDIT_PUSH_LIMIT)
@@ -111,6 +133,9 @@ function mergeRemoteAudits(storeId: string, remote: RemoteCashDiscountAudit[]): 
       previousPercent: row.previousPercent,
       nextMinAmount: row.nextMinAmount,
       nextPercent: row.nextPercent,
+      kind: row.kind,
+      previousPercentBelow: row.previousPercentBelow,
+      nextPercentBelow: row.nextPercentBelow,
     }).run()
   }
 }
@@ -133,7 +158,83 @@ function auditsForPush(storeId: string): RemoteCashDiscountAudit[] {
       previousPercent: r.previousPercent,
       nextMinAmount: r.nextMinAmount,
       nextPercent: r.nextPercent,
+      kind: r.kind,
+      previousPercentBelow: r.previousPercentBelow ?? null,
+      nextPercentBelow: r.nextPercentBelow ?? null,
     }))
+}
+
+interface RemoteDiscountRules {
+  cashDiscountMinAmount: number
+  cashDiscountPercent: number
+  cashDiscountSchedule: string | null
+  butcherValeMinAmount: number
+  butcherValePercentAbove: number
+  butcherValePercentBelow: number
+  /** '' = sin fecha (documento viejo sin cambios anotados). */
+  updatedAt: string
+}
+
+/**
+ * Fecha del último cambio de descuentos del documento. Un documento viejo no la
+ * trae: se usa el cambio anotado más nuevo (las anotaciones viajan entre PCs).
+ */
+function remoteDiscountRules(data: RemoteStoreDoc): RemoteDiscountRules {
+  const cash = normalizeCashDiscountRule(data.cashDiscountMinAmount, data.cashDiscountPercent)
+  const butcher = normalizeButcherValeDiscountRule(
+    data.butcherValeMinAmount,
+    data.butcherValePercentAbove,
+    data.butcherValePercentBelow,
+  )
+  let updatedAt = typeof data.discountRulesUpdatedAt === 'string' ? data.discountRulesUpdatedAt.trim() : ''
+  if (!updatedAt) {
+    for (const audit of parseRemoteAudits(data.cashDiscountAudits)) {
+      if (audit.createdAt > updatedAt) updatedAt = audit.createdAt
+    }
+  }
+  return {
+    cashDiscountMinAmount: cash.minAmount,
+    cashDiscountPercent: cash.percent,
+    cashDiscountSchedule: serializeCashDiscountSchedule(parseCashDiscountSchedule(data.cashDiscountSchedule)),
+    butcherValeMinAmount: butcher.minAmount,
+    butcherValePercentAbove: butcher.percentAbove,
+    butcherValePercentBelow: butcher.percentBelow,
+    updatedAt,
+  }
+}
+
+/**
+ * Descuentos (efectivo y vales de carniceros): gana el cambio más nuevo, no la PC.
+ * Va aparte del resto del local para que editar el horario en una PC atrasada no
+ * suba un descuento viejo, ni un descuento viejo de la nube pise uno más nuevo de acá.
+ *
+ * Devuelve true si esta PC tiene uno más nuevo y hay que volver a subirlo.
+ */
+function reconcileDiscountRules(
+  id: string,
+  existing: { syncedAt: string | null; discountRulesUpdatedAt: string | null; discountRulesPending: boolean },
+  remote: RemoteDiscountRules,
+): boolean {
+  const localTs = existing.discountRulesUpdatedAt ?? ''
+  const localNewer = remote.updatedAt < localTs
+  if (localNewer || (remote.updatedAt === localTs && existing.discountRulesPending)) {
+    if (!localNewer) return false
+    const syncedAt = existing.syncedAt === STORE_SYNC_UNARCHIVE ? existing.syncedAt : null
+    getDb().update(stores).set({ discountRulesPending: true, syncedAt }).where(eq(stores.id, id)).run()
+    log.info('[storeSync] Descuentos de esta PC más nuevos que los de la nube: se vuelven a subir', { id })
+    return true
+  }
+  getDb().update(stores).set({
+    cashDiscountMinAmount: remote.cashDiscountMinAmount,
+    cashDiscountPercent: remote.cashDiscountPercent,
+    cashDiscountSchedule: remote.cashDiscountSchedule,
+    butcherValeMinAmount: remote.butcherValeMinAmount,
+    butcherValePercentAbove: remote.butcherValePercentAbove,
+    butcherValePercentBelow: remote.butcherValePercentBelow,
+    discountRulesUpdatedAt: remote.updatedAt || null,
+    discountRulesPending: false,
+  }).where(eq(stores.id, id)).run()
+  return false
 }
 
 /**
@@ -145,16 +246,27 @@ function upsertStoreFromRemote(data: RemoteStoreDoc, docId: string, tenantId: st
   const now = new Date().toISOString()
   const id = data.id || docId
   const hoursSchedule = hoursScheduleForSqlite(data.hoursSchedule)
-  const discount = normalizeCashDiscountRule(data.cashDiscountMinAmount, data.cashDiscountPercent)
-  const cashDiscountSchedule = serializeCashDiscountSchedule(parseCashDiscountSchedule(data.cashDiscountSchedule))
+  const discountRules = remoteDiscountRules(data)
   const remoteArchived = data.archivedAt ?? null
   const reactivatedAt = typeof data.reactivatedAt === 'string' ? data.reactivatedAt : null
 
   const existing = db
-    .select({ syncedAt: stores.syncedAt, archivedAt: stores.archivedAt })
+    .select({
+      syncedAt: stores.syncedAt,
+      archivedAt: stores.archivedAt,
+      discountRulesUpdatedAt: stores.discountRulesUpdatedAt,
+      discountRulesPending: stores.discountRulesPending,
+    })
     .from(stores)
     .where(eq(stores.id, id))
     .get()
+
+  let repushDiscounts = false
+  if (existing) {
+    mergeRemoteAudits(id, parseRemoteAudits(data.cashDiscountAudits))
+    repushDiscounts = reconcileDiscountRules(id, existing, discountRules)
+    if (repushDiscounts) existing.syncedAt = existing.syncedAt === STORE_SYNC_UNARCHIVE ? existing.syncedAt : null
+  }
 
   if (existing?.archivedAt && !remoteArchived) {
     const restoreWins = reactivatedAt != null && reactivatedAt > existing.archivedAt
@@ -163,10 +275,10 @@ function upsertStoreFromRemote(data: RemoteStoreDoc, docId: string, tenantId: st
         db.update(stores).set({ syncedAt: null }).where(eq(stores.id, id)).run()
         return true
       }
-      return false
+      return repushDiscounts
     }
   } else if (existing && keepLocalStoreEdit(existing, remoteArchived)) {
-    return false
+    return repushDiscounts
   }
   const isNew = !existing
 
@@ -181,9 +293,14 @@ function upsertStoreFromRemote(data: RemoteStoreDoc, docId: string, tenantId: st
     afternoonStart: data.afternoonStart ?? null,
     afternoonEnd: data.afternoonEnd ?? null,
     hoursSchedule,
-    cashDiscountMinAmount: discount.minAmount,
-    cashDiscountPercent: discount.percent,
-    cashDiscountSchedule,
+    cashDiscountMinAmount: discountRules.cashDiscountMinAmount,
+    cashDiscountPercent: discountRules.cashDiscountPercent,
+    cashDiscountSchedule: discountRules.cashDiscountSchedule,
+    butcherValeMinAmount: discountRules.butcherValeMinAmount,
+    butcherValePercentAbove: discountRules.butcherValePercentAbove,
+    butcherValePercentBelow: discountRules.butcherValePercentBelow,
+    discountRulesUpdatedAt: discountRules.updatedAt || null,
+    discountRulesPending: false,
     syncedAt: now,
   })
     .onConflictDoUpdate({
@@ -197,15 +314,12 @@ function upsertStoreFromRemote(data: RemoteStoreDoc, docId: string, tenantId: st
         afternoonStart: data.afternoonStart ?? null,
         afternoonEnd: data.afternoonEnd ?? null,
         hoursSchedule,
-        cashDiscountMinAmount: discount.minAmount,
-        cashDiscountPercent: discount.percent,
-        cashDiscountSchedule,
         syncedAt: now,
       },
     })
     .run()
 
-  mergeRemoteAudits(id, parseRemoteAudits(data.cashDiscountAudits))
+  if (!existing) mergeRemoteAudits(id, parseRemoteAudits(data.cashDiscountAudits))
 
   if (isNew) {
     // El local ya existe en la nube: la lista de fábrica es solo un relleno
@@ -218,7 +332,7 @@ function upsertStoreFromRemote(data: RemoteStoreDoc, docId: string, tenantId: st
       )
     }
   }
-  return false
+  return repushDiscounts
 }
 
 /**
@@ -273,10 +387,19 @@ export async function pushUnsyncedStores(tenantId: string): Promise<void> {
         afternoonStart: s.afternoonStart ?? null,
         afternoonEnd: s.afternoonEnd ?? null,
         hoursSchedule: parseHoursSchedule(s.hoursSchedule) ?? null,
-        cashDiscountMinAmount: s.cashDiscountMinAmount ?? 0,
-        cashDiscountPercent: s.cashDiscountPercent ?? 0,
-        cashDiscountSchedule: parseCashDiscountSchedule(s.cashDiscountSchedule),
-        cashDiscountAudits: auditsForPush(s.id),
+      }
+      // Los descuentos suben solo si se cambiaron acá. Si no, `merge` deja los de la nube.
+      const pushDiscounts = s.discountRulesPending
+      if (pushDiscounts) {
+        payload.cashDiscountMinAmount = s.cashDiscountMinAmount ?? 0
+        payload.cashDiscountPercent = s.cashDiscountPercent ?? 0
+        payload.cashDiscountSchedule = parseCashDiscountSchedule(s.cashDiscountSchedule)
+        payload.butcherValeMinAmount = s.butcherValeMinAmount ?? 0
+        payload.butcherValePercentAbove = s.butcherValePercentAbove ?? 0
+        payload.butcherValePercentBelow = s.butcherValePercentBelow ?? 0
+        // Sin fecha (dato de antes de esta versión): las PCs usan el último cambio anotado.
+        payload.discountRulesUpdatedAt = s.discountRulesUpdatedAt ?? null
+        payload.cashDiscountAudits = auditsForPush(s.id)
       }
       if (s.syncedAt === STORE_SYNC_UNARCHIVE) {
         payload.reactivatedAt = new Date().toISOString()
@@ -284,7 +407,9 @@ export async function pushUnsyncedStores(tenantId: string): Promise<void> {
       await setDoc(ref, payload, { merge: true })
 
       db.update(stores)
-        .set({ syncedAt: now })
+        .set(pushDiscounts
+          ? { syncedAt: now, discountRulesPending: false }
+          : { syncedAt: now })
         .where(eq(stores.id, s.id))
         .run()
     } catch (err) {

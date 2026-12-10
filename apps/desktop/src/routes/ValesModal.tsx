@@ -7,7 +7,14 @@
  *   - Adelanto en efectivo: retiro simple de efectivo del sueldo (sin productos).
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { isVisibleForVales, namesMatch, valeVisitorCandidates, searchProductsByQuery } from '@carniceria/shared'
+import {
+  isVisibleForVales,
+  namesMatch,
+  quoteButcherValeDiscount,
+  searchProductsByQuery,
+  valeVisitorCandidates,
+  type ButcherValeDiscountRule,
+} from '@carniceria/shared'
 import DecimalInput from '../components/DecimalInput'
 import NumericInput from '../components/NumericInput'
 import {
@@ -106,12 +113,24 @@ export default function ValesModal({ onClose, onSaved, storeId, viewerRole, view
     viewerName.trim() ? [viewerName.trim()] : [],
   )
 
+  const [butcherRule, setButcherRule] = useState<ButcherValeDiscountRule | null>(null)
+
+  useEffect(() => {
+    // Solo para mostrar el descuento antes de guardar; el que vale lo calcula la app al guardar.
+    void window.hw.getCashDiscountRule().then(r => {
+      if (r.ok) setButcherRule(r.data.butcherVale)
+    })
+  }, [])
+
   const selected = employees.find(e => e.id === selectedId) ?? null
   const selectedProduct = products.find(p => p.id === selectedProductId) ?? null
   const draftTotal = draftItems.reduce((sum, d) => {
     const item = draftItemToValeItem(d)
     return sum + (item?.subtotal ?? 0)
   }, 0)
+  const draftDiscount = selected && butcherRule && draftTotal > 0
+    ? quoteButcherValeDiscount(butcherRule, draftTotal)
+    : null
 
   async function resolveValeViewerNames(): Promise<string[]> {
     const names = viewerName.trim() ? [viewerName.trim()] : []
@@ -347,7 +366,10 @@ export default function ValesModal({ onClose, onSaved, storeId, viewerRole, view
         return
       }
       resetForm()
-      setSuccess(`Vale de ${formatARS(total)} registrado para ${selected.name}.`)
+      const saved = res.data
+      setSuccess(saved.discountPercent
+        ? `Vale de ${formatARS(saved.amount)} registrado para ${selected.name} (${saved.discountPercent}% de descuento sobre ${formatARS(total)}).`
+        : `Vale de ${formatARS(saved.amount)} registrado para ${selected.name}.`)
       onSaved?.()
       await loadDetail(selectedId)
     } else {
@@ -538,6 +560,11 @@ export default function ValesModal({ onClose, onSaved, storeId, viewerRole, view
                                   {v.description?.trim() || 'Adelanto en efectivo'}
                                 </p>
                               )}
+                              {v.discountPercent != null && v.discountAmount != null && (
+                                <p className="text-[10px] text-muted">
+                                  Descuento de empleado {v.discountPercent}%: −{formatARS(v.discountAmount)}
+                                </p>
+                              )}
                               <p className="text-[10px] text-subtle">{toLocalDateTime(v.paidAt)}</p>
                               {v.cancelledAt && (
                                 <p className="text-[10px] text-danger">Anulado</p>
@@ -717,8 +744,22 @@ export default function ValesModal({ onClose, onSaved, storeId, viewerRole, view
                           })}
                           <div className="border-t border-line pt-1.5 flex items-center justify-between">
                             <p className="text-[10px] text-muted">{draftItems.length} ítem{draftItems.length !== 1 ? 's' : ''}</p>
-                            <p className="text-sm font-semibold text-ink tabular-nums">Total: {formatARS(draftTotal)}</p>
+                            <p className={`tabular-nums ${draftDiscount && draftDiscount.discountAmount > 0 ? 'text-xs text-muted' : 'text-sm font-semibold text-ink'}`}>
+                              Total: {formatARS(draftTotal)}
+                            </p>
                           </div>
+                          {draftDiscount && draftDiscount.discountAmount > 0 && (
+                            <>
+                              <div className="flex items-center justify-between">
+                                <p className="text-[10px] text-muted">Descuento de empleado {draftDiscount.percent}%</p>
+                                <p className="text-xs text-muted tabular-nums">−{formatARS(draftDiscount.discountAmount)}</p>
+                              </div>
+                              <div className="flex items-center justify-between">
+                                <p className="text-[10px] text-muted">Se descuenta del sueldo</p>
+                                <p className="text-sm font-semibold text-ink tabular-nums">{formatARS(draftDiscount.total)}</p>
+                              </div>
+                            </>
+                          )}
                         </div>
                       )}
                     </div>

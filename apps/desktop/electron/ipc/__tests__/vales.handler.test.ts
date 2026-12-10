@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { createInMemoryDb } from '../../db/__tests__/helpers/inMemoryDb'
-import { stores, users, employees, shifts, expenses } from '../../db/schema'
+import { stores, users, employees, employeeVales, shifts, expenses } from '../../db/schema'
 import { eq, sum } from 'drizzle-orm'
 
 vi.mock('electron', () => ({
@@ -318,6 +318,77 @@ describe('vales.handler', () => {
       const res = getHandler('ipc:cancel-vale')(null, {}) as { ok: boolean; code?: string }
       expect(res.ok).toBe(false)
       expect(res.code).toBe('INVALID_PAYLOAD')
+    })
+  })
+
+  describe('descuento de empleado en vales de mercadería', () => {
+    const items = [
+      { productId: 'prod-asado', productName: 'Asado', unit: 'kg' as const, quantity: 2, unitPrice: 20000, subtotal: 40000 },
+      { productId: 'prod-vacio', productName: 'Vacío', unit: 'kg' as const, quantity: 1, unitPrice: 25000, subtotal: 25000 },
+    ]
+
+    function setRule(minAmount: number, percentAbove: number, percentBelow: number): void {
+      db.update(stores).set({
+        butcherValeMinAmount: minAmount,
+        butcherValePercentAbove: percentAbove,
+        butcherValePercentBelow: percentBelow,
+      }).run()
+    }
+
+    function register(payloadItems = items) {
+      return getHandler('ipc:register-vale')(null, {
+        employeeId: EMP_ID,
+        amount: payloadItems.reduce((s, i) => s + i.subtotal, 0),
+        items: payloadItems,
+      }) as { ok: boolean; data: { amount: number; discountPercent: number | null; discountAmount: number | null } }
+    }
+
+    function savedVale() {
+      return db.select().from(employeeVales).all()[0]!
+    }
+
+    it('si llega al monto aplica el % de arriba y el sueldo descuenta lo rebajado', () => {
+      setRule(60000, 10, 5)
+      const res = register()
+      expect(res.ok).toBe(true)
+      expect(res.data.amount).toBe(58500)
+      expect(res.data.discountPercent).toBe(10)
+      expect(res.data.discountAmount).toBe(6500)
+      expect(savedVale().amount).toBe(58500)
+      expect(savedVale().discountPercent).toBe(10)
+      expect(savedVale().discountAmount).toBe(6500)
+    })
+
+    it('si no llega al monto aplica el % de abajo', () => {
+      setRule(60000, 10, 5)
+      const res = register([items[1]!])
+      expect(res.data.amount).toBe(23750)
+      expect(res.data.discountPercent).toBe(5)
+    })
+
+    it('sin números cargados no hay descuento', () => {
+      const res = register()
+      expect(res.data.amount).toBe(65000)
+      expect(res.data.discountPercent).toBeNull()
+      expect(savedVale().discountAmount).toBeNull()
+    })
+
+    it('el vale de una cajera también lleva el descuento', () => {
+      setRule(0, 10, 10)
+      db.update(employees).set({ kind: 'cashier' }).run()
+      const res = register()
+      expect(res.data.amount).toBe(58500)
+      expect(res.data.discountPercent).toBe(10)
+    })
+
+    it('un adelanto en efectivo no lleva descuento', () => {
+      setRule(0, 10, 10)
+      const res = getHandler('ipc:register-vale')(null, { employeeId: EMP_ID, amount: 30000 }) as {
+        ok: boolean
+        data: { amount: number; discountPercent: number | null }
+      }
+      expect(res.data.amount).toBe(30000)
+      expect(res.data.discountPercent).toBeNull()
     })
   })
 })
