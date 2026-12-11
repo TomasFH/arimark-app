@@ -24,3 +24,7 @@ Orden acordado el 2026-12-10.
 ## 3. Herramientas de la cajera
 
 - **Contador de billetes durante el turno**, para que no usen la calculadora para multiplicar billetes por su valor. Diseño en `docs/POST_1.0.md`, «Caja y celu».
+
+## Tamaño de pantalla (primera semana de enero)
+
+- Que las cajeras lean grande sin usar el zoom y sin que se rompan las pantallas. Todo lo decidido está en `docs/TAMANO_DE_PANTALLA.md`.

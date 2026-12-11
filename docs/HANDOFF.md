@@ -2,6 +2,27 @@
 
 Para seguir en Claude Code. No publica reglas ni arma instalador.
 
+## Seguir desde acá (2026-12-11 a la noche, manda sobre todo lo demás)
+
+Para un chat nuevo: «leé el HANDOFF y decime en qué quedamos».
+
+- **Rama `kretz-pesos-enteros`.** Subida hasta la 0.7.12 (`76ce6a7`). Hechos después, solo en esta PC y sin instalador:
+  - `ea0003f`: Pedidos con lista por día, panel de detalle y cobro con Enter. «Listo / Pendiente» quedó escondido; se vuelve a prender con `ORDER_READY_STATE_ENABLED` en `src/lib/orderDayGroups.ts`.
+  - `a904c13`: «(N tickets)» en Consultar turno.
+  - `1bd1dfe`: une las copias repetidas sin PLU (raíz del problema) y publica «Otros» (999) en todos los locales.
+  - `b6d430e`: zoom por usuaria en cada PC. La primera vez con la versión nueva todas arrancan en 100 %.
+  - Más el commit de docs que acompaña este archivo.
+- **Próximo instalador (0.7.13):** lleva esos cuatro cambios. Sin migraciones nuevas ni reglas. Armarlo solo cuando el desarrollador lo pida. Pasar «En preparación» de `docs/NOVEDADES.md` a la versión, sumarla a `docs/CAMBIOS_POR_VERSION.md` y pushear.
+- **Pruebas que debe el desarrollador:**
+  - la 0.7.12 en el local (talones), que la prueban las cajeras;
+  - Pedidos nuevo, en su casa;
+  - zoom por usuaria: dos cajeras con zoom distinto, cambiar de una a otra, y la pantalla de ingreso con el de la última;
+  - después del instalador: que no aparezcan repetidos «Falta PLU» y que «Otros» exista en los dos locales.
+- **Próxima tarea recomendada:** «Sin saber el medio» en el Resumen, punto 1 de `docs/ANTES_DE_LA_1.0.md`. Es plata, así que conviene Opus. Después, el historial compacto con «caja bien / mal» (punto 2; planificarlo con Opus).
+- **Tamaño de pantalla:** primera semana de enero de 2027. Todo decidido en `docs/TAMANO_DE_PANTALLA.md`. El «Tamaño» también va por usuaria.
+- **No guardar en git** (son de otros chats o del desarrollador): `AGENTS.md`, `PLAN.md`, `docs/POST_1.0.md`, `docs/STOCK_DOMINIO_FUNCIONAL.md`, `docs/FAMILIAS_PROPUESTA.md`, y nada de `docs/privado/`.
+- **Ramas en pausa:** usan la migración 0078 y hay que renumerarlas si se retoman.
+
 ## Estado al 2026-12-01 (manda sobre lo de abajo)
 
 - Versión **0.7.12** (2026-12-11, rama `kretz-pesos-enteros`: control de talones con el lector, total del ticket escaneado en la caja, buscador por monto, venta olvidada con «Sin saber el medio» —forma de pago `unknown`—, «Otros» solo con importe y fuera de las Kretz, vínculos oferta → corte recuperados, colores de estado con transparencia). Instalador: `apps/desktop/release/Arimark App Setup 0.7.12.exe`. **Migraciones locales nuevas: `0078` (tickets de la venta) y `0079` (control de talones)**, se aplican solas. Sin cambios de reglas. Resumen corto en `docs/CAMBIOS_POR_VERSION.md`.
