@@ -31,7 +31,7 @@ import type {
   HistorySaleItem,
 } from '../../src/types/hw-api'
 import { cashAmountFromDeposit, digitalAmountFromDeposit } from '../lib/depositPayments'
-import { argentinaEndOfDayIso, argentinaMidnightIso, buildCashHandoverAudit, cashierHistoryWindow, civilYmd, coerceInjectReason, isSobreAparte, sobreAparteShown } from '@carniceria/shared'
+import { argentinaEndOfDayIso, argentinaMidnightIso, buildCashHandoverAudit, cashierHistoryWindow, civilYmd, coerceInjectReason, isSobreAparte, parseSaleTickets, sobreAparteShown } from '@carniceria/shared'
 import { merchDbLineToSnapshot } from '../licensing/merchIntakeDb'
 import { listPartialDeliveries } from '../db/partialDeliveries'
 import { historyListRowFromFicha } from '../licensing/historyListRow'
@@ -233,6 +233,7 @@ export function registerHistoryHandlers(): void {
           discountAmount: sales.discountAmount,
           customerId: sales.customerId,
           notes: sales.notes,
+          ticketsJson: sales.ticketsJson,
         })
         .from(sales)
         .where(eq(sales.shiftId, shiftId))
@@ -256,6 +257,8 @@ export function registerHistoryHandlers(): void {
             listPrice: saleItems.listPrice,
             priceFlag: saleItems.priceFlag,
             priceOrigin: saleItems.priceOrigin,
+            scaleSource: saleItems.scaleSource,
+            ticketNo: saleItems.ticketNo,
           })
           .from(saleItems)
           .all()
@@ -279,6 +282,8 @@ export function registerHistoryHandlers(): void {
             listPrice: item.listPrice ?? null,
             priceFlag: item.priceFlag ?? null,
             priceOrigin: item.priceOrigin ?? null,
+            scaleSource: item.scaleSource ?? null,
+            ticketNo: item.ticketNo ?? null,
           })
         }
       }
@@ -332,6 +337,7 @@ export function registerHistoryHandlers(): void {
           customerName: null as string | null,
           notes: s.notes ?? null,
           items: itemsMap.get(s.id) ?? [],
+          tickets: parseSaleTickets(s.ticketsJson),
         }
       })
 

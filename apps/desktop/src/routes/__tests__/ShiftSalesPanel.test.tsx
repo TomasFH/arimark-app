@@ -194,3 +194,39 @@ describe('Consultar turno, pestaña Ventas — precio fuera de la lista', () => 
     expect(screen.getByText('Precio del pedido de la semana pasada')).toBeInTheDocument()
   })
 })
+
+describe('Consultar turno, pestaña Ventas — buscar por monto', () => {
+  it('muestra primero la exacta, después la parecida, con el ticket y lo cobrado', async () => {
+    window.hw = {
+      ...CONSULT_STUBS,
+      getShiftSales: vi.fn().mockResolvedValue({
+        ok: true,
+        data: [
+          sale({ id: 'lejos', total: 20000 }),
+          sale({ id: 'cerca', total: 50350, createdAt: '2026-10-19T12:00:00.000Z' }),
+          sale({
+            id: 'exacta',
+            total: 45309,
+            discountAmount: 5034,
+            discountPercent: 10,
+            items: [{ productName: 'Vacío', quantity: 1, unit: 'kg', unitPrice: 50343, subtotal: 50343, scaleSource: 'kretz' }],
+          }),
+        ],
+      }),
+    } as unknown as typeof window.hw
+
+    renderConsult()
+    const field = await screen.findByRole('textbox', { name: 'Buscar ventas por monto del ticket' })
+    fireEvent.change(field, { target: { value: '50343' } })
+
+    expect(screen.getByText('1 exacta · 1 parecida (hasta $10)')).toBeInTheDocument()
+    const rows = screen.getAllByText(/Ticket \$/).map(el => el.textContent ?? '')
+    expect(rows).toHaveLength(2)
+    expect(rows[0]).toMatch(/^Exacta · Ticket \$\s?50\.343 · cobrado \$\s?45\.309 \(10 % efectivo\)$/)
+    expect(rows[1]).toMatch(/de diferencia/)
+    expect(screen.queryByText((_, el) => el?.tagName === 'TD' && digits(el.textContent ?? '') === '20000')).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ver todas' }))
+    expect(screen.queryAllByText(/Ticket \$/)).toHaveLength(0)
+  })
+})

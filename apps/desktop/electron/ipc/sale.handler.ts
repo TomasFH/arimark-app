@@ -19,6 +19,7 @@ import { notifySaleOccurred } from './inactivityDaemon'
 import { digitalAmountFromDeposit } from '../lib/depositPayments'
 import {
   normalizeCashDiscountRule,
+  parseSaleTickets,
   parseCashDiscountSchedule,
   quoteCashDiscount,
   remainderIncludesCash,
@@ -462,6 +463,7 @@ export function registerSaleHandlers(): void {
           discountPercent: sales.discountPercent,
           discountAmount: sales.discountAmount,
           notes: sales.notes,
+          ticketsJson: sales.ticketsJson,
           createdAt: sales.createdAt,
           customerName: customers.name,
         })
@@ -491,6 +493,8 @@ export function registerSaleHandlers(): void {
           listPrice: saleItems.listPrice,
           priceFlag: saleItems.priceFlag,
           priceOrigin: saleItems.priceOrigin,
+          scaleSource: saleItems.scaleSource,
+          ticketNo: saleItems.ticketNo,
         })
         .from(saleItems)
         .innerJoin(products, eq(saleItems.productId, products.id))
@@ -520,6 +524,8 @@ export function registerSaleHandlers(): void {
           listPrice: it.listPrice ?? null,
           priceFlag: it.priceFlag ?? null,
           priceOrigin: it.priceOrigin ?? null,
+          scaleSource: it.scaleSource ?? null,
+          ticketNo: it.ticketNo ?? null,
         })
         itemsBySale.set(it.saleId, list)
       }
@@ -591,6 +597,7 @@ export function registerSaleHandlers(): void {
           discountAmount: s.discountAmount,
           notes: s.notes ?? null,
           items: itemsBySale.get(s.id) ?? [],
+          tickets: parseSaleTickets(s.ticketsJson),
         }
       })
 

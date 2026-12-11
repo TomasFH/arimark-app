@@ -641,6 +641,10 @@ export interface ShiftSaleItem {
   /** Cobrado fuera de la lista. Null = a lista, o venta vieja sin el dato. */
   priceFlag?: SalePriceFlag | null
   priceOrigin?: SalePriceOrigin | null
+  /** De qué balanza vino. Null = venta de antes de guardarlo. */
+  scaleSource?: SaleLineSource | null
+  /** Ticket de la venta en el que quedó. Null = en ninguno. */
+  ticketNo?: number | null
 }
 
 export interface ShiftSaleRow {
@@ -674,6 +678,8 @@ export interface ShiftSaleRow {
   /** Notas que escribió la cajera al cobrar. */
   notes?: string | null
   items: ShiftSaleItem[]
+  /** Totales de ticket escaneados al cobrar. Vacío si no se escaneó ninguno. */
+  tickets?: SaleTicketRecord[]
 }
 
 /** Payload dev-only para generar ventas ficticias de prueba. */
@@ -1554,6 +1560,8 @@ export interface HistorySaleItem {
   /** Cobrado fuera de la lista. Null = a lista, o venta vieja sin el dato. */
   priceFlag?: SalePriceFlag | null
   priceOrigin?: SalePriceOrigin | null
+  scaleSource?: SaleLineSource | null
+  ticketNo?: number | null
 }
 
 export interface HistorySaleRow {
@@ -1577,6 +1585,8 @@ export interface HistorySaleRow {
   /** Notas que escribió la cajera al cobrar. */
   notes?: string | null
   items: HistorySaleItem[]
+  /** Totales de ticket escaneados al cobrar. Vacío si no se escaneó ninguno. */
+  tickets?: SaleTicketRecord[]
 }
 
 export interface HistoryExpenseRow {

@@ -57,6 +57,8 @@ Pedido del desarrollador el 2026-12-10. Incluye sus respuestas del mismo día. A
 
 ## Parte 1 — Buscador
 
+**Hecho el 2026-12-11** (en preparación, sin instalador). La cuenta está en `packages/shared/src/saleTickets.ts`; la usa también el control.
+
 - Va en la lista de ventas de un turno: «Consultar turno» → Ventas para el turno abierto, y el detalle del turno en el Historial para uno cerrado.
 - La cajera escribe el monto. Primero salen las ventas exactas y después las de hasta $10 de diferencia.
 - Cada venta muestra el monto del ticket y lo cobrado: «Ticket $50.343 · cobrado $45.309 (10 % efectivo)».

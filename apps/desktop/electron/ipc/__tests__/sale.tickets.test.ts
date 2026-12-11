@@ -73,6 +73,11 @@ describe('venta: tickets escaneados y origen de cada línea', () => {
     ])
     const [sale] = db.select().from(sales).all()
     expect(JSON.parse(sale!.ticketsJson!)).toEqual([ticket])
+
+    // La lista de «Consultar turno» trae los tickets y el origen de cada línea.
+    const listed = await getHandler('ipc:get-shift-sales')({}, undefined) as { ok: true; data: Array<{ tickets: unknown[]; items: Array<{ scaleSource: string | null; ticketNo: number | null }> }> }
+    expect(listed.data[0]!.tickets).toEqual([ticket])
+    expect(listed.data[0]!.items.map(i => [i.scaleSource, i.ticketNo])).toEqual([['kretz', 1], ['bag_button', null]])
   })
 
   it('sin totales escaneados la venta queda como siempre', async () => {

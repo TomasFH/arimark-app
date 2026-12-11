@@ -14,6 +14,7 @@ import { formatARS, formatKg } from '../lib/datetime'
 import { summarizePaymentMethods, PAYMENT_LABELS } from '../lib/paymentMethod'
 import { tallyShiftCollections, ventaCountLabel } from '../lib/shiftSaleTally'
 import { Button, CollapseReveal, Modal } from '../components/ui'
+import { SaleAmountHitLine, SaleAmountSearchField, useSaleAmountSearch } from '../components/SaleAmountSearch'
 
 function formatTime(iso: string): string {
   return new Date(iso).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })
@@ -113,6 +114,8 @@ export default function ShiftSalesTable({ sales, error, onReload, onCancelled }:
   }
 
   const saleToCancel = confirmCancel ? (sales ?? []).find(s => s.id === confirmCancel) ?? null : null
+  const search = useSaleAmountSearch(sales ?? [])
+  const shownSales = search.active ? search.hits.map(hit => hit.sale) : (sales ?? [])
 
   return (
     <>
@@ -124,6 +127,9 @@ export default function ShiftSalesTable({ sales, error, onReload, onCancelled }:
         <p className="py-6 text-center text-sm text-muted">Todavía no hay ventas en este turno.</p>
       ) : (
       <>
+      <div className="mb-2">
+        <SaleAmountSearchField value={search.text} onChange={search.setText} active={search.active} hits={search.hits} />
+      </div>
       <table className="w-full text-sm">
         <thead className="sticky top-0 bg-hover">
           <tr className="h-6 border-b border-line text-left text-xs text-muted">
@@ -150,7 +156,8 @@ export default function ShiftSalesTable({ sales, error, onReload, onCancelled }:
           </tr>
         </thead>
         <tbody>
-          {sales.map(s => {
+          {shownSales.map(s => {
+            const hit = search.hitBySale.get(s.id)
             const isCancelled = s.status === 'cancelled'
             const isOpen = expanded.has(s.id)
             const apartLabel = s.discountException
@@ -234,6 +241,14 @@ export default function ShiftSalesTable({ sales, error, onReload, onCancelled }:
                     )}
                   </td>
                 </tr>
+                {hit && (
+                  <tr className="border-b border-line">
+                    <td />
+                    <td colSpan={7} className="pb-2 pr-3">
+                      <SaleAmountHitLine hit={hit} />
+                    </td>
+                  </tr>
+                )}
                 {isOpen && !isCancelled && (
                   <tr key={`${s.id}-detail`} className="bg-hover">
                     <td></td>

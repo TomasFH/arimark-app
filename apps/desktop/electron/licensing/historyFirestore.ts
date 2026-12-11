@@ -23,7 +23,7 @@ import {
   digitalAmountFromDeposit,
   depositPaymentsToJson,
 } from '../lib/depositPayments'
-import { argentinaCivilDay, argentinaEndOfDayIso, argentinaMidnightIso, buildCashHandoverAudit, coerceInjectReason, isSobreAparte, parseBillLines, parseMerchLinesFromUnknown, sobreAparteShown, type SalePriceFlag, type SalePriceOrigin } from '@carniceria/shared'
+import { argentinaCivilDay, argentinaEndOfDayIso, argentinaMidnightIso, buildCashHandoverAudit, coerceInjectReason, isSobreAparte, parseBillLines, parseMerchLinesFromUnknown, parseSaleTickets, sobreAparteShown, type SaleLineSource, type SalePriceFlag, type SalePriceOrigin } from '@carniceria/shared'
 import { historyListRowFromFicha } from './historyListRow'
 import { parsePartialDeliveries } from '../db/partialDeliveries'
 import { historyVisitLinesFromSnapshots, unpaidArrivalFromIntake } from './historyVisitLines'
@@ -83,6 +83,8 @@ interface FsSaleItem {
   listPrice?: number | null
   priceFlag?: string | null
   priceOrigin?: string | null
+  scaleSource?: unknown
+  ticketNo?: unknown
 }
 
 function fsPriceFlag(value: unknown): SalePriceFlag | null {
@@ -112,6 +114,7 @@ interface FsSale {
   discountAmount?: number
   notes?: string | null
   items?: FsSaleItem[]
+  tickets?: unknown
   payments?: FsSalePayment[]
 }
 
@@ -219,8 +222,17 @@ function saleToHistoryRow(s: FsSale): HistorySaleRow {
       listPrice: typeof i.listPrice === 'number' && Number.isFinite(i.listPrice) ? i.listPrice : null,
       priceFlag: fsPriceFlag(i.priceFlag),
       priceOrigin: fsPriceOrigin(i.priceOrigin),
+      scaleSource: fsScaleSource(i.scaleSource),
+      ticketNo: typeof i.ticketNo === 'number' && Number.isInteger(i.ticketNo) ? i.ticketNo : null,
     })),
+    tickets: parseSaleTickets(s.tickets),
   }
+}
+
+function fsScaleSource(value: unknown): SaleLineSource | null {
+  return value === 'kretz' || value === 'systel' || value === 'typed' || value === 'bag_button' || value === 'order'
+    ? value
+    : null
 }
 
 /**

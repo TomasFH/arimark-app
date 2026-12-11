@@ -693,3 +693,10 @@ export type {
   TicketGrouping,
   SaleTicketRecord,
 } from './ticketTotal'
+export {
+  saleTicketViews,
+  saleTicketAmount,
+  searchSalesByAmount,
+  AMOUNT_SEARCH_TOLERANCE,
+} from './saleTickets'
+export type { TicketSale, TicketSaleLine, SaleTicketView, SaleAmountHit } from './saleTickets'

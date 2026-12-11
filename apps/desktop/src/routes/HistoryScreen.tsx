@@ -27,6 +27,7 @@ import {
 import { clampHistoryRange, planHistoryFetch, type HistorySpan } from '../lib/historyRange'
 import { cashierHistoryWindow, displayedCashLeft, exceptionalDiscountLabel, injectHistoryLabel, isShiftCorrectable, isSobreAparte } from '@carniceria/shared'
 import type { HistoryShiftRow, HistoryShiftDetail, GetHistoryShiftsPayload, StoreRow, PartialDeliveryRow } from '../types/hw-api'
+import { SaleAmountHitLine, SaleAmountSearchField, useSaleAmountSearch } from '../components/SaleAmountSearch'
 
 const SHIFT_TYPE_LABEL = { morning: 'Mañana', evening: 'Tarde' }
 
@@ -519,6 +520,7 @@ function ShiftDetail({
   onOpenVisit?: (visit: { id: string; createdAt: string }) => void
 }) {
   const { shift, sales, expenses, debts, deposits, summary } = detail
+  const amountSearch = useSaleAmountSearch(sales)
   const shiftPartialTotal = activePartialTotal(shift.partialDeliveries)
   const vales = detail.vales ?? []
   const unpaidArrivals = detail.unpaidArrivals ?? []
@@ -705,15 +707,21 @@ function ShiftDetail({
       {/* Tab contents */}
       {activeTab === 'sales' && (
         <div className="space-y-2">
-          {canCorrect && (
-            <div className="flex justify-end">
-              <Button size="sm" variant="secondary" onClick={() => setCorrection({ action: 'add_sale' })}>
-                Agregar venta olvidada
-              </Button>
+          {(canCorrect || sales.length > 0) && (
+            <div className="flex min-w-0 items-center justify-between gap-3">
+              {sales.length > 0 ? (
+                <SaleAmountSearchField value={amountSearch.text} onChange={amountSearch.setText} active={amountSearch.active} hits={amountSearch.hits} />
+              ) : <span />}
+              {canCorrect && (
+                <Button size="sm" variant="secondary" className="shrink-0" onClick={() => setCorrection({ action: 'add_sale' })}>
+                  Agregar venta olvidada
+                </Button>
+              )}
             </div>
           )}
           {sales.length === 0 && <p className="text-muted text-sm py-4 text-center">Sin ventas en este turno.</p>}
-          {sales.map(sale => {
+          {(amountSearch.active ? amountSearch.hits.map(hit => hit.sale) : sales).map(sale => {
+            const amountHit = amountSearch.hitBySale.get(sale.id)
             const apartLabel = sale.discountException
               ? exceptionalDiscountLabel(sale.discountPercent ?? 0)
               : null
@@ -792,6 +800,7 @@ function ShiftDetail({
                   </p>
                 </div>
               </div>
+              {amountHit && <div className="mt-1"><SaleAmountHitLine hit={amountHit} /></div>}
               {sale.items.length > 0 && (
                 <div className="mt-2 space-y-0.5 border-t border-line pt-2">
                   {sale.items.map((item, i) => (
