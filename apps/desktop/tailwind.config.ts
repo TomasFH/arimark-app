@@ -33,8 +33,17 @@ const config: Config = {
           fg: 'rgb(var(--accent-fg-rgb) / <alpha-value>)',
           soft: 'var(--bg-accent-soft)',
         },
-        danger: 'rgb(var(--danger-rgb) / <alpha-value>)',
-        success: 'rgb(var(--success-rgb) / <alpha-value>)',
+        // `ink` = versión para texto (en oscuro, más clara); `soft` = fondo de aviso.
+        danger: {
+          DEFAULT: 'rgb(var(--danger-rgb) / <alpha-value>)',
+          ink: 'var(--danger-ink)',
+          soft: 'var(--danger-soft)',
+        },
+        success: {
+          DEFAULT: 'rgb(var(--success-rgb) / <alpha-value>)',
+          ink: 'var(--success-ink)',
+          soft: 'var(--success-soft)',
+        },
         warning: {
           DEFAULT: 'rgb(var(--warning-rgb) / <alpha-value>)',
           soft: 'var(--warning-soft)',

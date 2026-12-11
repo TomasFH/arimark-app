@@ -39,6 +39,11 @@
   --danger-rgb: 192 54 44;
   --success-rgb: 31 122 56;
   --warning-rgb: 138 83 0;
+  /* Rojo y verde para TEXTO. En claro son los mismos; en oscuro se aclaran para leerse sobre carbón. */
+  --danger-ink: #c0362c;
+  --success-ink: #1f7a38;
+  --danger-soft: #fbe3e0;
+  --success-soft: #e5f4ea;
   --pay-cash: #1f7a38;
   --pay-cash-soft: #e5f4ea;
   --pay-debit: #1d4e89;
@@ -83,6 +88,10 @@
   --danger-rgb: 192 54 44;
   --success-rgb: 31 122 56;
   --warning-rgb: 242 196 109;
+  --danger-ink: #f08a7e;
+  --success-ink: #8ed4a8;
+  --danger-soft: rgba(192, 54, 44, 0.22);
+  --success-soft: rgba(31, 122, 56, 0.28);
   --pay-cash: #8ed4a8;
   --pay-cash-soft: rgba(31, 122, 56, 0.28);
   --pay-debit: #9ec0e6;

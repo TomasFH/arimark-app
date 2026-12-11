@@ -71,7 +71,7 @@ describe('OrdersScreen — lista Listos / Pendientes', () => {
     vi.restoreAllMocks()
   })
 
-  it('muestra Listos y Pendientes, y oculta entregados hasta buscar', async () => {
+  it('muestra lo que hay por retirar sin etiquetas de estado, y oculta entregados hasta buscar', async () => {
     const user = userEvent.setup()
     render(
       <OrdersScreen isAdmin={false} onBack={() => {}} currentShiftId="shift-1" />,
@@ -80,8 +80,10 @@ describe('OrdersScreen — lista Listos / Pendientes', () => {
     expect(await screen.findByText('Update 3')).toBeInTheDocument()
     expect(screen.getByText('Update 4')).toBeInTheDocument()
     expect(screen.queryByText('Cliente reclamo')).not.toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: /Listos/ })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: /Pendientes/ })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: /Listos/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: /Pendientes/ })).not.toBeInTheDocument()
+    expect(screen.queryByText('Pendiente')).not.toBeInTheDocument()
+    expect(screen.queryByText('Listo')).not.toBeInTheDocument()
     expect(screen.queryByText('Activos')).not.toBeInTheDocument()
     expect(screen.queryByText('Últimos 30 días')).not.toBeInTheDocument()
 
@@ -89,18 +91,16 @@ describe('OrdersScreen — lista Listos / Pendientes', () => {
     expect(await screen.findByText('Cliente reclamo')).toBeInTheDocument()
     expect(screen.queryByText('Update 3')).not.toBeInTheDocument()
 
-    await user.click(screen.getByRole('tab', { name: 'Listos y pendientes' }))
+    await user.click(screen.getByRole('tab', { name: 'Por retirar' }))
     expect(await screen.findByText('Update 3')).toBeInTheDocument()
 
-    await user.type(
-      screen.getByPlaceholderText(/incluye entregados/i),
-      'reclamo',
-    )
+    const searchBox = screen.getByPlaceholderText('Buscar cliente, teléfono o producto')
+    await user.type(searchBox, 'reclamo')
     expect(await screen.findByText('Cliente reclamo')).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: /Resultados/ })).toBeInTheDocument()
+    expect(screen.getByText('Resultados')).toBeInTheDocument()
   })
 
-  it('al llegar Listo remoto recarga la lista y actualiza el detalle abierto', async () => {
+  it('con el interruptor de Listo prendido, al llegar Listo remoto actualiza el detalle abierto', async () => {
     const user = userEvent.setup()
     let onSync: (() => void) | undefined
     const pending = order({ id: 'pend-1', pickupDate: '2026-09-04', status: 'pending', customerName: 'Update 4' })
@@ -124,10 +124,10 @@ describe('OrdersScreen — lista Listos / Pendientes', () => {
       return () => {}
     })
 
-    render(<OrdersScreen isAdmin={false} onBack={() => {}} currentShiftId="shift-1" />)
+    render(<OrdersScreen isAdmin={false} onBack={() => {}} currentShiftId="shift-1" showReadyState />)
     expect(await screen.findByText('Update 4')).toBeInTheDocument()
 
-    await user.click(screen.getByText('Update 4'))
+    await user.click(rowText('Update 4'))
     const pendingCard = document.getElementById('order-pend-1')
     if (!pendingCard) throw new Error('No está la tarjeta del pedido pendiente')
     expect(within(pendingCard).queryByText(/Listo por/)).not.toBeInTheDocument()
@@ -167,7 +167,7 @@ describe('OrdersScreen — lista Listos / Pendientes', () => {
     expect(await screen.findByPlaceholderText('Ej: Restaurante El Sol')).toHaveValue('Borrador Ana')
     await user.click(screen.getByRole('button', { name: 'Cancelar' }))
 
-    await user.click(screen.getByText('Update 4'))
+    await user.click(rowText('Update 4'))
     const card = document.getElementById('order-pend-1')
     if (!card) throw new Error('No está la tarjeta del pedido pendiente')
     await user.click(menuButton(card))
@@ -192,7 +192,7 @@ describe('OrdersScreen — lista Listos / Pendientes', () => {
     render(<OrdersScreen isAdmin={false} onBack={() => {}} currentShiftId="shift-1" />)
     expect(await screen.findByText('Update 3')).toBeInTheDocument()
 
-    await user.click(screen.getByText('Update 3'))
+    await user.click(rowText('Update 3'))
     const card = document.getElementById('order-ready-1')
     if (!card) throw new Error('No está la tarjeta del pedido')
     await user.click(within(card).getByRole('button', { name: 'Cobrar' }))
@@ -219,7 +219,7 @@ describe('OrdersScreen — lista Listos / Pendientes', () => {
     render(<OrdersScreen isAdmin={false} onBack={() => {}} currentShiftId="shift-1" />)
     expect(await screen.findByText('Update 3')).toBeInTheDocument()
 
-    await user.click(screen.getByText('Update 3'))
+    await user.click(rowText('Update 3'))
     const card = document.getElementById('order-ready-1')
     if (!card) throw new Error('No está la tarjeta del pedido')
     await user.click(within(card).getByRole('button', { name: 'Cobrar' }))
@@ -447,15 +447,16 @@ async function openCharge(
   customerName: string,
   orderDomId: string,
 ) {
+  await user.click(rowText(customerName))
   const card = document.getElementById(orderDomId)
-  if (!card) throw new Error(`No está la tarjeta ${orderDomId}`)
-  if (!within(card).queryByRole('button', { name: 'Cobrar' })) {
-    await user.click(screen.getByText(customerName))
-  }
-  const openCard = document.getElementById(orderDomId)
-  if (!openCard) throw new Error(`No está la tarjeta ${orderDomId}`)
-  await user.click(within(openCard).getByRole('button', { name: 'Cobrar' }))
+  if (!card) throw new Error(`No está el panel ${orderDomId}`)
+  await user.click(within(card).getByRole('button', { name: 'Cobrar' }))
   expect(await screen.findByRole('heading', { name: 'Cobrar pedido' })).toBeInTheDocument()
+}
+
+/** El nombre del cliente dentro de la lista (el panel de detalle lo repite). */
+function rowText(name: string): HTMLElement {
+  return within(screen.getByRole('listbox')).getByText(name)
 }
 
 function kretzBarcode(plu: number, pesos: number): string {
@@ -532,7 +533,7 @@ describe('OrdersScreen — cancelar pedido con seña', () => {
   async function openCancel(user: ReturnType<typeof userEvent.setup>, shiftId: string | null) {
     render(<OrdersScreen isAdmin={false} onBack={() => {}} currentShiftId={shiftId} />)
     expect(await screen.findByText(DEPOSIT_CUSTOMER)).toBeInTheDocument()
-    await user.click(screen.getByText(DEPOSIT_CUSTOMER))
+    await user.click(rowText(DEPOSIT_CUSTOMER))
     const card = document.getElementById('order-dep-1')
     if (!card) throw new Error('No está la tarjeta del pedido')
     await user.click(menuButton(card))
@@ -582,7 +583,7 @@ describe('OrdersScreen — cancelar pedido con seña', () => {
       expect(screen.queryByRole('dialog', { name: '¿Devolver la seña?' })).not.toBeInTheDocument()
     })
     await user.click(screen.getByRole('tab', { name: 'Entregados y cancelados' }))
-    expect(await screen.findByText(DEPOSIT_CUSTOMER)).toBeInTheDocument()
+    expect(await within(screen.getByRole('listbox')).findByText(DEPOSIT_CUSTOMER)).toBeInTheDocument()
   })
 
   it('Enter no devuelve la seña si el botón no está enfocado', async () => {
@@ -653,7 +654,7 @@ describe('OrdersScreen — cancelar pedido con seña', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     })
     expect(window.hw.registerExpense).not.toHaveBeenCalled()
-    expect(screen.getByText(DEPOSIT_CUSTOMER)).toBeInTheDocument()
+    expect(rowText(DEPOSIT_CUSTOMER)).toBeInTheDocument()
   })
 
   it('si el gasto falla muestra el error y el pedido queda cancelado', async () => {
@@ -669,7 +670,7 @@ describe('OrdersScreen — cancelar pedido con seña', () => {
 
     await user.click(screen.getByRole('button', { name: 'No devolver' }))
     await user.click(screen.getByRole('tab', { name: 'Entregados y cancelados' }))
-    expect(await screen.findByText(DEPOSIT_CUSTOMER)).toBeInTheDocument()
+    expect(await within(screen.getByRole('listbox')).findByText(DEPOSIT_CUSTOMER)).toBeInTheDocument()
   })
 
   it('si el gasto lanza una excepción muestra el mensaje y el pedido sigue cancelado', async () => {
@@ -682,5 +683,129 @@ describe('OrdersScreen — cancelar pedido con seña', () => {
     expect(alert).toHaveTextContent('Sin conexión con la caja')
     expect(alert).toHaveTextContent('El pedido quedó cancelado.')
     expect(window.hw.deleteOrder).toHaveBeenCalledWith({ id: 'dep-1' })
+  })
+})
+
+describe('OrdersScreen — por día, panel y teclado', () => {
+  const line = (name: string, qty: number) => ({
+    productId: name, name, unit: 'kg' as const, pluNumber: 1, estimatedQty: qty, unitPrice: 10000,
+  })
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 11, 11, 15, 0, 0))
+    resetOrderCreateDraft()
+    resetOrderChargeDrafts()
+    window.hw = {
+      listOrders: vi.fn().mockResolvedValue({
+        ok: true,
+        data: [
+          order({ id: 'late', pickupDate: '2026-12-09', status: 'pending', customerName: 'Vencida Vera', timeSlot: 'afternoon' }),
+          order({
+            id: 'today', pickupDate: '2026-12-11', status: 'pending', customerName: 'Hoy Hugo',
+            timeSlot: 'specific', pickupTime: '10:30',
+            budgetItems: [line('Asado de tira especial', 2), line('Chorizo', 1), line('Vacío', 3)],
+          }),
+          order({ id: 'tom', pickupDate: '2026-12-12', status: 'pending', customerName: 'Mañana Marta', timeSlot: 'morning' }),
+          order({ id: 'later', pickupDate: '2026-12-14', status: 'ready', customerName: 'Lunes Lalo', timeSlot: 'afternoon' }),
+        ],
+      }),
+      getProducts: vi.fn().mockResolvedValue({ ok: true, data: [] }),
+      getPieceWeights: vi.fn().mockResolvedValue({ ok: true, data: [] }),
+      getStores: vi.fn().mockResolvedValue({ ok: true, data: [] }),
+      onOrderSyncUpdated: vi.fn(() => () => {}),
+    } as unknown as typeof window.hw
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+  })
+
+  it('agrupa por día y arma los botones para saltar', async () => {
+    render(<OrdersScreen isAdmin={false} onBack={() => {}} currentShiftId="shift-1" />)
+    expect(await screen.findByText('Hoy Hugo')).toBeInTheDocument()
+
+    const chips = [...document.querySelectorAll('[data-day-chip]')].map(c => c.textContent)
+    expect(chips).toEqual(['Vencidos1 pedido', 'Hoy1 pedido', 'Mañana1 pedido', 'Lun 14 dic1 pedido'])
+    const late = document.querySelector('[data-day-rows="late"]')
+    expect(late).toHaveTextContent('Vencida Vera')
+    expect(document.querySelector('[data-day-rows="2026-12-14"]')).toHaveTextContent('Lunes Lalo')
+  })
+
+  it('el renglón muestra el primer producto completo y «+N más», y el turno si no hay hora', async () => {
+    render(<OrdersScreen isAdmin={false} onBack={() => {}} currentShiftId="shift-1" />)
+    const row = (await screen.findByText('Hoy Hugo')).closest('[data-order-row]') as HTMLElement
+    expect(within(row).getByText(/Asado de tira especial 2 kg/)).toBeInTheDocument()
+    expect(within(row).getByText('+2 más')).toBeInTheDocument()
+    expect(within(row).getByText('10:30')).toBeInTheDocument()
+
+    const tomorrow = screen.getByText('Mañana Marta').closest('[data-order-row]') as HTMLElement
+    expect(within(tomorrow).getByText('Turno mañana')).toBeInTheDocument()
+    expect(within(tomorrow).queryByText('+1 más')).not.toBeInTheDocument()
+    expect(within(tomorrow).queryByText(/más/)).not.toBeInTheDocument()
+  })
+
+  it('el panel arranca vacío, y al tocar un vencido dice Vencido con la fecha', async () => {
+    const user = userEvent.setup()
+    render(<OrdersScreen isAdmin={false} onBack={() => {}} currentShiftId="shift-1" />)
+    await screen.findByText('Hoy Hugo')
+    expect(screen.getByText('Elegí un pedido')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Cobrar' })).not.toBeInTheDocument()
+
+    await user.click(rowText('Vencida Vera'))
+    expect(screen.queryByText('Elegí un pedido')).not.toBeInTheDocument()
+    const panel = document.getElementById('order-late')!
+    expect(within(panel).getByText(/^Vencido · mié 9 dic/)).toHaveClass('text-danger-ink')
+    expect(within(panel).getByText(/turno tarde/)).toBeInTheDocument()
+    expect(within(panel).getByRole('button', { name: 'Cobrar' })).toBeInTheDocument()
+    expect(within(panel).queryByRole('button', { name: 'Listo' })).not.toBeInTheDocument()
+  })
+
+  it('las flechas cambian de pedido y Enter abre el cobro del elegido', async () => {
+    const user = userEvent.setup()
+    render(<OrdersScreen isAdmin={false} onBack={() => {}} currentShiftId="shift-1" />)
+    await screen.findByText('Hoy Hugo')
+
+    await user.keyboard('{ArrowDown}')
+    expect(document.getElementById('order-late')).toBeInTheDocument()
+    await user.keyboard('{ArrowDown}')
+    expect(document.getElementById('order-today')).toBeInTheDocument()
+    await user.keyboard('{ArrowUp}')
+    expect(document.getElementById('order-late')).toBeInTheDocument()
+
+    await user.keyboard('{Enter}')
+    expect(await screen.findByRole('heading', { name: 'Cobrar pedido' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Cobrar pedido' }).parentElement).toHaveTextContent('Vencida Vera')
+  })
+
+  it('Enter no hace nada con el foco en el buscador, ni con una ventana abierta', async () => {
+    const user = userEvent.setup()
+    render(<OrdersScreen isAdmin={false} onBack={() => {}} currentShiftId="shift-1" />)
+    await screen.findByText('Hoy Hugo')
+    await user.click(rowText('Hoy Hugo'))
+
+    await user.click(screen.getByPlaceholderText('Buscar cliente, teléfono o producto'))
+    await user.keyboard('{Enter}')
+    expect(screen.queryByRole('heading', { name: 'Cobrar pedido' })).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: '+ Nuevo pedido' }))
+    expect(await screen.findByRole('dialog')).toBeInTheDocument()
+    ;(document.activeElement as HTMLElement | null)?.blur()
+    await user.keyboard('{Enter}')
+    expect(screen.queryByRole('heading', { name: 'Cobrar pedido' })).not.toBeInTheDocument()
+  })
+
+  it('con el interruptor de Listo prendido vuelve a agrupar por estado y mostrar el botón', async () => {
+    const user = userEvent.setup()
+    render(<OrdersScreen isAdmin={false} onBack={() => {}} currentShiftId="shift-1" showReadyState />)
+    await screen.findByText('Hoy Hugo')
+    expect(screen.getByText('Listos')).toBeInTheDocument()
+    expect(screen.getByText('Pendientes')).toBeInTheDocument()
+    expect(document.querySelector('[data-day-chip]')).toBeNull()
+
+    await user.click(rowText('Hoy Hugo'))
+    const panel = document.getElementById('order-today')!
+    expect(within(panel).getByRole('button', { name: 'Listo' })).toBeInTheDocument()
   })
 })

@@ -6,6 +6,16 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 
 ---
 
+## En preparación
+
+### Pedidos
+
+- **La pantalla se ve por día y se cobra con el teclado.** Antes, cada pedido era una tarjeta que había que abrir y mostraba «Listo» y «Pendiente». Ahora hay botones arriba para saltar a «Vencidos», «Hoy», «Mañana» o un día, un renglón fino por pedido (hora o turno, cliente, primer producto y «+2 más», total) y, al tocarlo, el pedido completo a la derecha: productos, seña y cómo se pagó, cuánto resta y quién lo registró. Con las flechas de arriba y abajo se cambia de pedido y con Enter se abre «Cobrar».
+- **Pedidos sin hora y vencidos más claros.** Antes decían «Mañana» a secas. Ahora dicen «Turno mañana» o «Turno tarde», y un pedido que quedó sin retirar dice «Vencido · mié 9 dic» en rojo.
+- **Sin «Listo» ni «Pendiente» por ahora.** Se vuelven a mostrar cuando los carniceros marquen pedidos listos desde el celular. Las pestañas pasan a llamarse «Por retirar» y «Entregados y cancelados».
+
+---
+
 ## 0.7.12 — instalador armado el 11 de diciembre de 2026
 
 ### Caja

@@ -150,7 +150,7 @@ export function matchesOrderSearch(order: OrderRow, query: string): boolean {
 }
 
 export type OrdersView =
-  | { mode: 'grouped'; ready: OrderRow[]; pending: OrderRow[] }
+  | { mode: 'grouped'; ready: OrderRow[]; pending: OrderRow[]; active: OrderRow[] }
   | { mode: 'search'; results: OrderRow[] }
   | { mode: 'closed'; results: OrderRow[] }
 
@@ -184,5 +184,9 @@ export function buildOrdersView(
     mode: 'grouped',
     ready: orders.filter(o => o.status === 'ready').sort((a, b) => compareOrdersByPickup(a, b, ctx)),
     pending: orders.filter(o => o.status === 'pending').sort((a, b) => compareOrdersByPickup(a, b, ctx)),
+    // Por retirar, sin separar por estado: lo más próximo primero.
+    active: orders
+      .filter(o => o.status === 'ready' || o.status === 'pending')
+      .sort((a, b) => compareOrdersByPickup(a, b, ctx)),
   }
 }

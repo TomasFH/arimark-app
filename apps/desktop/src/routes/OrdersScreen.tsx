@@ -6,7 +6,10 @@
  */
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import NumericInput from '../components/NumericInput'
-import { ActionMenu, Button, CollapseReveal, Modal, ModalCloseButton, ModalLayer } from '../components/ui'
+import { Button, Modal, ModalCloseButton, ModalLayer } from '../components/ui'
+import OrderDetailPanel from '../components/OrderDetailPanel'
+import OrderListRow, { ORDER_ROW_GRID } from '../components/OrderListRow'
+import { ORDER_READY_STATE_ENABLED, type OrderDayGroup, groupOrdersByDay, isOrderOverdue, neighborOrderId } from '../lib/orderDayGroups'
 import { AdminSectionHeader } from '../components/AdminSectionHeader'
 import DecimalInput from '../components/DecimalInput'
 import OrderFormModal from '../components/OrderFormModal'
@@ -28,24 +31,15 @@ import {
   loadOrderChargeDraft,
   saveOrderChargeDraft,
 } from '../lib/orderChargeDraft'
-import { addDaysYmd, formatARS, todayLocalYmd, toLocalDateTime } from '../lib/datetime'
+import { addDaysYmd, formatARS, todayLocalYmd } from '../lib/datetime'
 import HistoryStoreSelect from '../components/HistoryStoreSelect'
 import {
-  DEPOSIT_METHOD_LABELS,
-  TIME_SLOT_LABELS,
-  estimatedBudgetTotal,
   paymentsForOrder,
   seedOrderCreateDraft,
 } from '../lib/orderCreateDraft'
 import {
   formatKgQty,
-  formatOrderQty,
-  formatOrderQtyHint,
-  checkPickupTime,
   clockMinutes,
-  hoursForDate,
-  isPickupDueSoon,
-  isPickupOutsideHoursOnDate,
   storeHoursSourceFromRecord,
   floorTicketPesos,
   type StoreHoursSource,
@@ -55,22 +49,8 @@ import { readScaleTicket } from '../lib/barcodeItem'
 import type { OrderSortContext } from '../lib/orderListSort'
 import type {
   OrderRow, OrderStatus, DepositPayment,
-  StoreRow, SaleItemDraft, BudgetCartLine,
+  StoreRow, SaleItemDraft,
 } from '../types/hw-api'
-
-const STATUS_LABELS: Record<OrderStatus, string> = {
-  pending: 'Pendiente',
-  ready: 'Listo',
-  delivered: 'Entregado',
-  cancelled: 'Cancelado',
-}
-
-const STATUS_COLORS: Record<OrderStatus, string> = {
-  pending: 'bg-accent-soft text-ink border-line',
-  ready: 'bg-raised text-ink border-line',
-  delivered: 'bg-accent-soft text-success border-line-accent',
-  cancelled: 'bg-raised text-muted border-line',
-}
 
 function todayDateStr(): string {
   return todayLocalYmd()
@@ -84,8 +64,9 @@ function isTomorrow(pickupDate: string): boolean {
   return pickupDate === addDaysYmd(todayDateStr(), 1)
 }
 
-function isOverdue(pickupDate: string, status: OrderStatus): boolean {
-  return status === 'pending' && pickupDate < todayDateStr()
+interface ListSection extends OrderDayGroup {
+  /** Texto cuando la sección está vacía (solo en la vista por estado). */
+  emptyText?: string
 }
 
 interface Props {
@@ -97,6 +78,8 @@ interface Props {
   sessionStoreId?: string
   /** Callback para inyectar el carrito del pedido en el POS (solo cuando hay turno activo) */
   onLogout?: () => void
+  /** Mostrar «Listo / Pendiente». Por defecto, el interruptor interno (apagado). */
+  showReadyState?: boolean
   onInjectOrderCart?: (cart: {
     orderId: string
     customerName: string
@@ -138,9 +121,10 @@ function ConfirmModal({ title, message, confirmLabel, confirmClassName = 'bg-acc
   )
 }
 
-export default function OrdersScreen({ isAdmin, onBack, currentShiftId, sessionStoreId, onLogout, onInjectOrderCart }: Props) {
+export default function OrdersScreen({ isAdmin, onBack, currentShiftId, sessionStoreId, onLogout, onInjectOrderCart, showReadyState = ORDER_READY_STATE_ENABLED }: Props) {
   const [ordersList, setOrdersList] = useState<OrderRow[]>([])
-  const [expandedIds, setExpandedIds] = useState<ReadonlySet<string>>(() => new Set())
+  // Panel vacío hasta que se toca un pedido.
+  const [selectedId, setSelectedId] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [search, setSearch] = useState('')
@@ -238,9 +222,37 @@ export default function OrdersScreen({ isAdmin, onBack, currentShiftId, sessionS
     () => buildOrdersView(ordersList, search, showClosed, sortCtx),
     [ordersList, search, showClosed, sortCtx],
   )
-  const listForScroll = ordersView.mode === 'grouped'
-    ? [...ordersView.ready, ...ordersView.pending]
-    : ordersView.results
+  const todayYmd = sortCtx.todayYmd
+
+  // Qué se ve en la lista: por día (lo normal), o por estado si está prendido «Listo / Pendiente».
+  const sections: ListSection[] = useMemo(() => {
+    if (ordersView.mode === 'search') {
+      return [{ key: 'search', title: 'Resultados', date: '', late: false, items: ordersView.results }]
+    }
+    if (ordersView.mode === 'closed') {
+      return [{ key: 'closed', title: 'Entregados y cancelados', date: '', late: false, items: ordersView.results }]
+    }
+    if (showReadyState) {
+      return [
+        { key: 'ready', title: 'Listos', date: '', late: false, items: ordersView.ready, emptyText: 'No hay pedidos listos.' },
+        { key: 'pending', title: 'Pendientes', date: '', late: false, items: ordersView.pending, emptyText: 'No hay pedidos pendientes.' },
+      ]
+    }
+    return groupOrdersByDay(ordersView.active, todayYmd)
+  }, [ordersView, showReadyState, todayYmd])
+  const dayStripVisible = ordersView.mode === 'grouped' && !showReadyState && sections.length > 0
+  const visibleOrders = useMemo(() => sections.flatMap(section => section.items), [sections])
+  const selectedOrder = useMemo(
+    () => visibleOrders.find(o => o.id === selectedId) ?? null,
+    [visibleOrders, selectedId],
+  )
+  const [stripDayKey, setStripDayKey] = useState<string | null>(null)
+  const selectedDayKey = selectedOrder
+    ? sections.find(section => section.items.some(o => o.id === selectedOrder.id))?.key ?? null
+    : null
+  const activeDayKey = selectedDayKey ?? stripDayKey
+  const listScrollRef = useRef<HTMLDivElement>(null)
+  const searchInputRef = useRef<HTMLInputElement>(null)
 
   const urgentTodayCount = useMemo(
     () => ordersList.filter(o => (o.status === 'pending' || o.status === 'ready') && isToday(o.pickupDate)).length,
@@ -251,18 +263,14 @@ export default function OrdersScreen({ isAdmin, onBack, currentShiftId, sessionS
     [ordersList]
   )
 
-  // Cuando se crea un pedido: limpia filtros para que sea visible, scroll y highlight temporal
+  // Cuando se crea un pedido: queda elegido, se lleva a la vista y se resalta un rato.
   useEffect(() => {
     if (!newOrderId) return
-    const el = document.getElementById(`order-${newOrderId}`)
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'center' })
-    }
+    document.getElementById(`order-row-${newOrderId}`)?.scrollIntoView?.({ behavior: 'smooth', block: 'center' })
     const timer = setTimeout(() => setNewOrderId(null), 2500)
     return () => clearTimeout(timer)
-  // listForScroll en deps para reintentar el scroll una vez que la lista se re-renderiza
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [newOrderId, listForScroll])
+  // visibleOrders en deps para reintentar el scroll una vez que la lista se re-renderiza
+  }, [newOrderId, visibleOrders])
 
   const defaultStoreId = (storeIdFilter && storeIdFilter !== 'all')
     ? storeIdFilter
@@ -291,6 +299,7 @@ export default function OrdersScreen({ isAdmin, onBack, currentShiftId, sessionS
       setSearch('')
       setShowClosed(false)
       setNewOrderId(saved.id)
+      setSelectedId(saved.id)
     } else {
       setOrdersList(prev => prev.map(order => order.id === saved.id ? saved : order))
     }
@@ -576,34 +585,110 @@ export default function OrdersScreen({ isAdmin, onBack, currentShiftId, sessionS
     setConfirmHardDelete(null)
   }
 
-  function toggleExpanded(orderId: string) {
-    setExpandedIds(prev => {
-      const next = new Set(prev)
-      if (next.has(orderId)) next.delete(orderId)
-      else next.add(orderId)
-      return next
-    })
+  /** Lleva el renglón a la vista sin taparlo con los encabezados fijos. */
+  function revealRow(orderId: string) {
+    const box = listScrollRef.current
+    const row = document.getElementById(`order-row-${orderId}`)
+    if (!box || !row) return
+    const head = box.querySelector<HTMLElement>('[data-list-head]')?.offsetHeight ?? 0
+    const day = box.querySelector<HTMLElement>('[data-day-head]')?.offsetHeight ?? 0
+    const top = row.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop
+    if (top - head - day < box.scrollTop) box.scrollTop = top - head - day
+    else if (top + row.offsetHeight + 12 > box.scrollTop + box.clientHeight) {
+      box.scrollTop = top + row.offsetHeight + 12 - box.clientHeight
+    }
   }
 
-  function renderOrderCard(order: OrderRow) {
+  function jumpToDay(key: string) {
+    const box = listScrollRef.current
+    const list = box?.querySelector<HTMLElement>(`[data-day-rows="${key}"]`)
+    if (!box || !list) return
+    const head = box.querySelector<HTMLElement>('[data-list-head]')?.offsetHeight ?? 0
+    const dayHead = list.previousElementSibling instanceof HTMLElement ? list.previousElementSibling.offsetHeight : 0
+    const top = list.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop
+    box.scrollTo?.({ top: top - head - dayHead, behavior: 'smooth' })
+    if (selectedId == null) setStripDayKey(key)
+  }
+
+  // Teclado: ↑ ↓ cambian de pedido y Enter abre «Cobrar» del elegido.
+  // Se lee todo desde una referencia para registrar el oyente una sola vez.
+  const keyStateRef = useRef({
+    modalOpen: false,
+    visibleIds: [] as string[],
+    selectedId: null as string | null,
+    selectedOrder: null as OrderRow | null,
+  })
+  keyStateRef.current = {
+    modalOpen: showCreate || editingOrder != null || chargeModalOrder != null || confirmStatus != null
+      || confirmCancel != null || confirmHardDelete != null || refundOrder != null,
+    visibleIds: visibleOrders.map(o => o.id),
+    selectedId: selectedOrder?.id ?? null,
+    selectedOrder,
+  }
+  const openChargeRef = useRef(openChargeModal)
+  openChargeRef.current = openChargeModal
+
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return
+      const state = keyStateRef.current
+      if (state.modalOpen) return
+      if (document.querySelector('[role="menu"], [role="dialog"]')) return
+      const target = event.target instanceof HTMLElement ? event.target : null
+      const tag = target?.tagName ?? ''
+
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        // En el buscador las flechas sirven para recorrer los resultados; en otros campos, no.
+        const inOtherField = target != null && target !== searchInputRef.current
+          && (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable)
+        if (inOtherField || tag === 'TEXTAREA' || tag === 'SELECT') return
+        const nextId = neighborOrderId(state.visibleIds, state.selectedId, event.key === 'ArrowDown' ? 1 : -1)
+        if (nextId == null) return
+        event.preventDefault()
+        setSelectedId(nextId)
+        revealRow(nextId)
+        return
+      }
+
+      if (event.key === 'Enter') {
+        // Enter en un campo o en un botón hace lo suyo; acá solo cuenta con el foco suelto.
+        if (event.repeat) return
+        if (target != null && (
+          tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || tag === 'BUTTON' || tag === 'A'
+          || target.isContentEditable || target.closest('[role="menuitem"], [role="tab"]')
+        )) return
+        const order = state.selectedOrder
+        if (!order || (order.status !== 'pending' && order.status !== 'ready')) return
+        event.preventDefault()
+        openChargeRef.current(order)
+      }
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [])
+
+  function renderRow(order: OrderRow) {
     return (
-      <OrderCard
+      <OrderListRow
         key={order.id}
         order={order}
-        expanded={expandedIds.has(order.id)}
-        onToggleExpanded={() => toggleExpanded(order.id)}
-        isAdmin={isAdmin}
+        selected={order.id === selectedOrder?.id}
+        late={isOrderOverdue(order, todayYmd)}
         isNew={order.id === newOrderId}
-        onRequestStatusChange={(o, s) => setConfirmStatus({ order: o, status: s })}
-        onCharge={openChargeModal}
-        onEdit={order.status === 'pending' ? () => openEdit(order) : undefined}
-        onCancel={order.status === 'delivered' ? undefined : () => setConfirmCancel(order)}
-        onHardDelete={isAdmin && order.status === 'cancelled' ? () => setConfirmHardDelete(order) : undefined}
+        showReadyState={showReadyState}
         hours={hoursByStore.get(order.storeId) ?? null}
-        sortCtx={sortCtx}
+        onSelect={() => setSelectedId(order.id)}
       />
     )
   }
+
+  const listLoaded = !loading && !error
+  const nothingToShow = listLoaded && visibleOrders.length === 0 && (showReadyState ? ordersView.mode !== 'grouped' : true)
+  const emptyText = ordersView.mode === 'search'
+    ? 'Ningún pedido coincide.'
+    : ordersView.mode === 'closed'
+      ? 'No hay entregados ni cancelados.'
+      : 'No hay pedidos por retirar.'
 
   return (
     <div className="flex flex-col flex-1 h-full bg-app text-ink overflow-hidden">
@@ -632,90 +717,110 @@ export default function OrdersScreen({ isAdmin, onBack, currentShiftId, sessionS
         }
       />
 
-      <div className="flex-1 overflow-y-auto px-6 py-4 space-y-5">
-        <div className="flex items-center gap-3">
-          <input
-            type="text"
-            value={search}
-            onChange={e => setSearch(e.target.value)}
-            placeholder="Buscar cliente, teléfono o producto (incluye entregados)"
-            className="min-w-0 flex-1 rounded-lg border border-line bg-panel px-3 py-2 text-sm text-ink placeholder:text-muted focus:border-line-accent focus:outline-none"
-          />
-          <div className="inline-flex shrink-0 rounded-lg border border-line-accent bg-accent-soft p-1" role="tablist" aria-label="Qué pedidos ver">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={!showClosed}
-              onClick={() => setShowClosed(false)}
-              className={`rounded-md px-3 py-1.5 text-xs font-semibold ${
-                !showClosed ? 'bg-accent text-accent-fg shadow-[0_1px_2px_rgba(28,28,30,0.18)]' : 'text-ink hover:bg-panel'
-              }`}
-            >
-              Listos y pendientes
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={showClosed}
-              onClick={() => setShowClosed(true)}
-              className={`rounded-md px-3 py-1.5 text-xs font-semibold ${
-                showClosed ? 'bg-accent text-accent-fg shadow-[0_1px_2px_rgba(28,28,30,0.18)]' : 'text-ink hover:bg-panel'
-              }`}
-            >
-              Entregados y cancelados
-            </button>
-          </div>
+      <div className="flex shrink-0 items-center gap-3 px-6 pt-4">
+        <input
+          ref={searchInputRef}
+          type="text"
+          value={search}
+          onChange={e => setSearch(e.target.value)}
+          placeholder="Buscar cliente, teléfono o producto"
+          className="h-[38px] min-w-0 flex-1 rounded-lg border border-line bg-panel px-3 text-sm text-ink placeholder:text-muted focus:border-line-accent focus:outline-none"
+        />
+        <div className="inline-flex shrink-0 rounded-lg border border-line-accent bg-accent-soft p-1" role="tablist" aria-label="Qué pedidos ver">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={!showClosed}
+            onClick={() => setShowClosed(false)}
+            className={`rounded-md px-3 py-1.5 text-xs font-semibold ${
+              !showClosed ? 'bg-accent text-accent-fg shadow-[0_1px_2px_rgba(28,28,30,0.18)]' : 'text-ink hover:bg-panel'
+            }`}
+          >
+            Por retirar
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={showClosed}
+            onClick={() => setShowClosed(true)}
+            className={`rounded-md px-3 py-1.5 text-xs font-semibold ${
+              showClosed ? 'bg-accent text-accent-fg shadow-[0_1px_2px_rgba(28,28,30,0.18)]' : 'text-ink hover:bg-panel'
+            }`}
+          >
+            Entregados y cancelados
+          </button>
         </div>
-        {loading && <p className="text-muted text-sm text-center py-8 animate-pulse">Cargando pedidos…</p>}
-        {error && <p className="text-danger text-sm text-center py-8">{error}</p>}
-        {!loading && !error && ordersView.mode === 'search' && (
-          ordersView.results.length === 0 ? (
-            <p className="text-muted text-sm text-center py-8">Ningún pedido coincide.</p>
-          ) : (
-            <section className="space-y-3">
-              <h2 className="text-xs font-semibold uppercase tracking-wide text-muted">
-                Resultados <span className="tabular-nums">({ordersView.results.length})</span>
-              </h2>
-              {ordersView.results.map(renderOrderCard)}
-            </section>
-          )
-        )}
-        {!loading && !error && ordersView.mode === 'closed' && (
-          <section className="space-y-3">
-            <h2 className="text-xs font-semibold uppercase tracking-wide text-muted">
-              Entregados y cancelados <span className="tabular-nums">({ordersView.results.length})</span>
-            </h2>
-            {ordersView.results.length === 0 ? (
-              <p className="text-xs text-subtle px-1">No hay entregados ni cancelados.</p>
-            ) : (
-              ordersView.results.map(renderOrderCard)
-            )}
-          </section>
-        )}
-        {!loading && !error && ordersView.mode === 'grouped' && (
-          <>
-            <section className="space-y-3">
-              <h2 className="text-xs font-semibold uppercase tracking-wide text-muted">
-                Listos <span className="tabular-nums text-muted">({ordersView.ready.length})</span>
-              </h2>
-              {ordersView.ready.length === 0 ? (
-                <p className="text-xs text-subtle px-1">No hay pedidos listos.</p>
-              ) : (
-                ordersView.ready.map(renderOrderCard)
-              )}
-            </section>
-            <section className="space-y-3">
-              <h2 className="text-xs font-semibold uppercase tracking-wide text-muted">
-                Pendientes <span className="tabular-nums text-muted">({ordersView.pending.length})</span>
-              </h2>
-              {ordersView.pending.length === 0 ? (
-                <p className="text-xs text-subtle px-1">No hay pedidos pendientes.</p>
-              ) : (
-                ordersView.pending.map(renderOrderCard)
-              )}
-            </section>
-          </>
-        )}
+      </div>
+
+      {dayStripVisible && (
+        <div className="flex shrink-0 gap-2 overflow-x-auto px-6 pt-3.5" aria-label="Saltar a un día">
+          {sections.map(section => (
+            <button
+              key={section.key}
+              type="button"
+              data-day-chip={section.key}
+              aria-pressed={section.key === activeDayKey}
+              onClick={() => jumpToDay(section.key)}
+              className={`flex min-w-24 shrink-0 flex-col items-start gap-px rounded-[10px] border px-3 py-[7px] text-left ${
+                section.key === activeDayKey ? 'border-accent bg-accent-soft' : 'border-line bg-panel hover:bg-hover'
+              }`}
+            >
+              <b className={`text-[13px] font-[650] ${section.late ? 'text-danger-ink' : 'text-ink'}`}>{section.title}</b>
+              <span className="text-[11px] tabular-nums text-muted">
+                {section.items.length} pedido{section.items.length === 1 ? '' : 's'}
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
+
+      <div className="mt-3.5 grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_360px] border-t border-line">
+        <div ref={listScrollRef} className="relative min-h-0 overflow-y-auto" role="listbox" aria-label="Pedidos">
+          {loading && <p className="animate-pulse py-8 text-center text-sm text-muted">Cargando pedidos…</p>}
+          {error && <p className="py-8 text-center text-sm text-danger-ink">{error}</p>}
+          {listLoaded && (
+            <>
+              <div
+                data-list-head
+                className={`${ORDER_ROW_GRID} sticky top-0 z-[3] h-[34px] border-b border-line bg-app pl-[25px] pr-5 text-[11px] font-semibold uppercase tracking-[0.04em] text-muted`}
+              >
+                <span>Retiro</span><span>Cliente</span><span>Productos</span><span className="text-right">Total</span>
+              </div>
+              {nothingToShow && <p className="px-6 py-8 text-center text-sm text-muted">{emptyText}</p>}
+              {sections.map(section => (
+                <div key={section.key}>
+                  <div data-day-head className="sticky top-[34px] z-[2] flex items-baseline gap-2 bg-app px-5 pb-1.5 pt-3.5">
+                    <b className={`text-sm font-[650] ${section.late ? 'text-danger-ink' : 'text-ink'}`}>{section.title}</b>
+                    {section.date && <span className="text-xs text-muted">{section.date}</span>}
+                    {(section.key === 'search' || section.key === 'closed' || section.key === 'ready' || section.key === 'pending') && (
+                      <span className="text-xs tabular-nums text-muted">({section.items.length})</span>
+                    )}
+                  </div>
+                  {section.items.length === 0 ? (
+                    section.emptyText ? <p data-day-rows={section.key} className="px-5 text-xs text-subtle">{section.emptyText}</p> : null
+                  ) : (
+                    <div data-day-rows={section.key} className="mx-3 overflow-hidden rounded-[10px] border border-line bg-panel">
+                      {section.items.map(renderRow)}
+                    </div>
+                  )}
+                </div>
+              ))}
+              <div className="h-5" />
+            </>
+          )}
+        </div>
+        <OrderDetailPanel
+          order={selectedOrder}
+          isAdmin={isAdmin}
+          showReadyState={showReadyState}
+          hours={selectedOrder ? hoursByStore.get(selectedOrder.storeId) ?? null : null}
+          sortCtx={sortCtx}
+          onRequestStatusChange={(o, status) => setConfirmStatus({ order: o, status })}
+          onCharge={openChargeModal}
+          onEdit={selectedOrder?.status === 'pending' ? () => openEdit(selectedOrder) : undefined}
+          onCancel={selectedOrder && selectedOrder.status !== 'delivered' ? () => setConfirmCancel(selectedOrder) : undefined}
+          onHardDelete={isAdmin && selectedOrder?.status === 'cancelled' ? () => setConfirmHardDelete(selectedOrder) : undefined}
+        />
       </div>
 
       {(showCreate || editingOrder) && (
@@ -1013,245 +1118,6 @@ export default function OrdersScreen({ isAdmin, onBack, currentShiftId, sessionS
           onCancel={() => setConfirmHardDelete(null)}
         />
       )}
-    </div>
-  )
-}
-
-// ---------------------------------------------------------------------------
-// Componentes internos
-// ---------------------------------------------------------------------------
-
-function productSummary(lines: BudgetCartLine[]): string {
-  return lines.map(line => {
-    const hint = formatOrderQtyHint(line)
-    const qty = hint ? `${formatOrderQty(line)} ${hint}` : formatOrderQty(line)
-    return `${line.name} ${qty}`
-  }).join(' · ')
-}
-
-function ProductDetailList({ lines }: { lines: BudgetCartLine[] }) {
-  return (
-    <ul className="flex flex-wrap gap-2">
-      {lines.map((line, i) => {
-        const hint = formatOrderQtyHint(line)
-        const qty = hint ? `${formatOrderQty(line)} ${hint}` : formatOrderQty(line)
-        const price = `${formatARS(line.unitPrice)}/${line.unit === 'kg' ? 'kg' : 'u'}`
-        return (
-          <li key={i} className="flex min-w-0 max-w-full items-baseline gap-2 rounded-lg bg-app px-3 py-1.5">
-            <span className="min-w-0 max-w-[18rem] truncate text-sm text-ink" title={line.name}>{line.name}</span>
-            <span className="shrink-0 text-sm tabular-nums text-ink" title={qty}>{qty}</span>
-            <span className="shrink-0 text-xs tabular-nums text-muted" title={price}>{price}</span>
-          </li>
-        )
-      })}
-    </ul>
-  )
-}
-
-interface OrderCardProps {
-  order: OrderRow
-  expanded: boolean
-  onToggleExpanded: () => void
-  isAdmin: boolean
-  isNew?: boolean
-  onRequestStatusChange: (order: OrderRow, status: OrderStatus) => void
-  onCharge: (order: OrderRow) => void
-  onEdit?: () => void
-  onCancel?: () => void
-  onHardDelete?: () => void
-  hours?: StoreHoursSource | null
-  sortCtx?: OrderSortContext
-}
-
-function OrderCard({ order, expanded, onToggleExpanded, isAdmin, isNew = false, onRequestStatusChange, onCharge, onEdit, onCancel, onHardDelete, hours, sortCtx }: OrderCardProps) {
-
-  const today = isToday(order.pickupDate)
-  const tomorrow = isTomorrow(order.pickupDate)
-  const overdue = isOverdue(order.pickupDate, order.status)
-  const dueSoon = isPickupDueSoon({
-    pickupDate: order.pickupDate,
-    pickupTime: order.pickupTime,
-    todayYmd: sortCtx?.todayYmd ?? todayDateStr(),
-    nowMinutes: sortCtx?.nowMinutes ?? clockMinutes(),
-  })
-  const dayHours = hours ? hoursForDate(hours, order.pickupDate) : null
-  const outsideHours = isPickupOutsideHoursOnDate(order, hours)
-
-  const depositPayments: DepositPayment[] = paymentsForOrder(order)
-
-  const formattedDate = new Date(order.pickupDate + 'T00:00:00').toLocaleDateString('es-AR', {
-    weekday: 'short', day: 'numeric', month: 'short',
-  })
-
-  function timeSlotLabel(): string | null {
-    if (!order.timeSlot) return null
-    if (order.timeSlot === 'specific' && order.pickupTime) {
-      const check = dayHours ? checkPickupTime(order.pickupTime, dayHours) : null
-      if (check?.window === 'morning') return `Turno mañana · ${order.pickupTime}`
-      if (check?.window === 'afternoon') return `Turno tarde · ${order.pickupTime}`
-      return order.pickupTime
-    }
-    return TIME_SLOT_LABELS[order.timeSlot]
-  }
-
-  const estimate = estimatedBudgetTotal(order.budgetItems ?? [])
-  const productLines = order.budgetItems && order.budgetItems.length > 0 ? order.budgetItems : null
-
-  const surface = order.status === 'cancelled'
-    ? 'border-line bg-panel opacity-60'
-    : overdue
-      ? 'border-line-strong bg-panel'
-      : today || order.priority
-        ? 'border-line-strong bg-panel'
-        : 'border-line bg-panel'
-
-  return (
-    <div
-      id={`order-${order.id}`}
-      className={`rounded-xl border ${surface} ${isNew ? 'ring-2 ring-accent shadow-[0_8px_24px_rgba(232,93,76,0.18)]' : ''}`}
-    >
-      <div
-        className={`flex cursor-pointer items-start gap-3 px-4 py-3 hover:bg-hover ${expanded ? 'rounded-t-xl' : 'rounded-xl'}`}
-        onClick={onToggleExpanded}
-      >
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            {order.priority && (
-              <span className="text-xs text-muted" title="Prioritario">⚡</span>
-            )}
-            <span className="min-w-0 max-w-[18rem] truncate text-base font-semibold text-ink" title={order.customerName}>
-              {order.customerName}
-            </span>
-            <span className={`text-xs font-medium px-2 py-0.5 rounded-full border ${STATUS_COLORS[order.status]}`}>
-              {STATUS_LABELS[order.status]}
-            </span>
-            {overdue && order.status !== 'cancelled' && (
-              <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-raised text-danger border border-line-strong">Vencido</span>
-            )}
-            {!overdue && today && (
-              <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-raised text-ink border border-line-strong">Hoy</span>
-            )}
-            {!overdue && tomorrow && (
-              <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-app text-muted border border-line">Mañana</span>
-            )}
-            {dueSoon && (order.status === 'pending' || order.status === 'ready') && (
-              <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-raised text-ink border border-line">Retiro próximo</span>
-            )}
-            {outsideHours && (order.status === 'pending' || order.status === 'ready') && (
-              <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-raised text-danger border border-line-strong" title="El horario de retiro ya no cae en la franja actual del local. Avisá al cliente.">Fuera de horario</span>
-            )}
-            <span className="text-sm text-ink">{formattedDate}</span>
-            {timeSlotLabel() && <span className="text-xs text-muted">{timeSlotLabel()}</span>}
-            {estimate > 0 && (
-              <span className="text-sm font-semibold tabular-nums text-ink">{formatARS(estimate)}</span>
-            )}
-            {!expanded && order.depositAmount > 0 && (
-              <span className="text-xs text-blue-300/90">{formatARS(order.depositAmount)} seña</span>
-            )}
-          </div>
-          {!expanded && (
-            <p
-              className="mt-1.5 truncate text-sm text-muted"
-              title={productLines ? productSummary(productLines) : order.items}
-            >
-              {productLines ? productSummary(productLines) : order.items}
-            </p>
-          )}
-        </div>
-        <svg className={`mt-1 h-4 w-4 shrink-0 text-muted transition-transform ${expanded ? 'rotate-180' : ''}`} viewBox="0 0 20 20" fill="none" aria-hidden>
-          <path d="M5 8l5 5 5-5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-      </div>
-
-      <CollapseReveal open={expanded}>
-        <div className="space-y-3 border-t border-line px-4 py-3">
-          {(order.phone || depositPayments.length > 0) && (
-          <div className="flex flex-wrap items-baseline gap-x-5 gap-y-1">
-            {order.phone && (
-              <p className="text-sm text-muted">Tel <span className="text-ink">{order.phone}</span></p>
-            )}
-            {depositPayments.length > 0 && (
-              <p className="text-sm text-muted">
-                Seña <span className="font-medium tabular-nums text-ink">{formatARS(order.depositAmount)}</span>
-                {depositPayments.map(p => (
-                  <span key={p.method}>
-                    {' · '}{DEPOSIT_METHOD_LABELS[p.method]}{' '}
-                    <span className="tabular-nums text-ink">{formatARS(p.amount)}</span>
-                  </span>
-                ))}
-              </p>
-            )}
-          </div>
-          )}
-          {order.notes && (
-            <p className="max-w-prose text-sm text-muted break-words">
-              Notas <span className="text-ink">{order.notes}</span>
-            </p>
-          )}
-          {(order.createdBy || order.readyByName || order.updatedBy) && (
-          <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-            {order.createdBy && (
-              <p className="text-xs text-muted">
-                Registrado por <span className="text-ink">{order.createdBy}</span>
-                {order.createdAt ? ` · ${toLocalDateTime(order.createdAt)}` : ''}
-              </p>
-            )}
-            {order.readyByName && order.readyAt && (
-              <p className="text-xs text-success">
-                Listo por <span className="font-medium">{order.readyByName}</span>
-                {' · '}{toLocalDateTime(order.readyAt)}
-              </p>
-            )}
-            {order.status === 'delivered' && (order.updatedBy || order.updatedAt) && (
-              <p className="text-xs text-success">
-                Cobrado por <span className="font-medium">{order.updatedBy ?? '—'}</span>
-                {order.updatedAt ? ` · ${toLocalDateTime(order.updatedAt)}` : ''}
-              </p>
-            )}
-            {order.status !== 'delivered' && order.updatedBy && (
-              <p className="text-xs text-subtle">
-                Última modificación: {order.updatedBy}
-              </p>
-            )}
-          </div>
-          )}
-
-          {productLines ? (
-            <ProductDetailList lines={productLines} />
-          ) : order.items ? (
-            <p className="text-sm text-muted" title={order.items}>{order.items}</p>
-          ) : null}
-
-          {(order.status === 'pending' || order.status === 'ready') && (
-            <div className="flex items-center gap-2 pt-1 border-t border-line" onClick={e => e.stopPropagation()}>
-              {order.status === 'pending' && (
-                <Button size="sm" variant="secondary" onClick={() => onRequestStatusChange(order, 'ready')}>
-                  Listo
-                </Button>
-              )}
-              <Button size="sm" onClick={() => onCharge(order)}>
-                Cobrar
-              </Button>
-              <ActionMenu
-                items={[
-                  ...(order.status === 'ready'
-                    ? [{ id: 'undo', label: 'Deshacer', onSelect: () => onRequestStatusChange(order, 'pending') }]
-                    : []),
-                  ...(onEdit ? [{ id: 'edit', label: 'Editar', onSelect: onEdit }] : []),
-                  ...(onCancel ? [{ id: 'cancel', label: 'Cancelar pedido', danger: true, onSelect: onCancel }] : []),
-                ]}
-              />
-            </div>
-          )}
-          {order.status === 'cancelled' && isAdmin && onHardDelete && (
-            <div className="pt-1 border-t border-line" onClick={e => e.stopPropagation()}>
-              <Button size="sm" variant="danger" onClick={onHardDelete} title="Eliminar permanentemente">
-                Eliminar permanentemente
-              </Button>
-            </div>
-          )}
-        </div>
-      </CollapseReveal>
     </div>
   )
 }
