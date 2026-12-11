@@ -12,6 +12,14 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 
 - **«Otros» pide solo el importe.** Antes, para cobrar algo con «Otros» (999) desde «Manual», había que escribir 1 kg y el total para que el precio diera bien. Ahora, al elegir el 999, aparece un solo campo, «Importe ($)». En el carrito la línea dice «Importe escrito a mano», sin kilos. Si querés explicar por qué se usó, están las notas de siempre.
 
+### Pedidos
+
+- **La etiqueta de una oferta vuelve a ocupar el renglón del corte.** Antes, si el pedido decía «Asado» y al cobrarlo se escaneaba la etiqueta de «Asado x2kg», la oferta entraba como renglón aparte y el «Asado» quedaba tildado para cobrarse con los kilos anotados: había que destildarlo a mano. Ahora la etiqueta de la oferta ocupa el renglón del «Asado» y se cobra el total del ticket. Manda el PLU de la etiqueta, no los kilos: una etiqueta de «Asado» se cobra como asado común aunque pase de 2 kg.
+
+### Catálogo (cajeras y jefes)
+
+- **Las ofertas vuelven a saber de qué corte salen.** Antes, desde noviembre, las PCs habían perdido ese dato. Por eso las ofertas (por ejemplo «Asado x2kg» o «Vacío pieza entera») aparecían para elegir en la visita del proveedor y en los envíos entre locales, la ficha del «Mapa» no decía de qué corte eran y en «Editar precios» no tenían la marca «oferta». Ahora vuelven las 35 ofertas de octubre con su corte, en todas las PCs, y la visita del proveedor las esconde otra vez, también en el celular. Falda puchero x2kg, Milanesas x3kg y Bola/cuadrada pieza siguen sueltas, como antes. Una PC instalada de cero ya arranca con esos datos y no se los puede borrar a las demás.
+
 ### Balanzas
 
 - **«Otros» (999) ya no se carga en las Kretz.** Antes, al cargar el catálogo en una Kretz, también se mandaba «Otros». En la Kretz el 999 es el número del total del ticket: si un carnicero lo usaba, esa línea salía con el mismo código que el total y la caja no la cobraba. Ahora la carga lo saltea y lo muestra en la lista de omitidos con el motivo. «Otros» sigue igual en la caja. El 999 que ya quedó cargado en las Kretz no se borra: la app todavía no sabe borrar productos de la balanza.

@@ -2,6 +2,7 @@
  * Tests de publicación de catálogo: omite vacío, archiva snapshot previo.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { eq } from 'drizzle-orm'
 import { createInMemoryDb } from '../../db/__tests__/helpers/inMemoryDb'
 import { stores, users, products, productPrices, storeProducts, catalogAuditEvents } from '../../db/schema'
 
@@ -216,9 +217,10 @@ describe('catalogPublish', () => {
     await publishCatalog(TENANT, STORE)
 
     const catalogPayload = mockSetDoc.mock.calls
-      .map(c => c[1] as { products?: Array<{ productId: string; baseProductId: string | null }>; archivedAt?: string })
+      .map(c => c[1] as { products?: Array<{ productId: string; baseProductId?: string }>; archivedAt?: string })
       .find(p => Array.isArray(p.products) && !('archivedAt' in p))
-    expect(catalogPayload?.products?.find(row => row.productId === 'asado')?.baseProductId).toBeNull()
+    // Sin vínculo, el campo no viaja: la 0.7.11 borraba su vínculo al recibirlo vacío.
+    expect(catalogPayload?.products?.find(row => row.productId === 'asado')).not.toHaveProperty('baseProductId')
     expect(catalogPayload?.products?.find(row => row.productId === 'pack')?.baseProductId).toBe('asado')
   })
 
@@ -511,6 +513,71 @@ describe('catalogPublish', () => {
       await publishCatalog(TENANT, STORE, { archive: false })
 
       expect(publishedProducts().find(p => p.productId === 'prod-maple')?.price).toBe(5500)
+    })
+  })
+
+  describe('vínculos oferta → corte', () => {
+    function seedAsadoPair(linked: boolean): void {
+      db.insert(products).values([
+        { id: 'asado', name: 'Asado', category: 'beef_cut', unit: 'kg', pluNumber: 1, active: true, createdAt: '2026-10-01T00:00:00.000Z' },
+        { id: 'pack', name: 'Asado x2kg', category: 'beef_cut', unit: 'kg', pluNumber: 301, baseProductId: linked ? 'asado' : null, active: true, createdAt: '2026-10-01T00:00:00.000Z' },
+      ]).run()
+      db.insert(productPrices).values([
+        { id: 'price-asado', productId: 'asado', storeId: STORE, price: 20000, validFrom: '2026-10-08T00:00:00.000Z', validTo: null, createdBy: 'user-001' },
+        { id: 'price-pack', productId: 'pack', storeId: STORE, price: 15000, validFrom: '2026-10-08T00:00:00.000Z', validTo: null, createdBy: 'user-001' },
+      ]).run()
+    }
+
+    function cloudWithPackBase(baseProductId: string | null) {
+      return {
+        exists: () => true,
+        data: () => ({
+          products: [
+            { productId: 'asado', pluNumber: 1, name: 'Asado', category: 'beef_cut', unit: 'kg', price: 20000, baseProductId: null },
+            { productId: 'pack', pluNumber: 301, name: 'Asado x2kg', category: 'beef_cut', unit: 'kg', price: 15000, baseProductId },
+          ],
+          updatedAt: '2026-11-23T14:12:40.218Z',
+        }),
+      }
+    }
+
+    function publishedBase(productId: string): string | undefined {
+      const payload = mockSetDoc.mock.calls
+        .map(c => c[1] as { products?: Array<{ productId: string; baseProductId?: string }>; archivedAt?: string })
+        .find(p => Array.isArray(p.products) && !('archivedAt' in p))
+      return payload?.products?.find(p => p.productId === productId)?.baseProductId
+    }
+
+    it('una PC sin vínculos no se los borra a la nube: los toma antes de publicar', async () => {
+      seedAsadoPair(false)
+      // Un cambio de esta PC que sí hay que subir: el asado subió de precio.
+      db.update(productPrices).set({ price: 22000 }).where(eq(productPrices.id, 'price-asado')).run()
+      mockGetDoc.mockResolvedValue(cloudWithPackBase('asado'))
+
+      await publishCatalog(TENANT, STORE, { archive: false })
+
+      expect(publishedBase('pack')).toBe('asado')
+      expect(db.select().from(products).all().find(p => p.id === 'pack')?.baseProductId).toBe('asado')
+    })
+
+    it('si solo le faltaban los vínculos, los toma y no vuelve a publicar', async () => {
+      seedAsadoPair(false)
+      mockGetDoc.mockResolvedValue(cloudWithPackBase('asado'))
+
+      await publishCatalog(TENANT, STORE, { archive: false })
+
+      expect(mockSetDoc).not.toHaveBeenCalled()
+      expect(db.select().from(products).all().find(p => p.id === 'pack')?.baseProductId).toBe('asado')
+    })
+
+    it('una PC con vínculos los vuelve a subir sobre una nube que los tiene vacíos', async () => {
+      seedAsadoPair(true)
+      mockGetDoc.mockResolvedValue(cloudWithPackBase(null))
+
+      await publishCatalog(TENANT, STORE, { archive: false })
+
+      expect(publishedBase('pack')).toBe('asado')
+      expect(publishedBase('asado')).toBeUndefined()
     })
   })
 })

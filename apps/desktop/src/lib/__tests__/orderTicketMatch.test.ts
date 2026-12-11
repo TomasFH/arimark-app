@@ -459,4 +459,61 @@ describe('matchOrderTicket', () => {
       orderedName: null,
     })
   })
+
+  describe('pedido anotado con el corte común (decisión 34: manda el PLU de la etiqueta)', () => {
+    const asadoLine = (): OrderChargeLine => line({
+      productId: 'asado',
+      name: 'Asado',
+      pluNumber: 1,
+      estimatedQty: 2,
+      unitPrice: 20000,
+    })
+
+    it('la etiqueta de la oferta ocupa el renglón del corte y cobra el ticket', () => {
+      const result = matchOrderTicket([asadoLine()], { pluNumber: 301, totalPesos: 30000 }, cuts)
+
+      expect(result.notice).toBeNull()
+      expect(result.touchedIndex).toBe(0)
+      expect(result.lines).toHaveLength(1)
+      expect(result.lines[0]).toMatchObject({
+        productId: 'pack',
+        name: 'Asado x2kg',
+        pluNumber: 301,
+        unitPrice: 15000,
+        ticketTotal: 30000,
+        orderedName: 'Asado',
+        extra: false,
+      })
+      const item = saleItemFromChargeLine(result.lines[0]!)
+      expect(item).toMatchObject({ productId: 'pack', pluNumber: 301, subtotal: 30000 })
+      expect(item?.weightKg).toBeCloseTo(2, 8)
+    })
+
+    it('sin el vínculo, la oferta entra aparte y el renglón del corte queda para cobrar', () => {
+      const unlinked = [asado, { ...pack, baseProductId: null }]
+      const result = matchOrderTicket([asadoLine()], { pluNumber: 301, totalPesos: 30000 }, unlinked)
+
+      expect(result.lines).toHaveLength(2)
+      expect(result.lines[0]).toMatchObject({ productId: 'asado', ticketTotal: null, checked: true })
+      expect(result.lines[1]).toMatchObject({ productId: 'pack', extra: true, ticketTotal: 30000 })
+    })
+
+    it('la etiqueta del corte común sigue común aunque pase de 2 kg', () => {
+      const result = matchOrderTicket([asadoLine()], { pluNumber: 1, totalPesos: 50000 }, cuts)
+
+      expect(result.lines).toHaveLength(1)
+      expect(result.lines[0]).toMatchObject({
+        productId: 'asado',
+        name: 'Asado',
+        pluNumber: 1,
+        unitPrice: 20000,
+        ticketTotal: 50000,
+        orderedName: null,
+        extra: false,
+      })
+      const item = saleItemFromChargeLine(result.lines[0]!)
+      expect(item).toMatchObject({ productId: 'asado', subtotal: 50000 })
+      expect(item?.weightKg).toBeCloseTo(2.5, 8)
+    })
+  })
 })

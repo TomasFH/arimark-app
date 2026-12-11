@@ -20,6 +20,7 @@ import {
   ensureCatalogSeedUser,
   ensureMasterCatalogProducts,
   FALLBACK_PRODUCT_ID,
+  loadMasterCatalog,
   productIdForPlu,
   seedCatalogOntoStore,
 } from '../seedStoreCatalog'
@@ -142,6 +143,25 @@ describe('seedCatalogOntoStore', () => {
     expect(db.select().from(products).where(eq(products.pluNumber, 999)).get()?.name).toBe('Ya existe')
     expect(db.select().from(products).where(eq(products.pluNumber, 8)).get()?.name).toBe('Sin precio')
     expect(db.select().from(productPrices).all()).toHaveLength(0)
+  })
+
+  it('lee el corte de origen de las ofertas y descarta uno inválido', () => {
+    const filePath = path.join(tmpDir, 'catalog-base.json')
+    fs.writeFileSync(filePath, JSON.stringify({
+      products: [
+        { plu: 1, name: 'Asado', category: 'beef_cut', unit: 'kg', price: 20000 },
+        { plu: 301, name: 'Asado x2kg', category: 'beef_cut', unit: 'kg', price: 15000, basePlu: 1 },
+        { plu: 302, name: 'A sí mismo', category: 'beef_cut', unit: 'kg', price: 1, basePlu: 302 },
+        { plu: 303, name: 'Cero', category: 'beef_cut', unit: 'kg', price: 1, basePlu: 0 },
+        { plu: 304, name: 'Decimal', category: 'beef_cut', unit: 'kg', price: 1, basePlu: 1.5 },
+        { plu: 305, name: 'Texto', category: 'beef_cut', unit: 'kg', price: 1, basePlu: '1' },
+      ],
+    }))
+
+    const withBase = (loadMasterCatalog(filePath)?.products ?? []).filter(p => 'basePlu' in p)
+    expect(withBase).toEqual([
+      { plu: 301, name: 'Asado x2kg', category: 'beef_cut', unit: 'kg', price: 15000, basePlu: 1 },
+    ])
   })
 
   it('no asocia el producto fallback al local al sembrar precios', () => {

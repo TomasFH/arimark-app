@@ -18,6 +18,7 @@ import {
   seedCatalogOntoStore,
 } from './db/seedStoreCatalog'
 import { retireUnnumberedDuplicates } from './db/catalogDuplicates'
+import { restoreFactoryCutLinks } from './db/cutLinks'
 import { signInAnon } from './licensing/installation'
 import { STORE_SYNC_BOOTSTRAP } from './licensing/storeSyncMarkers'
 import { setInitStatus } from './ipc/initStatus.handler'
@@ -196,6 +197,13 @@ app.whenReady().then(async () => {
     retireUnnumberedDuplicates()
   } catch (err) {
     log.error('[main] No se pudieron revisar las copias repetidas sin PLU', err)
+  }
+  // PC sin ningún vínculo oferta → corte (instalada de cero): los de la lista de fábrica.
+  // Va antes del primer sync, así esta PC no publica el catálogo sin ellos.
+  try {
+    restoreFactoryCutLinks()
+  } catch (err) {
+    log.error('[main] No se pudieron reponer los vínculos oferta → corte', err)
   }
 
   // 3. Inicializar hardware y registrar handlers IPC.

@@ -10,6 +10,8 @@
  *  - Visibilidad por local (`available`) viaja en cada ítem del catálogo de ese local.
  *  - Un precio de la lista de fábrica («Sistema (catálogo)») es solo un relleno de PC
  *    nueva: lleva una fecha vieja y cualquier precio publicado le gana.
+ *  - Vínculo oferta → corte: el que llega se guarda; uno vacío no borra el de esta PC
+ *    (ver `db/cutLinks.ts`).
  * Después del merge one-shot se republica el union **solo si el contenido
  * (precios/ficha/visibilidad) difiere**, y sin archivar versión. El login/↺
  * no genera entradas en Versiones. El listener en vivo
@@ -18,7 +20,6 @@
  */
 import { getFirestore, doc, getDoc, onSnapshot, type Unsubscribe } from 'firebase/firestore'
 import { v4 as uuidv4 } from 'uuid'
-import { z } from 'zod'
 import log from 'electron-log'
 import { and, eq, isNull, ne } from 'drizzle-orm'
 import { getDb } from '../db/client'
@@ -30,6 +31,8 @@ import { notifyRenderer } from './notifyRenderer'
 import { IPC } from '../ipc/channels'
 import { ensureUserStubWith } from './syncUserStub'
 import { mergeRemotePriceHistory, parseRemotePriceHistory, type RemotePriceHistoryRow } from './priceHistoryMerge'
+import { readRemoteBaseProductId } from './cutLinkMerge'
+import { applyCutLinks } from '../db/cutLinks'
 import { CATALOG_SEED_USER_ID } from '../db/seedStoreCatalog'
 
 /**
@@ -51,8 +54,8 @@ interface CatalogProduct {
   /** Visibilidad en este local. Ausente = no tocar (compat con snapshots viejos). */
   available?: boolean
   /**
-   * Corte suelto. Ausente = no tocar el enlace local (snapshots viejos).
-   * Null = el producto es su propia mercadería.
+   * Corte suelto. Ausente o null = la PC que publicó no tenía vínculo: no se toca
+   * el de esta PC (ver `db/cutLinks.ts`).
    */
   baseProductId?: string | null
   /** Envase del proveedor. Ausente = snapshot viejo: no pisar el valor local. */
@@ -79,28 +82,6 @@ function remotePackFields(p: CatalogProduct): { purchasePackLabel?: string | nul
     }
   }
   return out
-}
-
-/** Texto o null. Un número u otro tipo no es un id y no se aplica. */
-export const remoteBaseProductIdSchema = z.string().trim().min(1).max(64).nullable()
-
-/**
- * Lee el enlace de corte de un ítem remoto.
- * undefined = el campo no vino o no es válido: no pisar el valor local.
- */
-export function readRemoteBaseProductId(product: unknown): string | null | undefined {
-  if (!product || typeof product !== 'object' || !('baseProductId' in product)) return undefined
-  const parsed = remoteBaseProductIdSchema.safeParse(
-    (product as { baseProductId: unknown }).baseProductId,
-  )
-  if (!parsed.success) {
-    const productId = 'productId' in product
-      ? (product as { productId: unknown }).productId
-      : undefined
-    log.warn('[catalogSync] baseProductId remoto inválido', { productId })
-    return undefined
-  }
-  return parsed.data
 }
 
 type CatalogAuditAction = 'create' | 'update_identity' | 'hide_store' | 'show_store' | 'retire_global' | 'restore_revision'
@@ -201,73 +182,6 @@ function applyRemoteIdentity(tx: DbTx, p: CatalogProduct, now: string): void {
       },
     })
     .run()
-}
-
-/**
- * Persiste el enlace de corte después de las fichas, para que el destino ya exista.
- * Un snapshot viejo (sin el campo) no borra el enlace local.
- */
-function applyRemoteCutLinks(tx: DbTx, remoteProducts: readonly CatalogProduct[]): void {
-  for (const product of remoteProducts) {
-    if (product.baseProductId === undefined) continue
-    const row = tx
-      .select({ id: products.id, active: products.active })
-      .from(products)
-      .where(eq(products.id, product.productId))
-      .get()
-    if (!row?.active) continue
-
-    const target = product.baseProductId
-    if (target == null) {
-      tx.update(products)
-        .set({ baseProductId: null })
-        .where(eq(products.id, product.productId))
-        .run()
-      continue
-    }
-    if (target === product.productId) {
-      log.warn('[catalogSync] Enlace de corte a sí mismo omitido', { productId: product.productId })
-      continue
-    }
-
-    const destination = tx
-      .select({ id: products.id, baseProductId: products.baseProductId })
-      .from(products)
-      .where(eq(products.id, target))
-      .get()
-    if (!destination) {
-      log.warn('[catalogSync] Enlace de corte sin destino', {
-        productId: product.productId,
-        baseProductId: target,
-      })
-      continue
-    }
-    if (destination.baseProductId != null) {
-      log.warn('[catalogSync] Enlace de corte en cadena omitido', {
-        productId: product.productId,
-        baseProductId: target,
-      })
-      continue
-    }
-
-    const dependent = tx
-      .select({ id: products.id })
-      .from(products)
-      .where(eq(products.baseProductId, product.productId))
-      .get()
-    if (dependent) {
-      log.warn('[catalogSync] Enlace de corte en cadena omitido', {
-        productId: product.productId,
-        baseProductId: target,
-      })
-      continue
-    }
-
-    tx.update(products)
-      .set({ baseProductId: target })
-      .where(eq(products.id, product.productId))
-      .run()
-  }
 }
 
 function applyRemoteAvailability(tx: DbTx, productId: string, storeId: string, available: boolean): boolean {
@@ -504,7 +418,7 @@ function applySnapshotForced(
   remote: RemoteCatalog,
   userId: string,
   now: string,
-): { applied: number; deleted: number; availabilityChanged: number } {
+): { applied: number; deleted: number; availabilityChanged: number; linksChanged: number } {
   ensureUserStubWith(tx, userId, storeId)
   let applied = 0
   let deleted = 0
@@ -520,7 +434,7 @@ function applySnapshotForced(
     }
   }
 
-  applyRemoteCutLinks(tx, remote.products)
+  const linksChanged = applyCutLinks(tx, remote.products)
 
   for (const id of remote.deletedProductIds) {
     if (remoteIds.has(id)) continue
@@ -534,7 +448,7 @@ function applySnapshotForced(
   }
 
   if (remote.auditEvents) mergeRemoteAuditEvents(tx, storeId, remote.auditEvents)
-  return { applied, deleted, availabilityChanged }
+  return { applied, deleted, availabilityChanged, linksChanged }
 }
 
 async function readRemoteCatalog(licenseKey: string, storeId: string): Promise<RemoteCatalog | null> {
@@ -595,7 +509,7 @@ export async function pullCatalogFromFirestore(licenseKey: string, storeId: stri
           }
         }
       }
-      applyRemoteCutLinks(t, remote.products)
+      applyCutLinks(t, remote.products)
     })
 
     log.info('[catalogSync] Catálogo sincronizado desde Firestore', {
@@ -611,7 +525,7 @@ function mergeRemoteIntoLocal(
   storeId: string,
   remote: RemoteCatalog,
   userId: string,
-): { applied: number; keptLocal: number; deleted: number; availabilityChanged: number } {
+): { applied: number; keptLocal: number; deleted: number; availabilityChanged: number; linksChanged: number } {
   const db = getDb()
   const now = new Date().toISOString()
   const remoteIds = new Set(remote.products.map(p => p.productId))
@@ -619,6 +533,7 @@ function mergeRemoteIntoLocal(
   let keptLocal = 0
   let deleted = 0
   let availabilityChanged = 0
+  let linksChanged = 0
 
   if (remote.restoredAt) {
     db.transaction(tx => {
@@ -626,8 +541,9 @@ function mergeRemoteIntoLocal(
       applied = stats.applied
       deleted = stats.deleted
       availabilityChanged = stats.availabilityChanged
+      linksChanged = stats.linksChanged
     })
-    return { applied, keptLocal: 0, deleted, availabilityChanged }
+    return { applied, keptLocal: 0, deleted, availabilityChanged, linksChanged }
   }
 
   const skipPrice = (remote.priceHistory?.length ?? 0) > 0
@@ -702,10 +618,10 @@ function mergeRemoteIntoLocal(
         }
       }
     }
-    applyRemoteCutLinks(t, remote.products)
+    linksChanged = applyCutLinks(t, remote.products)
   })
 
-  return { applied, keptLocal, deleted, availabilityChanged }
+  return { applied, keptLocal, deleted, availabilityChanged, linksChanged }
 }
 
 /** Productos locales con precio vigente que el snapshot no trae y no marca como baja. */
@@ -763,7 +679,7 @@ async function applyLiveCatalogSnapshot(
     log.info('[catalogSync] Snapshot aplicado sin republicar', { storeId, ...stats, remoteCount: remote.products.length })
   }
 
-  if (stats.applied > 0 || stats.deleted > 0 || stats.availabilityChanged > 0) {
+  if (stats.applied > 0 || stats.deleted > 0 || stats.availabilityChanged > 0 || stats.linksChanged > 0) {
     notifyRenderer(IPC.CATALOG_SYNC_UPDATED, { storeId })
   }
 }

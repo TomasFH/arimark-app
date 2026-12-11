@@ -39,6 +39,11 @@ export interface MasterCatalogProduct {
   unit: ProductUnit
   /** Ausente o null: el PLU está en la lista, pero no hay precio de lista para copiar. */
   price: number | null
+  /**
+   * Solo en las ofertas: PLU del corte suelto del que sale (Asado x2kg → 1, Asado).
+   * Lo usa `restoreFactoryCutLinks` en una PC sin vínculos.
+   */
+  basePlu?: number
 }
 
 export interface MasterCatalogFile {
@@ -86,12 +91,15 @@ export function loadMasterCatalog(filePath?: string): MasterCatalogFile | null {
       const unit = p['unit']
       if (typeof category !== 'string' || !CATEGORIES.has(category as ProductCategory)) continue
       if (typeof unit !== 'string' || !UNITS.has(unit as ProductUnit)) continue
+      const basePlu = p['basePlu']
+      const validBasePlu = typeof basePlu === 'number' && Number.isInteger(basePlu) && basePlu > 0 && basePlu !== p['plu']
       productsOut.push({
         plu: p['plu'],
         name: p['name'],
         category: category as ProductCategory,
         unit: unit as ProductUnit,
         price,
+        ...(validBasePlu ? { basePlu } : {}),
       })
     }
     return { pricesValidFrom: parsed.pricesValidFrom, products: productsOut }

@@ -28,6 +28,8 @@ import { catalogAuditEvents, products, productPrices, storeProducts, stores, use
 import { and, desc, eq, gt, isNotNull, isNull, lte, or } from 'drizzle-orm'
 import { getFirebaseApp, isFirebaseAvailable } from './firebase'
 import { mergeRemotePriceHistory, parseRemotePriceHistory } from './priceHistoryMerge'
+import { parseRemoteCutLinks } from './cutLinkMerge'
+import { applyCutLinks } from '../db/cutLinks'
 
 const MAX_CATALOG_REVISIONS = 10
 /** Tope por documento (1 lectura Spark). Cubre días de operación, no años. */
@@ -68,8 +70,11 @@ interface CatalogProduct {
   available: boolean
   purchasePackLabel?: string | null
   purchasePackContents?: number | null
-  /** Corte suelto. Null = mercadería propia. Ausente en snapshots viejos. */
-  baseProductId: string | null
+  /**
+   * Corte suelto. Solo viaja si hay vínculo: la 0.7.11 y anteriores borran su
+   * vínculo cuando llega vacío (ver `db/cutLinks.ts`).
+   */
+  baseProductId?: string
 }
 
 function publishKey(licenseKey: string, storeId: string): string {
@@ -181,7 +186,7 @@ export function buildPublishedCatalog(storeId: string): {
         available: availMap.get(r.productId) ?? true,
         purchasePackLabel: r.purchasePackLabel,
         purchasePackContents: r.purchasePackContents,
-        baseProductId: r.baseProductId ?? null,
+        ...(r.baseProductId ? { baseProductId: r.baseProductId } : {}),
       }
     })
 
@@ -430,12 +435,6 @@ export function clearScheduledCatalogPublishes(): void {
 }
 
 /**
- * Antes de sobrescribir el documento, suma a SQLite los precios que la nube
- * tiene y esta PC no (gana el más nuevo). Una PC con la copia atrasada de otro
- * local (cajera que mueve un PLU, PC recién instalada) ya no sube precios viejos.
- * Un restore se respeta tal cual: ahí la nube manda y no se mezcla.
- */
-/**
  * Bajas a publicar: las de esta PC más las que ya estaban en la nube (salvo las que
  * acá siguen activas). Cada PC conoce bajas distintas; si cada una publicara solo las
  * suyas, la lista cambiaría en cada publicación y el catálogo se resubiría sin fin.
@@ -454,6 +453,12 @@ export function unionDeletedProductIds(localDeleted: readonly string[], remoteDe
   return [...out].sort()
 }
 
+/**
+ * Antes de sobrescribir el documento, suma a SQLite los precios que la nube
+ * tiene y esta PC no (gana el más nuevo). Una PC con la copia atrasada de otro
+ * local (cajera que mueve un PLU, PC recién instalada) ya no sube precios viejos.
+ * Un restore se respeta tal cual: ahí la nube manda y no se mezcla.
+ */
 function mergeRemotePricesBeforePublish(storeId: string, data: unknown): boolean {
   const raw = data && typeof data === 'object' ? (data as Record<string, unknown>) : {}
   if (typeof raw['restoredAt'] === 'string' && raw['restoredAt'].trim()) return false
@@ -470,6 +475,28 @@ function mergeRemotePricesBeforePublish(storeId: string, data: unknown): boolean
   }
   if (changed) log.info('[catalogPublish] Precios más nuevos de la nube sumados antes de publicar', { storeId })
   return changed
+}
+
+/**
+ * Antes de sobrescribir el documento, suma a SQLite los vínculos oferta → corte que
+ * la nube tiene y esta PC no. Así una PC sin vínculos (instalada de cero) ya no sube
+ * el catálogo sin ellos. Es la misma regla que al recibir (`applyCutLinks`).
+ */
+function mergeRemoteCutLinksBeforePublish(storeId: string, data: unknown): boolean {
+  const raw = data && typeof data === 'object' ? (data as Record<string, unknown>) : {}
+  const links = parseRemoteCutLinks(raw['products'])
+  if (links.length === 0) return false
+  let changed = 0
+  try {
+    getDb().transaction(tx => {
+      changed = applyCutLinks(tx as unknown as ReturnType<typeof getDb>, links)
+    })
+  } catch (err) {
+    log.warn('[catalogPublish] No se pudieron sumar los vínculos de la nube antes de publicar', { storeId, err })
+    return false
+  }
+  if (changed > 0) log.info('[catalogPublish] Vínculos de la nube sumados antes de publicar', { storeId, changed })
+  return changed > 0
 }
 
 async function publishCatalogNow(
@@ -497,10 +524,15 @@ async function publishCatalogNow(
     const firestore = getFirestore(app)
     const catalogRef = doc(firestore, 'licenses', licenseKey, 'catalog', storeId)
     const currentSnap = await getDoc(catalogRef)
-    if (currentSnap.exists() && mergeRemotePricesBeforePublish(storeId, currentSnap.data())) {
-      const rebuilt = buildPublishedCatalog(storeId)
-      catalogProducts = rebuilt.products
-      deletedProductIds = rebuilt.deletedProductIds
+    if (currentSnap.exists()) {
+      const current = currentSnap.data()
+      const pricesMerged = mergeRemotePricesBeforePublish(storeId, current)
+      const linksMerged = mergeRemoteCutLinksBeforePublish(storeId, current)
+      if (pricesMerged || linksMerged) {
+        const rebuilt = buildPublishedCatalog(storeId)
+        catalogProducts = rebuilt.products
+        deletedProductIds = rebuilt.deletedProductIds
+      }
     }
     if (currentSnap.exists()) {
       const data = currentSnap.data() as {

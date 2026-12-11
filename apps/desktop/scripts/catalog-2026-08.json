@@ -648,6 +648,7 @@
       "category": "beef_cut",
       "unit": "kg",
       "price": 15000,
+      "basePlu": 1,
       "section": "Ofertas pack"
     },
     {
@@ -656,6 +657,7 @@
       "category": "beef_cut",
       "unit": "kg",
       "price": 18500,
+      "basePlu": 2,
       "section": "Ofertas pack"
     },
     {
@@ -664,6 +666,7 @@
       "category": "beef_cut",
       "unit": "kg",
       "price": 21000,
+      "basePlu": 4,
       "section": "Ofertas pack"
     },
     {
@@ -672,6 +675,7 @@
       "category": "beef_cut",
       "unit": "kg",
       "price": 19000,
+      "basePlu": 11,
       "section": "Ofertas pack"
     },
     {
@@ -680,6 +684,7 @@
       "category": "beef_cut",
       "unit": "kg",
       "price": 20000,
+      "basePlu": 12,
       "section": "Ofertas pack"
     },
     {
@@ -688,6 +693,7 @@
       "category": "beef_cut",
       "unit": "kg",
       "price": 15500,
+      "basePlu": 8,
       "section": "Ofertas pack"
     },
     {
@@ -696,6 +702,7 @@
       "category": "beef_cut",
       "unit": "kg",
       "price": 16000,
+      "basePlu": 7,
       "section": "Ofertas pack"
     },
     {
@@ -704,6 +711,7 @@
       "category": "beef_cut",
       "unit": "kg",
       "price": 21500,
+      "basePlu": 14,
       "section": "Ofertas pack"
     },
     {
@@ -712,6 +720,7 @@
       "category": "beef_cut",
       "unit": "kg",
       "price": 12000,
+      "basePlu": 31,
       "section": "Ofertas pack"
     },
     {
@@ -720,6 +729,7 @@
       "category": "pork",
       "unit": "kg",
       "price": 7000,
+      "basePlu": 152,
       "section": "Ofertas pack"
     },
     {
@@ -728,6 +738,7 @@
       "category": "poultry",
       "unit": "kg",
       "price": 8500,
+      "basePlu": 104,
       "section": "Ofertas pack"
     },
     {
@@ -736,6 +747,7 @@
       "category": "beef_cut",
       "unit": "kg",
       "price": 10000,
+      "basePlu": 6,
       "section": "Ofertas pack"
     },
     {
@@ -752,6 +764,7 @@
       "category": "beef_cut",
       "unit": "kg",
       "price": 10000,
+      "basePlu": 29,
       "section": "Ofertas pack"
     },
     {
@@ -760,6 +773,7 @@
       "category": "beef_cut",
       "unit": "kg",
       "price": 4667,
+      "basePlu": 27,
       "section": "Ofertas pack"
     },
     {
@@ -768,6 +782,7 @@
       "category": "pork",
       "unit": "kg",
       "price": 7500,
+      "basePlu": 150,
       "section": "Ofertas pack"
     },
     {
@@ -776,6 +791,7 @@
       "category": "pork",
       "unit": "kg",
       "price": 7500,
+      "basePlu": 151,
       "section": "Ofertas pack"
     },
     {
@@ -784,6 +800,7 @@
       "category": "poultry",
       "unit": "kg",
       "price": 12000,
+      "basePlu": 102,
       "section": "Ofertas pack"
     },
     {
@@ -792,6 +809,7 @@
       "category": "poultry",
       "unit": "kg",
       "price": 11000,
+      "basePlu": 102,
       "section": "Ofertas pack"
     },
     {
@@ -800,6 +818,7 @@
       "category": "poultry",
       "unit": "kg",
       "price": 3333,
+      "basePlu": 103,
       "section": "Ofertas pack"
     },
     {
@@ -808,6 +827,7 @@
       "category": "poultry",
       "unit": "kg",
       "price": 3300,
+      "basePlu": 103,
       "section": "Ofertas pack"
     },
     {
@@ -816,6 +836,7 @@
       "category": "poultry",
       "unit": "kg",
       "price": 1667,
+      "basePlu": 105,
       "section": "Ofertas pack"
     },
     {
@@ -824,6 +845,7 @@
       "category": "poultry",
       "unit": "kg",
       "price": 200,
+      "basePlu": 106,
       "section": "Ofertas pack"
     },
     {
@@ -832,6 +854,7 @@
       "category": "other",
       "unit": "kg",
       "price": 10000,
+      "basePlu": 257,
       "section": "Ofertas pack"
     },
     {
@@ -840,6 +863,7 @@
       "category": "pork",
       "unit": "kg",
       "price": 7500,
+      "basePlu": 154,
       "section": "Ofertas pack"
     },
     {
@@ -848,6 +872,7 @@
       "category": "pork",
       "unit": "kg",
       "price": 9250,
+      "basePlu": 154,
       "section": "Ofertas pack"
     },
     {
@@ -864,6 +889,7 @@
       "category": "beef_cut",
       "unit": "kg",
       "price": 20000,
+      "basePlu": 4,
       "section": "Ofertas pieza"
     },
     {
@@ -872,6 +898,7 @@
       "category": "beef_cut",
       "unit": "kg",
       "price": 15800,
+      "basePlu": 7,
       "section": "Ofertas pieza"
     },
     {
@@ -880,6 +907,7 @@
       "category": "beef_cut",
       "unit": "kg",
       "price": 14000,
+      "basePlu": 8,
       "section": "Ofertas pieza"
     },
     {
@@ -888,6 +916,7 @@
       "category": "beef_cut",
       "unit": "kg",
       "price": 23700,
+      "basePlu": 21,
       "section": "Ofertas pieza"
     },
     {
@@ -896,6 +925,7 @@
       "category": "beef_cut",
       "unit": "kg",
       "price": 20000,
+      "basePlu": 22,
       "section": "Ofertas pieza"
     },
     {
@@ -912,6 +942,7 @@
       "category": "beef_cut",
       "unit": "kg",
       "price": 17000,
+      "basePlu": 5,
       "section": "Ofertas pieza"
     },
     {
@@ -920,6 +951,7 @@
       "category": "beef_cut",
       "unit": "kg",
       "price": 15000,
+      "basePlu": 5,
       "section": "Ofertas pieza"
     },
     {
@@ -928,6 +960,7 @@
       "category": "beef_cut",
       "unit": "kg",
       "price": 18500,
+      "basePlu": 20,
       "section": "Ofertas pieza"
     },
     {
@@ -936,6 +969,7 @@
       "category": "pork",
       "unit": "kg",
       "price": 7000,
+      "basePlu": 150,
       "section": "Ofertas pieza"
     },
     {
@@ -944,6 +978,7 @@
       "category": "pork",
       "unit": "kg",
       "price": 7000,
+      "basePlu": 151,
       "section": "Ofertas pieza"
     },
     {

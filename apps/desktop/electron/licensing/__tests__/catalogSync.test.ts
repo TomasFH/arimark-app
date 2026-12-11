@@ -71,10 +71,22 @@ import {
   pullCatalogFromFirestore,
   startCatalogSyncListener,
   stopCatalogSyncListener,
-  readRemoteBaseProductId,
-  remoteBaseProductIdSchema,
 } from '../catalogSync'
-import { CATALOG_SEED_USER_ID, CATALOG_SEED_VALID_FROM } from '../../db/seedStoreCatalog'
+import { parseRemoteCutLinks, readRemoteBaseProductId, remoteBaseProductIdSchema } from '../cutLinkMerge'
+import { buildPublishedCatalog } from '../catalogPublish'
+import {
+  CATALOG_SEED_USER_ID,
+  CATALOG_SEED_VALID_FROM,
+  ensureCatalogSeedUser,
+  ensureMasterCatalogProducts,
+  productIdForPlu,
+  seedCatalogOntoStore,
+} from '../../db/seedStoreCatalog'
+import { restoreFactoryCutLinks } from '../../db/cutLinks'
+import path from 'node:path'
+
+/** La lista de fábrica que viaja en el instalador. */
+const FACTORY_CATALOG = path.resolve(__dirname, '../../../scripts/catalog-2026-08.json')
 
 const TENANT = 'test-tenant'
 const STORE = 'store-001'
@@ -1339,6 +1351,62 @@ describe('catalogSync', () => {
 
       expect(mockNotifyRenderer).toHaveBeenCalledWith('ipc:catalog-sync-updated', { storeId: STORE })
     })
+
+    describe('vínculo oferta → corte', () => {
+      function seedAsadoPair(linked: boolean): void {
+        db.insert(products).values([
+          {
+            id: 'base',
+            name: 'Asado',
+            category: 'beef_cut',
+            unit: 'kg',
+            pluNumber: 1,
+            active: true,
+            createdAt: '2026-01-01T00:00:00.000Z',
+          },
+          {
+            id: 'offer',
+            name: 'Asado x2kg',
+            category: 'beef_cut',
+            unit: 'kg',
+            pluNumber: 301,
+            baseProductId: linked ? 'base' : null,
+            active: true,
+            createdAt: '2026-01-01T00:00:00.000Z',
+          },
+        ]).run()
+        addPrice('base')
+        addPrice('offer')
+      }
+
+      /** Mismos nombres y precios que esta PC: solo cambia el vínculo. */
+      function asadoPairRemote(offerBase: string | null): unknown[] {
+        return [
+          { productId: 'base', pluNumber: 1, name: 'Asado', category: 'beef_cut', unit: 'kg', price: 1000, baseProductId: null },
+          { productId: 'offer', pluNumber: 301, name: 'Asado x2kg', category: 'beef_cut', unit: 'kg', price: 1000, baseProductId: offerBase },
+        ]
+      }
+
+      it('un catálogo con el vínculo vacío no borra el de esta PC ni republica', async () => {
+        seedAsadoPair(true)
+        startCatalogSyncListener(TENANT)
+        await emitSnap(asadoPairRemote(null), '2026-11-23T12:00:00.000Z')
+
+        expect(db.select().from(products).all().find(row => row.id === 'offer')?.baseProductId).toBe('base')
+        expect(mockPublishCatalog).not.toHaveBeenCalled()
+        expect(mockNotifyRenderer).not.toHaveBeenCalled()
+      })
+
+      it('avisa a la pantalla cuando llega un vínculo', async () => {
+        seedAsadoPair(false)
+        startCatalogSyncListener(TENANT)
+        await emitSnap(asadoPairRemote('base'), '2026-12-11T12:00:00.000Z')
+
+        expect(db.select().from(products).all().find(row => row.id === 'offer')?.baseProductId).toBe('base')
+        expect(mockNotifyRenderer).toHaveBeenCalledWith('ipc:catalog-sync-updated', { storeId: STORE })
+        expect(mockPublishCatalog).not.toHaveBeenCalled()
+      })
+    })
   })
 
   it('acepta un enlace de corte y rechaza un payload malformado', () => {
@@ -1350,6 +1418,16 @@ describe('catalogSync', () => {
     expect(remoteBaseProductIdSchema.safeParse(301).success).toBe(false)
     expect(remoteBaseProductIdSchema.safeParse('').success).toBe(false)
     expect(readRemoteBaseProductId({ productId: 'offer', baseProductId: 301 })).toBeUndefined()
+
+    expect(parseRemoteCutLinks([
+      { productId: 'offer', baseProductId: 'base' },
+      { productId: 'base', baseProductId: null },
+      { productId: 'old' },
+      { productId: 'bad', baseProductId: 1 },
+      { baseProductId: 'base' },
+      null,
+    ])).toEqual([{ productId: 'offer', baseProductId: 'base' }])
+    expect(parseRemoteCutLinks(undefined)).toEqual([])
   })
 
   it('persiste el enlace aunque la oferta llegue antes que el corte', async () => {
@@ -1530,5 +1608,52 @@ describe('catalogSync', () => {
     expect(rows.find(row => row.id === 'offer')?.baseProductId).toBeNull()
     expect(rows.find(row => row.id === 'mid')?.baseProductId).toBe('loose')
     expect(rows.find(row => row.id === 'loose')?.baseProductId).toBeNull()
+  })
+
+  describe('vínculos oferta → corte en una PC instalada de cero', () => {
+    /** Base recién migrada + lista de fábrica + local sembrado, como al abrir la app la primera vez. */
+    function freshInstall(): void {
+      ensureMasterCatalogProducts({ filePath: FACTORY_CATALOG })
+      seedCatalogOntoStore({ storeId: STORE, createdByUserId: ensureCatalogSeedUser() })
+    }
+
+    /** [PLU de la oferta, PLU del corte] de cada vínculo activo. */
+    function linkedPlus(): Array<[number | null, number | null]> {
+      const rows = db.select().from(products).all()
+      const pluById = new Map(rows.map(row => [row.id, row.pluNumber]))
+      return rows
+        .filter(row => row.active && row.baseProductId != null)
+        .map(row => [row.pluNumber, pluById.get(row.baseProductId as string) ?? null])
+    }
+
+    it('la migración sola no deja vínculos; al abrir se reponen y una nube con vínculos vacíos no los borra', async () => {
+      freshInstall()
+      expect(linkedPlus()).toHaveLength(0)
+
+      expect(restoreFactoryCutLinks({ filePath: FACTORY_CATALOG }).linked).toBe(35)
+      // La nube como quedó el 23/11: todos los productos con el vínculo vacío.
+      const cloud = buildPublishedCatalog(STORE).products.map(p => ({ ...p, baseProductId: null }))
+      mockGetDoc.mockResolvedValue(remoteSnap(cloud, '2026-11-23T12:00:00.000Z'))
+
+      await syncCatalogWithFirestore(TENANT, STORE)
+
+      expect(linkedPlus()).toHaveLength(35)
+      expect(linkedPlus()).toContainEqual([301, 1])
+      expect(linkedPlus()).toContainEqual([411, 151])
+      // Lo único distinto de la nube son los vínculos: esta PC los vuelve a subir.
+      expect(mockPublishCatalog).toHaveBeenCalledWith(TENANT, STORE, { archive: false })
+    })
+
+    it('sin vínculos propios, toma los de la nube y no republica', async () => {
+      freshInstall()
+      const cloud = buildPublishedCatalog(STORE).products.map(p =>
+        p.pluNumber === 301 ? { ...p, baseProductId: productIdForPlu(1) } : p)
+      mockGetDoc.mockResolvedValue(remoteSnap(cloud, '2026-12-11T12:00:00.000Z'))
+
+      await syncCatalogWithFirestore(TENANT, STORE)
+
+      expect(linkedPlus()).toEqual([[301, 1]])
+      expect(mockPublishCatalog).not.toHaveBeenCalled()
+    })
   })
 })
