@@ -26,8 +26,10 @@ import {
 } from '../lib/historyVisitReturn'
 import { clampHistoryRange, planHistoryFetch, type HistorySpan } from '../lib/historyRange'
 import { cashierHistoryWindow, displayedCashLeft, exceptionalDiscountLabel, injectHistoryLabel, isShiftCorrectable, isSobreAparte } from '@carniceria/shared'
-import type { HistoryShiftRow, HistoryShiftDetail, GetHistoryShiftsPayload, StoreRow, PartialDeliveryRow } from '../types/hw-api'
+import type { ClosedSaleMethod, HistoryShiftRow, HistoryShiftDetail, GetHistoryShiftsPayload, StoreRow, PartialDeliveryRow } from '../types/hw-api'
 import { SaleAmountHitLine, SaleAmountSearchField, useSaleAmountSearch } from '../components/SaleAmountSearch'
+import TalonControlModal from '../components/TalonControlModal'
+import type { TalonControlSummary } from '@carniceria/shared'
 
 const SHIFT_TYPE_LABEL = { morning: 'Mañana', evening: 'Tarde' }
 
@@ -36,6 +38,7 @@ const PAYMENT_METHOD_LABELS: Record<string, string> = {
   debit: 'Débito',
   wallet: 'Billetera virtual',
   credit: 'Crédito',
+  unknown: 'Sin saber el medio',
 }
 
 const PAYMENT_CHIP: Record<string, string> = {
@@ -487,7 +490,77 @@ function ShiftListItem({
           ) : null}
         </div>
       </div>
+      <TalonListMark summary={shift.talonSummary ?? null} />
     </button>
+  )
+}
+
+/** Marca del control de talones en la lista: solo si algo dio mal. */
+function TalonListMark({ summary }: { summary: TalonControlSummary | null }) {
+  if (!summary || (summary.noSale === 0 && summary.doubtful === 0)) return null
+  return (
+    <p className="mt-1 text-[11px] font-medium" data-testid="talon-list-mark">
+      <span className="text-muted">Talones: </span>
+      {summary.noSale > 0 && <span className="text-danger">{summary.noSale} sin venta</span>}
+      {summary.noSale > 0 && summary.doubtful > 0 && <span className="text-muted"> · </span>}
+      {summary.doubtful > 0 && <span className="text-warning">{summary.doubtful === 1 ? '1 dudoso' : `${summary.doubtful} dudosos`}</span>}
+    </p>
+  )
+}
+
+const TALON_PROBLEM_TITLE: Record<TalonControlSummary['problems'][number]['kind'], string> = {
+  no_sale: 'Talones sin venta',
+  doubtful: 'Dudosos sin resolver',
+  no_talon: 'Ventas sin talón',
+}
+
+function TalonControlCard({
+  summary,
+  onOpen,
+}: {
+  summary: TalonControlSummary | null
+  onOpen: () => void
+}) {
+  const kinds = (['no_sale', 'doubtful', 'no_talon'] as const)
+    .map(kind => ({ kind, rows: (summary?.problems ?? []).filter(p => p.kind === kind) }))
+    .filter(group => group.rows.length > 0)
+  return (
+    <div className="space-y-2 rounded-xl border border-line bg-panel p-4" data-testid="talon-control-card">
+      <div className="flex min-w-0 items-center justify-between gap-3">
+        <p className="text-sm font-medium text-ink">Control de talones</p>
+        <Button size="sm" variant="secondary" onClick={onOpen}>{summary ? 'Ver control' : 'Controlar talones'}</Button>
+      </div>
+      {!summary ? (
+        <p className="text-xs text-muted">Talones sin controlar.</p>
+      ) : (
+        <>
+          <p className="text-xs text-muted">
+            Lo hizo {summary.doneByName} el {toLocalDate(summary.doneAt)} a las {toLocalTime(summary.doneAt)}.
+          </p>
+          <dl className="flex flex-wrap gap-x-5 gap-y-2">
+            <Fact label="Talones" value={String(summary.talonCount)} />
+            <Fact label="Verdes" value={String(summary.green)} />
+            <Fact label="Dudosos" value={String(summary.doubtful)} tone={summary.doubtful > 0 ? 'warning' : 'ink'} />
+            <Fact label="Sin venta" value={String(summary.noSale)} tone={summary.noSale > 0 ? 'danger' : 'ink'} />
+            <Fact label="Ventas sin talón" value={String(summary.salesWithoutTalon)} />
+          </dl>
+          {kinds.map(group => (
+            <details key={group.kind} className="text-xs">
+              <summary className="cursor-pointer text-ink">{TALON_PROBLEM_TITLE[group.kind]} ({group.rows.length})</summary>
+              <ul className="mt-1 space-y-0.5 pl-4">
+                {group.rows.map((row, index) => (
+                  <li key={`${group.kind}-${index}`} className="flex gap-3 text-muted">
+                    <span className="w-24 font-mono tabular-nums text-ink">{formatARS(row.amount)}</span>
+                    <span>{group.kind === 'no_talon' ? 'Venta de las' : 'Escaneado a las'} {toLocalTime(row.at)}</span>
+                    {row.manual && <span className="text-warning">cargada a mano</span>}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          ))}
+        </>
+      )}
+    </div>
   )
 }
 
@@ -533,8 +606,22 @@ function ShiftDetail({
   // Turno cerrado de esta semana o la anterior: se corrige desde cada pestaña.
   const canCorrect = Boolean(shift.closedAt) && isShiftCorrectable(shift)
   const [selectedSaleId, setSelectedSaleId] = useState<string | null>(null)
-  const [correction, setCorrection] = useState<{ action: ShiftCorrectionAction; target?: { id: string; label: string } } | null>(null)
+  const [correction, setCorrection] = useState<{
+    action: ShiftCorrectionAction
+    target?: { id: string; label: string }
+    initialAmount?: number
+    initialReason?: string
+    currentMethod?: ClosedSaleMethod
+  } | null>(null)
+  /** Plata de ventas olvidadas cargadas sin saber cómo se pagaron. */
+  const unknownMethodTotal = sales
+    .filter(sale => sale.status === 'confirmed')
+    .reduce((sum, sale) => sum + (sale.payments ?? [])
+      .filter(pay => pay.method === 'unknown')
+      .reduce((acc, pay) => acc + pay.amount, 0), 0)
+  const unknownNote = unknownMethodNote(summary, shift, unknownMethodTotal)
   const [visitCorrection, setVisitCorrection] = useState<{ intakeId: string; mode: MerchVisitCorrectionMode } | null>(null)
+  const [showTalonControl, setShowTalonControl] = useState(false)
   const [revisionVersion, setRevisionVersion] = useState(0)
 
   function correctionDone() {
@@ -575,13 +662,14 @@ function ShiftDetail({
           </div>
         </div>
 
-        {collections.length > 0 && (
+        {(collections.length > 0 || unknownMethodTotal > 0) && (
           <div className="border-t border-line pt-3">
             <p className="text-xs text-muted">Cómo se cobró</p>
             <dl className="mt-2 flex flex-wrap gap-x-5 gap-y-2">
               {collections.map(item => (
                 <Fact key={item.label} label={item.label} value={item.value} />
               ))}
+              {unknownMethodTotal > 0 && <Fact label="Sin saber el medio" value={formatARS(unknownMethodTotal)} />}
             </dl>
           </div>
         )}
@@ -593,6 +681,7 @@ function ShiftDetail({
               <Fact key={item.label} label={item.label} value={item.value} tone={item.tone} />
             ))}
           </dl>
+          {unknownNote && <p className="mt-2 text-xs text-ink" data-testid="unknown-method-note">{unknownNote}</p>}
         </div>
 
         {shift.notes && (
@@ -656,7 +745,19 @@ function ShiftDetail({
       {detail.cashHandover && <CashHandoverAuditCard key={shift.id} audit={detail.cashHandover} />}
 
       {shift.closedAt && (
+        <TalonControlCard summary={detail.talonSummary ?? null} onOpen={() => setShowTalonControl(true)} />
+      )}
+
+      {shift.closedAt && (
         <ShiftRevisionsCard key={`correcciones-${shift.id}`} shiftId={shift.id} version={revisionVersion} />
+      )}
+
+      {showTalonControl && (
+        <TalonControlModal
+          shiftId={shift.id}
+          onClose={() => setShowTalonControl(false)}
+          onChanged={() => { setRevisionVersion(value => value + 1); onCorrected() }}
+        />
       )}
 
       {correction && (
@@ -664,6 +765,9 @@ function ShiftDetail({
           action={correction.action}
           shiftId={shift.id}
           target={correction.target}
+          initialAmount={correction.initialAmount}
+          initialReason={correction.initialReason}
+          currentMethod={correction.currentMethod}
           onClose={() => setCorrection(null)}
           onDone={correctionDone}
         />
@@ -731,6 +835,9 @@ function ShiftDetail({
             const showSliceAmount = slices.length > 1
             const selectable = canCorrect && sale.status === 'confirmed'
             const selected = selectable && selectedSaleId === sale.id
+            // Un solo medio, sin fiado ni proveedor: se le puede cambiar la forma de pago.
+            const onlySlice = slices.length === 1 ? slices[0]!.method : null
+            const simpleMethod: ClosedSaleMethod | null = !sale.isDebt && onlySlice && onlySlice !== 'provider' ? onlySlice : null
             const saleMethods = (slices.length > 0 ? slices.map(pay => pay.method) : sale.paymentMethods)
               .map(method => PAYMENT_METHOD_LABELS[method] ?? method).join(' + ') || 'Fiado'
             return (
@@ -819,7 +926,20 @@ function ShiftDetail({
               {sale.notes && <div className="mt-1.5"><SaleNotesLine notes={sale.notes} /></div>}
               </div>
               {selected && (
-                <div className="flex justify-end border-t border-line px-3 py-2">
+                <div className="flex justify-end gap-2 border-t border-line px-3 py-2">
+                  {simpleMethod && (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => setCorrection({
+                        action: 'sale_method',
+                        target: { id: sale.id, label: `${toLocalTime(sale.createdAt)} · ${formatARS(sale.total)} · ${saleMethods}` },
+                        currentMethod: simpleMethod,
+                      })}
+                    >
+                      Cambiar forma de pago
+                    </Button>
+                  )}
                   <Button
                     size="sm"
                     variant="danger"
@@ -1012,6 +1132,28 @@ function collectionFacts(summary: HistoryShiftDetail['summary']): FactItem[] {
   return items
 }
 
+/**
+ * «Sobran $10.500. Hay $10.000 sin saber el medio: si fue en efectivo, la
+ * diferencia queda en $500». La plata sin medio no está en el efectivo esperado.
+ */
+function unknownMethodNote(
+  summary: HistoryShiftDetail['summary'],
+  shift: HistoryShiftDetail['shift'],
+  unknownTotal: number,
+): string | null {
+  if (unknownTotal <= 0) return null
+  const unknownText = `Hay ${formatARS(unknownTotal)} sin saber el medio`
+  const partialTotal = activePartialTotal(shift.partialDeliveries)
+  const closing = shift.closingCash != null ? shift.closingCash - partialTotal : null
+  if (closing == null) return `${unknownText}: no está en el efectivo esperado ni en lo digital.`
+  const expected = summary.cashInHand - partialTotal
+  const diff = Math.round(closing - expected)
+  const after = diff - Math.round(unknownTotal)
+  const diffText = diff === 0 ? 'La caja da justo' : diff > 0 ? `Sobran ${formatARS(diff)}` : `Faltan ${formatARS(-diff)}`
+  const afterText = after === 0 ? 'la caja queda justa' : after > 0 ? `sobrarían ${formatARS(after)}` : `faltarían ${formatARS(-after)}`
+  return `${diffText}. ${unknownText}: si fue en efectivo, ${afterText}.`
+}
+
 /** Suma de las entregas parciales que no se anularon. */
 function activePartialTotal(rows: readonly PartialDeliveryRow[] | null | undefined): number {
   return (rows ?? []).filter(d => !d.voidedAt).reduce((acc, d) => acc + d.amount, 0)
@@ -1062,14 +1204,21 @@ function drawerFacts(summary: HistoryShiftDetail['summary'], shift: HistoryShift
 interface FactItem {
   label: string
   value: string
-  tone?: 'ink' | 'muted'
+  tone?: 'ink' | 'muted' | 'warning' | 'danger'
+}
+
+const FACT_TONE: Record<NonNullable<FactItem['tone']>, string> = {
+  ink: 'text-ink',
+  muted: 'text-muted',
+  warning: 'text-warning',
+  danger: 'text-danger',
 }
 
 function Fact({ label, value, tone = 'ink' }: FactItem) {
   return (
     <div className="flex min-w-0 max-w-full items-baseline gap-2">
       <dt className="min-w-0 truncate text-xs text-muted" title={label}>{label}</dt>
-      <dd className={`shrink-0 text-sm font-semibold tabular-nums ${tone === 'muted' ? 'text-muted' : 'text-ink'}`}>{value}</dd>
+      <dd className={`shrink-0 text-sm font-semibold tabular-nums ${FACT_TONE[tone]}`}>{value}</dd>
     </div>
   )
 }

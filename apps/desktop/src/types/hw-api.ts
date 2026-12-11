@@ -4,7 +4,7 @@
  * Todo pasa por este contrato.
  */
 
-import type { BillLine, ButcherValeDiscountRule, CashDiscountBlock, CashHandoverAudit, ChickenVisit, CustomerHistoryPage, MediaResVisit, MerchIntakeLineSnapshot, MerchIntakePaymentKind, MerchIntakeTemplate, MerchIntakeUnit, MerchVisitFormLine, MerchVisitLineDraft, MerchVisitRevision, MerchWeekBook, ShiftRevisionView, PeriodFiadoAccount, SalePriceFlag, SalePriceOrigin, SaleLineSource, SaleTicketRecord, ProviderIntakeKind, StoreHoursBlock, SummaryExpenseInput, SummaryFiadoSlice, SummaryPurchaseIntake, SummaryShiftCard } from '@carniceria/shared'
+import type { BillLine, ButcherValeDiscountRule, CashDiscountBlock, CashHandoverAudit, ChickenVisit, CustomerHistoryPage, MediaResVisit, MerchIntakeLineSnapshot, MerchIntakePaymentKind, MerchIntakeTemplate, MerchIntakeUnit, MerchVisitFormLine, MerchVisitLineDraft, MerchVisitRevision, MerchWeekBook, ShiftRevisionView, PeriodFiadoAccount, SalePriceFlag, SalePriceOrigin, SaleLineSource, SaleTicketRecord, TalonControlSummary, TalonEntry, ProviderIntakeKind, StoreHoursBlock, SummaryExpenseInput, SummaryFiadoSlice, SummaryPurchaseIntake, SummaryShiftCard } from '@carniceria/shared'
 
 export type { BillLine, CashDiscountBlock, CashHandoverAudit, MerchIntakeLineSnapshot, MerchIntakePaymentKind, MerchIntakeTemplate, MerchIntakeUnit, MerchVisitFormLine, MerchVisitLineDraft, MerchWeekBook, ProviderIntakeKind }
 
@@ -590,8 +590,33 @@ export interface SalePaymentPayload {
   providerId?: string
 }
 
+/** Control de talones de un turno, como quedó guardado en esta PC. */
+export interface TalonControlState {
+  shiftId: string
+  status: 'draft' | 'done'
+  entries: TalonEntry[]
+  /** El último resumen terminado. Puede haber talones nuevos después (reabierto). */
+  summary: TalonControlSummary | null
+  startedByName: string | null
+  updatedAt: string
+}
+
+/** Un turno que se puede elegir para controlar. */
+export interface TalonShiftOption {
+  shiftId: string
+  shiftType: 'morning' | 'evening'
+  startedAt: string
+  closedAt: string | null
+  cashierName: string | null
+  controlStatus: 'none' | 'draft' | 'done'
+  talonCount: number
+}
+
+/** Forma de pago de una venta olvidada en un turno cerrado. `unknown` = «Sin saber el medio». */
+export type ClosedSaleMethod = 'cash' | 'debit' | 'wallet' | 'credit' | 'unknown'
+
 /** Cómo se cobró una venta. `provider` = a cuenta de proveedor: baja lo que se le debe. */
-export type SalePaymentMethod = 'cash' | 'debit' | 'wallet' | 'credit' | 'provider'
+export type SalePaymentMethod = 'cash' | 'debit' | 'wallet' | 'credit' | 'provider' | 'unknown'
 
 export interface CreateSalePayload {
   items: SaleItemPayload[]
@@ -1523,6 +1548,8 @@ export interface HistoryShiftRow {
   totalsSealed: boolean
   /** Origen del turno. Ausente en filas viejas = desktop. */
   source?: 'desktop' | 'mobile'
+  /** Resumen del control de talones terminado. Null o ausente: sin controlar. */
+  talonSummary?: TalonControlSummary | null
 }
 
 export interface RemoteEmployeeValeRow {
@@ -1740,6 +1767,8 @@ export interface HistoryShiftDetail {
     source?: 'desktop' | 'mobile'
   }
   cashHandover?: CashHandoverAudit | null
+  /** Resumen del control de talones terminado. Null o ausente: sin controlar. */
+  talonSummary?: TalonControlSummary | null
   sales: HistorySaleRow[]
   expenses: HistoryExpenseRow[]
   debts: HistoryDebtRow[]
@@ -2026,9 +2055,31 @@ export interface HwApi {
   addClosedShiftSale: (payload: {
     shiftId: string
     amount: number
-    method: 'cash' | 'debit' | 'wallet' | 'credit'
+    /** Sin elegir = «Sin saber el medio». */
+    method?: ClosedSaleMethod
     reason: string
   }) => Promise<IpcResult<{ id: string }>>
+  /** Control de talones de un turno: borrador y resumen. Null = nunca se empezó. */
+  getTalonControl: (payload: { shiftId: string }) => Promise<IpcResult<TalonControlState | null>>
+  /** Guarda el borrador en el momento: cerrar la ventana es pausar. */
+  saveTalonControl: (payload: { shiftId: string; storeId?: string | null; entries: TalonEntry[] }) => Promise<IpcResult>
+  /** «Terminar»: guarda el resumen en esta PC y lo sube al turno en la nube. */
+  finishTalonControl: (payload: {
+    shiftId: string
+    storeId?: string | null
+    entries: TalonEntry[]
+    counts: Pick<TalonControlSummary, 'talonCount' | 'green' | 'doubtful' | 'noSale' | 'salesWithoutTalon'>
+    problems: TalonControlSummary['problems']
+  }) => Promise<IpcResult<TalonControlSummary>>
+  /** Últimos turnos cerrados de este local, para elegir cuál controlar desde la caja. */
+  listTalonControlShifts: () => Promise<IpcResult<TalonShiftOption[]>>
+  /** Turno cerrado: cambia la forma de pago de una venta de un solo medio. Queda anotado quién. */
+  changeClosedShiftSaleMethod: (payload: {
+    shiftId: string
+    saleId: string
+    method: ClosedSaleMethod
+    reason: string
+  }) => Promise<IpcResult>
   addClosedShiftExpense: (payload: { shiftId: string; concept: string; amount: number; reason: string }) => Promise<IpcResult<{ id: string }>>
   voidClosedShiftExpense: (payload: { shiftId: string; expenseId: string; reason: string }) => Promise<IpcResult>
   /** Corrige el importe de un ingreso de un turno cerrado. Motivo obligatorio. */

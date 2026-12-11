@@ -56,7 +56,7 @@ export default function CartSectionBlock<T>({ section, grouped, onRemoveTotal, r
       >
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-medium text-ink">
-            Ticket {ticket.ticketNo} · {productCount(section.lines.length)} · {formatARS(total.amount)}
+            Ticket {ticket.ticketNo} · {ok ? `${productCount(section.lines.length)} · ` : ''}{formatARS(total.amount)}
             <span className="ml-1.5 text-xs font-normal text-muted">{brand}</span>
           </p>
           {ticket.status === 'exact' && (
@@ -69,7 +69,7 @@ export default function CartSectionBlock<T>({ section, grouped, onRemoveTotal, r
           )}
           {ticket.status === 'mismatch' && (
             <p className="text-xs text-ink">
-              La suma da {formatARS(ticket.linesSum)} y el ticket dice {formatARS(total.amount)}: falta escanear algo.
+              Lo escaneado antes suma {formatARS(ticket.linesSum)} y el ticket dice {formatARS(total.amount)}: falta escanear algo. Esos productos quedan abajo, sin total.
             </p>
           )}
           {ticket.splitByApp && (

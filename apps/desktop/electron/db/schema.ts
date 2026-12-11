@@ -454,7 +454,8 @@ export const salePayments = sqliteTable(
       .notNull()
       .references(() => sales.id),
     paymentMethod: text('payment_method', {
-      enum: ['cash', 'debit', 'wallet', 'credit', 'provider'],
+      // `unknown` = «Sin saber el medio»: solo en una venta olvidada de un turno cerrado.
+      enum: ['cash', 'debit', 'wallet', 'credit', 'provider', 'unknown'],
     }).notNull(),
     amount: real('amount').notNull(),
     installments: integer('installments'),
@@ -1246,6 +1247,28 @@ export const summaryExpenseCache = sqliteTable('summary_expense_cache', {
  * created_by no referencia users: un admin no tiene fila en esa tabla.
  */
 /**
+ * Control de talones de un turno (parte 3 de docs/CONTROL_DE_TALONES.md).
+ * Uno por turno: volver a abrirlo es seguir o corregir el mismo.
+ * `entries_json` es el borrador (cada talón escaneado, con lo que respondió la
+ * cajera); se guarda en el momento, así cerrar la ventana es pausar.
+ * `summary_json` es lo que va al turno en la nube al tocar «Terminar».
+ * Sin FK al turno: en la PC de un jefe el turno puede no estar en SQLite.
+ */
+export const talonControls = sqliteTable('talon_controls', {
+  shiftId: text('shift_id').primaryKey(),
+  storeId: text('store_id'),
+  status: text('status', { enum: ['draft', 'done'] }).notNull().default('draft'),
+  entriesJson: text('entries_json').notNull().default('[]'),
+  summaryJson: text('summary_json'),
+  startedBy: text('started_by').notNull(),
+  startedByName: text('started_by_name'),
+  startedAt: text('started_at').notNull(),
+  updatedAt: text('updated_at').notNull(),
+  /** Null = el resumen todavía no subió a la nube. */
+  syncedAt: text('synced_at'),
+})
+
+/**
  * Correcciones de un turno cerrado (B3). La ficha sellada no se reescribe:
  * cada corrección queda acá con motivo, quién, cuándo, y cómo estaba y cómo quedó.
  * Sin FK al turno: una corrección hecha en otra PC puede llegar antes que el turno.
@@ -1256,7 +1279,7 @@ export const shiftRevisions = sqliteTable(
     id: text('id').primaryKey(),
     shiftId: text('shift_id').notNull(),
     storeId: text('store_id').notNull(),
-    kind: text('kind', { enum: ['close', 'void_sale', 'add_sale', 'add_expense', 'void_expense', 'visit'] }).notNull(),
+    kind: text('kind', { enum: ['close', 'void_sale', 'add_sale', 'add_expense', 'void_expense', 'visit', 'sale_method'] }).notNull(),
     reason: text('reason').notNull(),
     /** Cómo estaba, en un texto corto. Null si no aplica (un gasto agregado). */
     beforeText: text('before_text'),

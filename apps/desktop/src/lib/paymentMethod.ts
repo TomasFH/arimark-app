@@ -2,8 +2,12 @@
 /** Medios de cobro con plata: efectivo, tarjeta y billetera. */
 export type PaymentMethod = 'cash' | 'debit' | 'wallet' | 'credit'
 
-/** Cómo se cobró una venta: un medio con plata o «a cuenta de proveedor». */
-export type SaleMethod = PaymentMethod | 'provider'
+/**
+ * Cómo se cobró una venta: un medio con plata, «a cuenta de proveedor» o
+ * «Sin saber el medio» (`unknown`: una venta olvidada cargada en un turno
+ * cerrado sin saber cómo se pagó; no entra en el efectivo ni en lo digital).
+ */
+export type SaleMethod = PaymentMethod | 'provider' | 'unknown'
 
 export const PAYMENT_LABELS: Record<SaleMethod, string> = {
   cash: 'Efectivo',
@@ -11,6 +15,7 @@ export const PAYMENT_LABELS: Record<SaleMethod, string> = {
   wallet: 'Billetera Virtual',
   credit: 'Crédito',
   provider: 'A cuenta de proveedor',
+  unknown: 'Sin saber el medio',
 }
 
 export const PAYMENT_SHORT: Record<SaleMethod, string> = {
@@ -19,6 +24,7 @@ export const PAYMENT_SHORT: Record<SaleMethod, string> = {
   wallet: '📱',
   credit: '💳',
   provider: '📒',
+  unknown: '❔',
 }
 
 /** Resume los medios de pago de una venta en una etiqueta legible. */

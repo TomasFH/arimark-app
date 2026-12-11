@@ -161,6 +161,53 @@ describe('correcciones de un turno cerrado', () => {
     expect(list.data[0]!.after).toMatch(/12\.500 en débito/)
   })
 
+  it('una venta olvidada sin forma de pago queda «sin saber el medio»: suma en lo vendido, no en el efectivo', async () => {
+    const result = getHandler('ipc:add-closed-shift-sale')(null, {
+      shiftId: 'shift-cerrado', amount: 10_000, reason: 'Talón sin venta',
+    }) as { ok: boolean; data: { id: string } }
+    expect(result.ok).toBe(true)
+    expect(db.select().from(salePayments).where(eq(salePayments.saleId, result.data.id)).all())
+      .toEqual([expect.objectContaining({ paymentMethod: 'unknown', amount: 10_000 })])
+    const money = computeShiftMoney(db as never, 'shift-cerrado')
+    expect(money.soldTotal).toBe(25_000)
+    expect(money.cashTotal).not.toBeGreaterThan(15_000)
+    expect(money.cardWalletTotal).toBe(0)
+    const list = await getHandler('ipc:list-shift-revisions')(null, { shiftId: 'shift-cerrado' }) as {
+      data: Array<{ after: string }>
+    }
+    expect(list.data[0]!.after).toMatch(/sin saber el medio/)
+  })
+
+  it('cambiar después la forma de pago queda anotado con quién', async () => {
+    const added = getHandler('ipc:add-closed-shift-sale')(null, {
+      shiftId: 'shift-cerrado', amount: 10_000, method: 'unknown', reason: 'Talón sin venta',
+    }) as { ok: boolean; data: { id: string } }
+    const changed = getHandler('ipc:change-closed-shift-sale-method')(null, {
+      shiftId: 'shift-cerrado', saleId: added.data.id, method: 'debit', reason: 'Apareció en el posnet',
+    })
+    expect(changed).toMatchObject({ ok: true })
+    expect(db.select().from(salePayments).where(eq(salePayments.saleId, added.data.id)).get())
+      .toMatchObject({ paymentMethod: 'debit' })
+    const list = await getHandler('ipc:list-shift-revisions')(null, { shiftId: 'shift-cerrado' }) as {
+      data: Array<{ kind: string; before: string; after: string; createdByName: string }>
+    }
+    expect(list.data.at(-1)).toMatchObject({ kind: 'sale_method', after: 'En débito', createdByName: 'Beto' })
+    expect(list.data.at(-1)!.before).toMatch(/sin saber el medio/)
+    // Mismo medio o sin motivo: no.
+    expect(getHandler('ipc:change-closed-shift-sale-method')(null, {
+      shiftId: 'shift-cerrado', saleId: added.data.id, method: 'debit', reason: 'otra vez',
+    })).toMatchObject({ ok: false, code: 'SAME_METHOD' })
+    expect(getHandler('ipc:change-closed-shift-sale-method')(null, {
+      shiftId: 'shift-cerrado', saleId: added.data.id, method: 'cash', reason: '',
+    })).toMatchObject({ ok: false, code: 'REASON_REQUIRED' })
+  })
+
+  it('no cambia la forma de pago de un fiado', () => {
+    expect(getHandler('ipc:change-closed-shift-sale-method')(null, {
+      shiftId: 'shift-cerrado', saleId: FIADO_ID, method: 'cash', reason: 'Se pagó',
+    })).toMatchObject({ ok: false })
+  })
+
   it('no agrega una venta sin motivo ni a un turno viejo', () => {
     expect(getHandler('ipc:add-closed-shift-sale')(null, {
       shiftId: 'shift-cerrado', amount: 1000, method: 'cash', reason: '',

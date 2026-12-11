@@ -23,7 +23,7 @@ import {
   digitalAmountFromDeposit,
   depositPaymentsToJson,
 } from '../lib/depositPayments'
-import { argentinaCivilDay, argentinaEndOfDayIso, argentinaMidnightIso, buildCashHandoverAudit, coerceInjectReason, isSobreAparte, parseBillLines, parseMerchLinesFromUnknown, parseSaleTickets, sobreAparteShown, type SaleLineSource, type SalePriceFlag, type SalePriceOrigin } from '@carniceria/shared'
+import { argentinaCivilDay, argentinaEndOfDayIso, argentinaMidnightIso, buildCashHandoverAudit, coerceInjectReason, isSobreAparte, parseBillLines, parseMerchLinesFromUnknown, parseSaleTickets, parseTalonSummary, sobreAparteShown, type SaleLineSource, type SalePriceFlag, type SalePriceOrigin } from '@carniceria/shared'
 import { historyListRowFromFicha } from './historyListRow'
 import { parsePartialDeliveries } from '../db/partialDeliveries'
 import { historyVisitLinesFromSnapshots, unpaidArrivalFromIntake } from './historyVisitLines'
@@ -73,6 +73,7 @@ interface FsShift {
   sobreAparteTotal?: number | null
   providerAccountTotal?: number | null
   partialDeliveries?: unknown
+  talonControl?: unknown
 }
 
 interface FsSaleItem {
@@ -96,7 +97,7 @@ function fsPriceOrigin(value: unknown): SalePriceOrigin | null {
 }
 
 interface FsSalePayment {
-  paymentMethod: 'cash' | 'debit' | 'wallet' | 'credit'
+  paymentMethod: 'cash' | 'debit' | 'wallet' | 'credit' | 'unknown'
   amount: number
 }
 
@@ -189,7 +190,10 @@ export interface HistoryShiftsFilter {
 function saleToHistoryRow(s: FsSale): HistorySaleRow {
   const payments = s.payments ?? []
   const cashAmount = payments.filter(p => p.paymentMethod === 'cash').reduce((a, p) => a + p.amount, 0)
-  const digitalAmount = payments.filter(p => p.paymentMethod !== 'cash').reduce((a, p) => a + p.amount, 0)
+  // «Sin saber el medio» no es efectivo ni digital.
+  const digitalAmount = payments
+    .filter(p => p.paymentMethod !== 'cash' && p.paymentMethod !== 'unknown')
+    .reduce((a, p) => a + p.amount, 0)
   const methods = [...new Set(payments.map(p => p.paymentMethod))]
   const byMethod = new Map<FsSalePayment['paymentMethod'], number>()
   for (const pay of payments) byMethod.set(pay.paymentMethod, (byMethod.get(pay.paymentMethod) ?? 0) + pay.amount)
@@ -287,6 +291,8 @@ export async function fetchHistoryShiftsFromFirestore(
       walletCashTotal: s.walletCashTotal ?? null,
       moneySnapshottedAt: s.moneySnapshottedAt ?? null,
     }))
+    const talonSummary = parseTalonSummary(s.talonControl)
+    if (talonSummary) rows[rows.length - 1].talonSummary = talonSummary
   }
   return rows
 }
@@ -301,7 +307,8 @@ export function mergeHistoryShiftRows(
   for (const l of local) {
     const existing = byId.get(l.id)
     if (!existing || historyShiftRowScore(l) >= historyShiftRowScore(existing)) {
-      byId.set(l.id, l)
+      const talonSummary = l.talonSummary ?? existing?.talonSummary
+      byId.set(l.id, talonSummary ? { ...l, talonSummary } : l)
     }
   }
   return Array.from(byId.values())
@@ -408,6 +415,7 @@ export function mergeHistoryShiftDetails(
       && remote.cashHandover?.expected?.total != null
       ? remote.cashHandover
       : local.cashHandover ?? remote.cashHandover,
+    talonSummary: local.talonSummary ?? remote.talonSummary ?? null,
     sales,
     expenses,
     debts,
@@ -704,6 +712,7 @@ export async function fetchHistoryShiftDetailFromFirestore(
     const cashDebtPayments = cashDebtCollected(rawDebts)
 
     return {
+      talonSummary: parseTalonSummary(shift.talonControl),
       shift: {
         id: shift.id,
         shiftType: shift.shiftType,

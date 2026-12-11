@@ -45,6 +45,12 @@ export interface SaleTicketView {
   articles: number | null
   lineCount: number
   linesSum: number
+  /** Importe de cada producto de ese ticket: para ver si un talón es una parte. */
+  lineAmounts: number[]
+  /** Hora de la venta. */
+  createdAt: string
+  /** Cargada a mano: donde se ve un error de dedo. */
+  manual: boolean
 }
 
 /** Las bolsas del botón no tienen talón: no cuentan para nada de esto. */
@@ -87,6 +93,9 @@ export function saleTicketViews(sale: TicketSale): SaleTicketView[] {
       articles: ticket.articles ?? own.length,
       lineCount: own.length,
       linesSum: sumLines(own),
+      lineAmounts: own.map(line => Math.round(line.subtotal)),
+      createdAt: sale.createdAt,
+      manual: sale.manualEntry,
     })
   }
   const loose = lines.filter(line => line.ticketNo == null || !scannedNos.has(line.ticketNo))
@@ -102,6 +111,9 @@ export function saleTicketViews(sale: TicketSale): SaleTicketView[] {
       articles: loose.length,
       lineCount: loose.length,
       linesSum: looseSum,
+      lineAmounts: loose.map(line => Math.round(line.subtotal)),
+      createdAt: sale.createdAt,
+      manual: sale.manualEntry,
     })
   }
   return views

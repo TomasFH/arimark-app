@@ -1,0 +1,242 @@
+/**
+ * Control de talones (parte 3 de docs/CONTROL_DE_TALONES.md).
+ *
+ * - Borrador: cada talón escaneado se guarda en el momento en esta PC.
+ * - Terminar: guarda el resumen y lo sube a la ficha del turno en la nube.
+ * - La comparación la hace la pantalla con `matchTalones` (shared); acá solo
+ *   se guarda lo que la cajera escaneó y respondió, y quién lo hizo.
+ */
+import { ipcMain } from 'electron'
+import { z } from 'zod'
+import log from 'electron-log'
+import { and, desc, eq, inArray, isNotNull } from 'drizzle-orm'
+import { parseTalonEntries, parseTalonSummary, type TalonControlSummary } from '@carniceria/shared'
+import { IPC } from './channels'
+import { getDb } from '../db/client'
+import { shifts, talonControls, users } from '../db/schema'
+import { getActiveSession, type ActiveSession } from '../activeSession'
+import { getBusinessConfig } from '../businessConfig'
+import { sessionAuthorName } from '../lib/sessionAuthor'
+import { pushUnsyncedTalonControls } from '../licensing/talonControlSync'
+import type { IpcResult, TalonControlState, TalonShiftOption } from '../../src/types/hw-api'
+
+/** Un turno tiene unos 80 talones. El tope es para que un error no llene la base. */
+const MAX_ENTRIES = 600
+
+const entrySchema = z.object({
+  id: z.string().min(1).max(64),
+  scannedAt: z.string().min(1).max(40),
+  code: z.string().regex(/^\d{13}$/).nullable(),
+  brand: z.enum(['kretz', 'systel']).nullable(),
+  amount: z.number().int().positive().max(99_999_999),
+  articles: z.number().int().min(0).max(99).nullable(),
+  confirmedKey: z.string().max(200).nullable().optional(),
+  confirmedNote: z.string().max(300).nullable().optional(),
+  rejectedKeys: z.array(z.string().max(200)).max(50).optional(),
+})
+
+const shiftIdSchema = z.string().min(1).max(128)
+const getSchema = z.object({ shiftId: shiftIdSchema })
+const saveSchema = z.object({
+  shiftId: shiftIdSchema,
+  storeId: z.string().min(1).max(128).nullable().optional(),
+  entries: z.array(entrySchema).max(MAX_ENTRIES),
+})
+const problemSchema = z.object({
+  kind: z.enum(['no_sale', 'doubtful', 'no_talon']),
+  amount: z.number().min(0).max(99_999_999),
+  at: z.string().min(1).max(40),
+  manual: z.boolean().optional(),
+})
+const finishSchema = saveSchema.extend({
+  counts: z.object({
+    talonCount: z.number().int().min(0),
+    green: z.number().int().min(0),
+    doubtful: z.number().int().min(0),
+    noSale: z.number().int().min(0),
+    salesWithoutTalon: z.number().int().min(0),
+  }),
+  problems: z.array(problemSchema).max(MAX_ENTRIES * 2),
+})
+
+function invalid(error: z.ZodError, tag: string): IpcResult<never> {
+  log.error(`[ipc:${tag}] Payload inválido`, error)
+  return { ok: false, error: 'Datos del control de talones inválidos.', code: 'INVALID_PAYLOAD' }
+}
+
+function schedulePush(): void {
+  try {
+    pushUnsyncedTalonControls(getBusinessConfig().tenant_id).catch(err => (
+      log.warn('[talonControl] subir el control falló', err)
+    ))
+  } catch (err) {
+    log.warn('[talonControl] subida omitida', err)
+  }
+}
+
+type Db = ReturnType<typeof getDb>
+
+/** Guarda el borrador. Si no existía, anota quién lo empezó. */
+function upsertDraft(
+  db: Db,
+  input: z.infer<typeof saveSchema>,
+  session: Pick<ActiveSession, 'userId' | 'displayName'>,
+  at: string,
+  extra: Partial<typeof talonControls.$inferInsert> = {},
+): void {
+  const entriesJson = JSON.stringify(input.entries)
+  const existing = db.select({ shiftId: talonControls.shiftId }).from(talonControls)
+    .where(eq(talonControls.shiftId, input.shiftId)).get()
+  if (existing) {
+    db.update(talonControls).set({ entriesJson, updatedAt: at, ...extra })
+      .where(eq(talonControls.shiftId, input.shiftId)).run()
+    return
+  }
+  db.insert(talonControls).values({
+    shiftId: input.shiftId,
+    storeId: input.storeId ?? null,
+    status: 'draft',
+    entriesJson,
+    summaryJson: null,
+    startedBy: session.userId,
+    startedByName: sessionAuthorName(db, session),
+    startedAt: at,
+    updatedAt: at,
+    syncedAt: null,
+    ...extra,
+  }).run()
+}
+
+/** El resumen guardado de varios turnos, para el historial. Solo los terminados. */
+export function talonSummariesByShift(db: Db, shiftIds: readonly string[]): Map<string, TalonControlSummary> {
+  const map = new Map<string, TalonControlSummary>()
+  if (shiftIds.length === 0) return map
+  const rows = db.select({ shiftId: talonControls.shiftId, summaryJson: talonControls.summaryJson })
+    .from(talonControls)
+    .where(and(inArray(talonControls.shiftId, [...shiftIds]), isNotNull(talonControls.summaryJson)))
+    .all()
+  for (const row of rows) {
+    const summary = parseTalonSummary(row.summaryJson)
+    if (summary) map.set(row.shiftId, summary)
+  }
+  return map
+}
+
+export function registerTalonControlHandlers(): void {
+  ipcMain.handle(IPC.TALON_CONTROL_GET, (_event, payload: unknown): IpcResult<TalonControlState | null> => {
+    const parsed = getSchema.safeParse(payload)
+    if (!parsed.success) return invalid(parsed.error, 'talon-control-get')
+    if (!getActiveSession()) return { ok: false, error: 'No hay sesión activa.', code: 'NO_SESSION' }
+    try {
+      const row = getDb().select().from(talonControls).where(eq(talonControls.shiftId, parsed.data.shiftId)).get()
+      schedulePush()
+      if (!row) return { ok: true, data: null }
+      return {
+        ok: true,
+        data: {
+          shiftId: row.shiftId,
+          status: row.status,
+          entries: parseTalonEntries(row.entriesJson),
+          summary: parseTalonSummary(row.summaryJson),
+          startedByName: row.startedByName ?? null,
+          updatedAt: row.updatedAt,
+        },
+      }
+    } catch (err) {
+      log.error('[ipc:talon-control-get] Error inesperado', err)
+      return { ok: false, error: 'No se pudo leer el control de talones.' }
+    }
+  })
+
+  ipcMain.handle(IPC.TALON_CONTROL_SAVE, (_event, payload: unknown): IpcResult => {
+    const parsed = saveSchema.safeParse(payload)
+    if (!parsed.success) return invalid(parsed.error, 'talon-control-save')
+    const session = getActiveSession()
+    if (!session) return { ok: false, error: 'No hay sesión activa.', code: 'NO_SESSION' }
+    try {
+      upsertDraft(getDb(), parsed.data, session, new Date().toISOString())
+      return { ok: true, data: undefined }
+    } catch (err) {
+      log.error('[ipc:talon-control-save] Error inesperado', err)
+      return { ok: false, error: 'No se pudo guardar el talón. Volvé a escanearlo.' }
+    }
+  })
+
+  ipcMain.handle(IPC.TALON_CONTROL_FINISH, (_event, payload: unknown): IpcResult<TalonControlSummary> => {
+    const parsed = finishSchema.safeParse(payload)
+    if (!parsed.success) return invalid(parsed.error, 'talon-control-finish')
+    const session = getActiveSession()
+    if (!session) return { ok: false, error: 'No hay sesión activa.', code: 'NO_SESSION' }
+    try {
+      const db = getDb()
+      const at = new Date().toISOString()
+      const summary: TalonControlSummary = {
+        doneBy: session.userId,
+        doneByName: sessionAuthorName(db, session) ?? 'Sin nombre',
+        doneAt: at,
+        ...parsed.data.counts,
+        problems: parsed.data.problems,
+      }
+      db.transaction(tx => {
+        upsertDraft(tx as unknown as Db, parsed.data, session, at, {
+          status: 'done',
+          summaryJson: JSON.stringify(summary),
+          syncedAt: null,
+        })
+      })
+      schedulePush()
+      log.info('[ipc:talon-control-finish] Control de talones terminado', {
+        shiftId: parsed.data.shiftId, by: session.userId, ...parsed.data.counts,
+      })
+      return { ok: true, data: summary }
+    } catch (err) {
+      log.error('[ipc:talon-control-finish] Error inesperado', err)
+      return { ok: false, error: 'No se pudo guardar el control.' }
+    }
+  })
+
+  // Turnos que se pueden controlar desde la caja: los últimos cerrados de este local.
+  ipcMain.handle(IPC.TALON_CONTROL_SHIFTS, (): IpcResult<TalonShiftOption[]> => {
+    const session = getActiveSession()
+    if (!session) return { ok: false, error: 'No hay sesión activa.', code: 'NO_SESSION' }
+    try {
+      const db = getDb()
+      const rows = db.select({
+        id: shifts.id,
+        shiftType: shifts.shiftType,
+        startedAt: shifts.startedAt,
+        closedAt: shifts.closedAt,
+        cashierName: users.name,
+      })
+        .from(shifts)
+        .leftJoin(users, eq(shifts.userId, users.id))
+        .where(and(eq(shifts.storeId, session.storeId), isNotNull(shifts.closedAt)))
+        .orderBy(desc(shifts.startedAt))
+        .limit(10)
+        .all()
+      const controls = rows.length > 0
+        ? db.select({ shiftId: talonControls.shiftId, status: talonControls.status, entriesJson: talonControls.entriesJson })
+          .from(talonControls).where(inArray(talonControls.shiftId, rows.map(row => row.id))).all()
+        : []
+      const byShift = new Map(controls.map(row => [row.shiftId, row]))
+      return {
+        ok: true,
+        data: rows.map(row => {
+          const control = byShift.get(row.id)
+          return {
+            shiftId: row.id,
+            shiftType: row.shiftType,
+            startedAt: row.startedAt,
+            closedAt: row.closedAt,
+            cashierName: row.cashierName ?? null,
+            controlStatus: control ? control.status : 'none',
+            talonCount: control ? parseTalonEntries(control.entriesJson).length : 0,
+          }
+        }),
+      }
+    } catch (err) {
+      log.error('[ipc:talon-control-shifts] Error inesperado', err)
+      return { ok: false, error: 'No se pudieron leer los turnos.' }
+    }
+  })
+}

@@ -1279,4 +1279,20 @@ describe('migrations', () => {
     const saleCols = sqlite.prepare('PRAGMA table_info(sales)').all() as { name: string; notnull: number }[]
     expect(saleCols.find(col => col.name === 'tickets_json')).toMatchObject({ notnull: 0 })
   })
+  it('crea el control de talones, uno por turno (migración 0079)', async () => {
+    const journal = JSON.parse(fs.readFileSync(
+      path.resolve(__dirname, '../../../drizzle/meta/_journal.json'),
+      'utf8',
+    )) as { entries: { tag: string; when: number }[] }
+    const previous = journal.entries.find(entry => entry.tag === '0078_sale_tickets')
+    const current = journal.entries.find(entry => entry.tag === '0079_talon_controls')
+    expect(current?.when).toBeGreaterThan(previous!.when)
+    const { sqlite } = await createInMemoryDb()
+    const cols = sqlite.prepare('PRAGMA table_info(talon_controls)').all() as { name: string; pk: number }[]
+    expect(cols.map(col => col.name)).toEqual([
+      'shift_id', 'store_id', 'status', 'entries_json', 'summary_json', 'started_by', 'started_by_name',
+      'started_at', 'updated_at', 'synced_at',
+    ])
+    expect(cols.find(col => col.name === 'shift_id')?.pk).toBe(1)
+  })
 })

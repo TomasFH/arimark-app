@@ -35,6 +35,7 @@ import { argentinaEndOfDayIso, argentinaMidnightIso, buildCashHandoverAudit, cas
 import { merchDbLineToSnapshot } from '../licensing/merchIntakeDb'
 import { listPartialDeliveries } from '../db/partialDeliveries'
 import { historyListRowFromFicha } from '../licensing/historyListRow'
+import { talonSummariesByShift } from './talonControl.handler'
 import { historyVisitLinesFromSnapshots, unpaidArrivalFromIntake, type HistoryUnpaidArrival } from '../licensing/historyVisitLines'
 import { debtPaymentMethod } from '../lib/debtPaymentMethod'
 import { shiftDebtSummary } from '../lib/shiftDebtSummary'
@@ -150,7 +151,7 @@ export function registerHistoryHandlers(): void {
       if (!useRemote) {
         return {
           ok: true,
-          data: sortHistoryShiftRowsNewestFirst(localResult).slice(pageOffset, pageOffset + pageLimit),
+          data: withLocalTalonSummaries(db, sortHistoryShiftRowsNewestFirst(localResult).slice(pageOffset, pageOffset + pageLimit)),
         }
       }
 
@@ -161,12 +162,12 @@ export function registerHistoryHandlers(): void {
           effectiveStoreId,
         })
         const merged = sortHistoryShiftRowsNewestFirst(mergeHistoryShiftRows(localResult, remote))
-        return { ok: true, data: merged.slice(pageOffset, pageOffset + pageLimit) }
+        return { ok: true, data: withLocalTalonSummaries(db, merged.slice(pageOffset, pageOffset + pageLimit)) }
       } catch (fbErr) {
         log.warn('[ipc:get-history-shifts] Firestore no disponible; se usa solo local', fbErr)
         return {
           ok: true,
-          data: sortHistoryShiftRowsNewestFirst(localResult).slice(pageOffset, pageOffset + pageLimit),
+          data: withLocalTalonSummaries(db, sortHistoryShiftRowsNewestFirst(localResult).slice(pageOffset, pageOffset + pageLimit)),
         }
       }
     } catch (err) {
@@ -292,8 +293,8 @@ export function registerHistoryHandlers(): void {
       const paymentsMap = new Map<string, {
         cash: number
         digital: number
-        methods: Array<'cash' | 'debit' | 'wallet' | 'credit'>
-        byMethod: Array<{ method: 'cash' | 'debit' | 'wallet' | 'credit'; amount: number }>
+        methods: Array<'cash' | 'debit' | 'wallet' | 'credit' | 'unknown'>
+        byMethod: Array<{ method: 'cash' | 'debit' | 'wallet' | 'credit' | 'unknown'; amount: number }>
       }>()
       if (saleIdList.length > 0) {
         const payRows = db
@@ -303,13 +304,14 @@ export function registerHistoryHandlers(): void {
           .filter(r => saleIdList.includes(r.saleId))
 
         for (const p of payRows) {
-          const method = p.method as 'cash' | 'debit' | 'wallet' | 'credit'
+          const method = p.method as 'cash' | 'debit' | 'wallet' | 'credit' | 'unknown'
           if (!paymentsMap.has(p.saleId)) {
             paymentsMap.set(p.saleId, { cash: 0, digital: 0, methods: [], byMethod: [] })
           }
           const entry = paymentsMap.get(p.saleId)!
           if (method === 'cash') entry.cash += p.amount
-          else entry.digital += p.amount
+          // «Sin saber el medio» no es efectivo ni digital.
+          else if (method !== 'unknown') entry.digital += p.amount
           if (!entry.methods.includes(method)) entry.methods.push(method)
           const slice = entry.byMethod.find(row => row.method === method)
           if (slice) slice.amount += p.amount
@@ -721,7 +723,29 @@ function finishHistoryDetail(
   detail: HistoryShiftDetail,
   hideMediaResPrice: boolean,
 ): HistoryShiftDetail {
-  return withLocalUnpaid(db, withLocalVisits(db, detail, hideMediaResPrice))
+  return withLocalTalonSummary(db, withLocalUnpaid(db, withLocalVisits(db, detail, hideMediaResPrice)))
+}
+
+/** El control de talones hecho en esta PC manda sobre el de la nube (puede no haber subido). */
+function withLocalTalonSummary(
+  db: ReturnType<typeof getDb>,
+  detail: HistoryShiftDetail,
+): HistoryShiftDetail {
+  const local = talonSummariesByShift(db, [detail.shift.id]).get(detail.shift.id)
+  if (!local) return detail
+  return { ...detail, talonSummary: local }
+}
+
+function withLocalTalonSummaries(
+  db: ReturnType<typeof getDb>,
+  rows: HistoryShiftRow[],
+): HistoryShiftRow[] {
+  const map = talonSummariesByShift(db, rows.map(r => r.id))
+  if (map.size === 0) return rows
+  return rows.map(r => {
+    const local = map.get(r.id)
+    return local ? { ...r, talonSummary: local } : r
+  })
 }
 
 function withLocalUnpaid(

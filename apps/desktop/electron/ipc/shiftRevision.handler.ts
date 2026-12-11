@@ -42,18 +42,31 @@ const reasonSchema = z.string().trim().min(SHIFT_REVISION_REASON_MIN).max(SHIFT_
 
 const listSchema = z.object({ shiftId: z.string().min(1).max(128) })
 const voidSaleSchema = z.object({ shiftId: z.string().min(1).max(128), saleId: z.string().uuid(), reason: reasonSchema })
+/**
+ * La forma de pago es opcional: la corrección puede ser al día siguiente y la
+ * cajera puede no acordarse. Sin elegir, o «No sé», va a `unknown`
+ * («Sin saber el medio»): suma en lo vendido, no en el efectivo ni en lo digital.
+ */
+const closedSaleMethod = z.enum(['cash', 'debit', 'wallet', 'credit', 'unknown'])
 const addSaleSchema = z.object({
   shiftId: z.string().min(1).max(128),
   amount: z.number().int().positive().max(999_999_999),
-  method: z.enum(['cash', 'debit', 'wallet', 'credit']),
+  method: closedSaleMethod.optional(),
+  reason: reasonSchema,
+})
+const changeSaleMethodSchema = z.object({
+  shiftId: z.string().min(1).max(128),
+  saleId: z.string().uuid(),
+  method: closedSaleMethod,
   reason: reasonSchema,
 })
 
-const SALE_METHOD_LABEL: Record<z.infer<typeof addSaleSchema>['method'], string> = {
+const SALE_METHOD_LABEL: Record<z.infer<typeof closedSaleMethod>, string> = {
   cash: 'efectivo',
   debit: 'débito',
   wallet: 'billetera',
   credit: 'crédito',
+  unknown: 'sin saber el medio',
 }
 const addExpenseSchema = z.object({
   shiftId: z.string().min(1).max(128),
@@ -218,7 +231,8 @@ export function registerShiftRevisionHandlers(): void {
       const db = getDb()
       const found = correctableShift(db, parsed.data.shiftId)
       if (!found.ok) return found
-      const { amount, method, reason } = parsed.data
+      const { amount, reason } = parsed.data
+      const method = parsed.data.method ?? 'unknown'
       const id = uuidv4()
       const at = new Date().toISOString()
       // Entra con la hora del cierre: el turno y el día no cambian. Cuándo se cargó, en la corrección.
@@ -250,7 +264,9 @@ export function registerShiftRevisionHandlers(): void {
           kind: 'add_sale',
           reason,
           beforeText: null,
-          afterText: `Venta de ${formatARS(amount)} en ${SALE_METHOD_LABEL[method]}`,
+          afterText: method === 'unknown'
+            ? `Venta de ${formatARS(amount)}, sin saber el medio`
+            : `Venta de ${formatARS(amount)} en ${SALE_METHOD_LABEL[method]}`,
           refId: id,
           session,
           at,
@@ -263,6 +279,56 @@ export function registerShiftRevisionHandlers(): void {
     } catch (err) {
       log.error('[ipc:add-closed-shift-sale] Error inesperado', err)
       return { ok: false, error: 'No se pudo agregar la venta.' }
+    }
+  })
+
+  // Si después aparece el medio de una venta (por ejemplo, en el posnet), se cambia.
+  // Solo ventas de un solo medio, sin fiado ni proveedor: las que carga «Agregar venta olvidada».
+  ipcMain.handle(IPC.CHANGE_CLOSED_SHIFT_SALE_METHOD, (_event, payload: unknown): IpcResult => {
+    const parsed = changeSaleMethodSchema.safeParse(payload)
+    if (!parsed.success) return invalid(parsed.error, 'change-closed-shift-sale-method')
+    const session = getActiveSession()
+    if (!session) return { ok: false, error: 'No hay sesión activa.', code: 'NO_SESSION' }
+    try {
+      const db = getDb()
+      const found = correctableShift(db, parsed.data.shiftId)
+      if (!found.ok) return found
+      const sale = db.select({ id: sales.id, shiftId: sales.shiftId, status: sales.status, isDebt: sales.isDebt })
+        .from(sales).where(eq(sales.id, parsed.data.saleId)).get()
+      if (!sale || sale.shiftId !== found.shift.id) {
+        return { ok: false, error: 'Esa venta no está en esta PC o no es de este turno.', code: 'NOT_FOUND' }
+      }
+      if (sale.status !== 'confirmed') return { ok: false, error: 'Esa venta está anulada.', code: 'CANCELLED' }
+      const payments = db.select().from(salePayments).where(eq(salePayments.saleId, sale.id)).all()
+      const payment = payments[0]
+      if (sale.isDebt || payments.length !== 1 || !payment || payment.paymentMethod === 'provider') {
+        return { ok: false, error: 'Solo se cambia el medio de una venta pagada con un solo medio.', code: 'NOT_SIMPLE' }
+      }
+      const before = payment.paymentMethod as z.infer<typeof closedSaleMethod>
+      const { method, reason } = parsed.data
+      if (before === method) return { ok: false, error: 'La venta ya tiene esa forma de pago.', code: 'SAME_METHOD' }
+      const at = new Date().toISOString()
+      db.transaction(tx => {
+        tx.update(salePayments).set({ paymentMethod: method }).where(eq(salePayments.id, payment.id)).run()
+        tx.update(sales).set({ syncedAt: null }).where(eq(sales.id, sale.id)).run()
+        recordShiftRevision(tx, {
+          shift: found.shift,
+          kind: 'sale_method',
+          reason,
+          beforeText: `${formatARS(payment.amount)} ${before === 'unknown' ? 'sin saber el medio' : `en ${SALE_METHOD_LABEL[before]}`}`,
+          afterText: method === 'unknown' ? 'Sin saber el medio' : `En ${SALE_METHOD_LABEL[method]}`,
+          refId: sale.id,
+          session,
+          at,
+        })
+      })
+      invalidateSummaryWeek(db, found.shift.storeId, found.shift.startedAt)
+      scheduleRevisionPushes({ sales: true })
+      log.info('[ipc:change-closed-shift-sale-method] Forma de pago cambiada', { saleId: sale.id, before, method, by: session.userId })
+      return { ok: true, data: undefined }
+    } catch (err) {
+      log.error('[ipc:change-closed-shift-sale-method] Error inesperado', err)
+      return { ok: false, error: 'No se pudo cambiar la forma de pago.' }
     }
   })
 

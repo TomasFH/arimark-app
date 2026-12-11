@@ -13,6 +13,7 @@ import { registerCeboHandlers } from './cebo.handler'
 import { registerMerchIntakeHandlers } from './merchIntake.handler'
 import { registerMerchVisitCorrectionHandlers } from './merchVisitCorrection.handler'
 import { registerShiftRevisionHandlers } from './shiftRevision.handler'
+import { registerTalonControlHandlers } from './talonControl.handler'
 import { registerPartialDeliveryHandlers } from './partialDelivery.handler'
 import { registerInjectCorrectionHandlers } from './injectCorrection.handler'
 import { registerStoreTransferHandlers } from './storeTransfer.handler'
@@ -60,6 +61,7 @@ export function registerAllHandlers(manager: HardwareManager): void {
   registerMerchIntakeHandlers()
   registerMerchVisitCorrectionHandlers()
   registerShiftRevisionHandlers()
+  registerTalonControlHandlers()
   registerPartialDeliveryHandlers()
   registerInjectCorrectionHandlers()
   registerStoreTransferHandlers()

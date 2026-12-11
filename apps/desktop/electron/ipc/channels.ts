@@ -35,6 +35,11 @@ export const IPC = {
   LIST_SHIFT_REVISIONS: 'ipc:list-shift-revisions',
   VOID_CLOSED_SHIFT_SALE: 'ipc:void-closed-shift-sale',
   ADD_CLOSED_SHIFT_SALE: 'ipc:add-closed-shift-sale',
+  CHANGE_CLOSED_SHIFT_SALE_METHOD: 'ipc:change-closed-shift-sale-method',
+  TALON_CONTROL_GET: 'ipc:talon-control-get',
+  TALON_CONTROL_SAVE: 'ipc:talon-control-save',
+  TALON_CONTROL_FINISH: 'ipc:talon-control-finish',
+  TALON_CONTROL_SHIFTS: 'ipc:talon-control-shifts',
   ADD_CLOSED_SHIFT_EXPENSE: 'ipc:add-closed-shift-expense',
   VOID_CLOSED_SHIFT_EXPENSE: 'ipc:void-closed-shift-expense',
   /** Corrige el importe de un ingreso de un turno cerrado (anula el original y crea el corregido). */

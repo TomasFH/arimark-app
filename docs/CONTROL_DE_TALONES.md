@@ -104,6 +104,12 @@ Pedido del desarrollador el 2026-12-10. Incluye sus respuestas del mismo día. A
 
 ## Parte 3 — Control de talones
 
+**Hecho el 2026-12-11** (en preparación, sin instalador). La comparación está en `packages/shared/src/talonControl.ts` y la ventana en `TalonControlModal`. El borrador se guarda en la tabla local `talon_controls` (migración 0079) y el resumen sube al turno como `talonControl` al tocar «Terminar». Las reglas no hubo que cambiarlas: `talonControl` no es un campo de plata de la ficha. La forma de pago «Sin saber el medio» (`unknown`) ya existe, y la venta olvidada la usa si no se elige otra.
+
+**Quedó pendiente:**
+- **La línea «Sin saber el medio» en el Resumen.** Hoy esa plata ya suma en «Vendió» y no en efectivo ni en tarjeta, pero no tiene su propia línea. El Resumen lee la ficha sellada por varios caminos (caché, nube), y agregarle un campo nuevo es más riesgoso que útil para hoy.
+- **El celu** muestra «Sin saber el medio» como un medio desconocido; queda para cuando se trabaje el celu.
+
 Se abre «Controlar talones» para un turno, desde el Menú de la caja o desde el Historial. Es una ventana que escucha al lector. Lo que se escanea ahí no va al carrito.
 
 Para cada talón se busca entre los tickets del turno que todavía no tienen talón (ventas confirmadas, no anuladas).

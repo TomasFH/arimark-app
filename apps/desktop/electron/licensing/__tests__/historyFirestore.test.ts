@@ -68,6 +68,19 @@ describe('historyFirestore', () => {
       expect(merged[0].totalRevenue).toBe(100)
     })
 
+    it('el control de talones de la nube no se pierde si gana la fila local', () => {
+      const summary = {
+        doneBy: 'u1', doneByName: 'Ana', doneAt: '2026-07-01T20:00:00.000Z',
+        talonCount: 3, green: 2, doubtful: 0, noSale: 1, salesWithoutTalon: 0,
+        problems: [{ kind: 'no_sale' as const, amount: 700, at: '2026-07-01T20:00:00.000Z' }],
+      }
+      const local = [row({ id: 'a', startedAt: '2026-07-01T08:00:00.000Z', totalRevenue: 100, cashierName: 'Local' })]
+      const remote = [row({ id: 'a', startedAt: '2026-07-01T08:00:00.000Z', totalRevenue: 50, talonSummary: summary })]
+      const merged = mergeHistoryShiftRows(local, remote)
+      expect(merged[0].cashierName).toBe('Local')
+      expect(merged[0].talonSummary).toEqual(summary)
+    })
+
     it('en empate de movimiento se queda con el local', () => {
       const local = [row({ id: 'a', startedAt: '2026-07-01T08:00:00.000Z', salesCount: 2, totalRevenue: 50, cashierName: 'Local' })]
       const remote = [row({ id: 'a', startedAt: '2026-07-01T08:00:00.000Z', salesCount: 2, totalRevenue: 50, cashierName: 'Remote' })]

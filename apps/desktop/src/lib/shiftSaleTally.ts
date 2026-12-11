@@ -48,8 +48,9 @@ export function tallyShiftCollections(sales: SalePaySlice[]): ShiftCollectionTal
     if (DIGITAL_METHODS.some(method => methods.has(method))) tally.digitalSales += 1
     for (const pay of sale.payments) {
       if (pay.method === 'cash') tally.cashAmount += pay.amount
-      // A cuenta de proveedor no es plata: no entra en efectivo ni en digital.
-      else if (pay.method !== 'provider') tally.byMethod[pay.method].amount += pay.amount
+      // A cuenta de proveedor no es plata, y «Sin saber el medio» no se sabe:
+      // ninguna de las dos entra en efectivo ni en digital.
+      else if (pay.method !== 'provider' && pay.method !== 'unknown') tally.byMethod[pay.method].amount += pay.amount
     }
     for (const method of DIGITAL_METHODS) {
       if (methods.has(method)) tally.byMethod[method].sales += 1

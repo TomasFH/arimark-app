@@ -2,13 +2,11 @@
 
 Lo que falta hacer antes de la 1.0. Lo de después está en `docs/POST_1.0.md`. **Lo que se termina se borra de esta lista:** al desarrollador no le interesa repasar lo hecho, salvo que lo pida.
 
-Orden acordado el 2026-12-10. Son tres frentes distintos.
+Orden acordado el 2026-12-10.
 
 ## 1. Control de tickets
 
-El buscador y el control de talones son parte del mismo fin. Plan en `docs/CONTROL_DE_TALONES.md`.
-
-1. **Control de talones** (parte 3).
+- **«Sin saber el medio» en el Resumen**, como línea aparte (ver `docs/CONTROL_DE_TALONES.md`, parte 3, «Quedó pendiente»).
 
 ## 2. Historial compacto (mejor experiencia para los jefes)
 

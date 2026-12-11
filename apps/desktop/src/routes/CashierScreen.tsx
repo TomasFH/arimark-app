@@ -21,6 +21,7 @@ import AttendanceModal from './AttendanceModal'
 import ValesModal from './ValesModal'
 import SalaryPaymentModal from './SalaryPaymentModal'
 import StockCountModal from './StockCountModal'
+import TalonControlModal from '../components/TalonControlModal'
 import ShiftConsultModal from './ShiftConsultModal'
 import { refreshShiftConsult } from '../lib/shiftConsultCache'
 import OrderFormModal from '../components/OrderFormModal'
@@ -556,6 +557,7 @@ export default function CashierScreen({
   const [showValesModal, setShowValesModal] = useState(false)
   const [showSalaryModal, setShowSalaryModal] = useState(false)
   const [showStockCountModal, setShowStockCountModal] = useState(false)
+  const [showTalonControl, setShowTalonControl] = useState(false)
   const [showPaymentModal, setShowPaymentModal] = useState(false)
   const [showProductsModal, setShowProductsModal] = useState(false)
   const [showOrderForm, setShowOrderForm] = useState(false)
@@ -811,6 +813,8 @@ export default function CashierScreen({
     || showCashInjectModal || showPartialDeliveryModal || showCeboModal || showCashDiscountModal
     || railPanelOpen
     || openPriceScan != null
+    // El control de talones usa el lector: la caja no lo escucha mientras tanto.
+    || showTalonControl
   const saleOverlayOpen = anyModalOpen
     || showSalaryModal || showStockCountModal || showSettleDebtModal
     || showDebtModal || showChangePassword
@@ -1689,6 +1693,12 @@ export default function CashierScreen({
                       />
                       <ListRow
                         dense
+                        title="Controlar talones"
+                        leading={menuLeading(<IconReceipt />)}
+                        onClick={() => { setShowTalonControl(true); closeMenu() }}
+                      />
+                      <ListRow
+                        dense
                         title="Liquidación"
                         leading={menuLeading(<IconPayroll />)}
                         onClick={() => { setShowSalaryModal(true); closeMenu() }}
@@ -1887,6 +1897,10 @@ export default function CashierScreen({
           onClose={() => setShowSalaryModal(false)}
           onPaid={refreshBalance}
         />
+      )}
+
+      {showTalonControl && (
+        <TalonControlModal onClose={() => setShowTalonControl(false)} />
       )}
 
       {showStockCountModal && (

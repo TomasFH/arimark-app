@@ -700,3 +700,21 @@ export {
   AMOUNT_SEARCH_TOLERANCE,
 } from './saleTickets'
 export type { TicketSale, TicketSaleLine, SaleTicketView, SaleAmountHit } from './saleTickets'
+export {
+  matchTalones,
+  doubleScanCheck,
+  buildTalonSummary,
+  parseTalonSummary,
+  parseTalonEntries,
+  talonEntryFromCode,
+  shiftTalonViews,
+  TALON_NEAR_TOLERANCE,
+} from './talonControl'
+export type {
+  TalonEntry,
+  TalonResult,
+  TalonMatching,
+  TalonYellowReason,
+  TalonProblem,
+  TalonControlSummary,
+} from './talonControl'
