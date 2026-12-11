@@ -8,6 +8,10 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 
 ## En preparación
 
+### Consultar turno
+
+- **Se ve si una venta fue en varios tickets.** Antes, al abrir el detalle de una venta no se sabía si se había cobrado con uno o con varios tickets. Ahora, si fueron más de uno, dice por ejemplo «(4 tickets)».
+
 ### Pedidos
 
 - **La pantalla se ve por día y se cobra con el teclado.** Antes, cada pedido era una tarjeta que había que abrir y mostraba «Listo» y «Pendiente». Ahora hay botones arriba para saltar a «Vencidos», «Hoy», «Mañana» o un día, un renglón fino por pedido (hora o turno, cliente, primer producto y «+2 más», total) y, al tocarlo, el pedido completo a la derecha: productos, seña y cómo se pagó, cuánto resta y quién lo registró. Con las flechas de arriba y abajo se cambia de pedido y con Enter se abre «Cobrar».

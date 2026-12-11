@@ -230,3 +230,27 @@ describe('Consultar turno, pestaña Ventas — buscar por monto', () => {
     expect(screen.queryAllByText(/Ticket \$/)).toHaveLength(0)
   })
 })
+
+describe('Consultar turno, pestaña Ventas — venta en varios tickets', () => {
+  it('el detalle dice cuántos tickets fueron solo si fue más de uno', async () => {
+    const ticket = (ticketNo: number, amount: number) =>
+      ({ ticketNo, brand: 'kretz', code: '2099900000000', amount, articles: null, linesSum: amount }) as never
+    window.hw = {
+      ...CONSULT_STUBS,
+      getShiftSales: vi.fn().mockResolvedValue({
+        ok: true,
+        data: [
+          sale({ id: 'cuatro', total: 40000, tickets: [ticket(1, 10000), ticket(2, 10000), ticket(3, 10000), ticket(4, 10000)] }),
+          sale({ id: 'uno', total: 5000, tickets: [ticket(1, 5000)] }),
+        ],
+      }),
+    } as unknown as typeof window.hw
+    renderConsult()
+
+    const toggles = await screen.findAllByText('▸')
+    fireEvent.click(toggles[0]!)
+    fireEvent.click(screen.getAllByText('▸')[0]!)
+    expect(screen.getAllByText(/\(\d+ tickets\)/)).toHaveLength(1)
+    expect(screen.getByText('(4 tickets)')).toBeInTheDocument()
+  })
+})

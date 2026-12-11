@@ -253,6 +253,9 @@ export default function ShiftSalesTable({ sales, error, onReload, onCancelled }:
                   <tr key={`${s.id}-detail`} className="bg-hover">
                     <td></td>
                     <td colSpan={7} className="py-2 pr-3">
+                      {(s.tickets?.length ?? 0) > 1 && (
+                        <p className="mb-1 text-xs text-muted">({s.tickets!.length} tickets)</p>
+                      )}
                       <ul className="space-y-1">
                         {s.items.map((it, idx) => (
                           <li key={idx} className="text-xs text-muted">
