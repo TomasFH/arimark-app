@@ -18,6 +18,7 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 ### Historial (cajeras y jefes)
 
 - **Venta olvidada sin saber cómo se pagó.** Antes, al «Agregar venta olvidada» había que elegir sí o sí cómo se cobró. Ahora la forma de pago es opcional, con una ayuda: «Revisá el posnet (débito, crédito, QR) y las transferencias. Si no está ahí, seguramente fue efectivo». Si no se sabe, queda como «Sin saber el medio»: suma a lo vendido pero no al efectivo ni a lo digital. En «Cómo se cobró» aparece aparte, y debajo de la Caja una frase dice cómo quedaría la diferencia si fue en efectivo. Si después aparece el medio, el botón «Cambiar forma de pago» de la venta lo corrige, con motivo y quién lo hizo.
+- **Las correcciones de un turno, con menos texto.** Antes, ventanas como «Agregar venta olvidada» tenían varios párrafos de explicación. Ahora quedan las etiquetas y una ayuda corta.
 - **El control de talones queda en el turno.** Antes no había forma de saber si los talones de un turno se revisaron. Ahora el detalle del turno tiene el bloque «Control de talones»: quién lo hizo, cuántos talones, verdes, dudosos, sin venta y ventas sin talón, con la lista de cada problema. Si no se hizo, dice «Talones sin controlar». En la lista de turnos, solo cuando algo dio mal, se ve «Talones: 2 sin venta» en rojo o «1 dudoso» en amarillo.
 
 ### Pedidos
@@ -31,6 +32,10 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 ### Balanzas
 
 - **«Otros» (999) ya no se carga en las Kretz.** Antes, al cargar el catálogo en una Kretz, también se mandaba «Otros». En la Kretz el 999 es el número del total del ticket: si un carnicero lo usaba, esa línea salía con el mismo código que el total y la caja no la cobraba. Ahora la carga lo saltea y lo muestra en la lista de omitidos con el motivo. «Otros» sigue igual en la caja. El 999 que ya quedó cargado en las Kretz no se borra: la app todavía no sabe borrar productos de la balanza.
+
+### Toda la app
+
+- **Los avisos rojos y verdes ahora tienen color de fondo.** Antes, en muchas pantallas, los avisos de error, los mensajes de «todo bien» y las filas marcadas con un problema salían sin fondo y con un borde gris, así que se distinguían poco del resto. Ahora tienen su fondo suave rojo o verde y el borde del mismo color, en modo claro y en oscuro. También se ve el contorno de color que marca en qué botón o campo está parado el teclado al moverse con Tab.
 
 ---
 

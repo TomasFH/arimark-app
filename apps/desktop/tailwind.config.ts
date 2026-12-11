@@ -25,15 +25,18 @@ const config: Config = {
           strong: 'var(--border-strong)',
           accent: 'var(--border-accent)',
         },
+        // Los colores de estado van por canales RGB para que acepten
+        // transparencia (bg-danger/10, ring-accent/40…). Con un var() hex
+        // Tailwind no genera esas clases y el fondo sale transparente.
         accent: {
-          DEFAULT: 'var(--accent)',
-          fg: 'var(--accent-fg)',
+          DEFAULT: 'rgb(var(--accent-rgb) / <alpha-value>)',
+          fg: 'rgb(var(--accent-fg-rgb) / <alpha-value>)',
           soft: 'var(--bg-accent-soft)',
         },
-        danger: 'var(--danger)',
-        success: 'var(--success)',
+        danger: 'rgb(var(--danger-rgb) / <alpha-value>)',
+        success: 'rgb(var(--success-rgb) / <alpha-value>)',
         warning: {
-          DEFAULT: 'var(--warning)',
+          DEFAULT: 'rgb(var(--warning-rgb) / <alpha-value>)',
           soft: 'var(--warning-soft)',
         },
         pay: {

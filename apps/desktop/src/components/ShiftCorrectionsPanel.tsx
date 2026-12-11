@@ -31,7 +31,7 @@ const SALE_METHODS: Array<{ value: SaleMethod; label: string }> = [
   { value: 'unknown', label: 'No sé' },
 ]
 
-const METHOD_HINT = 'Revisá el posnet (débito, crédito, QR) y las transferencias. Si no está ahí, seguramente fue efectivo.'
+const METHOD_HINT = 'Revisá el posnet y las transferencias.'
 
 function whenLabel(iso: string): string {
   return new Date(iso).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' })
@@ -220,12 +220,11 @@ export function ShiftCorrectionModal({
             {target.label}
           </p>
         )}
-        <p className="text-xs text-muted">
-          El cierre de ese turno no cambia: la corrección queda anotada aparte, con tu nombre y el motivo.
-          {action === 'void_sale' && ' Si era un fiado, el cliente deja de deberlo (salvo que ya se haya cancelado en Fiados). Si era a cuenta de proveedor, la deuda con el proveedor vuelve.'}
-          {action === 'add_sale' && ' Es un ticket que no se cargó: entra con la hora del cierre del turno.'}
-          {correcting && ' El ingreso de antes queda tachado y se suma uno nuevo con el importe correcto.'}
-        </p>
+        {action === 'void_sale' && (
+          <p className="text-xs text-muted">
+            Si era un fiado, el cliente deja de deberlo. Si era a cuenta de proveedor, esa deuda vuelve.
+          </p>
+        )}
 
         {action === 'add_expense' && (
           <div>
@@ -275,7 +274,7 @@ export function ShiftCorrectionModal({
               Cómo se cobró{' '}
               {changingMethod
                 ? <span className="text-danger">(obligatorio)</span>
-                : <span className="text-subtle">(si no lo sabés, dejalo sin elegir)</span>}
+                : <span className="text-subtle">(opcional)</span>}
             </legend>
             <div className="flex flex-wrap gap-2">
               {SALE_METHODS.map((option, index) => (
@@ -303,11 +302,6 @@ export function ShiftCorrectionModal({
             <p className={`mt-1 text-[11px] ${missing === 'method' ? 'text-danger' : 'text-subtle'}`}>
               {missing === 'method' ? 'Elegí la forma de pago nueva. ' : ''}{METHOD_HINT}
             </p>
-            {action === 'add_sale' && (method == null || method === 'unknown') && (
-              <p className="mt-1 text-[11px] text-muted">
-                Sin elegir, la venta queda en «Sin saber el medio»: suma en lo vendido, pero no en el efectivo esperado ni en lo digital. Si después aparece, se puede cambiar.
-              </p>
-            )}
           </fieldset>
         )}
 
@@ -327,9 +321,9 @@ export function ShiftCorrectionModal({
             placeholder={adding ? 'ej. se olvidó de cargarlo' : 'ej. se cobró dos veces'}
             className={fieldClass(missing === 'reason')}
           />
-          <p className={`mt-1 text-[11px] ${missing === 'reason' ? 'text-danger' : 'text-subtle'}`}>
-            Contá por qué se corrige.
-          </p>
+          {missing === 'reason' && (
+            <p className="mt-1 text-[11px] text-danger">Contá por qué se corrige.</p>
+          )}
         </div>
 
         {error && <p className="rounded border border-danger/40 bg-danger/10 px-3 py-2 text-xs text-danger">{error}</p>}
