@@ -13,7 +13,10 @@ export function useSaleAmountSearch<S extends TicketSale>(sales: readonly S[]) {
   const [text, setText] = useState('')
   const amount = parseNumericInput(text)
   const hits = useMemo(
-    () => (amount != null && amount > 0 ? searchSalesByAmount(sales, amount) : []),
+    // Como la lista de siempre: la última venta arriba. «Exacta» o la diferencia se leen en cada una.
+    () => (amount != null && amount > 0
+      ? [...searchSalesByAmount(sales, amount)].sort((x, y) => y.sale.createdAt.localeCompare(x.sale.createdAt))
+      : []),
     [sales, amount],
   )
   const active = amount != null && amount > 0

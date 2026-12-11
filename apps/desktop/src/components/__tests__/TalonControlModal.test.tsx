@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import TalonControlModal from '../TalonControlModal'
 
 const startedAt = new Date(Date.now() - 6 * 3600_000).toISOString()
@@ -66,12 +66,17 @@ function scan(digits: string) {
 describe('Control de talones', () => {
   it('verde, rojo y al terminar ofrece cargar el talón sin venta como venta olvidada', async () => {
     const hw = setup([saleRow('v1', [{ subtotal: 5000 }])])
-    await screen.findByText(/Escaneá el código del total/)
+    await screen.findByText(/Escaneá el total de cada talón/)
 
     typeManual('5000')
     expect(await screen.findByTestId('talon-flash')).toHaveTextContent(/Verde/)
     typeManual('7000')
-    expect(screen.getByTestId('talon-flash')).toHaveTextContent(/Rojo: no hay ninguna venta/)
+    expect(screen.getByTestId('talon-flash')).toHaveTextContent(/no hay ninguna venta/)
+    // La venta queda pintada de verde y el talón sin venta va a su lista, arriba, resaltado.
+    expect(document.querySelector('[data-sale-state="green"]')).not.toBeNull()
+    const red = screen.getByRole('region', { name: 'Talones sin venta' })
+    expect(red).toHaveTextContent(/7\.000/)
+    expect(red).toHaveTextContent('Último talón')
     expect(hw.saveTalonControl).toHaveBeenCalledTimes(2)
 
     fireEvent.click(screen.getByRole('button', { name: 'Terminar' }))
@@ -82,9 +87,22 @@ describe('Control de talones', () => {
     expect(screen.getByRole('button', { name: 'Cargar como venta olvidada' })).toBeInTheDocument()
   })
 
+  it('muestra las ventas de la última a la primera y abre los productos', async () => {
+    setup([
+      saleRow('temprana', [{ subtotal: 1111 }], { createdAt: '2026-12-11T11:00:00.000Z' }),
+      saleRow('tarde', [{ subtotal: 2222 }], { createdAt: '2026-12-11T15:00:00.000Z' }),
+    ])
+    await screen.findByText(/Escaneá el total de cada talón/)
+    const rows = screen.getByRole('region', { name: 'Ventas del turno' }).querySelectorAll('li[data-sale-state]')
+    expect(rows[0]).toHaveTextContent(/2\.222/)
+    expect(rows[1]).toHaveTextContent(/1\.111/)
+    fireEvent.click(within(rows[0] as HTMLElement).getAllByRole('button')[0]!)
+    expect(rows[0]).toHaveTextContent('Asado')
+  })
+
   it('el monto a mano vacío marca el campo en rojo y explica', async () => {
     setup([saleRow('v1', [{ subtotal: 5000 }])])
-    await screen.findByText(/Escaneá el código del total/)
+    await screen.findByText(/Escaneá el total de cada talón/)
     fireEvent.click(screen.getByRole('button', { name: 'Agregar' }))
     expect(screen.getByText('Escribí el monto del talón.')).toBeInTheDocument()
     expect(screen.getByLabelText(/Escribí el monto del talón/)).toHaveAttribute('aria-invalid', 'true')
@@ -92,7 +110,7 @@ describe('Control de talones', () => {
 
   it('amarillo: muestra la venta parecida y se confirma con la S', async () => {
     setup([saleRow('v1', [{ subtotal: 3000 }, { subtotal: 2000 }])])
-    await screen.findByText(/Escaneá el código del total/)
+    await screen.findByText(/Escaneá el total de cada talón/)
     typeManual('3000')
     expect(await screen.findByTestId('talon-yellow')).toHaveTextContent(/dos tickets cobrados juntos/)
     expect(screen.getByTestId('talon-yellow')).toHaveTextContent(/escrito a mano/)
@@ -104,7 +122,7 @@ describe('Control de talones', () => {
 
   it('el mismo talón dos veces pregunta, y avisa lo escaneado mientras tanto', async () => {
     setup([saleRow('v1', [{ subtotal: 431516 }])])
-    await screen.findByText(/Escaneá el código del total/)
+    await screen.findByText(/Escaneá el total de cada talón/)
     scan('2099904315165')
     expect(await screen.findByTestId('talon-flash')).toHaveTextContent(/Verde/)
     scan('2099904315165')

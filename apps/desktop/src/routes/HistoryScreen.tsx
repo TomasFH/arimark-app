@@ -755,6 +755,7 @@ function ShiftDetail({
       {showTalonControl && (
         <TalonControlModal
           shiftId={shift.id}
+          initialDetail={detail}
           onClose={() => setShowTalonControl(false)}
           onChanged={() => { setRevisionVersion(value => value + 1); onCorrected() }}
         />
