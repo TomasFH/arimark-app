@@ -22,6 +22,7 @@ vi.mock('fs')
 
 import { ipcMain, BrowserWindow } from 'electron'
 import { registerUiSettingsHandlers, readSettings, applyInitialZoom, uiSettingsSchema } from '../uiSettings.handler'
+import { setActiveSession, type ActiveSession } from '../../activeSession'
 
 const SETTINGS_PATH = path.join('/tmp/test-ui-settings', 'ui-settings.json')
 
@@ -31,9 +32,18 @@ function getHandler(channel: string): (_event: unknown, payload: unknown) => unk
   return call[1] as (_event: unknown, payload: unknown) => unknown
 }
 
+function stored(extra: Record<string, unknown>): string {
+  return JSON.stringify({ zoomPerUserMigrated: true, ...extra })
+}
+
+function session(userId: string): ActiveSession {
+  return { userId, storeId: 's1', role: 'cashier', shiftId: null }
+}
+
 describe('uiSettings.handler', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    setActiveSession(null)
     vi.mocked(fs.readFileSync).mockImplementation(() => { throw new Error('not found') })
     vi.mocked(fs.writeFileSync).mockImplementation(() => undefined)
   })
@@ -60,14 +70,14 @@ describe('uiSettings.handler', () => {
     })
 
     it('devuelve el valor guardado si el archivo existe', () => {
-      vi.mocked(fs.readFileSync).mockReturnValue(JSON.stringify({ zoomFactor: 1.2, colorScheme: 'dark' }))
+      vi.mocked(fs.readFileSync).mockReturnValue(stored({ zoomByUser: { __sin_usuaria__: 1.2 }, colorScheme: 'dark' }))
       registerUiSettingsHandlers()
       const result = getHandler('ipc:get-ui-settings')({}, undefined)
       expect(result).toEqual({ ok: true, data: { zoomFactor: 1.2, colorScheme: 'dark' } })
     })
 
     it('completa colorScheme=light si el archivo viejo no lo tiene', () => {
-      vi.mocked(fs.readFileSync).mockReturnValue(JSON.stringify({ zoomFactor: 1.2 }))
+      vi.mocked(fs.readFileSync).mockReturnValue(stored({ zoomByUser: { __sin_usuaria__: 1.2 } }))
       registerUiSettingsHandlers()
       const result = getHandler('ipc:get-ui-settings')({}, undefined)
       expect(result).toEqual({ ok: true, data: { zoomFactor: 1.2, colorScheme: 'light' } })
@@ -89,7 +99,7 @@ describe('uiSettings.handler', () => {
       expect(result).toEqual({ ok: true, data: { zoomFactor: 1.3, colorScheme: 'light' } })
       expect(fs.writeFileSync).toHaveBeenCalledWith(
         SETTINGS_PATH,
-        expect.stringContaining('"zoomFactor": 1.3'),
+        expect.stringContaining('"__sin_usuaria__": 1.3'),
         'utf-8',
       )
       expect(mockSetZoomFactor).toHaveBeenCalledWith(1.3)
@@ -114,7 +124,7 @@ describe('uiSettings.handler', () => {
     })
 
     it('guarda colorScheme dark y conserva el zoom actual', () => {
-      vi.mocked(fs.readFileSync).mockReturnValue(JSON.stringify({ zoomFactor: 1.2, colorScheme: 'light' }))
+      vi.mocked(fs.readFileSync).mockReturnValue(stored({ zoomByUser: { __sin_usuaria__: 1.2 }, colorScheme: 'light' }))
       registerUiSettingsHandlers()
       const result = getHandler('ipc:set-ui-settings')({}, { colorScheme: 'dark' })
       expect(result).toEqual({ ok: true, data: { zoomFactor: 1.2, colorScheme: 'dark' } })
@@ -126,7 +136,7 @@ describe('uiSettings.handler', () => {
     })
 
     it('un cambio de zoom no resetea colorScheme dark', () => {
-      vi.mocked(fs.readFileSync).mockReturnValue(JSON.stringify({ zoomFactor: 1.0, colorScheme: 'dark' }))
+      vi.mocked(fs.readFileSync).mockReturnValue(stored({ colorScheme: 'dark' }))
       registerUiSettingsHandlers()
       const result = getHandler('ipc:set-ui-settings')({}, { zoomFactor: 1.3 })
       expect(result).toEqual({ ok: true, data: { zoomFactor: 1.3, colorScheme: 'dark' } })
@@ -160,7 +170,7 @@ describe('uiSettings.handler', () => {
   // -------------------------------------------------------------------------
 
   it('applyInitialZoom aplica el zoom guardado a todas las ventanas', () => {
-    vi.mocked(fs.readFileSync).mockReturnValue(JSON.stringify({ zoomFactor: 1.25 }))
+    vi.mocked(fs.readFileSync).mockReturnValue(stored({ zoomByUser: { __sin_usuaria__: 1.25 } }))
     const mockSetZoom = vi.fn()
     vi.mocked(BrowserWindow.getAllWindows).mockReturnValue([
       { webContents: { setZoomFactor: mockSetZoom } } as never,
@@ -183,5 +193,105 @@ describe('uiSettings.handler', () => {
 
   it('schema usa defaults si el objeto está vacío', () => {
     expect(uiSettingsSchema.parse({})).toEqual({ zoomFactor: 1.0, colorScheme: 'light' })
+  })
+
+  // -------------------------------------------------------------------------
+  // Zoom por usuaria
+  // -------------------------------------------------------------------------
+
+  describe('zoom por usuaria', () => {
+    /** Simula el archivo en disco: lo último que se escribió es lo que se lee. */
+    function fakeDisk(initial: string | null): { last: () => Record<string, unknown> } {
+      let content = initial
+      vi.mocked(fs.readFileSync).mockImplementation(() => {
+        if (content === null) throw new Error('not found')
+        return content
+      })
+      vi.mocked(fs.writeFileSync).mockImplementation((_p, data) => { content = String(data) })
+      return { last: () => JSON.parse(content ?? '{}') as Record<string, unknown> }
+    }
+
+    function setZoom(zoomFactor: number): unknown {
+      return getHandler('ipc:set-ui-settings')({}, { zoomFactor })
+    }
+
+    it('dos usuarias tienen zoom distinto', () => {
+      fakeDisk(stored({}))
+      registerUiSettingsHandlers()
+      setActiveSession(session('ana'))
+      setZoom(1.4)
+      setActiveSession(session('bea'))
+      setZoom(0.8)
+      expect(readSettings().zoomFactor).toBe(0.8)
+      setActiveSession(session('ana'))
+      expect(readSettings().zoomFactor).toBe(1.4)
+    })
+
+    it('al cambiar de usuaria se aplica el zoom de la que entra', () => {
+      fakeDisk(stored({ zoomByUser: { ana: 1.4, bea: 0.8 } }))
+      const setZoomFactor = vi.fn()
+      vi.mocked(BrowserWindow.getAllWindows).mockReturnValue([{ webContents: { setZoomFactor } } as never])
+      registerUiSettingsHandlers()
+      setActiveSession(session('ana'))
+      expect(setZoomFactor).toHaveBeenLastCalledWith(1.4)
+      setActiveSession(session('bea'))
+      expect(setZoomFactor).toHaveBeenLastCalledWith(0.8)
+    })
+
+    it('una usuaria nueva arranca en 100 %', () => {
+      fakeDisk(stored({ zoomByUser: { ana: 1.4 } }))
+      registerUiSettingsHandlers()
+      setActiveSession(session('carla'))
+      expect(readSettings().zoomFactor).toBe(1.0)
+    })
+
+    it('sin sesión se usa el zoom de la última usuaria', () => {
+      fakeDisk(stored({ zoomByUser: { ana: 1.4, bea: 0.8 } }))
+      const setZoomFactor = vi.fn()
+      vi.mocked(BrowserWindow.getAllWindows).mockReturnValue([{ webContents: { setZoomFactor } } as never])
+      registerUiSettingsHandlers()
+      setActiveSession(session('ana'))
+      setActiveSession(session('bea'))
+      setActiveSession(null)
+      expect(readSettings().zoomFactor).toBe(0.8)
+      expect(setZoomFactor).toHaveBeenLastCalledWith(0.8)
+    })
+
+    it('sin sesión y sin ninguna usuaria previa, 100 %', () => {
+      fakeDisk(null)
+      expect(readSettings().zoomFactor).toBe(1.0)
+    })
+
+    it('cambiar el zoom de una usuaria no toca el de la otra en el archivo', () => {
+      const disk = fakeDisk(stored({ zoomByUser: { ana: 1.4 } }))
+      registerUiSettingsHandlers()
+      setActiveSession(session('bea'))
+      setZoom(1.1)
+      expect(disk.last().zoomByUser).toEqual({ ana: 1.4, bea: 1.1 })
+    })
+
+    it('el reinicio descarta el zoom viejo y pasa una sola vez', () => {
+      const disk = fakeDisk(JSON.stringify({ zoomFactor: 1.5, colorScheme: 'dark' }))
+      registerUiSettingsHandlers()
+      setActiveSession(session('ana'))
+      expect(readSettings().zoomFactor).toBe(1.0)
+      expect(disk.last()).toMatchObject({ zoomPerUserMigrated: true, colorScheme: 'dark', zoomByUser: {} })
+      expect(disk.last()).not.toHaveProperty('zoomFactor')
+      setZoom(1.3)
+      // Se vuelve a leer (como en un nuevo arranque): no se reinicia otra vez.
+      expect(readSettings().zoomFactor).toBe(1.3)
+      expect(readSettings().zoomFactor).toBe(1.3)
+    })
+
+    it('el esquema de color no se toca al cambiar de usuaria ni de zoom', () => {
+      fakeDisk(stored({ colorScheme: 'dark', zoomByUser: { ana: 1.4 } }))
+      registerUiSettingsHandlers()
+      setActiveSession(session('ana'))
+      setActiveSession(session('bea'))
+      setZoom(1.2)
+      expect(readSettings().colorScheme).toBe('dark')
+      setActiveSession(null)
+      expect(readSettings().colorScheme).toBe('dark')
+    })
   })
 })

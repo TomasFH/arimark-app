@@ -23,8 +23,25 @@ export interface ActiveSession {
 
 let _session: ActiveSession | null = null
 
+type ActiveUserListener = (userId: string | null) => void
+const _userListeners = new Set<ActiveUserListener>()
+
+/**
+ * Avisa cuando entra, cambia o sale la usuaria de la sesión activa
+ * (no cuando solo cambian otros datos de la misma usuaria).
+ * Devuelve la función para dejar de escuchar.
+ */
+export function onActiveUserChange(listener: ActiveUserListener): () => void {
+  _userListeners.add(listener)
+  return () => { _userListeners.delete(listener) }
+}
+
 export function setActiveSession(session: ActiveSession | null): void {
+  const previousUserId = _session?.userId ?? null
   _session = session
+  const nextUserId = session?.userId ?? null
+  if (previousUserId === nextUserId) return
+  for (const listener of _userListeners) listener(nextUserId)
 }
 
 export function getActiveSession(): ActiveSession | null {
