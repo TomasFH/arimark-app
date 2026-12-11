@@ -17,6 +17,7 @@ import { and, eq, inArray, isNull } from 'drizzle-orm'
 import { getDb } from '../db/client'
 import { sales, saleItems, salePayments, products } from '../db/schema'
 import { getFirebaseApp, isFirebaseAvailable } from './firebase'
+import { parseSaleTickets } from '@carniceria/shared'
 
 /**
  * Busca ventas locales confirmadas con syncedAt=null, construye el documento
@@ -54,6 +55,8 @@ export async function pushUnsyncedSales(tenantId: string): Promise<void> {
           listPrice: saleItems.listPrice,
           priceFlag: saleItems.priceFlag,
           priceOrigin: saleItems.priceOrigin,
+          scaleSource: saleItems.scaleSource,
+          ticketNo: saleItems.ticketNo,
         })
         .from(saleItems)
         .leftJoin(products, eq(saleItems.productId, products.id))
@@ -90,6 +93,7 @@ export async function pushUnsyncedSales(tenantId: string): Promise<void> {
         discountAmount: sale.discountAmount ?? 0,
         discountPercent: sale.discountPercent ?? 0,
         discountException: sale.discountException === true,
+        tickets: parseSaleTickets(sale.ticketsJson),
         createdAt: sale.createdAt,
         createdBy: sale.createdBy,
         items: itemRows.map(i => ({
@@ -103,6 +107,8 @@ export async function pushUnsyncedSales(tenantId: string): Promise<void> {
           listPrice: i.listPrice ?? null,
           priceFlag: i.priceFlag ?? null,
           priceOrigin: i.priceOrigin ?? null,
+          scaleSource: i.scaleSource ?? null,
+          ticketNo: i.ticketNo ?? null,
         })),
         payments: paymentRows.map(p => ({
           id: p.id,

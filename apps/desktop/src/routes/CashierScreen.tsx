@@ -7,6 +7,7 @@ import { OTHER_PLU, cartItemPriceCheck, cartItemPriceOrigin } from '../lib/cartP
 import PaymentModal, { paymentMethodFromFunctionKey, type PaymentMethod } from '../components/PaymentModal'
 import CatalogAssignField from '../components/CatalogAssignField'
 import BagsPanel from '../components/BagsPanel'
+import CartSectionBlock from '../components/CartTicketSection'
 import ProductsListModal from '../components/ProductsListModal'
 import ExpenseModal from './ExpenseModal'
 import CashInHandModal, { type CashInHandSummary } from '../components/CashInHandModal'
@@ -33,10 +34,11 @@ import type { SaleItemDraft, SaleItemPayload, SalePaymentPayload, ShiftInfo, Ses
 import { formatARS, formatKg } from '../lib/datetime'
 import { applyColorScheme, type ColorScheme } from '../lib/theme'
 import { useBarcodeScanner } from '../lib/useBarcodeScanner'
-import { argentinaMidnightIso, normalizeCashDiscountRule, parseCashDiscountSchedule, resolveCashDiscountRule, weekdayInTimeZone, type CashDiscountBlock } from '@carniceria/shared'
+import { argentinaMidnightIso, readScaleCode, normalizeCashDiscountRule, parseCashDiscountSchedule, resolveCashDiscountRule, weekdayInTimeZone, type CashDiscountBlock } from '@carniceria/shared'
 import { applySpecialUnitPrice, assignCatalogProduct, buildItemFromBarcode, linkSaleCut, readScaleTicket, resolveScannedItem, type OpenPriceRequest } from '../lib/barcodeItem'
 import { addBagToCart, collapseDuplicateBags, removeBagQuantity } from '../lib/bags'
 import { useCatalogSyncReload } from '../lib/useCatalogSyncReload'
+import { cartSections, cartTicketGrouping, linesInDisplayOrder, saleTicketRecords, ticketNoByLine, type CartTicketTotal } from '../lib/cartTickets'
 import CatalogQuickSearch from '../components/CatalogQuickSearch'
 
 interface Props {
@@ -95,6 +97,8 @@ function altShortcutAction(event: KeyboardEvent): 'venta' | 'pedido' | 'vales' |
 
 interface CartItem extends SaleItemDraft {
   localId: string
+  /** Orden en que entró: separa lo escaneado antes y después de cada total. */
+  seq?: number
 }
 
 // ---------------------------------------------------------------------------
@@ -592,6 +596,9 @@ export default function CashierScreen({
   const [showSobreDetail, setShowSobreDetail] = useState(false)
   const [scanFlash, setScanFlash] = useState<string | null>(null)
   const [openPriceScan, setOpenPriceScan] = useState<OpenPriceRequest | null>(null)
+  /** Totales de ticket escaneados en la venta en curso. */
+  const [ticketTotals, setTicketTotals] = useState<CartTicketTotal[]>([])
+  const scanSeqRef = useRef(0)
 
   /** Pedido activo inyectado en el POS (para marcar entregado al confirmar la venta) */
   const [activeOrder, setActiveOrder] = useState<{
@@ -750,11 +757,14 @@ export default function CashierScreen({
   // Inyectar carrito de pedido al activarse el POS
   useEffect(() => {
     if (!isActive || !pendingOrderCart) return
-    const items = pendingOrderCart.items.map(item => ({
+    const items: CartItem[] = pendingOrderCart.items.map(item => ({
       ...item,
       localId: `order-${crypto.randomUUID()}`,
+      seq: ++scanSeqRef.current,
+      scaleSource: 'order',
     }))
     setCart(items)
+    setTicketTotals([])
     setActiveOrder({
       orderId: pendingOrderCart.orderId,
       customerName: pendingOrderCart.customerName,
@@ -771,7 +781,14 @@ export default function CashierScreen({
   // ── Cart logic ─────────────────────────────────────────────────────────────
 
   const cartTotal = cart.reduce((sum, item) => sum + item.subtotal, 0)
-  const markedIndex = cart.length === 0 ? -1 : Math.min(Math.max(selectedLine, 0), cart.length - 1)
+  const ticketGrouping = useMemo(() => cartTicketGrouping(cart, ticketTotals), [cart, ticketTotals])
+  const cartViewSections = useMemo(
+    () => cartSections(cart, ticketTotals, ticketGrouping),
+    [cart, ticketTotals, ticketGrouping],
+  )
+  /** El carrito en el orden en que se ve. Las flechas y Supr siguen este orden. */
+  const displayCart = useMemo(() => linesInDisplayOrder(cartViewSections), [cartViewSections])
+  const markedIndex = displayCart.length === 0 ? -1 : Math.min(Math.max(selectedLine, 0), displayCart.length - 1)
   const pendingCatalog = cart.some(item => !item.productId)
   /** Monto neto a cobrar ahora: descuenta la seña del pedido activo */
   const cartNetTotal = Math.max(0, cartTotal - (activeOrder?.depositAmount ?? 0))
@@ -782,7 +799,9 @@ export default function CashierScreen({
     const keepTypedKilo = item.manualEntry === true && item.priceDiscrepancy === true && item.unit === 'kg'
     const special = !keepTypedKilo && item.productId ? specialPriceByProductId[item.productId] : undefined
     const priced = applySpecialUnitPrice(item, special)
-    setCart(prev => [...prev, { ...priced, localId: `tmp-${crypto.randomUUID()}` }])
+    const scaleSource = priced.scaleSource ?? (priced.manualEntry ? 'typed' : undefined)
+    const seq = ++scanSeqRef.current
+    setCart(prev => [...prev, { ...priced, scaleSource, seq, localId: `tmp-${crypto.randomUUID()}` }])
     setError('')
     setLastSaleId(null)
   }, [specialPriceByProductId])
@@ -808,6 +827,20 @@ export default function CashierScreen({
   }, [])
 
   const handleGlobalScan = useCallback((digits: string) => {
+    // El total de un ticket cierra los productos escaneados de ese papel.
+    const code = readScaleCode(digits)
+    if (code.kind === 'total') {
+      if (cart.length === 0) {
+        flashScannedName('Ese es el total del ticket: escaneá primero sus productos')
+        return
+      }
+      const total: CartTicketTotal = { ...code.total, id: crypto.randomUUID(), seq: ++scanSeqRef.current }
+      setTicketTotals(prev => [...prev, total])
+      setError('')
+      setLastSaleId(null)
+      flashScannedName(`Total del ticket ${formatARS(code.total.amount)}`)
+      return
+    }
     const ticket = readScaleTicket(digits)
     if (!ticket) return
     const plu = ticket.pluNumber
@@ -816,12 +849,12 @@ export default function CashierScreen({
     const special = product?.id ? specialPriceByProductId[product.id] : undefined
     const resolved = resolveScannedItem(plu, totalARS, product, special)
     if (resolved.status === 'needsPrice') {
-      setOpenPriceScan(resolved.request)
+      setOpenPriceScan({ ...resolved.request, brand: ticket.brand })
       return
     }
-    addItem(resolved.item)
+    addItem({ ...resolved.item, scaleSource: ticket.brand })
     flashScannedName(resolved.item.productName)
-  }, [products, addItem, specialPriceByProductId, flashScannedName])
+  }, [cart.length, products, addItem, specialPriceByProductId, flashScannedName])
 
   function confirmOpenPrice(unitPrice: number, cut?: ProductRow | null): void {
     if (!openPriceScan) return
@@ -831,7 +864,11 @@ export default function CashierScreen({
       openPriceScan.product,
       unitPrice,
     )
-    const item = { ...(cut ? linkSaleCut(priced, cut) : priced), typedPrice: true }
+    const item = {
+      ...(cut ? linkSaleCut(priced, cut) : priced),
+      typedPrice: true,
+      scaleSource: openPriceScan.brand,
+    }
     setOpenPriceScan(null)
     addItem(item)
     flashScannedName(item.productName)
@@ -845,16 +882,20 @@ export default function CashierScreen({
 
   function moveCartMark(delta: number) {
     setSelectedLine(current => {
-      if (cart.length === 0) return 0
-      const base = Math.min(Math.max(current, 0), cart.length - 1)
-      return Math.min(cart.length - 1, Math.max(0, base + delta))
+      if (displayCart.length === 0) return 0
+      const base = Math.min(Math.max(current, 0), displayCart.length - 1)
+      return Math.min(displayCart.length - 1, Math.max(0, base + delta))
     })
   }
 
+  function removeTicketTotal(totalId: string) {
+    setTicketTotals(prev => prev.filter(total => total.id !== totalId))
+  }
+
   function removeMarkedLine() {
-    if (cart.length === 0) return
-    const index = Math.min(Math.max(selectedLine, 0), cart.length - 1)
-    const item = cart[index]
+    if (displayCart.length === 0) return
+    const index = Math.min(Math.max(selectedLine, 0), displayCart.length - 1)
+    const item = displayCart[index]
     if (!item) return
     removeItem(item.localId)
   }
@@ -884,6 +925,7 @@ export default function CashierScreen({
 
   function saleItemsFromCart() {
     const items: SaleItemPayload[] = []
+    const ticketNos = ticketNoByLine(ticketGrouping)
     for (const item of cart) {
       if (!item.productId) return null
       items.push({
@@ -892,13 +934,22 @@ export default function CashierScreen({
         unitPrice: item.unitPrice,
         subtotal: item.subtotal,
         priceOrigin: cartItemPriceOrigin(item),
+        scaleSource: item.scaleSource,
+        ticketNo: ticketNos.get(item.localId),
       })
     }
     return items
   }
 
+  /** Los totales escaneados, para guardar con la venta. */
+  function saleTicketsFromCart() {
+    const records = saleTicketRecords(ticketTotals, ticketGrouping)
+    return records.length > 0 ? records : undefined
+  }
+
   function clearCart() {
     setCart([])
+    setTicketTotals([])
     setError('')
     setLastSaleId(null)
     setActiveOrder(null)
@@ -907,6 +958,11 @@ export default function CashierScreen({
   useEffect(() => {
     if (cart.length === 0 && activeOrder) setActiveOrder(null)
   }, [cart.length, activeOrder])
+
+  // Sin productos no queda ningún ticket abierto.
+  useEffect(() => {
+    if (cart.length === 0 && ticketTotals.length > 0) setTicketTotals([])
+  }, [cart.length, ticketTotals.length])
 
   // ── Sale handlers ──────────────────────────────────────────────────────────
 
@@ -938,6 +994,7 @@ export default function CashierScreen({
         depositCredit: activeOrder?.depositAmount && activeOrder.depositAmount > 0 ? activeOrder.depositAmount : undefined,
         discountPercent,
         discountException,
+        tickets: saleTicketsFromCart(),
       })
       if (!result.ok) {
         setError(result.error ?? 'Error al procesar la venta.')
@@ -946,6 +1003,7 @@ export default function CashierScreen({
       setLastSaleId(result.data.saleId)
       if (activeOrder?.orderId) clearOrderChargeDraft(activeOrder.orderId)
       setCart([])
+      setTicketTotals([])
       setActiveOrder(null)
       if (showManualPanel) setManualFocusNonce(nonce => nonce + 1)
       refreshBalance()
@@ -1018,6 +1076,7 @@ export default function CashierScreen({
         notes: payload.notes,
         orderId: activeOrder?.orderId,
         depositCredit: activeOrder?.depositAmount && activeOrder.depositAmount > 0 ? activeOrder.depositAmount : undefined,
+        tickets: saleTicketsFromCart(),
       })
       if (!saleResult.ok) {
         setDebtError(saleResult.error ?? 'Error al registrar la venta.')
@@ -1039,6 +1098,7 @@ export default function CashierScreen({
       if (activeOrder?.orderId) clearOrderChargeDraft(activeOrder.orderId)
       setShowDebtModal(false)
       setCart([])
+      setTicketTotals([])
       setActiveOrder(null)
       refreshBalance()
     } catch {
@@ -1046,6 +1106,68 @@ export default function CashierScreen({
     } finally {
       setDebtLoading(false)
     }
+  }
+
+  function renderCartLine(item: CartItem, index: number) {
+    return (
+      <div
+        key={item.localId}
+        data-cart-marked={index === markedIndex ? 'true' : undefined}
+        className={cx(
+          'group flex items-center gap-3 min-w-0 rounded-xl px-3 py-3 transition-colors',
+          index === markedIndex ? 'bg-accent-soft' : 'hover:bg-hover',
+        )}
+      >
+        {item.pluNumber ? (
+          <span className="w-9 shrink-0 rounded-md border border-[color-mix(in_srgb,var(--text)_16%,transparent)] bg-[color-mix(in_srgb,var(--text)_9%,transparent)] text-[color-mix(in_srgb,var(--text)_80%,transparent)] px-1.5 py-0.5 text-center font-mono text-[10px] font-bold tabular-nums">
+            {item.pluNumber}
+          </span>
+        ) : (
+          <span className="w-9 shrink-0" />
+        )}
+
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-1.5 min-w-0">
+            <span className="truncate text-sm text-ink" title={item.productName}>
+              {item.productName}
+            </span>
+            {item.manualEntry && (
+              <span className="shrink-0 rounded border border-[color-mix(in_srgb,var(--text)_16%,transparent)] bg-[color-mix(in_srgb,var(--text)_9%,transparent)] text-[color-mix(in_srgb,var(--text)_80%,transparent)] px-1 py-0.5 text-[10px] font-medium">
+                manual
+              </span>
+            )}
+            <CartPriceTag check={cartItemPriceCheck(item, products)} unit={item.unit} />
+          </div>
+          {!item.productId && (
+            <CatalogAssignField
+              products={products}
+              onAssign={product => assignItemProduct(item.localId, product)}
+            />
+          )}
+          <p className="mt-0.5 font-mono text-[11px] text-muted tabular-nums">
+            {item.manualEntry && item.pluNumber === OTHER_PLU
+              ? 'Importe escrito a mano'
+              : item.unit === 'unit'
+                ? `${Math.round(item.weightKg)} u. × ${formatARS(item.unitPrice)}/u.`
+                : `${formatKg(item.weightKg)} @ ${formatARS(item.unitPrice)}/kg`}
+          </p>
+        </div>
+
+        <span className="shrink-0 font-mono text-sm font-semibold text-ink tabular-nums">
+          {formatARS(item.subtotal)}
+        </span>
+
+        <button
+          type="button"
+          onClick={() => removeItem(item.localId)}
+          className="shrink-0 flex items-center rounded-lg px-1.5 py-1 text-muted hover:bg-hover hover:text-danger transition-colors"
+          title="Quitar de la venta"
+          aria-label="Quitar de la venta"
+        >
+          <IconX />
+        </button>
+      </div>
+    )
   }
 
   // ── Helpers ────────────────────────────────────────────────────────────────
@@ -1399,64 +1521,14 @@ export default function CashierScreen({
                     </div>
                   </div>
                 ) : (
-                  cart.map((item, index) => (
-                    <div
-                      key={item.localId}
-                      data-cart-marked={index === markedIndex ? 'true' : undefined}
-                      className={cx(
-                        'group flex items-center gap-3 min-w-0 rounded-xl px-3 py-3 transition-colors',
-                        index === markedIndex ? 'bg-accent-soft' : 'hover:bg-hover',
-                      )}
-                    >
-                      {item.pluNumber ? (
-                        <span className="w-9 shrink-0 rounded-md border border-[color-mix(in_srgb,var(--text)_16%,transparent)] bg-[color-mix(in_srgb,var(--text)_9%,transparent)] text-[color-mix(in_srgb,var(--text)_80%,transparent)] px-1.5 py-0.5 text-center font-mono text-[10px] font-bold tabular-nums">
-                          {item.pluNumber}
-                        </span>
-                      ) : (
-                        <span className="w-9 shrink-0" />
-                      )}
-
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-1.5 min-w-0">
-                          <span className="truncate text-sm text-ink" title={item.productName}>
-                            {item.productName}
-                          </span>
-                          {item.manualEntry && (
-                            <span className="shrink-0 rounded border border-[color-mix(in_srgb,var(--text)_16%,transparent)] bg-[color-mix(in_srgb,var(--text)_9%,transparent)] text-[color-mix(in_srgb,var(--text)_80%,transparent)] px-1 py-0.5 text-[10px] font-medium">
-                              manual
-                            </span>
-                          )}
-                          <CartPriceTag check={cartItemPriceCheck(item, products)} unit={item.unit} />
-                        </div>
-                        {!item.productId && (
-                          <CatalogAssignField
-                            products={products}
-                            onAssign={product => assignItemProduct(item.localId, product)}
-                          />
-                        )}
-                        <p className="mt-0.5 font-mono text-[11px] text-muted tabular-nums">
-                          {item.manualEntry && item.pluNumber === OTHER_PLU
-                            ? 'Importe escrito a mano'
-                            : item.unit === 'unit'
-                              ? `${Math.round(item.weightKg)} u. × ${formatARS(item.unitPrice)}/u.`
-                              : `${formatKg(item.weightKg)} @ ${formatARS(item.unitPrice)}/kg`}
-                        </p>
-                      </div>
-
-                      <span className="shrink-0 font-mono text-sm font-semibold text-ink tabular-nums">
-                        {formatARS(item.subtotal)}
-                      </span>
-
-                      <button
-                        type="button"
-                        onClick={() => removeItem(item.localId)}
-                        className="shrink-0 flex items-center rounded-lg px-1.5 py-1 text-muted hover:bg-hover hover:text-danger transition-colors"
-                        title="Quitar de la venta"
-                        aria-label="Quitar de la venta"
-                      >
-                        <IconX />
-                      </button>
-                    </div>
+                  cartViewSections.map(section => (
+                    <CartSectionBlock
+                      key={section.kind === 'ticket' ? section.total.id : section.kind}
+                      section={section}
+                      grouped={ticketTotals.length > 0}
+                      onRemoveTotal={removeTicketTotal}
+                      renderLine={item => renderCartLine(item, displayCart.indexOf(item))}
+                    />
                   ))
                 )}
                 </div>

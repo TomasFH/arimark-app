@@ -4,7 +4,7 @@
  * Todo pasa por este contrato.
  */
 
-import type { BillLine, ButcherValeDiscountRule, CashDiscountBlock, CashHandoverAudit, ChickenVisit, CustomerHistoryPage, MediaResVisit, MerchIntakeLineSnapshot, MerchIntakePaymentKind, MerchIntakeTemplate, MerchIntakeUnit, MerchVisitFormLine, MerchVisitLineDraft, MerchVisitRevision, MerchWeekBook, ShiftRevisionView, PeriodFiadoAccount, SalePriceFlag, SalePriceOrigin, ProviderIntakeKind, StoreHoursBlock, SummaryExpenseInput, SummaryFiadoSlice, SummaryPurchaseIntake, SummaryShiftCard } from '@carniceria/shared'
+import type { BillLine, ButcherValeDiscountRule, CashDiscountBlock, CashHandoverAudit, ChickenVisit, CustomerHistoryPage, MediaResVisit, MerchIntakeLineSnapshot, MerchIntakePaymentKind, MerchIntakeTemplate, MerchIntakeUnit, MerchVisitFormLine, MerchVisitLineDraft, MerchVisitRevision, MerchWeekBook, ShiftRevisionView, PeriodFiadoAccount, SalePriceFlag, SalePriceOrigin, SaleLineSource, SaleTicketRecord, ProviderIntakeKind, StoreHoursBlock, SummaryExpenseInput, SummaryFiadoSlice, SummaryPurchaseIntake, SummaryShiftCard } from '@carniceria/shared'
 
 export type { BillLine, CashDiscountBlock, CashHandoverAudit, MerchIntakeLineSnapshot, MerchIntakePaymentKind, MerchIntakeTemplate, MerchIntakeUnit, MerchVisitFormLine, MerchVisitLineDraft, MerchWeekBook, ProviderIntakeKind }
 
@@ -420,6 +420,8 @@ export interface SaleItemDraft {
   priceDiscrepancy?: boolean
   /** La cajera escribió el precio de esta venta (producto sin precio de lista). */
   typedPrice?: boolean
+  /** De qué balanza vino, o si se escribió o es del botón de bolsas. Sin dato = pedido o viejo. */
+  scaleSource?: SaleLineSource
 }
 
 // ---------------------------------------------------------------------------
@@ -573,6 +575,10 @@ export interface SaleItemPayload {
   subtotal: number
   /** De dónde salió el precio: escrito por la cajera, del pedido o del ticket. */
   priceOrigin?: SalePriceOrigin
+  /** De qué balanza vino, o si se escribió o es del botón de bolsas. */
+  scaleSource?: SaleLineSource
+  /** Ticket de la venta en el que quedó (1, 2…). Sin dato = en ninguno. */
+  ticketNo?: number
 }
 
 export interface SalePaymentPayload {
@@ -612,6 +618,8 @@ export interface CreateSalePayload {
    * Aplica el porcentaje aunque no se cumplan mínimo y efectivo.
    */
   discountException?: boolean
+  /** Totales de ticket escaneados al cobrar. */
+  tickets?: SaleTicketRecord[]
 }
 
 export interface SaleResult {

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { addBagItem, addBagToCart, removeBagQuantity } from '../bags'
+import { addBagItem, addBagToCart, bagQuantityInCart, collapseDuplicateBags, removeBagQuantity } from '../bags'
 import type { ProductRow, SaleItemDraft } from '../../types/hw-api'
 
 const bag: ProductRow = {
@@ -83,5 +83,24 @@ describe('removeBagQuantity', () => {
     const items = [line(1, 'bag-1'), line(4, 'otro')]
     const next = removeBagQuantity(items, 'bag-1', 1)
     expect(next.map(item => item.productId)).toEqual(['otro'])
+  })
+})
+
+describe('bolsa escaneada de un ticket y bolsa del botón', () => {
+  const scanned = {
+    localId: 'scan', productId: 'bag-1', weightKg: 1, unitPrice: 200, subtotal: 200, unit: 'unit' as const, scaleSource: 'kretz',
+  }
+
+  it('la del botón queda marcada como del botón', () => {
+    expect(addBagItem(bag, 1)).toMatchObject({ scaleSource: 'bag_button' })
+  })
+
+  it('el botón no se suma a la bolsa escaneada ni la cuenta ni la saca', () => {
+    const next = addBagToCart([scanned], bag, 1, 'btn')
+    expect(next).toHaveLength(2)
+    expect(next[0]).toEqual(scanned)
+    expect(bagQuantityInCart(next, 'bag-1')).toBe(1)
+    expect(removeBagQuantity(next, 'bag-1', 5)).toEqual([scanned])
+    expect(collapseDuplicateBags([scanned, ...next.slice(1), { ...scanned, localId: 'scan2' }], new Set(['bag-1']))).toHaveLength(3)
   })
 })

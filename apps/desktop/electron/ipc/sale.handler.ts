@@ -41,6 +41,22 @@ const saleItemSchema = z.object({
   subtotal: z.number().positive(),
   /** De dónde salió el precio. Lo informa la caja; la marca la calcula este proceso. */
   priceOrigin: z.enum(['typed', 'order', 'ticket']).optional(),
+  /** De qué balanza vino, o si se escribió o es del botón de bolsas. */
+  scaleSource: z.enum(['kretz', 'systel', 'typed', 'bag_button', 'order']).optional(),
+  /** Ticket de la venta en el que quedó (1, 2…). Sin dato = en ninguno. */
+  ticketNo: z.number().int().min(1).max(99).optional(),
+})
+
+/** Un total de ticket escaneado al cobrar. Ver `SaleTicketRecord` en shared. */
+const saleTicketSchema = z.object({
+  ticketNo: z.number().int().min(1).max(99),
+  brand: z.enum(['kretz', 'systel']),
+  code: z.string().regex(/^\d{13}$/),
+  amount: z.number().int().min(0).max(99_999_999),
+  articles: z.number().int().min(0).max(99).nullable(),
+  linesSum: z.number().int().min(0),
+  status: z.enum(['exact', 'rounding', 'mismatch']),
+  splitByApp: z.boolean(),
 })
 
 const salePaymentSchema = z.object({
@@ -76,7 +92,17 @@ const createSaleSchema = z
     discountPercent: z.number().int().min(0).max(100).optional(),
     /** Tilde de descuento excepcional: aplica el % aunque no haya mínimo ni efectivo. */
     discountException: z.boolean().optional(),
+    /** Totales de ticket escaneados. Cada línea con `ticketNo` tiene que apuntar a uno. */
+    tickets: z.array(saleTicketSchema).max(30).optional(),
   })
+  .refine(
+    data => {
+      const numbers = new Set((data.tickets ?? []).map(t => t.ticketNo))
+      if (numbers.size !== (data.tickets ?? []).length) return false
+      return data.items.every(item => item.ticketNo == null || numbers.has(item.ticketNo))
+    },
+    { message: 'Los tickets de la venta no coinciden con sus productos.' },
+  )
   .refine(
     data => {
       // En ventas fiado el pago es diferido: no se valida la suma
@@ -129,6 +155,7 @@ export function registerSaleHandlers(): void {
       depositCredit,
       discountPercent: saleDiscountPercent,
       discountException: saleDiscountException,
+      tickets,
     } = parsed.data
     const itemTotal = Math.round(items.reduce((sum, i) => sum + i.subtotal, 0) * 100) / 100
     const depositAmount = Math.round(depositCredit ?? 0)
@@ -298,6 +325,7 @@ export function registerSaleHandlers(): void {
             discountAmount,
             discountPercent,
             discountException,
+            ticketsJson: tickets && tickets.length > 0 ? JSON.stringify(tickets) : null,
             createdAt: now,
             createdBy: session.userId,
           })
@@ -316,6 +344,8 @@ export function registerSaleHandlers(): void {
               listPrice: listPrices.get(item.productId) ?? null,
               priceFlag: salePriceFlag(listPrices.get(item.productId), item.quantity, item.subtotal),
               priceOrigin: item.priceOrigin ?? null,
+              scaleSource: item.scaleSource ?? null,
+              ticketNo: item.ticketNo ?? null,
             })
             .run()
         }

@@ -1,4 +1,4 @@
-# Control de talones — plan (2026-12-10, sin implementar)
+# Control de talones — plan (2026-12-10)
 
 Pedido del desarrollador el 2026-12-10. Incluye sus respuestas del mismo día. Amplía el renglón «Control de tickets contra el papel» de `docs/POST_1.0.md`. Antes de codear hay que cerrar las **preguntas abiertas** del final.
 
@@ -63,6 +63,8 @@ Pedido del desarrollador el 2026-12-10. Incluye sus respuestas del mismo día. A
 - Una venta con varios tickets se encuentra también por el monto de cada ticket (parte 2).
 
 ## Parte 2 — Varios tickets en una venta (decidido: escanear el total)
+
+**Hecho el 2026-12-11** (en preparación, sin instalador). La caja lee el total, junta los productos, revisa la suma y guarda con la venta el código de cada total (`sales.tickets_json`), y en cada línea su balanza y su ticket (`sale_items.scale_source`, `sale_items.ticket_no`; migración 0078). Las bolsas del botón quedan como `bag_button`. Las tres cosas viajan con la venta a la nube; las reglas no validan esos campos, así que no hubo que cambiarlas.
 
 **El problema.** Hoy la venta guarda un solo total. Si entraron un ticket de $40.500 y otro de $10.000, se guarda $50.500, y en el control ninguno de los dos talones aparece. Si aparece, es por casualidad: otra venta de $10.000.
 

@@ -7,7 +7,7 @@
  * (useBarcodeScanner) como por el componente ScanInput en modo manual.
  */
 
-import { floorTicketPesos, parseKretzBarcode, parseSystelBarcode } from '@carniceria/shared'
+import { floorTicketPesos, parseKretzBarcode, parseSystelBarcode, type ScaleBrand } from '@carniceria/shared'
 import type { SaleItemDraft, ProductRow } from '../types/hw-api'
 import { formatIntegerWithDots, formatKgQuantity } from './numericInput'
 
@@ -16,6 +16,7 @@ export interface ScaleTicket {
   pluNumber: number
   /** Importe del ticket en pesos enteros. Las dos marcas imprimen sin centavos. */
   totalARS: number
+  brand: ScaleBrand
 }
 
 /**
@@ -29,10 +30,10 @@ export function readScaleTicket(digits: string): ScaleTicket | null {
   const kretz = parseKretzBarcode(digits)
   if (kretz) {
     const pluNumber = Number.parseInt(kretz.pluNumber, 10)
-    return { pluNumber, totalARS: kretz.totalPesos }
+    return { pluNumber, totalARS: kretz.totalPesos, brand: 'kretz' }
   }
   const systel = parseSystelBarcode(digits)
-  if (systel) return { pluNumber: systel.pluNumber, totalARS: systel.totalPesos }
+  if (systel) return { pluNumber: systel.pluNumber, totalARS: systel.totalPesos, brand: 'systel' }
   return null
 }
 
@@ -41,6 +42,8 @@ export interface OpenPriceRequest {
   product: ProductRow
   /** Importe del ticket, en pesos. El código no trae el peso. */
   totalARS: number
+  /** Balanza que imprimió el ticket. Sin dato en el vale. */
+  brand?: ScaleBrand
 }
 
 export type ScannedSale =

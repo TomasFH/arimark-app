@@ -1263,4 +1263,20 @@ describe('migrations', () => {
     expect(audit).toBe('cash')
     db.close()
   })
+  it('guarda el origen de cada línea, su ticket y los totales escaneados (migración 0078)', async () => {
+    const journal = JSON.parse(fs.readFileSync(
+      path.resolve(__dirname, '../../../drizzle/meta/_journal.json'),
+      'utf8',
+    )) as { entries: { tag: string; when: number }[] }
+    const previous = journal.entries.find(entry => entry.tag === '0077_butcher_vale_discount')
+    const current = journal.entries.find(entry => entry.tag === '0078_sale_tickets')
+    expect(current?.when).toBeGreaterThan(previous!.when)
+    const { sqlite } = await createInMemoryDb()
+    const itemCols = sqlite.prepare('PRAGMA table_info(sale_items)').all() as { name: string; notnull: number }[]
+    for (const name of ['scale_source', 'ticket_no']) {
+      expect(itemCols.find(col => col.name === name), name).toMatchObject({ notnull: 0 })
+    }
+    const saleCols = sqlite.prepare('PRAGMA table_info(sales)').all() as { name: string; notnull: number }[]
+    expect(saleCols.find(col => col.name === 'tickets_json')).toMatchObject({ notnull: 0 })
+  })
 })

@@ -6,6 +6,13 @@ type BagLine = {
   unitPrice: number
   subtotal: number
   unit: 'kg' | 'unit'
+  /** Una bolsa escaneada de un ticket es de ese ticket: el botón no la toca. */
+  scaleSource?: string
+}
+
+/** Línea del botón de bolsas. Sin dato = de antes de guardar el origen. */
+function isButtonLine(item: BagLine): boolean {
+  return item.scaleSource === undefined || item.scaleSource === 'bag_button'
 }
 
 /** Ítem de bolsa con el precio de lista. Sin precio, no inventa uno. */
@@ -24,6 +31,8 @@ export function addBagItem(product: ProductRow, quantity: number): SaleItemDraft
     unitPrice: price,
     subtotal: Math.round(qty * price),
     manualEntry: false,
+    // El botón no es un ticket: esta bolsa no tiene talón.
+    scaleSource: 'bag_button',
   }
 }
 
@@ -40,14 +49,15 @@ export function addBagToCart<T extends BagLine & { localId: string }>(
   const addition = addBagItem(product, quantity)
   if (!addition) return [...items]
 
-  const firstIndex = items.findIndex(item => item.productId === product.id)
+  const isSameButtonBag = (item: T) => item.productId === product.id && isButtonLine(item)
+  const firstIndex = items.findIndex(isSameButtonBag)
   if (firstIndex < 0) {
     return [...items, { ...addition, localId } as T]
   }
 
   let qty = addition.weightKg
   for (const item of items) {
-    if (item.productId === product.id) qty += item.weightKg
+    if (isSameButtonBag(item)) qty += item.weightKg
   }
   const unit = items[firstIndex]?.unit ?? addition.unit
   const rounded = unit === 'unit' ? Math.round(qty) : qty
@@ -61,7 +71,7 @@ export function addBagToCart<T extends BagLine & { localId: string }>(
   let placed = false
   const next: T[] = []
   for (const item of items) {
-    if (item.productId !== product.id) {
+    if (!isSameButtonBag(item)) {
       next.push(item)
       continue
     }
@@ -80,7 +90,7 @@ export function collapseDuplicateBags<T extends BagLine & { localId: string }>(
 ): T[] {
   const counts = new Map<string, number>()
   for (const item of items) {
-    if (!item.productId || !bagIds.has(item.productId)) continue
+    if (!item.productId || !bagIds.has(item.productId) || !isButtonLine(item)) continue
     counts.set(item.productId, (counts.get(item.productId) ?? 0) + 1)
   }
   if (![...counts.values()].some(count => count > 1)) return items as T[]
@@ -88,7 +98,7 @@ export function collapseDuplicateBags<T extends BagLine & { localId: string }>(
   const seen = new Set<string>()
   const next: T[] = []
   for (const item of items) {
-    if (!item.productId || !bagIds.has(item.productId)) {
+    if (!item.productId || !bagIds.has(item.productId) || !isButtonLine(item)) {
       next.push(item)
       continue
     }
@@ -96,7 +106,7 @@ export function collapseDuplicateBags<T extends BagLine & { localId: string }>(
     seen.add(item.productId)
     let qty = 0
     for (const line of items) {
-      if (line.productId === item.productId) qty += line.weightKg
+      if (line.productId === item.productId && isButtonLine(line)) qty += line.weightKg
     }
     const rounded = item.unit === 'unit' ? Math.round(qty) : qty
     next.push({
@@ -119,7 +129,7 @@ export function removeBagQuantity<T extends BagLine>(
   const next = items.map(item => ({ ...item }))
   for (let i = next.length - 1; i >= 0 && left > 0.0005; i--) {
     const item = next[i]
-    if (!item || item.productId !== productId) continue
+    if (!item || item.productId !== productId || !isButtonLine(item)) continue
     if (item.weightKg <= left + 0.0005) {
       left -= item.weightKg
       next.splice(i, 1)
@@ -140,6 +150,6 @@ export function removeBagQuantity<T extends BagLine>(
 
 export function bagQuantityInCart(items: readonly BagLine[], productId: string): number {
   return items.reduce((sum, item) => (
-    item.productId === productId ? sum + item.weightKg : sum
+    item.productId === productId && isButtonLine(item) ? sum + item.weightKg : sum
   ), 0)
 }

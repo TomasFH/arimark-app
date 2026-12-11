@@ -9,8 +9,7 @@ Orden acordado el 2026-12-10. Son tres frentes distintos.
 El buscador y el control de talones son parte del mismo fin. Plan en `docs/CONTROL_DE_TALONES.md`.
 
 1. **Buscador de ventas por monto** (parte 1).
-2. **Tickets separados en la caja:** escanear el total de cada ticket (parte 2).
-3. **Control de talones** (parte 3).
+2. **Control de talones** (parte 3).
 
 ## 2. Historial compacto (mejor experiencia para los jefes)
 

@@ -675,3 +675,21 @@ export type {
   PluMove,
   PluMovesCheck,
 } from './pluBlocks'
+export {
+  readScaleCode,
+  parseTicketTotalCode,
+  ticketSumMatch,
+  groupLinesIntoTickets,
+  parseSaleTickets,
+} from './ticketTotal'
+export type {
+  ScaleBrand,
+  SaleLineSource,
+  TicketTotalCode,
+  ScaleCodeKind,
+  TicketGroupLine,
+  TicketGroupTotal,
+  TicketGroup,
+  TicketGrouping,
+  SaleTicketRecord,
+} from './ticketTotal'

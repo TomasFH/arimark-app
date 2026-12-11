@@ -10,6 +10,7 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 
 ### Caja
 
+- **Escanear el total de cada ticket.** Antes, el código del total que está abajo de la parte de la clienta no hacía nada al escanearlo, y si la clienta traía dos tickets se cobraban mezclados. Ahora, al terminar los productos de un ticket, se escanea su total: la caja junta esos productos como «Ticket 1 · 3 productos · $40.500» y revisa la suma en el momento. Si coincide, lo dice en verde (en la Kretz acepta los pocos pesos de redondeo). Si no, avisa «La suma da $30.500 y el ticket dice $40.500: falta escanear algo». Si se escanearon todos los productos primero y después los totales, la caja busca sola qué productos van con cada total. Lo escrito a mano («Manual» u «Otros») entra en el ticket abierto. Las bolsas de «Añadir bolsas (F7)» no van en ningún ticket y se ven aparte. Si un total se escaneó de más, «Quitar total» lo saca sin tocar los productos. No es obligatorio: sin escanear el total, la venta se cobra como siempre. La venta guarda el código de cada total y de qué balanza vino cada producto, para el control de talones.
 - **«Otros» pide solo el importe.** Antes, para cobrar algo con «Otros» (999) desde «Manual», había que escribir 1 kg y el total para que el precio diera bien. Ahora, al elegir el 999, aparece un solo campo, «Importe ($)». En el carrito la línea dice «Importe escrito a mano», sin kilos. Si querés explicar por qué se usó, están las notas de siempre.
 
 ### Pedidos

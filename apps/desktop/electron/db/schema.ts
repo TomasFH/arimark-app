@@ -391,6 +391,11 @@ export const sales = sqliteTable(
     discountPercent: integer('discount_percent').notNull().default(0),
     /** True solo si el tilde de descuento excepcional estuvo activo en el cobro. */
     discountException: integer('discount_exception', { mode: 'boolean' }).notNull().default(false),
+    /**
+     * Totales de ticket escaneados al cobrar (JSON de `SaleTicketRecord[]`).
+     * Null = no se escaneó ningún total, o venta de antes del 0078.
+     */
+    ticketsJson: text('tickets_json'),
     createdAt: text('created_at').notNull(),
     createdBy: text('created_by')
       .notNull()
@@ -426,6 +431,13 @@ export const saleItems = sqliteTable(
     priceFlag: text('price_flag', { enum: ['changed', 'no_list'] }),
     /** De dónde salió el precio: 'typed' (escrito), 'order' (pedido), 'ticket' (balanza). */
     priceOrigin: text('price_origin', { enum: ['typed', 'order', 'ticket'] }),
+    /**
+     * De dónde vino la línea: 'kretz', 'systel', 'typed' (escrita), 'bag_button'
+     * («Añadir bolsas», nunca en un ticket) u 'order'. Null = venta de antes del 0078.
+     */
+    scaleSource: text('scale_source', { enum: ['kretz', 'systel', 'typed', 'bag_button', 'order'] }),
+    /** Número de ticket dentro de la venta (1, 2…). Null = no quedó en ningún ticket. */
+    ticketNo: integer('ticket_no'),
     syncedAt: text('synced_at'),
   },
   table => [index('idx_sale_items_sale').on(table.saleId)]
