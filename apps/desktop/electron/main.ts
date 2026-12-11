@@ -17,7 +17,7 @@ import {
   ensureMasterCatalogProducts,
   seedCatalogOntoStore,
 } from './db/seedStoreCatalog'
-import { retireUnnumberedDuplicates } from './db/catalogDuplicates'
+import { mergeUnnumberedDuplicates } from './db/catalogDuplicates'
 import { restoreFactoryCutLinks } from './db/cutLinks'
 import { signInAnon } from './licensing/installation'
 import { STORE_SYNC_BOOTSTRAP } from './licensing/storeSyncMarkers'
@@ -192,9 +192,9 @@ app.whenReady().then(async () => {
   //     Idempotente: no pisa productos ni un local ya existente.
   ensureMasterCatalogProducts()
   ensureDefaultStore(initStatus.defaultStoreId, initStatus.businessName)
-  // Copias repetidas sin PLU (original del local + copia de la lista): baja de la sin número.
+  // Copias repetidas sin PLU (original del local + copia de la lista): se unen en la del PLU.
   try {
-    retireUnnumberedDuplicates()
+    mergeUnnumberedDuplicates()
   } catch (err) {
     log.error('[main] No se pudieron revisar las copias repetidas sin PLU', err)
   }

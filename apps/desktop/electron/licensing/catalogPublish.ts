@@ -30,6 +30,14 @@ import { getFirebaseApp, isFirebaseAvailable } from './firebase'
 import { mergeRemotePriceHistory, parseRemotePriceHistory } from './priceHistoryMerge'
 import { parseRemoteCutLinks } from './cutLinkMerge'
 import { applyCutLinks } from '../db/cutLinks'
+import { CATALOG_SEED_VALID_FROM } from '../db/seedStoreCatalog'
+
+/**
+ * «Otros»: salida de emergencia a precio abierto. Va en el catálogo de todos los
+ * locales, con $0 donde no tiene precio, así una PC o un local nuevo lo tienen desde
+ * el primer día. En la Kretz nunca se manda (ver `kretzSync.handler.ts`).
+ */
+export const OPEN_PRICE_PLU = 999
 
 const MAX_CATALOG_REVISIONS = 10
 /** Tope por documento (1 lectura Spark). Cubre días de operación, no años. */
@@ -171,7 +179,7 @@ export function buildPublishedCatalog(storeId: string): {
   const availMap = new Map(availRows.map(r => [r.productId, r.available]))
 
   const catalogProducts: CatalogProduct[] = productRows
-    .filter(r => r.pluNumber !== null && priceMap.has(r.productId))
+    .filter(r => r.pluNumber !== null && (priceMap.has(r.productId) || r.pluNumber === OPEN_PRICE_PLU))
     .map(r => {
       const priceMeta = priceMap.get(r.productId)
       return {
@@ -182,7 +190,9 @@ export function buildPublishedCatalog(storeId: string): {
         unit: r.unit,
         price: priceMeta?.price ?? 0,
         updatedAt: r.updatedAt ?? r.createdAt,
-        priceUpdatedAt: priceMeta?.validFrom ?? r.updatedAt ?? r.createdAt,
+        // «Otros» sin precio en este local: $0 con la fecha de la lista de fábrica, así
+        // cualquier precio cargado en otra PC le gana.
+        priceUpdatedAt: priceMeta?.validFrom ?? (r.pluNumber === OPEN_PRICE_PLU ? CATALOG_SEED_VALID_FROM : (r.updatedAt ?? r.createdAt)),
         available: availMap.get(r.productId) ?? true,
         purchasePackLabel: r.purchasePackLabel,
         purchasePackContents: r.purchasePackContents,
@@ -197,7 +207,9 @@ export function buildPublishedCatalog(storeId: string): {
     .all()
     .map(r => r.id)
 
-  return { products: catalogProducts, deletedProductIds }
+  // Un local sin ningún precio no tiene catálogo que publicar: «Otros» solo no alcanza.
+  const hasPricedProduct = catalogProducts.some(p => priceMap.has(p.productId))
+  return { products: hasPricedProduct ? catalogProducts : [], deletedProductIds }
 }
 
 export interface PublishedAuditEvent {

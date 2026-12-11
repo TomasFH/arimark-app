@@ -1,7 +1,19 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { eq } from 'drizzle-orm'
 import { createInMemoryDb } from './helpers/inMemoryDb'
-import { catalogAuditEvents, productPrices, products, stores, users } from '../schema'
+import {
+  catalogAuditEvents,
+  merchandiseIntakeLines,
+  merchandiseIntakes,
+  productPrices,
+  products,
+  providerPurchasePrices,
+  providers,
+  shifts,
+  stockEntries,
+  stores,
+  users,
+} from '../schema'
 
 vi.mock('../client', () => ({
   getDb: vi.fn(),
@@ -12,13 +24,13 @@ vi.mock('electron-log', () => ({
 }))
 
 import { getDb } from '../client'
-import { retireUnnumberedDuplicates } from '../catalogDuplicates'
+import { mergeUnnumberedDuplicates } from '../catalogDuplicates'
 import { CATALOG_SEED_USER_ID } from '../seedStoreCatalog'
 
 const STORE = 'store-camarones'
 const T0 = '2026-10-02T18:43:00.000Z'
 
-describe('retireUnnumberedDuplicates', () => {
+describe('mergeUnnumberedDuplicates', () => {
   let db: Awaited<ReturnType<typeof createInMemoryDb>>['db']
 
   beforeEach(async () => {
@@ -59,9 +71,9 @@ describe('retireUnnumberedDuplicates', () => {
     addProduct('aceite-lista', 'Aceite', 555)
     addPrice('aceite-lista', 10000)
 
-    const retired = retireUnnumberedDuplicates('2026-12-09T20:00:00.000Z')
+    const merged = mergeUnnumberedDuplicates('2026-12-09T20:00:00.000Z')
 
-    expect(retired).toEqual([{ id: 'aceite-original', name: 'Aceite', keptProductId: 'aceite-lista', keptPlu: 555 }])
+    expect(merged).toEqual([{ id: 'aceite-original', name: 'Aceite', keptProductId: 'aceite-lista', keptPlu: 555 }])
     expect(row('aceite-original')?.active).toBe(false)
     expect(row('aceite-lista')?.active).toBe(true)
     expect(row('aceite-lista')?.pluNumber).toBe(555)
@@ -75,7 +87,7 @@ describe('retireUnnumberedDuplicates', () => {
     addProduct('baston-original', 'bastón  de merluza ', null)
     addProduct('baston-lista', 'Bastón de merluza', 516)
 
-    expect(retireUnnumberedDuplicates()).toHaveLength(1)
+    expect(mergeUnnumberedDuplicates()).toHaveLength(1)
     expect(row('baston-original')?.active).toBe(false)
   })
 
@@ -85,7 +97,7 @@ describe('retireUnnumberedDuplicates', () => {
     addProduct('papa-lista', 'Papa carita', 504)
     addPrice('papa-lista', 8500)
 
-    expect(retireUnnumberedDuplicates()).toEqual([])
+    expect(mergeUnnumberedDuplicates()).toEqual([])
     expect(row('papa-original')?.active).toBe(true)
   })
 
@@ -93,7 +105,7 @@ describe('retireUnnumberedDuplicates', () => {
     addProduct('suelto', 'Producto suelto', null)
     addProduct('otro', 'Otro producto', 10)
 
-    expect(retireUnnumberedDuplicates()).toEqual([])
+    expect(mergeUnnumberedDuplicates()).toEqual([])
     expect(row('suelto')?.active).toBe(true)
   })
 
@@ -102,24 +114,110 @@ describe('retireUnnumberedDuplicates', () => {
     addProduct('maple-a', 'Maple', 260)
     addProduct('maple-b', 'Maple', 261)
 
-    expect(retireUnnumberedDuplicates()).toEqual([])
+    expect(mergeUnnumberedDuplicates()).toEqual([])
     expect(row('sin-numero')?.active).toBe(true)
   })
 
-  it('no toca la copia si es la base de una oferta', () => {
+  it('la oferta de la copia pasa a la del PLU', () => {
     addProduct('carbon-original', 'Carbón chico', null)
     addProduct('carbon-lista', 'Carbón chico', 551)
     addProduct('carbon-oferta', 'Carbón chico x2', 600, { baseProductId: 'carbon-original' })
 
-    expect(retireUnnumberedDuplicates()).toEqual([])
-    expect(row('carbon-original')?.active).toBe(true)
+    expect(mergeUnnumberedDuplicates()).toHaveLength(1)
+    expect(row('carbon-original')?.active).toBe(false)
+    expect(row('carbon-oferta')?.baseProductId).toBe('carbon-lista')
   })
 
   it('no vuelve a tocar productos ya dados de baja', () => {
     addProduct('leña-vieja', 'Leña', null, { active: false })
     addProduct('leña-lista', 'Leña', 554)
 
-    expect(retireUnnumberedDuplicates()).toEqual([])
+    expect(mergeUnnumberedDuplicates()).toEqual([])
     expect(db.select().from(catalogAuditEvents).all()).toHaveLength(0)
+  })
+
+  describe('con mercadería', () => {
+    beforeEach(() => {
+      db.insert(shifts).values({
+        id: 'shift-1', storeId: STORE, userId: 'user-jefe', shiftType: 'morning', startedAt: T0, openingCash: 0,
+      }).run()
+      db.insert(merchandiseIntakes).values({
+        id: 'visit-1', storeId: STORE, shiftId: 'shift-1', paymentKind: 'paid_now', paidAmount: 30000,
+        createdBy: 'user-jefe', createdAt: T0, syncedAt: T0,
+      }).run()
+      db.insert(providers).values({ id: 'prov-1', name: 'Pollería', nameKey: 'polleria', createdAt: T0, createdBy: 'user-jefe' }).run()
+    })
+
+    function addLine(id: string, productId: string | null, rubroId: string, costTotal: number): void {
+      db.insert(merchandiseIntakeLines).values({
+        id, intakeId: 'visit-1', rubroId, rubroName: 'Papa carita', template: 'count', sortOrder: 0,
+        count: 10, unitCount: 10, productId, costUnit: 'unit', unitCost: costTotal / 10, costTotal,
+      }).run()
+    }
+
+    function addMemory(productKey: string, unitCost: number, updatedAt: string): void {
+      db.insert(providerPurchasePrices).values({
+        providerId: 'prov-1', productKey, name: 'Papa carita', costUnit: 'unit', unitCost, updatedAt, syncedAt: updatedAt,
+      }).run()
+    }
+
+    it('pasa la mercadería, el stock y la memoria del proveedor a la del PLU', () => {
+      addProduct('papa-original', 'Papa carita', null)
+      addPrice('papa-original', 4500)
+      addProduct('papa-lista', 'Papa carita', 504)
+      addPrice('papa-lista', 4500)
+      addLine('line-1', 'papa-original', 'papa-original', 20000)
+      addLine('line-2', 'papa-lista', 'papa-lista', 10000)
+      db.insert(stockEntries).values({
+        id: 'stock-1', storeId: STORE, productId: 'papa-original', netWeight: 5, entryDate: T0, createdBy: 'user-jefe',
+      }).run()
+      addMemory('p:papa-original', 2000, '2026-12-02T11:00:00.000Z')
+
+      expect(mergeUnnumberedDuplicates('2026-12-11T10:00:00.000Z')).toHaveLength(1)
+
+      const lines = db.select().from(merchandiseIntakeLines).all()
+      expect(lines).toHaveLength(2)
+      expect(lines.every(l => l.productId === 'papa-lista' && l.rubroId === 'papa-lista')).toBe(true)
+      expect(lines.reduce((sum, l) => sum + l.costTotal, 0)).toBe(30000)
+      expect(db.select().from(stockEntries).get()?.productId).toBe('papa-lista')
+      const memory = db.select().from(providerPurchasePrices).all()
+      expect(memory).toEqual([expect.objectContaining({ productKey: 'p:papa-lista', unitCost: 2000, syncedAt: null })])
+      expect(row('papa-original')?.active).toBe(false)
+      const audit = db.select().from(catalogAuditEvents).where(eq(catalogAuditEvents.productId, 'papa-original')).get()
+      expect(audit?.action).toBe('retire_global')
+    })
+
+    it('si el proveedor recordaba las dos, queda el recuerdo más nuevo', () => {
+      addProduct('papa-original', 'Papa carita', null)
+      addProduct('papa-lista', 'Papa carita', 504)
+      addMemory('p:papa-original', 2000, '2026-12-02T11:00:00.000Z')
+      addMemory('p:papa-lista', 1500, '2026-11-20T11:00:00.000Z')
+
+      mergeUnnumberedDuplicates()
+
+      const memory = db.select().from(providerPurchasePrices).all()
+      expect(memory).toHaveLength(1)
+      expect(memory[0]).toMatchObject({ productKey: 'p:papa-lista', unitCost: 2000 })
+    })
+
+    it('no toca los productos creados desde la mercadería que no tienen gemelo', () => {
+      addProduct('carre', 'carre', null)
+      addLine('line-carre', 'carre', 'carre', 50000)
+
+      expect(mergeUnnumberedDuplicates()).toEqual([])
+      expect(row('carre')?.active).toBe(true)
+      expect(db.select().from(merchandiseIntakeLines).get()?.productId).toBe('carre')
+    })
+
+    it('correrla dos veces no cambia nada la segunda', () => {
+      addProduct('papa-original', 'Papa carita', null)
+      addProduct('papa-lista', 'Papa carita', 504)
+      addLine('line-1', 'papa-original', 'papa-original', 20000)
+
+      expect(mergeUnnumberedDuplicates()).toHaveLength(1)
+      expect(mergeUnnumberedDuplicates()).toEqual([])
+      expect(db.select().from(catalogAuditEvents).all()).toHaveLength(1)
+      expect(db.select().from(merchandiseIntakeLines).get()?.productId).toBe('papa-lista')
+    })
   })
 })

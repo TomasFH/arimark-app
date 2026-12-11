@@ -734,6 +734,104 @@ describe('merchIntake.handler visita', () => {
     expect(after?.costTotal).toBe(2_000)
   })
 
+  describe('productos repetidos con el mismo nombre', () => {
+    const T_OLD = '2026-10-02T18:28:15.417Z'
+
+    function addProduct(id: string, pluNumber: number | null, active = true): void {
+      db.insert(products).values({
+        id, name: 'Papa carita', category: 'other', unit: 'unit', pluNumber, active, createdAt: T_OLD,
+      }).run()
+    }
+
+    function confirmPapa(productId: string | null) {
+      return getHandler('ipc:confirm-merch-visit')(null, {
+        lines: [{
+          productId,
+          name: 'Papa carita',
+          catalogUnit: 'unit',
+          purchasePackLabel: null,
+          purchasePackContents: null,
+          kg: null,
+          packCount: null,
+          count: 10,
+          weightsKg: [],
+          unitCost: 2000,
+        }],
+        provider: 'Guido',
+        amount: 20_000,
+        acceptPriceUpdates: true,
+      }) as { ok: boolean }
+    }
+
+    it('la mercadería va al que tiene PLU, aunque el sin PLU sea más viejo', () => {
+      addProduct('papa-vieja', null)
+      addProduct('papa-lista', 504)
+
+      expect(confirmPapa(null).ok).toBe(true)
+      const line = db.select().from(merchandiseIntakeLines).all()[0]
+      expect(line?.productId).toBe('papa-lista')
+      expect(line?.rubroId).toBe('papa-lista')
+    })
+
+    it('elegir la copia sin PLU deja la mercadería en la del PLU', () => {
+      addProduct('papa-vieja', null)
+      addProduct('papa-lista', 504)
+
+      expect(confirmPapa('papa-vieja').ok).toBe(true)
+      expect(db.select().from(merchandiseIntakeLines).all()[0]?.productId).toBe('papa-lista')
+      expect(db.select().from(products).all()).toHaveLength(2)
+    })
+
+    it('un renglón de un producto dado de baja va al del mismo nombre con PLU', () => {
+      addProduct('papa-baja', null, false)
+      addProduct('papa-lista', 504)
+
+      expect(confirmPapa('papa-baja').ok).toBe(true)
+      expect(db.select().from(merchandiseIntakeLines).all()[0]?.productId).toBe('papa-lista')
+    })
+
+    it('la memoria del proveedor de un producto dado de baja se muestra en el del PLU', async () => {
+      addProduct('papa-baja', null, false)
+      addProduct('papa-lista', 504)
+      db.insert(providers).values({
+        id: 'prov-guido', name: 'Guido', nameKey: 'guido', createdAt: T_OLD, createdBy: 'user-001',
+      }).run()
+      db.insert(providerPurchasePrices).values({
+        providerId: 'prov-guido', productKey: 'p:papa-baja', name: 'Papa carita', costUnit: 'unit',
+        unitCost: 2000, updatedAt: '2026-12-01T11:21:12.935Z', syncedAt: '2026-12-01T11:21:12.935Z',
+      }).run()
+
+      const prices = await getHandler('ipc:get-provider-purchase-prices')(null, { providerId: 'prov-guido' }) as {
+        ok: boolean
+        data: Array<{ productKey: string; unitCost: number }>
+      }
+      expect(prices.data).toEqual([expect.objectContaining({ productKey: 'p:papa-lista', unitCost: 2000 })])
+    })
+
+    it('si recuerda los dos, muestra el más nuevo una sola vez', async () => {
+      addProduct('papa-baja', null, false)
+      addProduct('papa-lista', 504)
+      db.insert(providers).values({
+        id: 'prov-guido', name: 'Guido', nameKey: 'guido', createdAt: T_OLD, createdBy: 'user-001',
+      }).run()
+      db.insert(providerPurchasePrices).values([
+        {
+          providerId: 'prov-guido', productKey: 'p:papa-baja', name: 'Papa carita', costUnit: 'unit',
+          unitCost: 1800, updatedAt: '2026-11-01T11:00:00.000Z', syncedAt: '2026-11-01T11:00:00.000Z',
+        },
+        {
+          providerId: 'prov-guido', productKey: 'p:papa-lista', name: 'Papa carita', costUnit: 'unit',
+          unitCost: 2100, updatedAt: '2026-12-05T11:00:00.000Z', syncedAt: '2026-12-05T11:00:00.000Z',
+        },
+      ]).run()
+
+      const prices = await getHandler('ipc:get-provider-purchase-prices')(null, { providerId: 'prov-guido' }) as {
+        data: Array<{ productKey: string; unitCost: number }>
+      }
+      expect(prices.data).toEqual([expect.objectContaining({ productKey: 'p:papa-lista', unitCost: 2100 })])
+    })
+  })
+
   it('el costo informado no entra a la caja ni a la deuda', () => {
     const result = getHandler('ipc:confirm-merch-visit')(null, {
       lines: [

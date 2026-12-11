@@ -18,6 +18,11 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 - **Pedidos sin hora y vencidos más claros.** Antes decían «Mañana» a secas. Ahora dicen «Turno mañana» o «Turno tarde», y un pedido que quedó sin retirar dice «Vencido · mié 9 dic» en rojo.
 - **Sin «Listo» ni «Pendiente» por ahora.** Se vuelven a mostrar cuando los carniceros marquen pedidos listos desde el celular. Las pestañas pasan a llamarse «Por retirar» y «Entregados y cancelados».
 
+### Productos y mercadería
+
+- **Sin productos repetidos «Falta PLU».** Antes, unos 20 productos (Calabaza, Carbón chico, Provoleta…) aparecían dos veces, una sin PLU, y la mercadería recibida seguía entrando a la copia sin PLU. Ahora la copia se une sola en la del PLU: su mercadería y el último precio de cada proveedor pasan a esa, y la copia se da de baja. Si un producto queda sin PLU porque otra PC usó ese número para otro producto, los jefes lo ven en la historia del producto.
+- **«Otros» (999) en todos los locales.** Antes solo aparecía en el local donde tenía precio. Ahora llega a todas las PCs y locales con $0.
+
 ---
 
 ## 0.7.12 — instalador armado el 11 de diciembre de 2026

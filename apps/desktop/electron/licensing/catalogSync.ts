@@ -33,7 +33,8 @@ import { ensureUserStubWith } from './syncUserStub'
 import { mergeRemotePriceHistory, parseRemotePriceHistory, type RemotePriceHistoryRow } from './priceHistoryMerge'
 import { readRemoteBaseProductId } from './cutLinkMerge'
 import { applyCutLinks } from '../db/cutLinks'
-import { CATALOG_SEED_USER_ID } from '../db/seedStoreCatalog'
+import { CATALOG_SEED_USER_ID, ensureCatalogSeedUser, productIdForPlu } from '../db/seedStoreCatalog'
+import { catalogNameKey, mergeProductInto } from '../db/productMerge'
 
 /**
  * Listener en vivo (BLOQUE I-A). El renderer recarga lista/POS con
@@ -150,11 +151,112 @@ function applyRemotePrice(
     .run()
 }
 
-function applyRemoteIdentity(tx: DbTx, p: CatalogProduct, now: string): void {
-  tx.update(products)
-    .set({ pluNumber: null })
+/**
+ * Dos ids para el mismo producto (mismo PLU y mismo nombre): cuál queda.
+ * El de la lista de fábrica, si es uno de los dos; si no, el id menor. Todas las PCs
+ * eligen el mismo, así no se pasan el PLU de una a otra.
+ */
+function keepsOver(candidateId: string, otherId: string, pluNumber: number): boolean {
+  const factoryId = productIdForPlu(pluNumber)
+  if (candidateId === factoryId) return true
+  if (otherId === factoryId) return false
+  return candidateId < otherId
+}
+
+function sameCatalogName(a: string, b: string): boolean {
+  return catalogNameKey(a) === catalogNameKey(b)
+}
+
+/**
+ * Llega de otra PC un producto con un PLU que acá tiene otro producto.
+ * - Mismo nombre: es el mismo producto con otro id (cargado a mano acá y después
+ *   sumado a la lista de fábrica). El de acá se une en el que llega: su mercadería,
+ *   stock y memoria de proveedores pasan a ese, y se da de baja.
+ * - Otro nombre: el de acá queda sin PLU, con un aviso en su auditoría para los jefes.
+ * Va después de guardar el que llega, para que exista al unir.
+ */
+function resolvePluClashes(
+  tx: DbTx,
+  p: CatalogProduct,
+  clashing: Array<{ id: string; name: string; active: boolean }>,
+  now: string,
+): void {
+  if (clashing.length === 0) return
+  const actor = ensureCatalogSeedUser(now)
+  for (const local of clashing) {
+    if (!local.active) continue
+    if (sameCatalogName(local.name, p.name)) {
+      mergeProductInto(tx, {
+        fromId: local.id,
+        intoId: p.productId,
+        actorUserId: actor,
+        summary: `"${local.name}" unido en el del PLU ${p.pluNumber} que llegó de otra PC: su mercadería pasó a ese`,
+        now,
+      })
+      log.info('[catalogSync] Producto repetido unido en el que llegó de otra PC', {
+        fromId: local.id, intoId: p.productId, plu: p.pluNumber,
+      })
+      continue
+    }
+    tx.insert(catalogAuditEvents).values({
+      id: uuidv4(),
+      productId: local.id,
+      storeId: null,
+      action: 'update_identity',
+      actorUserId: actor,
+      summary: `Quedó sin PLU: el ${p.pluNumber} llegó de otra PC para "${p.name}"`.slice(0, 200),
+      createdAt: now,
+    }).run()
+    log.warn('[catalogSync] Producto local sin PLU: el número llegó de otra PC con otro nombre', {
+      productId: local.id, name: local.name, plu: p.pluNumber, remoteName: p.name,
+    })
+  }
+}
+
+/**
+ * El que llega es una copia de un producto que acá ya tiene ese PLU y ese nombre, y el
+ * que queda es el de acá. No se guarda; si esta PC también tenía esa copia, se une acá.
+ */
+function declineRemoteCopy(tx: DbTx, p: CatalogProduct, keptId: string, now: string): void {
+  const copy = tx
+    .select({ active: products.active })
+    .from(products)
+    .where(eq(products.id, p.productId))
+    .get()
+  if (copy?.active) {
+    mergeProductInto(tx, {
+      fromId: p.productId,
+      intoId: keptId,
+      actorUserId: ensureCatalogSeedUser(now),
+      summary: `Copia de "${p.name}" unida en la del PLU ${p.pluNumber}: su mercadería pasó a esa`,
+      now,
+    })
+  }
+  log.info('[catalogSync] Copia remota de un producto con el mismo PLU y nombre: queda la de esta PC', {
+    remoteId: p.productId, keptId, plu: p.pluNumber,
+  })
+}
+
+/** @returns false si el producto que llegó no se guardó (era una copia de uno de acá). */
+function applyRemoteIdentity(tx: DbTx, p: CatalogProduct, now: string): boolean {
+  const clashing = tx
+    .select({ id: products.id, name: products.name, active: products.active })
+    .from(products)
     .where(and(eq(products.pluNumber, p.pluNumber), ne(products.id, p.productId)))
-    .run()
+    .all()
+  const keptLocal = clashing.find(c =>
+    c.active && sameCatalogName(c.name, p.name) && keepsOver(c.id, p.productId, p.pluNumber),
+  )
+  if (keptLocal) {
+    declineRemoteCopy(tx, p, keptLocal.id, now)
+    return false
+  }
+  if (clashing.length > 0) {
+    tx.update(products)
+      .set({ pluNumber: null })
+      .where(and(eq(products.pluNumber, p.pluNumber), ne(products.id, p.productId)))
+      .run()
+  }
 
   const pack = remotePackFields(p)
   tx.insert(products)
@@ -182,6 +284,39 @@ function applyRemoteIdentity(tx: DbTx, p: CatalogProduct, now: string): void {
       },
     })
     .run()
+  resolvePluClashes(tx, p, clashing, now)
+  return true
+}
+
+/**
+ * Baja que llega de otra PC. Si acá hay otro producto activo con PLU y el mismo nombre
+ * (la PC que la dio de baja lo unió en ese), la mercadería pasa a ese.
+ * @returns true si estaba activo acá.
+ */
+function retireRemoteDeletion(tx: DbTx, id: string, now: string): boolean {
+  const row = tx.select({ name: products.name, active: products.active }).from(products).where(eq(products.id, id)).get()
+  if (!row || !row.active) return false
+  const twin = tx
+    .select({ id: products.id, name: products.name, pluNumber: products.pluNumber })
+    .from(products)
+    .where(and(eq(products.active, true), ne(products.id, id)))
+    .all()
+    .filter(c => c.pluNumber != null && sameCatalogName(c.name, row.name))
+  if (twin.length === 1 && twin[0]) {
+    mergeProductInto(tx, {
+      fromId: id,
+      intoId: twin[0].id,
+      actorUserId: ensureCatalogSeedUser(now),
+      summary: `Dado de baja en otra PC: "${row.name}" unido en el del PLU ${twin[0].pluNumber}`,
+      now,
+    })
+    return true
+  }
+  tx.update(products)
+    .set({ active: false, pluNumber: null })
+    .where(eq(products.id, id))
+    .run()
+  return true
 }
 
 function applyRemoteAvailability(tx: DbTx, productId: string, storeId: string, available: boolean): boolean {
@@ -210,7 +345,7 @@ function applyRemoteProduct(
   now: string,
   opts?: { skipPrice?: boolean },
 ): void {
-  applyRemoteIdentity(tx, p, now)
+  if (!applyRemoteIdentity(tx, p, now)) return
   if (!opts?.skipPrice) applyRemotePrice(tx, p.productId, storeId, p.price, userId, now)
   if (p.available !== undefined) applyRemoteAvailability(tx, p.productId, storeId, p.available)
 }
@@ -283,6 +418,9 @@ function localListPriceDiffers(tx: DbTx, productId: string, storeId: string, rem
 
 /** Sin precio vigente local, o solo el de la lista de fábrica: tomar el del ítem remoto. */
 function needsRemoteItemPrice(tx: DbTx, productId: string, storeId: string, remotePrice: number): boolean {
+  // Una copia remota que no se guardó (o un producto dado de baja acá) no lleva precio.
+  const product = tx.select({ active: products.active }).from(products).where(eq(products.id, productId)).get()
+  if (!product?.active) return false
   const open = tx
     .select({ id: productPrices.id })
     .from(productPrices)
@@ -426,7 +564,7 @@ function applySnapshotForced(
   const remoteIds = new Set(remote.products.map(p => p.productId))
 
   for (const p of remote.products) {
-    applyRemoteIdentity(tx, p, now)
+    if (!applyRemoteIdentity(tx, p, now)) continue
     applyRemotePrice(tx, p.productId, storeId, p.price, userId, now)
     applied += 1
     if (p.available !== undefined && applyRemoteAvailability(tx, p.productId, storeId, p.available)) {
@@ -438,13 +576,7 @@ function applySnapshotForced(
 
   for (const id of remote.deletedProductIds) {
     if (remoteIds.has(id)) continue
-    const row = tx.select({ id: products.id, active: products.active }).from(products).where(eq(products.id, id)).get()
-    if (!row || !row.active) continue
-    tx.update(products)
-      .set({ active: false, pluNumber: null })
-      .where(eq(products.id, id))
-      .run()
-    deleted += 1
+    if (retireRemoteDeletion(tx, id, now)) deleted += 1
   }
 
   if (remote.auditEvents) mergeRemoteAuditEvents(tx, storeId, remote.auditEvents)
@@ -581,8 +713,12 @@ function mergeRemoteIntoLocal(
         || (remotePTs !== '' && remotePTs > localPTs)
         || localListPriceDiffers(t, p.productId, storeId, p.price)
 
-      if (identityFromRemote) applyRemoteIdentity(t, p, now)
-      else fillMissingPackFromRemote(t, p)
+      if (identityFromRemote) {
+        if (!applyRemoteIdentity(t, p, now)) {
+          keptLocal += 1
+          continue
+        }
+      } else fillMissingPackFromRemote(t, p)
       if (!skipPrice && priceFromRemote) applyRemotePrice(t, p.productId, storeId, p.price, userId, now)
       if (p.available !== undefined && applyRemoteAvailability(t, p.productId, storeId, p.available)) {
         availabilityChanged += 1
@@ -594,13 +730,7 @@ function mergeRemoteIntoLocal(
 
     for (const id of remote.deletedProductIds) {
       if (remoteIds.has(id)) continue
-      const row = t.select({ id: products.id, active: products.active }).from(products).where(eq(products.id, id)).get()
-      if (!row || !row.active) continue
-      t.update(products)
-        .set({ active: false, pluNumber: null })
-        .where(eq(products.id, id))
-        .run()
-      deleted += 1
+      if (retireRemoteDeletion(t, id, now)) deleted += 1
     }
 
     if (remote.auditEvents) mergeRemoteAuditEvents(t, storeId, remote.auditEvents)

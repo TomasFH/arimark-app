@@ -4,7 +4,7 @@
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { createInMemoryDb } from '../../db/__tests__/helpers/inMemoryDb'
-import { stores, users, products, productPrices, storeProducts, catalogAuditEvents } from '../../db/schema'
+import { stores, users, products, productPrices, storeProducts, catalogAuditEvents, stockEntries } from '../../db/schema'
 
 const { mockGetDoc, mockPublishCatalog, mockOnSnapshot, mockNotifyRenderer } = vi.hoisted(() => ({
   mockGetDoc: vi.fn(),
@@ -522,6 +522,104 @@ describe('catalogSync', () => {
     const viejo = rows.find(r => r.id === 'prod-local-viejo')
     expect(remoto?.pluNumber).toBe(1)
     expect(viejo?.pluNumber).toBeNull()
+    // Otro nombre: queda activo, sin PLU, con un aviso para los jefes en su auditoría.
+    expect(viejo?.active).toBe(true)
+    const audit = db.select().from(catalogAuditEvents).all().filter(e => e.productId === 'prod-local-viejo')
+    expect(audit).toHaveLength(1)
+    expect(audit[0]?.action).toBe('update_identity')
+    expect(audit[0]?.summary).toContain('Quedó sin PLU')
+  })
+
+  it('una PC sin «Otros» lo recibe con $0 en el local', async () => {
+    db.insert(products).values({
+      id: 'prod-a', name: 'Asado', category: 'beef_cut', unit: 'kg', pluNumber: 1, active: true,
+      createdAt: '2026-01-01T00:00:00.000Z',
+    }).run()
+    addPrice('prod-a')
+    const otros = productIdForPlu(999)
+    mockGetDoc.mockResolvedValue(remoteSnap([
+      { productId: 'prod-a', pluNumber: 1, name: 'Asado', category: 'beef_cut', unit: 'kg', price: 1000 },
+      {
+        productId: otros, pluNumber: 999, name: 'Otros', category: 'other', unit: 'unit', price: 0,
+        updatedAt: '2026-10-08T19:27:28.494Z', priceUpdatedAt: CATALOG_SEED_VALID_FROM,
+      },
+    ], '2026-12-11T00:00:00.000Z'))
+
+    await syncCatalogWithFirestore(TENANT, STORE)
+
+    expect(db.select().from(products).all().find(r => r.id === otros)).toMatchObject({ pluNumber: 999, active: true })
+    const price = db.select().from(productPrices).all().find(r => r.productId === otros && r.validTo == null)
+    expect(price?.price).toBe(0)
+    expect(price?.storeId).toBe(STORE)
+  })
+
+  describe('mismo PLU con otro id', () => {
+    const FACTORY_PAPA = productIdForPlu(504)
+
+    function addPapa(id: string, pluNumber: number | null): void {
+      db.insert(products).values({
+        id, name: 'Papa carita', category: 'other', unit: 'unit', pluNumber, active: true,
+        createdAt: '2026-10-02T18:28:15.417Z',
+      }).run()
+    }
+
+    function addStock(productId: string): void {
+      db.insert(stockEntries).values({
+        id: `stock-${productId}`, storeId: STORE, productId, netWeight: 10, entryDate: '2026-10-22T13:00:00.000Z',
+        createdBy: 'user-001',
+      }).run()
+    }
+
+    const remotePapa = (productId: string) => ({
+      productId, pluNumber: 504, name: 'Papa carita', category: 'other', unit: 'unit', price: 4500,
+      updatedAt: '2026-11-23T10:00:00.000Z',
+    })
+
+    it('mismo nombre: el de acá se une en el que llega y su mercadería pasa a ese', async () => {
+      addPapa('papa-vieja', 504)
+      addStock('papa-vieja')
+      mockGetDoc.mockResolvedValue(remoteSnap([remotePapa(FACTORY_PAPA)], '2026-11-23T10:00:00.000Z'))
+
+      await pullCatalogFromFirestore(TENANT, STORE)
+
+      const rows = db.select().from(products).all()
+      expect(rows.find(r => r.id === FACTORY_PAPA)).toMatchObject({ pluNumber: 504, active: true })
+      expect(rows.find(r => r.id === 'papa-vieja')).toMatchObject({ pluNumber: null, active: false })
+      expect(db.select().from(stockEntries).get()?.productId).toBe(FACTORY_PAPA)
+      const audit = db.select().from(catalogAuditEvents).all().filter(e => e.productId === 'papa-vieja')
+      expect(audit.map(e => e.action)).toEqual(['retire_global'])
+    })
+
+    it('si el de acá es el de la lista de fábrica, queda el de acá y la copia no se guarda', async () => {
+      addPapa(FACTORY_PAPA, 504)
+      addPrice(FACTORY_PAPA)
+      mockGetDoc.mockResolvedValue(remoteSnap([remotePapa('papa-copia')], '2026-11-23T10:00:00.000Z'))
+
+      await syncCatalogWithFirestore(TENANT, STORE)
+
+      const rows = db.select().from(products).all()
+      expect(rows.find(r => r.id === FACTORY_PAPA)).toMatchObject({ pluNumber: 504, active: true })
+      expect(rows.find(r => r.id === 'papa-copia')).toBeUndefined()
+      // La nube tenía la copia: se publica la de acá para que las otras PCs se unan.
+      expect(mockPublishCatalog).toHaveBeenCalled()
+    })
+
+    it('una baja que llega de otra PC pasa la mercadería al del mismo nombre con PLU', async () => {
+      addPapa('papa-vieja', null)
+      addStock('papa-vieja')
+      addPapa(FACTORY_PAPA, 504)
+      addPrice(FACTORY_PAPA)
+      mockGetDoc.mockResolvedValue(remoteSnap(
+        [{ ...remotePapa(FACTORY_PAPA), price: 1000, updatedAt: '2026-01-01T00:00:00.000Z' }],
+        '2026-12-01T00:00:00.000Z',
+        ['papa-vieja'],
+      ))
+
+      await syncCatalogWithFirestore(TENANT, STORE)
+
+      expect(db.select().from(products).all().find(r => r.id === 'papa-vieja')?.active).toBe(false)
+      expect(db.select().from(stockEntries).get()?.productId).toBe(FACTORY_PAPA)
+    })
   })
 
   it('aplica available=false remoto en store_products del local', async () => {

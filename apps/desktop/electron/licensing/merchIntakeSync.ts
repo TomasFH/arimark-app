@@ -19,7 +19,9 @@ import {
   coerceMerchIntakePaymentKind,
   merchLineToFirestore,
   parseMerchLinesFromUnknown,
+  type MerchIntakeLineSnapshot,
 } from '@carniceria/shared'
+import { loadActiveProductIndex, mergedTargetFor, type ActiveProductIndex } from '../db/activeProducts'
 
 function linesForIntake(
   db: ReturnType<typeof getDb>,
@@ -32,6 +34,28 @@ function linesForIntake(
     .all()
     .map(merchDbLineToSnapshot)
     .sort((a, b) => a.sortOrder - b.sortOrder)
+}
+
+/**
+ * La nube guarda el id con el que se cargó cada renglón. Si en esta PC ese producto
+ * se unió en otro (copia repetida sin PLU), el renglón queda en el que quedó.
+ * La visita no se vuelve a subir por esto (ver `db/productMerge.ts`).
+ */
+function linesOnMergedProducts(
+  db: ReturnType<typeof getDb>,
+  index: ActiveProductIndex,
+  lines: MerchIntakeLineSnapshot[],
+): MerchIntakeLineSnapshot[] {
+  return lines.map(line => {
+    if (!line.productId) return line
+    const target = mergedTargetFor(db, index, line.productId)
+    if (!target) return line
+    return {
+      ...line,
+      productId: target,
+      rubroId: line.rubroId === line.productId ? target : line.rubroId,
+    }
+  })
 }
 
 export async function pushUnsyncedMerchandiseIntakes(tenantId: string): Promise<void> {
@@ -113,6 +137,7 @@ export async function pullMerchandiseIntakesForStoreWeek(
   )
   const snap = await getDocs(q)
   const db = getDb()
+  const productIndex = loadActiveProductIndex(db)
   let upserted = 0
 
   for (const d of snap.docs) {
@@ -205,7 +230,7 @@ export async function pullMerchandiseIntakesForStoreWeek(
           syncedAt: header.syncedAt,
         },
       }).run()
-      replaceIntakeLines(tx, id, lines)
+      replaceIntakeLines(tx, id, linesOnMergedProducts(db, productIndex, lines))
     })
     upserted += 1
   }

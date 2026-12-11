@@ -3,7 +3,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { createInMemoryDb } from '../../db/__tests__/helpers/inMemoryDb'
-import { stores, users, shifts, merchandiseIntakes, merchandiseIntakeLines } from '../../db/schema'
+import { stores, users, shifts, merchandiseIntakes, merchandiseIntakeLines, products } from '../../db/schema'
 import { isNull, isNotNull, eq } from 'drizzle-orm'
 
 const { mockSetDoc, mockUpdateDoc, mockDoc } = vi.hoisted(() => ({
@@ -183,6 +183,38 @@ describe('merchIntakeSync', () => {
   })
 
   describe('pullMerchandiseIntakesForStoreWeek', () => {
+    it('un renglón de un producto que acá se unió en otro queda en el que quedó', async () => {
+      const now = new Date().toISOString()
+      db.insert(products).values([
+        { id: 'papa-vieja', name: 'Papa carita', category: 'other', unit: 'unit', pluNumber: null, active: false, createdAt: now },
+        { id: 'papa-lista', name: 'Papa carita', category: 'other', unit: 'unit', pluNumber: 504, active: true, createdAt: now },
+      ]).run()
+      vi.mocked(getDocs).mockResolvedValueOnce({
+        docs: [{
+          id: 'merch-old',
+          data: () => ({
+            id: 'merch-old',
+            storeId: 'store-001',
+            shiftId: 'shift-001',
+            lines: [
+              { id: 'a', rubroId: 'papa-vieja', productId: 'papa-vieja', rubroName: 'Papa carita', template: 'count', count: 10, unitCount: 10 },
+              { id: 'b', rubroId: 'otra-pc', productId: 'otra-pc', rubroName: 'carre', template: 'weight', count: 1, netKg: 5, weightsKg: [5] },
+            ],
+            paymentKind: 'none',
+            createdBy: 'user-001',
+            createdAt: now,
+          }),
+        }],
+      } as never)
+
+      await pullMerchandiseIntakesForStoreWeek(TENANT, 'store-001', '2026-01-01T00:00:00.000Z', '2027-01-01T00:00:00.000Z')
+
+      const lines = db.select().from(merchandiseIntakeLines).all().filter(l => l.intakeId === 'merch-old')
+      expect(lines.find(l => l.rubroName === 'Papa carita')).toMatchObject({ productId: 'papa-lista', rubroId: 'papa-lista' })
+      // Un id que esta PC no conoce es de otra PC: no se toca.
+      expect(lines.find(l => l.rubroName === 'carre')).toMatchObject({ productId: 'otra-pc', rubroId: 'otra-pc' })
+    })
+
     it('upserta docs de la semana, sintetiza v1 y no pisa filas pendientes', async () => {
       insertIntake(db, { id: 'merch-pending', syncedAt: null, rubroName: 'Local' })
 

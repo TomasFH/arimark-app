@@ -40,6 +40,7 @@ vi.mock('../../db/client', () => ({
 
 import { getDb } from '../../db/client'
 import { isFirebaseAvailable } from '../firebase'
+import { CATALOG_SEED_VALID_FROM } from '../../db/seedStoreCatalog'
 import { publishCatalog, restoreCatalogRevision, scheduleCatalogPublish, CATALOG_PUBLISH_DEBOUNCE_MS, clearScheduledCatalogPublishes } from '../catalogPublish'
 
 const TENANT = 'test-tenant'
@@ -115,6 +116,51 @@ describe('catalogPublish', () => {
     const payloads = mockSetDoc.mock.calls.map(c => c[1] as { productCount?: number; products?: unknown[] })
     expect(payloads.some(p => p.productCount === 1)).toBe(true)
     expect(payloads.some(p => Array.isArray(p.products) && p.products.length === 1 && 'updatedAt' in p && !('archivedAt' in p))).toBe(true)
+  })
+
+  describe('«Otros» (PLU 999)', () => {
+    const OTROS = '00000000-0000-0000-0002-000000000999'
+
+    beforeEach(() => {
+      db.insert(products).values([
+        { id: 'prod-a', name: 'Asado', category: 'beef_cut', unit: 'kg', pluNumber: 1, active: true, createdAt: '2026-01-01T00:00:00.000Z' },
+        { id: OTROS, name: 'Otros', category: 'other', unit: 'unit', pluNumber: 999, active: true, createdAt: '2026-10-08T19:27:28.494Z' },
+      ]).run()
+    })
+
+    function publishedProducts() {
+      return mockSetDoc.mock.calls
+        .map(c => c[1] as { products?: Array<{ productId: string; price: number; priceUpdatedAt: string }>; archivedAt?: string })
+        .find(p => Array.isArray(p.products) && !('archivedAt' in p))?.products ?? []
+    }
+
+    it('va con $0 en un local donde no tiene precio, con la fecha de la lista de fábrica', async () => {
+      db.insert(productPrices).values({
+        id: 'price-a', productId: 'prod-a', storeId: STORE, price: 18000,
+        validFrom: '2026-08-10T00:00:00.000Z', validTo: null, createdBy: 'user-001',
+      }).run()
+
+      await publishCatalog(TENANT, STORE)
+
+      const otros = publishedProducts().find(p => p.productId === OTROS)
+      expect(otros).toMatchObject({ price: 0, priceUpdatedAt: CATALOG_SEED_VALID_FROM })
+    })
+
+    it('con precio en el local, va con ese precio', async () => {
+      db.insert(productPrices).values([
+        { id: 'price-a', productId: 'prod-a', storeId: STORE, price: 18000, validFrom: '2026-08-10T00:00:00.000Z', validTo: null, createdBy: 'user-001' },
+        { id: 'price-otros', productId: OTROS, storeId: STORE, price: 500, validFrom: '2026-10-08T19:30:00.000Z', validTo: null, createdBy: 'user-001' },
+      ]).run()
+
+      await publishCatalog(TENANT, STORE)
+
+      expect(publishedProducts().find(p => p.productId === OTROS)).toMatchObject({ price: 500 })
+    })
+
+    it('un local sin ningún precio no publica un catálogo con «Otros» solo', async () => {
+      await publishCatalog(TENANT, STORE)
+      expect(mockSetDoc).not.toHaveBeenCalled()
+    })
   })
 
   it('publica updatedAt de ficha y priceUpdatedAt por ítem, no el sello del documento', async () => {

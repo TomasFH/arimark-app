@@ -8,9 +8,11 @@ import { and, eq, isNull } from 'drizzle-orm'
 import { getDb } from '../db/client'
 import { providerPurchasePrices } from '../db/schema'
 import { getFirebaseApp, isFirebaseAvailable } from './firebase'
+import { loadActiveProductIndex, type ActiveProductIndex } from '../db/activeProducts'
 import {
   coerceMerchCostUnit,
   coerceMerchWeighMode,
+  merchProductKey,
   roundPurchaseUnitCost,
   type MerchCostUnit,
   type MerchWeighMode,
@@ -139,14 +141,25 @@ export async function pushUnsyncedProviderPurchasePrices(tenantId: string): Prom
   }
 }
 
+/**
+ * Lo que la próxima visita recuerda de ese proveedor.
+ * Un recuerdo de un producto dado de baja (o de una copia repetida sin PLU) se muestra
+ * en el producto activo de ese nombre, con PLU si hay. Si los dos tienen recuerdo,
+ * gana el más nuevo.
+ */
 export function localPurchasePrices(providerId: string): PurchasePriceRow[] {
   const db = getDb()
-  return db.select().from(providerPurchasePrices)
+  const index = loadActiveProductIndex(db)
+  const byKey = new Map<string, PurchasePriceRow & { exact: boolean }>()
+  const rows = db.select().from(providerPurchasePrices)
     .where(eq(providerPurchasePrices.providerId, providerId))
     .all()
-    .map(r => ({
+  for (const r of rows) {
+    const productKey = activePurchaseKey(index, r.productKey, r.name)
+    const exact = productKey === r.productKey
+    const row = {
       providerId: r.providerId,
-      productKey: r.productKey,
+      productKey,
       name: r.name,
       costUnit: r.costUnit,
       unitCost: r.unitCost,
@@ -154,7 +167,22 @@ export function localPurchasePrices(providerId: string): PurchasePriceRow[] {
       weighMode: coerceMerchWeighMode(r.weighMode),
       notForSale: r.notForSale,
       updatedAt: r.updatedAt,
-    }))
+      exact,
+    }
+    const current = byKey.get(productKey)
+    const wins = !current
+      || row.updatedAt > current.updatedAt
+      || (row.updatedAt === current.updatedAt && exact && !current.exact)
+    if (wins) byKey.set(productKey, row)
+  }
+  return [...byKey.values()].map(({ exact: _exact, ...row }) => row)
+}
+
+function activePurchaseKey(index: ActiveProductIndex, productKey: string, name: string): string {
+  if (!productKey.startsWith('p:')) return productKey
+  const id = productKey.slice(2)
+  const target = index.isActive(id) ? index.preferNumbered(id) : index.idForName(name)
+  return target ? merchProductKey(target, name) : productKey
 }
 
 export function applyPurchasePrices(

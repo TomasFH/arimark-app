@@ -54,7 +54,6 @@ import {
   redactMerchWeekBook,
   lineEntersVisitTotal,
   merchIntakeExpenseConcept,
-  merchNameKey,
   merchProductKey,
   merchVisitTotal,
   mondayWeekRange,
@@ -71,6 +70,7 @@ import {
 } from '@carniceria/shared'
 import { isFirebaseAvailable } from '../licensing/firebase'
 import { correctableShift } from './shiftRevision.handler'
+import { loadActiveProductIndex } from '../db/activeProducts'
 import type { IpcError, IpcResult, MerchandiseIntakeRow, MerchRubroRow, MerchWeekBookResult } from '../../src/types/hw-api'
 
 const listSchema = z.object({
@@ -268,6 +268,9 @@ function saleUnitForLine(line: MerchIntakeLineSnapshot): 'kg' | 'unit' {
  * Crea el producto recién al confirmar, en la misma transacción.
  * Sin PLU y sin precio de venta. «No se vende» no crea nada.
  * La línea ya tiene su propia copia del nombre y del importe.
+ *
+ * Con varios productos activos del mismo nombre, la mercadería va al que tiene PLU.
+ * Un renglón que apunta a uno dado de baja va al activo de ese nombre.
  */
 export function attachVisitProducts(
   tx: Pick<ReturnType<typeof getDb>, 'insert' | 'select'>,
@@ -275,24 +278,19 @@ export function attachVisitProducts(
   userId: string,
   now: string,
 ): void {
-  const active = tx.select({ id: products.id, name: products.name }).from(products)
-    .where(eq(products.active, true)).all()
-  const byName = new Map<string, string>()
-  for (const row of active) {
-    const key = merchNameKey(row.name)
-    if (!byName.has(key)) byName.set(key, row.id)
-  }
-  const byId = new Set(active.map(row => row.id))
+  const index = loadActiveProductIndex(tx)
   for (const line of lines) {
     if (line.notForSale) {
       line.productId = null
       continue
     }
-    if (line.productId && byId.has(line.productId)) continue
-    const named = byName.get(line.nameKey || merchNameKey(line.rubroName))
+    const kept = line.productId ? index.preferNumbered(line.productId) : null
+    const named = kept ?? index.idForName(line.nameKey || line.rubroName)
     if (named) {
-      line.productId = named
-      line.rubroId = named
+      if (line.productId !== named) {
+        line.productId = named
+        line.rubroId = named
+      }
       continue
     }
     const id = uuidv4()
@@ -318,8 +316,7 @@ export function attachVisitProducts(
     }).run()
     line.productId = id
     line.rubroId = id
-    byName.set(line.nameKey || merchNameKey(name), id)
-    byId.add(id)
+    index.add({ id, name: line.nameKey || name, pluNumber: null, createdAt: now })
   }
 }
 
