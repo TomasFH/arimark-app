@@ -8,6 +8,12 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 
 ## En preparación
 
+(Nada por ahora.)
+
+---
+
+## 0.7.13 — instalador armado el 11 de diciembre de 2026
+
 ### Pantalla
 
 - **El zoom es de cada cajera.** Antes, el zoom era de la PC: si una cajera lo cambiaba, a la otra se le desconfiguraba. Ahora cada una tiene el suyo, y al entrar se pone el de ella. En la pantalla de ingreso queda el de la última que usó la PC. Al actualizar, todas arrancan en 100 %: cada una tiene que ajustar su zoom una vez (Ctrl + / Ctrl −) y le queda guardado.

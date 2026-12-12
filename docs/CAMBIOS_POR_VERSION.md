@@ -6,6 +6,19 @@ Empezó con la 0.7.12. Para versiones anteriores, ver Novedades.
 
 ---
 
+## 0.7.13 — 11 de diciembre de 2026
+
+**Nuevo**
+- En Consultar turno, una venta cobrada con varios tickets dice «(N tickets)».
+
+**Cambió**
+- El zoom es de cada cajera, no de la PC. Al actualizar, todas arrancan en 100 %.
+- Pedidos se ve por día, con el detalle a la derecha y cobro con Enter. Sin «Listo» ni «Pendiente» por ahora.
+
+**Arreglado**
+- Los productos repetidos «Falta PLU» se unen solos en el que tiene PLU.
+- «Otros» (999) llega a todos los locales.
+
 ## 0.7.12 — 11 de diciembre de 2026
 
 **Nuevo**
