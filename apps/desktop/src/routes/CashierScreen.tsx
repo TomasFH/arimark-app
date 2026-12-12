@@ -11,6 +11,7 @@ import CartSectionBlock from '../components/CartTicketSection'
 import ProductsListModal from '../components/ProductsListModal'
 import ExpenseModal from './ExpenseModal'
 import CashInHandModal, { type CashInHandSummary } from '../components/CashInHandModal'
+import BillCounterModal from '../components/BillCounterModal'
 import SobreModal from '../components/SobreModal'
 import CashInjectModal from './CashInjectModal'
 import PartialDeliveryModal from './PartialDeliveryModal'
@@ -160,6 +161,15 @@ const IconPartialDelivery = () => (
   <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
     <path strokeLinecap="round" strokeLinejoin="round" d="M12 13.5v-9m0 0L8.25 8.25M12 4.5l3.75 3.75M3.75 19.5h16.5" />
     <path strokeLinecap="round" strokeLinejoin="round" d="M5.25 16.5h13.5v2.25a.75.75 0 0 1-.75.75H6a.75.75 0 0 1-.75-.75V16.5Z" />
+  </svg>
+)
+
+/** Contador de billetes: un billete. */
+const IconBills = () => (
+  <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+    <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 7.5h16.5a.75.75 0 0 1 .75.75v7.5a.75.75 0 0 1-.75.75H3.75a.75.75 0 0 1-.75-.75v-7.5a.75.75 0 0 1 .75-.75Z" />
+    <circle cx="12" cy="12" r="2.25" />
+    <path strokeLinecap="round" strokeLinejoin="round" d="M6.5 12h.01M17.5 12h.01" />
   </svg>
 )
 
@@ -564,6 +574,7 @@ export default function CashierScreen({
   const [showExpenseModal, setShowExpenseModal] = useState(false)
   const [showCashInjectModal, setShowCashInjectModal] = useState(false)
   const [showPartialDeliveryModal, setShowPartialDeliveryModal] = useState(false)
+  const [showBillCounter, setShowBillCounter] = useState(false)
   const [showCeboModal, setShowCeboModal] = useState(false)
   const [hasMerchVisitDraft, setHasMerchVisitDraft] = useState(false)
   const [showCashDiscountModal, setShowCashDiscountModal] = useState(false)
@@ -811,6 +822,7 @@ export default function CashierScreen({
   const railPanelOpen = showValesModal || showExpenseModal || showSalesModal
   const anyModalOpen = showPaymentModal || showProductsModal || showOrderForm
     || showCashInjectModal || showPartialDeliveryModal || showCeboModal || showCashDiscountModal
+    || showBillCounter
     || railPanelOpen
     || openPriceScan != null
     // El control de talones usa el lector: la caja no lo escucha mientras tanto.
@@ -1682,6 +1694,12 @@ export default function CashierScreen({
                         leading={menuLeading(<IconSettle />)}
                         onClick={() => { setShowSettleDebtModal(true); closeMenu() }}
                       />
+                      <ListRow
+                        dense
+                        title="Contador de billetes"
+                        leading={menuLeading(<IconBills />)}
+                        onClick={() => { setShowBillCounter(true); closeMenu() }}
+                      />
                     </MenuSection>
 
                     <MenuSection title="Operación" divided>
@@ -1912,6 +1930,9 @@ export default function CashierScreen({
 
       {showCashDetail && cashSummary && (
         <CashInHandModal summary={cashSummary} onClose={() => setShowCashDetail(false)} onChanged={refreshBalance} />
+      )}
+      {showBillCounter && (
+        <BillCounterModal expectedCash={cashSummary?.cashInHand ?? null} onClose={() => setShowBillCounter(false)} />
       )}
       {showSobreDetail && (
         <SobreModal total={sobreAparte} onClose={() => setShowSobreDetail(false)} onChanged={refreshBalance} />

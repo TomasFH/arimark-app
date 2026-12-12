@@ -52,6 +52,23 @@ export function billRowsCountedTotal(rows: BillRowState[], mode: BillMode): numb
   }, 0)
 }
 
+export type BillCountComparison =
+  | { kind: 'even' }
+  | { kind: 'over'; amount: number }
+  | { kind: 'short'; amount: number }
+
+/** Contado contra lo que tiene que haber en la caja. Un peso de diferencia ya cuenta. */
+export function compareBillCount(counted: number, expected: number): BillCountComparison {
+  const diff = counted - expected
+  if (diff === 0) return { kind: 'even' }
+  return diff > 0 ? { kind: 'over', amount: diff } : { kind: 'short', amount: -diff }
+}
+
+/** Alguna fila tiene algo escrito (aunque sea 0). */
+export function billRowsHaveInput(rows: BillRowState[]): boolean {
+  return rows.some(r => r.quantity !== '' || r.total !== '')
+}
+
 export function cashAmountToInput(amount: number): string {
   if (amount <= 0) return '0'
   return formatNumericInputValue(String(amount))
