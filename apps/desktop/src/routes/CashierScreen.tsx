@@ -1932,7 +1932,7 @@ export default function CashierScreen({
         <CashInHandModal summary={cashSummary} onClose={() => setShowCashDetail(false)} onChanged={refreshBalance} />
       )}
       {showBillCounter && (
-        <BillCounterModal expectedCash={cashSummary?.cashInHand ?? null} onClose={() => setShowBillCounter(false)} />
+        <BillCounterModal shiftId={shift.id} expectedCash={cashSummary?.cashInHand ?? null} onClose={() => setShowBillCounter(false)} />
       )}
       {showSobreDetail && (
         <SobreModal total={sobreAparte} onClose={() => setShowSobreDetail(false)} onChanged={refreshBalance} />

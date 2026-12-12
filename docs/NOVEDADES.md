@@ -10,7 +10,7 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 
 ### Caja
 
-- **Contador de billetes en el Menú.** Antes, para contar los billetes durante el turno había que usar la calculadora y multiplicar a mano. Ahora, en Menú → Caja → «Contador de billetes», se escribe cuántos billetes hay de cada tipo y la app suma sola. Abajo dice si cuadra con lo que tiene que haber en la caja («Te sobran $X» o «Te faltan $X») y, si no cuadra, recuerda revisar señas, gastos, ingresos o cobros de fiado sin anotar. Lo que se cuenta ahí no se guarda: al cerrar la ventana se borra, y el conteo del cierre sigue siendo aparte.
+- **Contador de billetes en el Menú.** Antes, para contar los billetes durante el turno había que usar la calculadora y multiplicar a mano. Ahora, en Menú → Caja → «Contador de billetes», se escribe cuántos billetes hay de cada tipo y la app suma sola. Abajo dice si cuadra con lo que tiene que haber en la caja: «Cuadra justo», «Te sobran $X» o «Te faltan $X». Hasta $1.000 de diferencia lo dice tranquilo; si pasa de $1.000, lo marca y recuerda revisar señas, gastos, ingresos o cobros de fiado sin anotar. Lo contado queda guardado durante el turno: si la cajera se interrumpe o cierra la ventana, al volver sigue donde estaba, con la hora del último cambio. «Borrar conteo» lo limpia. El conteo del cierre sigue siendo aparte.
 
 ---
 

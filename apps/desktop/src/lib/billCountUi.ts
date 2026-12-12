@@ -52,16 +52,26 @@ export function billRowsCountedTotal(rows: BillRowState[], mode: BillMode): numb
   }, 0)
 }
 
+/**
+ * Margen de la caja que se acepta sin alarmar (decidido el 2026-12-10, $1.000 para todos).
+ * Cuando exista el ajuste de los jefes en «Gestión de locales», sale de ahí.
+ */
+export const DEFAULT_CASH_MARGIN = 1000
+
 export type BillCountComparison =
   | { kind: 'even' }
-  | { kind: 'over'; amount: number }
-  | { kind: 'short'; amount: number }
+  | { kind: 'over' | 'short'; amount: number; beyondMargin: boolean }
 
-/** Contado contra lo que tiene que haber en la caja. Un peso de diferencia ya cuenta. */
-export function compareBillCount(counted: number, expected: number): BillCountComparison {
+/** Contado contra lo que tiene que haber. Solo pasa del margen si lo supera (no si lo iguala). */
+export function compareBillCount(
+  counted: number,
+  expected: number,
+  margin: number = DEFAULT_CASH_MARGIN,
+): BillCountComparison {
   const diff = counted - expected
   if (diff === 0) return { kind: 'even' }
-  return diff > 0 ? { kind: 'over', amount: diff } : { kind: 'short', amount: -diff }
+  const amount = Math.abs(diff)
+  return { kind: diff > 0 ? 'over' : 'short', amount, beyondMargin: amount > margin }
 }
 
 /** Alguna fila tiene algo escrito (aunque sea 0). */
