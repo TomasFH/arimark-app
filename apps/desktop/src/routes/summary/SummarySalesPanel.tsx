@@ -68,6 +68,17 @@ function PriceChangedRow({ shifts }: { shifts: Array<Pick<SummaryShiftCard, 'pri
   )
 }
 
+/** Correcciones de una versión anterior que no traen cuánto movieron (raro). */
+function UncountedCorrectionsNote({ shifts }: { shifts: Array<Pick<SummaryShiftCard, 'uncountedCorrections'>> }) {
+  const count = shifts.reduce((sum, shift) => sum + (shift.uncountedCorrections ?? 0), 0)
+  if (count === 0) return null
+  return (
+    <p className="text-sm text-muted">
+      {count === 1 ? '1 corrección vieja no entró en la cuenta' : `${count} correcciones viejas no entraron en la cuenta`}
+    </p>
+  )
+}
+
 export function SummarySalesPanel({
   showHours,
   hourView,
@@ -78,6 +89,7 @@ export function SummarySalesPanel({
   gastos,
   digital,
   sobre,
+  sinMedio,
   payment,
   shifts,
   moneyReady,
@@ -91,8 +103,10 @@ export function SummarySalesPanel({
   gastos: number | null
   digital: number | null
   sobre: number | null
+  /** Ventas olvidadas sin saber cómo se pagaron. Ya están en lo vendido. */
+  sinMedio: number | null
   payment: SummaryPaymentBreakdown
-  shifts: Array<Pick<SummaryShiftCard, 'id' | 'cashierName' | 'priceChangedSales'>>
+  shifts: Array<Pick<SummaryShiftCard, 'id' | 'cashierName' | 'priceChangedSales' | 'uncountedCorrections'>>
   moneyReady: boolean
 }) {
   return (
@@ -118,6 +132,7 @@ export function SummarySalesPanel({
         <div className="space-y-2">
           <MoneyRow label="Entró en efectivo" amount={efectivo} />
           <MoneyRow label="Tarjeta y billetera" amount={tarjeta} />
+          {(sinMedio ?? 0) > 0 && <MoneyRow label="Sin saber el medio" amount={sinMedio} />}
           <MoneyRow label="Gastos" amount={gastos} />
           <MoneyRow label="Efectivo por digital" amount={sobre} empty="sin dato" />
           {/* El viejo, que entraba a la caja. Ya no se carga en la PC: solo si hubo. */}
@@ -134,6 +149,7 @@ export function SummarySalesPanel({
             </p>
           )}
           <PriceChangedRow shifts={shifts} />
+          <UncountedCorrectionsNote shifts={shifts} />
           {payment.gaps.map(gap => {
             const who = shifts.find(shift => shift.id === gap.shiftId)?.cashierName ?? 'Un turno'
             const text = `${who}: diferencia ${formatARS(gap.difference)}. ${gap.cause}`

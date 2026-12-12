@@ -356,15 +356,23 @@ service cloud.firestore {
 
     // Correcciones de un turno cerrado (B3). Quedan como registro: se crean
     // a nombre de quien corrige y nadie las cambia ni las borra.
+    // `moneyDelta` (cuánto movió en la plata, lo suma el Resumen) viene al crear;
+    // a una corrección vieja que no lo tiene se le puede agregar solo eso.
+    // 'sale_method' ya no se crea desde la app (0.7.15), pero las de la 0.7.12-14 tienen que poder subir.
     match /licenses/{licenseKey}/shiftRevisions/{id} {
       allow read: if isActiveMember(licenseKey);
       allow create: if isActiveMember(licenseKey)
         && request.resource.data.createdBy == request.auth.uid
-        && request.resource.data.kind in ['close', 'void_sale', 'add_sale', 'add_expense', 'void_expense', 'visit']
+        && request.resource.data.kind in ['close', 'void_sale', 'add_sale', 'add_expense', 'void_expense', 'visit', 'sale_method']
         && request.resource.data.reason is string
         && request.resource.data.reason.size() >= 3
-        && request.resource.data.shiftId is string;
-      allow update, delete: if false;
+        && request.resource.data.shiftId is string
+        && (!('moneyDelta' in request.resource.data) || request.resource.data.moneyDelta is map);
+      allow update: if isActiveMember(licenseKey)
+        && !('moneyDelta' in resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['moneyDelta'])
+        && request.resource.data.moneyDelta is map;
+      allow delete: if false;
     }
 
     // Movimiento entre locales. No es una compra, un gasto ni una deuda.

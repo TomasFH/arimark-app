@@ -962,6 +962,8 @@ export function registerShiftHandlers(): void {
           refId: null,
           session,
           at,
+          // Quedó y se retiró no son plata de la ficha: el Resumen los lee del turno.
+          moneyBefore: null,
         })
       })
       scheduleRevisionPushes()

@@ -26,7 +26,7 @@ import {
 } from '../lib/historyVisitReturn'
 import { clampHistoryRange, planHistoryFetch, type HistorySpan } from '../lib/historyRange'
 import { cashierHistoryWindow, displayedCashLeft, exceptionalDiscountLabel, injectHistoryLabel, isShiftCorrectable, isSobreAparte } from '@carniceria/shared'
-import type { ClosedSaleMethod, HistoryShiftRow, HistoryShiftDetail, GetHistoryShiftsPayload, StoreRow, PartialDeliveryRow } from '../types/hw-api'
+import type { HistoryShiftRow, HistoryShiftDetail, GetHistoryShiftsPayload, StoreRow, PartialDeliveryRow } from '../types/hw-api'
 import { SaleAmountHitLine, SaleAmountSearchField, useSaleAmountSearch } from '../components/SaleAmountSearch'
 import TalonControlModal from '../components/TalonControlModal'
 import type { TalonControlSummary } from '@carniceria/shared'
@@ -650,7 +650,6 @@ function ShiftDetail({
     target?: { id: string; label: string }
     initialAmount?: number
     initialReason?: string
-    currentMethod?: ClosedSaleMethod
   } | null>(null)
   /** Plata de ventas olvidadas cargadas sin saber cómo se pagaron. */
   const unknownMethodTotal = sales
@@ -807,7 +806,6 @@ function ShiftDetail({
           target={correction.target}
           initialAmount={correction.initialAmount}
           initialReason={correction.initialReason}
-          currentMethod={correction.currentMethod}
           onClose={() => setCorrection(null)}
           onDone={correctionDone}
         />
@@ -875,9 +873,6 @@ function ShiftDetail({
             const showSliceAmount = slices.length > 1
             const selectable = canCorrect && sale.status === 'confirmed'
             const selected = selectable && selectedSaleId === sale.id
-            // Un solo medio, sin fiado ni proveedor: se le puede cambiar la forma de pago.
-            const onlySlice = slices.length === 1 ? slices[0]!.method : null
-            const simpleMethod: ClosedSaleMethod | null = !sale.isDebt && onlySlice && onlySlice !== 'provider' ? onlySlice : null
             const saleMethods = (slices.length > 0 ? slices.map(pay => pay.method) : sale.paymentMethods)
               .map(method => PAYMENT_METHOD_LABELS[method] ?? method).join(' + ') || 'Fiado'
             return (
@@ -967,19 +962,6 @@ function ShiftDetail({
               </div>
               {selected && (
                 <div className="flex justify-end gap-2 border-t border-line px-3 py-2">
-                  {simpleMethod && (
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      onClick={() => setCorrection({
-                        action: 'sale_method',
-                        target: { id: sale.id, label: `${toLocalTime(sale.createdAt)} · ${formatARS(sale.total)} · ${saleMethods}` },
-                        currentMethod: simpleMethod,
-                      })}
-                    >
-                      Cambiar forma de pago
-                    </Button>
-                  )}
                   <Button
                     size="sm"
                     variant="danger"

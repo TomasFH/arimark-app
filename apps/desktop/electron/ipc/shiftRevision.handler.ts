@@ -15,12 +15,17 @@ import { and, asc, eq, isNull } from 'drizzle-orm'
 import {
   SHIFT_REVISION_REASON_MAX,
   SHIFT_REVISION_REASON_MIN,
+  emptyShiftMoneyDelta,
   isShiftCorrectable,
+  shiftMoneyDeltaBetween,
+  shiftMoneyDeltaJson,
+  type ShiftMoneyFigures,
   type ShiftRevisionKind,
   type ShiftRevisionView,
 } from '@carniceria/shared'
 import { IPC } from './channels'
 import { getDb } from '../db/client'
+import { shiftMoneyFigures } from '../db/shiftMoney'
 import { expenses, merchandiseIntakes, providerDebtEvents, salePayments, sales, shiftRevisions, shifts } from '../db/schema'
 import { getActiveSession, type ActiveSession } from '../activeSession'
 import { getBusinessConfig } from '../businessConfig'
@@ -52,12 +57,6 @@ const addSaleSchema = z.object({
   shiftId: z.string().min(1).max(128),
   amount: z.number().int().positive().max(999_999_999),
   method: closedSaleMethod.optional(),
-  reason: reasonSchema,
-})
-const changeSaleMethodSchema = z.object({
-  shiftId: z.string().min(1).max(128),
-  saleId: z.string().uuid(),
-  method: closedSaleMethod,
   reason: reasonSchema,
 })
 
@@ -98,7 +97,12 @@ export function correctableShift(db: Db, shiftId: string, now: Date = new Date()
   return { ok: true, shift }
 }
 
-/** Anota una corrección. Va dentro de la misma transacción que el cambio. */
+/**
+ * Anota una corrección. Va dentro de la misma transacción que el cambio, después
+ * de hacerlo. `moneyBefore` es la plata del turno medida antes del cambio: con la
+ * de ahora se guarda cuánto movió (el Resumen la suma encima de la ficha).
+ * Null = la corrección no toca plata (el cierre: quedó y se retiró van aparte).
+ */
 export function recordShiftRevision(
   db: Pick<Db, 'insert' | 'select'>,
   input: {
@@ -110,9 +114,13 @@ export function recordShiftRevision(
     refId: string | null
     session: Pick<ActiveSession, 'userId' | 'displayName'>
     at: string
+    moneyBefore: ShiftMoneyFigures | null
   },
 ): string {
   const id = uuidv4()
+  const delta = input.moneyBefore
+    ? shiftMoneyDeltaBetween(input.moneyBefore, shiftMoneyFigures(db, input.shift.id))
+    : emptyShiftMoneyDelta()
   db.insert(shiftRevisions).values({
     id,
     shiftId: input.shift.id,
@@ -125,6 +133,7 @@ export function recordShiftRevision(
     createdBy: input.session.userId,
     createdByName: sessionAuthorName(db as Db, input.session),
     createdAt: input.at,
+    moneyDeltaJson: shiftMoneyDeltaJson(delta),
     syncedAt: null,
   }).run()
   return id
@@ -194,6 +203,7 @@ export function registerShiftRevisionHandlers(): void {
       if (!sale || sale.shiftId !== found.shift.id) {
         return { ok: false, error: 'Esa venta no está en esta PC o no es de este turno.', code: 'NOT_FOUND' }
       }
+      const moneyBefore = shiftMoneyFigures(db, found.shift.id)
       const result = cancelConfirmedSale(db, sale.id, {
         userId: session.userId,
         displayName: session.displayName,
@@ -211,6 +221,7 @@ export function registerShiftRevisionHandlers(): void {
         refId: sale.id,
         session,
         at,
+        moneyBefore,
       })
       invalidateSummaryWeek(db, found.shift.storeId, found.shift.startedAt)
       scheduleRevisionPushes()
@@ -238,6 +249,7 @@ export function registerShiftRevisionHandlers(): void {
       // Entra con la hora del cierre: el turno y el día no cambian. Cuándo se cargó, en la corrección.
       const saleAt = found.shift.closedAt ?? at
       db.transaction(tx => {
+        const moneyBefore = shiftMoneyFigures(tx, found.shift.id)
         tx.insert(sales).values({
           id,
           storeId: found.shift.storeId,
@@ -270,6 +282,7 @@ export function registerShiftRevisionHandlers(): void {
           refId: id,
           session,
           at,
+          moneyBefore,
         })
       })
       invalidateSummaryWeek(db, found.shift.storeId, found.shift.startedAt)
@@ -279,56 +292,6 @@ export function registerShiftRevisionHandlers(): void {
     } catch (err) {
       log.error('[ipc:add-closed-shift-sale] Error inesperado', err)
       return { ok: false, error: 'No se pudo agregar la venta.' }
-    }
-  })
-
-  // Si después aparece el medio de una venta (por ejemplo, en el posnet), se cambia.
-  // Solo ventas de un solo medio, sin fiado ni proveedor: las que carga «Agregar venta olvidada».
-  ipcMain.handle(IPC.CHANGE_CLOSED_SHIFT_SALE_METHOD, (_event, payload: unknown): IpcResult => {
-    const parsed = changeSaleMethodSchema.safeParse(payload)
-    if (!parsed.success) return invalid(parsed.error, 'change-closed-shift-sale-method')
-    const session = getActiveSession()
-    if (!session) return { ok: false, error: 'No hay sesión activa.', code: 'NO_SESSION' }
-    try {
-      const db = getDb()
-      const found = correctableShift(db, parsed.data.shiftId)
-      if (!found.ok) return found
-      const sale = db.select({ id: sales.id, shiftId: sales.shiftId, status: sales.status, isDebt: sales.isDebt })
-        .from(sales).where(eq(sales.id, parsed.data.saleId)).get()
-      if (!sale || sale.shiftId !== found.shift.id) {
-        return { ok: false, error: 'Esa venta no está en esta PC o no es de este turno.', code: 'NOT_FOUND' }
-      }
-      if (sale.status !== 'confirmed') return { ok: false, error: 'Esa venta está anulada.', code: 'CANCELLED' }
-      const payments = db.select().from(salePayments).where(eq(salePayments.saleId, sale.id)).all()
-      const payment = payments[0]
-      if (sale.isDebt || payments.length !== 1 || !payment || payment.paymentMethod === 'provider') {
-        return { ok: false, error: 'Solo se cambia el medio de una venta pagada con un solo medio.', code: 'NOT_SIMPLE' }
-      }
-      const before = payment.paymentMethod as z.infer<typeof closedSaleMethod>
-      const { method, reason } = parsed.data
-      if (before === method) return { ok: false, error: 'La venta ya tiene esa forma de pago.', code: 'SAME_METHOD' }
-      const at = new Date().toISOString()
-      db.transaction(tx => {
-        tx.update(salePayments).set({ paymentMethod: method }).where(eq(salePayments.id, payment.id)).run()
-        tx.update(sales).set({ syncedAt: null }).where(eq(sales.id, sale.id)).run()
-        recordShiftRevision(tx, {
-          shift: found.shift,
-          kind: 'sale_method',
-          reason,
-          beforeText: `${formatARS(payment.amount)} ${before === 'unknown' ? 'sin saber el medio' : `en ${SALE_METHOD_LABEL[before]}`}`,
-          afterText: method === 'unknown' ? 'Sin saber el medio' : `En ${SALE_METHOD_LABEL[method]}`,
-          refId: sale.id,
-          session,
-          at,
-        })
-      })
-      invalidateSummaryWeek(db, found.shift.storeId, found.shift.startedAt)
-      scheduleRevisionPushes({ sales: true })
-      log.info('[ipc:change-closed-shift-sale-method] Forma de pago cambiada', { saleId: sale.id, before, method, by: session.userId })
-      return { ok: true, data: undefined }
-    } catch (err) {
-      log.error('[ipc:change-closed-shift-sale-method] Error inesperado', err)
-      return { ok: false, error: 'No se pudo cambiar la forma de pago.' }
     }
   })
 
@@ -344,6 +307,7 @@ export function registerShiftRevisionHandlers(): void {
       const id = uuidv4()
       const at = new Date().toISOString()
       db.transaction(tx => {
+        const moneyBefore = shiftMoneyFigures(tx, found.shift.id)
         tx.insert(expenses).values({
           id,
           storeId: found.shift.storeId,
@@ -366,6 +330,7 @@ export function registerShiftRevisionHandlers(): void {
           refId: id,
           session,
           at,
+          moneyBefore,
         })
       })
       invalidateSummaryWeek(db, found.shift.storeId, found.shift.startedAt)
@@ -409,6 +374,7 @@ export function registerShiftRevisionHandlers(): void {
       const at = new Date().toISOString()
       const authorName = sessionAuthorName(db, session)
       db.transaction(tx => {
+        const moneyBefore = shiftMoneyFigures(tx, found.shift.id)
         tx.update(expenses).set({
           voidedAt: at,
           voidedBy: session.userId,
@@ -441,6 +407,7 @@ export function registerShiftRevisionHandlers(): void {
           refId: expense.id,
           session,
           at,
+          moneyBefore,
         })
       })
       invalidateSummaryWeek(db, found.shift.storeId, found.shift.startedAt)

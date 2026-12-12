@@ -2,11 +2,7 @@
 
 Lo que falta hacer antes de la 1.0. Lo de después está en `docs/POST_1.0.md`. **Lo que se termina se borra de esta lista:** al desarrollador no le interesa repasar lo hecho, salvo que lo pida.
 
-Orden acordado el 2026-12-12: el 1, el 2, el tamaño de pantalla, el 4 (deudas de proveedores) y Stock. Lo de proveedores no es urgente: viene de hace tiempo y lo de Oso parece un error humano.
-
-## 1. Control de tickets
-
-- **«Sin saber el medio» en el Resumen**, como línea aparte (ver `docs/CONTROL_DE_TALONES.md`, parte 3, «Quedó pendiente»).
+Orden acordado el 2026-12-12: el 2, el tamaño de pantalla, el 4 (deudas de proveedores) y Stock. Lo de proveedores no es urgente: viene de hace tiempo y lo de Oso parece un error humano.
 
 ## 2. Historial compacto (mejor experiencia para los jefes)
 

@@ -2083,13 +2083,6 @@ export interface HwApi {
   }) => Promise<IpcResult<TalonControlSummary>>
   /** Últimos turnos cerrados de este local, para elegir cuál controlar desde la caja. */
   listTalonControlShifts: () => Promise<IpcResult<TalonShiftOption[]>>
-  /** Turno cerrado: cambia la forma de pago de una venta de un solo medio. Queda anotado quién. */
-  changeClosedShiftSaleMethod: (payload: {
-    shiftId: string
-    saleId: string
-    method: ClosedSaleMethod
-    reason: string
-  }) => Promise<IpcResult>
   addClosedShiftExpense: (payload: { shiftId: string; concept: string; amount: number; reason: string }) => Promise<IpcResult<{ id: string }>>
   voidClosedShiftExpense: (payload: { shiftId: string; expenseId: string; reason: string }) => Promise<IpcResult>
   /** Corrige el importe de un ingreso de un turno cerrado. Motivo obligatorio. */

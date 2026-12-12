@@ -40,6 +40,7 @@ import {
   users,
 } from '../db/schema'
 import { computeShiftMoney, priceChangedSalesInShift, shouldSnapshotShiftMoney } from '../db/shiftMoney'
+import { applySummaryCorrections } from './summaryCorrections'
 import { isFirebaseAvailable } from '../licensing/firebase'
 import { getBusinessConfig } from '../businessConfig'
 import { pullMerchandiseIntakesForStoreWeek } from '../licensing/merchIntakeSync'
@@ -493,7 +494,8 @@ async function loadShifts(
     )
   }
   for (const card of cards) patchCachedSummaryShift(db, card)
-  return cards
+  // Después de guardar la caché: lo guardado es la ficha sellada, sin correcciones.
+  return applySummaryCorrections(db, storeId, cards, now)
 }
 
 /**

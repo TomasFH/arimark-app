@@ -1143,6 +1143,24 @@ export const merchWeekPulls = sqliteTable(
  * Turnos de resumen ya bajados, por local y semana.
  * La semana en curso no se marca: al entrar se vuelve a pedir.
  */
+/**
+ * Semanas cuyas correcciones ya se bajaron de la nube para el Resumen.
+ * Vale solo si se bajó cuando ya no se podía corregir ningún turno de esa semana.
+ */
+export const revisionWeekPulls = sqliteTable(
+  'revision_week_pulls',
+  {
+    storeId: text('store_id')
+      .notNull()
+      .references(() => stores.id),
+    weekStartIso: text('week_start_iso').notNull(),
+    pulledAt: text('pulled_at').notNull(),
+  },
+  table => [
+    primaryKey({ columns: [table.storeId, table.weekStartIso] }),
+  ],
+)
+
 export const summaryWeekPulls = sqliteTable(
   'summary_week_pulls',
   {
@@ -1290,6 +1308,11 @@ export const shiftRevisions = sqliteTable(
     createdBy: text('created_by').notNull(),
     createdByName: text('created_by_name'),
     createdAt: text('created_at').notNull(),
+    /**
+     * Cuánto movió en la plata del turno (JSON de `ShiftMoneyDelta`). El Resumen
+     * lo suma encima de la ficha sellada. Null = corrección vieja sin calcular.
+     */
+    moneyDeltaJson: text('money_delta_json'),
     syncedAt: text('synced_at'),
   },
   table => [index('idx_shift_revisions_shift').on(table.shiftId, table.createdAt)],

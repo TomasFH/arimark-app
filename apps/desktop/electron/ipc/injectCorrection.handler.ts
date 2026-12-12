@@ -24,6 +24,7 @@ import {
 } from '@carniceria/shared'
 import { IPC } from './channels'
 import { getDb } from '../db/client'
+import { shiftMoneyFigures } from '../db/shiftMoney'
 import { expenses } from '../db/schema'
 import { getActiveSession, type ActiveSession } from '../activeSession'
 import { getBusinessConfig } from '../businessConfig'
@@ -234,6 +235,7 @@ export function registerInjectCorrectionHandlers(): void {
       const authorName = sessionAuthorName(db, session)
       let id = ''
       db.transaction(tx => {
+        const moneyBefore = shiftMoneyFigures(tx, shift.shift.id)
         id = replaceInject(tx, original, parsed.data.amount, parsed.data.reason, session, authorName, at)
         recordShiftRevision(tx, {
           shift: shift.shift,
@@ -244,6 +246,7 @@ export function registerInjectCorrectionHandlers(): void {
           refId: original.id,
           session,
           at,
+          moneyBefore,
         })
       })
       invalidateSummaryWeek(db, shift.shift.storeId, shift.shift.startedAt)

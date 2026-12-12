@@ -30,7 +30,7 @@ vi.mock('electron-log', () => ({
 }))
 
 import { getDb } from '../../db/client'
-import { pullShiftRevisions, pushUnsyncedShiftRevisions } from '../shiftRevisionSync'
+import { pullShiftRevisions, pullShiftRevisionsForShifts, pushUnsyncedShiftRevisions } from '../shiftRevisionSync'
 
 describe('shiftRevisionSync', () => {
   let db: Awaited<ReturnType<typeof createInMemoryDb>>['db']
@@ -74,5 +74,49 @@ describe('shiftRevisionSync', () => {
     expect(rows.find(row => row.id === 'rev-otra-pc')).toMatchObject({ createdByName: 'Beto', afterText: 'Bolsas · $ 3.000' })
     expect(rows.some(row => row.id === 'rev-rota')).toBe(false)
     expect(rows.find(row => row.id === 'rev-local')?.reason).toBe('Local sin subir')
+  })
+
+  it('sube cuánto movió la corrección; sin el dato, no manda el campo', async () => {
+    db.insert(shiftRevisions).values([
+      {
+        id: 'rev-con', shiftId: 'shift-1', storeId: 'local-1', kind: 'add_sale', reason: 'Talón sin venta',
+        createdBy: 'u1', createdAt: '2026-11-29T22:00:00.000Z', syncedAt: null,
+        moneyDeltaJson: JSON.stringify({ soldTotal: 10_000, unknownTotal: 10_000 }),
+      },
+      {
+        id: 'rev-sin', shiftId: 'shift-1', storeId: 'local-1', kind: 'visit', reason: 'Visita mal cargada',
+        createdBy: 'u1', createdAt: '2026-11-29T22:05:00.000Z', syncedAt: null,
+      },
+    ]).run()
+    await pushUnsyncedShiftRevisions('lic')
+    const sent = new Map(mockSetDoc.mock.calls.map(call => [(call[0] as { path: string }).path, call[1] as Record<string, unknown>]))
+    expect(sent.get('licenses/lic/shiftRevisions/rev-con')?.['moneyDelta']).toMatchObject({ soldTotal: 10_000, unknownTotal: 10_000, cashTotal: 0 })
+    expect(sent.get('licenses/lic/shiftRevisions/rev-sin')).not.toHaveProperty('moneyDelta')
+  })
+
+  it('baja el dato de la nube y no borra uno que ya está', async () => {
+    db.insert(shiftRevisions).values({
+      id: 'rev-ya', shiftId: 'shift-1', storeId: 'local-1', kind: 'add_expense', reason: 'Olvidado',
+      createdBy: 'u1', createdAt: '2026-11-29T22:00:00.000Z', syncedAt: '2026-11-29T22:01:00.000Z',
+      moneyDeltaJson: JSON.stringify({ expenseTotal: 3_000 }),
+    }).run()
+    mockGetDocs.mockResolvedValue({
+      docs: [
+        { id: 'rev-ya', data: () => ({ shiftId: 'shift-1', storeId: 'local-1', kind: 'add_expense', reason: 'Olvidado', createdBy: 'u1', createdAt: '2026-11-29T22:00:00.000Z' }) },
+        { id: 'rev-nueva', data: () => ({ shiftId: 'shift-2', storeId: 'local-1', kind: 'add_sale', reason: 'Talón', createdBy: 'u2', createdAt: '2026-11-30T10:00:00.000Z', moneyDelta: { soldTotal: 500, cashTotal: 500 } }) },
+      ],
+    })
+    await pullShiftRevisionsForShifts('lic', ['shift-1', 'shift-2'])
+    expect(mockWhere).toHaveBeenCalledWith('shiftId', 'in', ['shift-1', 'shift-2'])
+    const rows = new Map(db.select().from(shiftRevisions).all().map(row => [row.id, row]))
+    expect(JSON.parse(rows.get('rev-ya')!.moneyDeltaJson!)).toMatchObject({ expenseTotal: 3_000 })
+    expect(JSON.parse(rows.get('rev-nueva')!.moneyDeltaJson!)).toMatchObject({ soldTotal: 500, cashTotal: 500 })
+  })
+
+  it('pide de a 30 turnos', async () => {
+    mockGetDocs.mockResolvedValue({ docs: [] })
+    const ids = Array.from({ length: 31 }, (_, i) => `shift-${i}`)
+    await pullShiftRevisionsForShifts('lic', ids)
+    expect(mockGetDocs).toHaveBeenCalledTimes(2)
   })
 })

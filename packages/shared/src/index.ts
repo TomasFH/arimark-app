@@ -718,3 +718,14 @@ export type {
   TalonProblem,
   TalonControlSummary,
 } from './talonControl'
+export {
+  SHIFT_MONEY_DELTA_KEYS,
+  addShiftMoneyDelta,
+  applyShiftMoneyDelta,
+  emptyShiftMoneyDelta,
+  isEmptyShiftMoneyDelta,
+  parseShiftMoneyDelta,
+  shiftMoneyDeltaBetween,
+  shiftMoneyDeltaJson,
+} from './shiftMoneyDelta'
+export type { ShiftMoneyDelta, ShiftMoneyDeltaKey, ShiftMoneyFigures } from './shiftMoneyDelta'

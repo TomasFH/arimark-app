@@ -9,7 +9,7 @@ import { and, eq, isNotNull, isNull, ne } from 'drizzle-orm'
 import log from 'electron-log'
 import { getDb } from './client'
 import { debtEvents, expenses, orders, saleItems, sales, salePayments, shifts } from './schema'
-import { isSobreAparte, sealedSoldHoursJson, type PaymentSplit } from '@carniceria/shared'
+import { isSobreAparte, sealedSoldHoursJson, type PaymentSplit, type ShiftMoneyFigures } from '@carniceria/shared'
 import { addDepositToTotals, emptyDepositTotals } from '../lib/depositPayments'
 import { readProviderExpenseTotal } from './providerExpenseTotal'
 
@@ -64,7 +64,7 @@ export function shouldSnapshotShiftMoney(
  * Efectivo por digital queda aparte: no es venta, ni gasto, ni aporte.
  */
 export function computeShiftMoney(
-  db: AppDb,
+  db: Pick<AppDb, 'select'>,
   shiftId: string,
 ): Omit<ShiftMoneySnapshot, 'moneySnapshottedAt' | 'debitTotal' | 'walletTotal' | 'creditTotal' | 'priceChangedSales'> & { paymentSplit: PaymentSplit } {
   const confirmed = db
@@ -192,6 +192,36 @@ export function computeShiftMoney(
     paymentSplit,
     soldHoursJson: hoursJson,
     providerExpenseTotal,
+  }
+}
+
+/**
+ * La plata del turno para medir una corrección: lo mismo que se sella, más lo
+ * cobrado «Sin saber el medio» (que no tiene lugar en la ficha). Lee solo esta PC:
+ * la diferencia antes/después sale bien aunque falten filas de otras PCs.
+ */
+export function shiftMoneyFigures(db: Pick<AppDb, 'select'>, shiftId: string): ShiftMoneyFigures {
+  const computed = computeShiftMoney(db, shiftId)
+  const unknownTotal = db
+    .select({ amount: salePayments.amount })
+    .from(salePayments)
+    .innerJoin(sales, eq(salePayments.saleId, sales.id))
+    .where(and(eq(sales.shiftId, shiftId), eq(sales.status, 'confirmed'), eq(salePayments.paymentMethod, 'unknown')))
+    .all()
+    .reduce((acc, row) => acc + Number(row.amount ?? 0), 0)
+  return {
+    soldTotal: computed.soldTotal,
+    cashTotal: computed.cashTotal,
+    cardWalletTotal: computed.cardWalletTotal,
+    debtTotal: computed.debtTotal,
+    expenseTotal: computed.expenseTotal,
+    contributionTotal: computed.contributionTotal,
+    walletCashTotal: computed.walletCashTotal,
+    sobreAparteTotal: computed.sobreAparteTotal,
+    providerAccountTotal: computed.providerAccountTotal,
+    providerExpenseTotal: computed.providerExpenseTotal,
+    unknownTotal,
+    paymentSplit: { ...computed.paymentSplit },
   }
 }
 

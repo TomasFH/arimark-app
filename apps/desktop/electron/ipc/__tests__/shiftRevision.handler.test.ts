@@ -5,6 +5,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { eq } from 'drizzle-orm'
 import { createInMemoryDb } from '../../db/__tests__/helpers/inMemoryDb'
+import { fillMissingRevisionDeltas } from '../../db/revisionMoneyDelta'
 import {
   stores, users, shifts, products, sales, saleItems, salePayments, expenses, customers, debtEvents,
   providers, providerDebtEvents, merchandiseIntakes, shiftRevisions,
@@ -178,34 +179,64 @@ describe('correcciones de un turno cerrado', () => {
     expect(list.data[0]!.after).toMatch(/sin saber el medio/)
   })
 
-  it('cambiar después la forma de pago queda anotado con quién', async () => {
-    const added = getHandler('ipc:add-closed-shift-sale')(null, {
-      shiftId: 'shift-cerrado', amount: 10_000, method: 'unknown', reason: 'Talón sin venta',
-    }) as { ok: boolean; data: { id: string } }
-    const changed = getHandler('ipc:change-closed-shift-sale-method')(null, {
-      shiftId: 'shift-cerrado', saleId: added.data.id, method: 'debit', reason: 'Apareció en el posnet',
-    })
-    expect(changed).toMatchObject({ ok: true })
-    expect(db.select().from(salePayments).where(eq(salePayments.saleId, added.data.id)).get())
-      .toMatchObject({ paymentMethod: 'debit' })
-    const list = await getHandler('ipc:list-shift-revisions')(null, { shiftId: 'shift-cerrado' }) as {
-      data: Array<{ kind: string; before: string; after: string; createdByName: string }>
+  describe('cuánto mueve cada corrección (lo suma el Resumen encima de la ficha)', () => {
+    function lastDelta(): Record<string, number> {
+      const rows = db.select().from(shiftRevisions).all()
+      return JSON.parse(rows.at(-1)!.moneyDeltaJson ?? 'null') as Record<string, number>
     }
-    expect(list.data.at(-1)).toMatchObject({ kind: 'sale_method', after: 'En débito', createdByName: 'Beto' })
-    expect(list.data.at(-1)!.before).toMatch(/sin saber el medio/)
-    // Mismo medio o sin motivo: no.
-    expect(getHandler('ipc:change-closed-shift-sale-method')(null, {
-      shiftId: 'shift-cerrado', saleId: added.data.id, method: 'debit', reason: 'otra vez',
-    })).toMatchObject({ ok: false, code: 'SAME_METHOD' })
-    expect(getHandler('ipc:change-closed-shift-sale-method')(null, {
-      shiftId: 'shift-cerrado', saleId: added.data.id, method: 'cash', reason: '',
-    })).toMatchObject({ ok: false, code: 'REASON_REQUIRED' })
-  })
 
-  it('no cambia la forma de pago de un fiado', () => {
-    expect(getHandler('ipc:change-closed-shift-sale-method')(null, {
-      shiftId: 'shift-cerrado', saleId: FIADO_ID, method: 'cash', reason: 'Se pagó',
-    })).toMatchObject({ ok: false })
+    it('venta olvidada sin saber el medio: suma en lo vendido y en «sin saber el medio», no en efectivo', () => {
+      getHandler('ipc:add-closed-shift-sale')(null, { shiftId: 'shift-cerrado', amount: 10_000, reason: 'Talón sin venta' })
+      expect(lastDelta()).toMatchObject({ soldTotal: 10_000, unknownTotal: 10_000, cashTotal: 0, cardWalletTotal: 0 })
+    })
+
+    it('venta olvidada en débito: suma en lo vendido, en tarjeta y en débito', () => {
+      getHandler('ipc:add-closed-shift-sale')(null, { shiftId: 'shift-cerrado', amount: 3_000, method: 'debit', reason: 'Apareció en el posnet' })
+      expect(lastDelta()).toMatchObject({ soldTotal: 3_000, cardWalletTotal: 3_000, debit: 3_000, unknownTotal: 0 })
+    })
+
+    it('anular una venta en efectivo resta lo vendido y el efectivo', () => {
+      getHandler('ipc:void-closed-shift-sale')(null, { shiftId: 'shift-cerrado', saleId: SALE_ID, reason: 'Se cobró dos veces' })
+      expect(lastDelta()).toMatchObject({ soldTotal: -5_000, cashTotal: -5_000 })
+    })
+
+    it('anular un fiado resta lo vendido y el fiado nuevo', () => {
+      getHandler('ipc:void-closed-shift-sale')(null, { shiftId: 'shift-cerrado', saleId: FIADO_ID, reason: 'No se llevó nada' })
+      expect(lastDelta()).toMatchObject({ soldTotal: -10_000, debtTotal: -10_000, cashTotal: 0 })
+    })
+
+    it('una corrección vieja sin el dato se rearma igual que la nueva y se vuelve a subir', () => {
+      getHandler('ipc:add-closed-shift-sale')(null, { shiftId: 'shift-cerrado', amount: 10_000, reason: 'Talón sin venta' })
+      getHandler('ipc:void-closed-shift-sale')(null, { shiftId: 'shift-cerrado', saleId: FIADO_ID, reason: 'No se llevó nada' })
+      const added = getHandler('ipc:add-closed-shift-expense')(null, {
+        shiftId: 'shift-cerrado', concept: 'Bolsas', amount: 2_500, reason: 'Se olvidó',
+      }) as { data: { id: string } }
+      getHandler('ipc:void-closed-shift-expense')(null, { shiftId: 'shift-cerrado', expenseId: added.data.id, reason: 'Era de otro día' })
+      const original = new Map(db.select().from(shiftRevisions).all().map(row => [row.id, JSON.parse(row.moneyDeltaJson!)]))
+      expect(original.size).toBe(4)
+      // Como las guardaba la 0.7.14: sin el dato y ya subidas.
+      db.update(shiftRevisions).set({ moneyDeltaJson: null, syncedAt: closedAt }).run()
+
+      expect(fillMissingRevisionDeltas(db as never)).toBe(4)
+      for (const row of db.select().from(shiftRevisions).all()) {
+        expect(JSON.parse(row.moneyDeltaJson!), row.kind).toEqual(original.get(row.id))
+        expect(row.syncedAt).toBeNull()
+      }
+    })
+
+    it('una visita corregida no se rearma: queda sin el dato', () => {
+      db.insert(shiftRevisions).values({
+        id: 'rev-visita', shiftId: 'shift-cerrado', storeId: 'store-001', kind: 'visit', reason: 'Mal cargada',
+        refId: 'intake-x', createdBy: 'user-001', createdAt: closedAt, syncedAt: closedAt,
+      }).run()
+      expect(fillMissingRevisionDeltas(db as never)).toBe(0)
+      expect(db.select().from(shiftRevisions).where(eq(shiftRevisions.id, 'rev-visita')).get()?.moneyDeltaJson).toBeNull()
+    })
+
+    it('un gasto olvidado suma en gastos', () => {
+      getHandler('ipc:add-closed-shift-expense')(null, { shiftId: 'shift-cerrado', concept: 'Bolsas', amount: 2_500, reason: 'Se olvidó' })
+      expect(lastDelta()).toMatchObject({ expenseTotal: 2_500, soldTotal: 0 })
+    })
   })
 
   it('no agrega una venta sin motivo ni a un turno viejo', () => {

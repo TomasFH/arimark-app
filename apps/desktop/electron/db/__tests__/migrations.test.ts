@@ -1211,7 +1211,7 @@ describe('migrations', () => {
     const revisionCols = (sqlite.prepare('PRAGMA table_info(shift_revisions)').all() as { name: string; notnull: number }[])
     expect(revisionCols.map(col => col.name)).toEqual([
       'id', 'shift_id', 'store_id', 'kind', 'reason', 'before_text', 'after_text', 'ref_id',
-      'created_by', 'created_by_name', 'created_at', 'synced_at',
+      'created_by', 'created_by_name', 'created_at', 'synced_at', 'money_delta_json',
     ])
     expect(revisionCols.find(col => col.name === 'reason')?.notnull).toBe(1)
     const expenseCols = sqlite.prepare('PRAGMA table_info(expenses)').all() as { name: string; notnull: number; dflt_value: string | null }[]
@@ -1294,5 +1294,19 @@ describe('migrations', () => {
       'started_at', 'updated_at', 'synced_at',
     ])
     expect(cols.find(col => col.name === 'shift_id')?.pk).toBe(1)
+  })
+  it('guarda cuánto movió cada corrección y marca semanas de correcciones (migración 0080)', async () => {
+    const journal = JSON.parse(fs.readFileSync(
+      path.resolve(__dirname, '../../../drizzle/meta/_journal.json'),
+      'utf8',
+    )) as { entries: { tag: string; when: number }[] }
+    const previous = journal.entries.find(entry => entry.tag === '0079_talon_controls')
+    const current = journal.entries.find(entry => entry.tag === '0080_revision_money_delta')
+    expect(current?.when).toBeGreaterThan(previous!.when)
+    const { sqlite } = await createInMemoryDb()
+    const revCols = sqlite.prepare('PRAGMA table_info(shift_revisions)').all() as { name: string; notnull: number }[]
+    expect(revCols.find(col => col.name === 'money_delta_json')).toMatchObject({ notnull: 0 })
+    const pullCols = sqlite.prepare('PRAGMA table_info(revision_week_pulls)').all() as { name: string; pk: number }[]
+    expect(pullCols.map(col => col.name)).toEqual(['store_id', 'week_start_iso', 'pulled_at'])
   })
 })

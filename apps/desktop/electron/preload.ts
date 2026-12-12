@@ -71,7 +71,6 @@ const hw: HwApi = {
   listShiftRevisions: payload => ipcRenderer.invoke(IPC.LIST_SHIFT_REVISIONS, payload),
   voidClosedShiftSale: payload => ipcRenderer.invoke(IPC.VOID_CLOSED_SHIFT_SALE, payload),
   addClosedShiftSale: payload => ipcRenderer.invoke(IPC.ADD_CLOSED_SHIFT_SALE, payload),
-  changeClosedShiftSaleMethod: payload => ipcRenderer.invoke(IPC.CHANGE_CLOSED_SHIFT_SALE_METHOD, payload),
   getTalonControl: payload => ipcRenderer.invoke(IPC.TALON_CONTROL_GET, payload),
   saveTalonControl: payload => ipcRenderer.invoke(IPC.TALON_CONTROL_SAVE, payload),
   finishTalonControl: payload => ipcRenderer.invoke(IPC.TALON_CONTROL_FINISH, payload),

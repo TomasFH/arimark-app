@@ -29,6 +29,7 @@ import {
 } from '@carniceria/shared'
 import { IPC } from './channels'
 import { getDb } from '../db/client'
+import { shiftMoneyFigures } from '../db/shiftMoney'
 import { expenses, merchandiseIntakeLines, merchandiseIntakes, providerDebtEvents, providers } from '../db/schema'
 import { getActiveSession } from '../activeSession'
 import { getBusinessConfig } from '../businessConfig'
@@ -208,6 +209,8 @@ export function registerMerchVisitCorrectionHandlers(): void {
 
       let expenseId = intake.expenseId
       db.transaction(tx => {
+        // Turno cerrado: se mide la plata antes del cambio para anotar cuánto movió.
+        const moneyBefore = closedShift?.ok ? shiftMoneyFigures(tx, closedShift.shift.id) : null
         if (!voiding) attachVisitProducts(tx, lines, session.userId, now)
         replaceIntakeLines(tx, intakeId, lines)
 
@@ -308,6 +311,7 @@ export function registerMerchVisitCorrectionHandlers(): void {
             refId: intakeId,
             session,
             at: now,
+            moneyBefore,
           })
         }
 

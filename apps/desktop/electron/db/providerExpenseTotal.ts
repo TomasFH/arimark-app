@@ -56,7 +56,8 @@ export function sumProviderExpenseTotal(
   return total
 }
 
-export function readProviderExpenseTotal(db: AppDb, shiftId: string): number {
+/** Solo lee: sirve también dentro de una transacción. */
+export function readProviderExpenseTotal(db: Pick<AppDb, 'select'>, shiftId: string): number {
   const expenseRows = db
     .select({ id: expenses.id, amount: expenses.amount, kind: expenses.kind })
     .from(expenses)

@@ -203,8 +203,9 @@ describe('summaryMoneyView', () => {
     ])
     expect(view.lines.every(line => line.amount === 0)).toBe(true)
     expect(view.separate.map(line => line.label)).toEqual([
-      'Aportes', 'Efectivo por digital (a la caja)', 'Efectivo por digital', 'A cuenta de proveedor',
+      'Aportes', 'Efectivo por digital (a la caja)', 'Efectivo por digital', 'A cuenta de proveedor', 'Sin saber el medio',
     ])
+    expect(view.separate.find(line => line.label === 'Sin saber el medio')?.amount).toBe(0)
     expect(view.separate.find(line => line.label === 'Efectivo por digital')?.amount).toBe(0)
     expect(view.separate.find(line => line.label === 'A cuenta de proveedor')?.amount).toBe(0)
     expect(view.pendingCount).toBe(0)

@@ -75,6 +75,13 @@ export interface SummaryShiftCard {
    * Ausente o null = esta ficha no entra en la cuenta. 0 es un dato.
    */
   providerExpenseTotal?: number | null
+  /**
+   * «Sin saber el medio»: ventas olvidadas cargadas después del cierre sin
+   * saber cómo se pagaron. Ya están en soldTotal. Sale de las correcciones.
+   */
+  unknownMethodTotal?: number | null
+  /** Correcciones hechas después del cierre que no se pudieron sumar (sin números). */
+  uncountedCorrections?: number
 }
 
 export interface PaymentSplit {
@@ -338,6 +345,7 @@ export function summaryMoneyView(cards: SummaryShiftCard[]): SummaryMoneyView {
   let sobreMissing = false
   let providerSum = 0
   let providerMissing = false
+  let unknownSum = 0
   const boxes: SummaryBoxRow[] = []
 
   for (const card of cards) {
@@ -350,6 +358,7 @@ export function summaryMoneyView(cards: SummaryShiftCard[]): SummaryMoneyView {
       totals.expenseTotal += parts.expenseTotal
       totals.contributionTotal += parts.contributionTotal
       totals.walletCashTotal += parts.walletCashTotal
+      unknownSum += card.unknownMethodTotal ?? 0
       if (typeof card.sobreAparteTotal === 'number' && Number.isFinite(card.sobreAparteTotal)) {
         sobreSum += card.sobreAparteTotal
       } else {
@@ -414,6 +423,7 @@ export function summaryMoneyView(cards: SummaryShiftCard[]): SummaryMoneyView {
         label: 'A cuenta de proveedor',
         amount: cards.length === 0 ? 0 : arrived === 0 || providerMissing ? null : providerSum,
       },
+      { label: 'Sin saber el medio', amount: amount(unknownSum) },
     ],
     pendingCount,
     boxes,
@@ -463,6 +473,8 @@ export function summaryShownAmounts(view: SummaryMoneyView): {
   digital: number | null
   sobre: number | null
   proveedor: number | null
+  /** Ya está en «Vendió»; no en efectivo ni en tarjeta. */
+  sinMedio: number | null
 } {
   return {
     vendio: view.lines[0]?.amount ?? null,
@@ -472,6 +484,7 @@ export function summaryShownAmounts(view: SummaryMoneyView): {
     digital: view.separate[1]?.amount ?? null,
     sobre: view.separate[2]?.amount ?? null,
     proveedor: view.separate[3]?.amount ?? null,
+    sinMedio: view.separate[4]?.amount ?? null,
   }
 }
 

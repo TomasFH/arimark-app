@@ -12,6 +12,12 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 
 - **Contador de billetes en el Menú.** Antes, para contar los billetes durante el turno había que usar la calculadora y multiplicar a mano. Ahora, en Menú → Caja → «Contador de billetes», se escribe cuántos billetes hay de cada tipo y la app suma sola. Abajo dice si cuadra con lo que tiene que haber en la caja: «Cuadra justo», «Te sobran $X» o «Te faltan $X». Hasta $1.000 de diferencia lo dice tranquilo; si pasa de $1.000, lo marca y recuerda revisar señas, gastos, ingresos o cobros de fiado sin anotar. Lo contado queda guardado durante el turno: si la cajera se interrumpe o cierra la ventana, al volver sigue donde estaba, con la hora del último cambio. «Borrar conteo» lo limpia. El conteo del cierre sigue siendo aparte.
 
+### Resumen y correcciones de turnos
+
+- **El Resumen suma las correcciones de un turno cerrado.** Antes, si después de cerrar se cargaba una venta olvidada, se anulaba una venta o se agregaba o anulaba un gasto, el Resumen seguía mostrando los números del cierre. Ahora los suma: «Vendió», efectivo, tarjeta y gastos dan con lo corregido. Lo que muestra el Historial del turno, sin tocar.
+- **Línea «Sin saber el medio» en el Resumen (Ventas).** Antes, una venta olvidada cargada sin saber cómo se pagó sumaba en «Vendió» y no aparecía en ningún otro lado. Ahora tiene su línea, debajo de «Tarjeta y billetera». Solo aparece si hay algo.
+- **Se quitó «Cambiar forma de pago»** del Historial. Una venta que existió no se cambia: si se anotó en efectivo y era con débito, se anula esa venta y se carga de nuevo con el medio que corresponde.
+
 ---
 
 ## 0.7.14 — instalador armado el 11 de diciembre de 2026

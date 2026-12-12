@@ -529,4 +529,30 @@ describe('reglas por rol', () => {
     await assertFails(getDoc(doc(db('butcher-a'), 'licenses', TENANT, 'shiftRevisions', 'rev-1')))
     await assertFails(getDoc(doc(db(null), 'licenses', TENANT, 'shiftRevisions', 'rev-1')))
   })
+
+  it('a una corrección vieja se le agrega solo cuánto movió en la plata, una vez', async () => {
+    const base = {
+      id: 'rev-2', shiftId: 'shift-1', storeId: 'local-1', kind: 'add_sale', reason: 'Talón sin venta',
+      beforeText: null, afterText: 'Venta de $ 10.000', refId: 'sale-2', createdBy: 'cashier-a',
+      createdByName: 'Ana', createdAt: '2026-12-01T22:00:00.000Z',
+    }
+    const ref = (uid: string) => doc(db(uid), 'licenses', TENANT, 'shiftRevisions', 'rev-2')
+    await assertFails(setDoc(ref('cashier-a'), { ...base, moneyDelta: 'mucho' }))
+    await assertSucceeds(setDoc(ref('cashier-a'), base))
+    // Otra PC (otra usuaria) completa el dato con la venta que tiene.
+    await assertFails(setDoc(ref('admin-a'), { ...base, reason: 'Otro', moneyDelta: { soldTotal: 10000 } }))
+    await assertFails(setDoc(ref('admin-a'), { ...base, moneyDelta: 5 }))
+    await assertSucceeds(setDoc(ref('admin-a'), { ...base, moneyDelta: { soldTotal: 10000, unknownTotal: 10000 } }))
+    // Ya lo tiene: no se cambia más.
+    await assertFails(updateDoc(ref('admin-a'), { moneyDelta: { soldTotal: 1 } }))
+    await assertFails(getDoc(doc(db('cashier-off'), 'licenses', TENANT, 'shiftRevisions', 'rev-2')))
+  })
+
+  it('una corrección nueva sube con cuánto movió, y las de forma de pago de la 0.7.14 también suben', async () => {
+    const ref = doc(db('cashier-a'), 'licenses', TENANT, 'shiftRevisions', 'rev-3')
+    await assertSucceeds(setDoc(ref, {
+      id: 'rev-3', shiftId: 'shift-1', storeId: 'local-1', kind: 'sale_method', reason: 'Apareció en el posnet',
+      createdBy: 'cashier-a', createdAt: '2026-12-11T22:00:00.000Z', moneyDelta: { unknownTotal: -500, debit: 500 },
+    }))
+  })
 })

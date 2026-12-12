@@ -107,7 +107,7 @@ Pedido del desarrollador el 2026-12-10. Incluye sus respuestas del mismo día. A
 **Hecho el 2026-12-11** (en preparación, sin instalador). La comparación está en `packages/shared/src/talonControl.ts` y la ventana en `TalonControlModal`. El borrador se guarda en la tabla local `talon_controls` (migración 0079) y el resumen sube al turno como `talonControl` al tocar «Terminar». Las reglas no hubo que cambiarlas: `talonControl` no es un campo de plata de la ficha. La forma de pago «Sin saber el medio» (`unknown`) ya existe, y la venta olvidada la usa si no se elige otra.
 
 **Quedó pendiente:**
-- **La línea «Sin saber el medio» en el Resumen.** Hoy esa plata ya suma en «Vendió» y no en efectivo ni en tarjeta, pero no tiene su propia línea. El Resumen lee la ficha sellada por varios caminos (caché, nube), y agregarle un campo nuevo es más riesgoso que útil para hoy.
+- ~~La línea «Sin saber el medio» en el Resumen.~~ Hecho el 12/12: cada corrección de un turno cerrado guarda cuánto movió en la plata, y el Resumen lo suma encima de la ficha sellada, sin reescribirla. Lo cargado sin saber el medio va en su línea. «Cambiar forma de pago» se quitó: se anula la venta y se carga de nuevo.
 - **El celu** muestra «Sin saber el medio» como un medio desconocido; queda para cuando se trabaje el celu.
 
 Se abre «Controlar talones» para un turno, desde el Menú de la caja o desde el Historial. Es una ventana que escucha al lector. Lo que se escanea ahí no va al carrito.

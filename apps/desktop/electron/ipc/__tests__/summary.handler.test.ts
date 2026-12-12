@@ -9,6 +9,7 @@ import {
   merchWeekPulls,
   salePayments,
   sales,
+  shiftRevisions,
   shifts,
   stores,
   summaryShiftCache,
@@ -1488,6 +1489,61 @@ describe('summary.handler', () => {
     expect(res.ok).toBe(true)
     expect(res.data?.fiado.debtNow).toBe(7_000)
     expect(res.data?.fiado.payments).toBeNull()
+  })
+
+  describe('correcciones de un turno cerrado', () => {
+    function sealedShift(id: string, sealedAt: string, startedAt: string) {
+      db.insert(shifts).values({
+        id, storeId: STORE_ID, userId: USER_ID, shiftType: 'morning', startedAt, closedAt: sealedAt,
+        openingCash: 1000, cashLeft: 4000, deliveredAmount: 0,
+        soldTotal: 5000, cashTotal: 3000, cardWalletTotal: 2000, debtTotal: 0, expenseTotal: 0,
+        contributionTotal: 0, walletCashTotal: 0, debitTotal: 2000, walletTotal: 0, creditTotal: 0,
+        moneySnapshottedAt: sealedAt, openedLocally: false,
+      }).run()
+    }
+    function revision(id: string, shiftId: string, createdAt: string, delta: Record<string, number> | null) {
+      db.insert(shiftRevisions).values({
+        id, shiftId, storeId: STORE_ID, kind: delta ? 'add_sale' : 'visit', reason: 'Corrección',
+        createdBy: USER_ID, createdAt, syncedAt: createdAt,
+        moneyDeltaJson: delta ? JSON.stringify(delta) : null,
+      }).run()
+    }
+
+    it('suma encima de la ficha lo corregido después de sellarla, con «sin saber el medio» aparte', async () => {
+      const week = mondayWeekRange(-30)
+      const sealedAt = week.startIso.replace('T03:00', 'T15:00')
+      sealedShift('shift-corr', sealedAt, week.startIso)
+      // Antes del sello: ya está en la ficha, no se suma de nuevo.
+      revision('rev-antes', 'shift-corr', week.startIso, { soldTotal: 999, cashTotal: 999 })
+      revision('rev-olvidada', 'shift-corr', addDaysYmd(week.startYmd, 1) + 'T12:00:00.000Z', { soldTotal: 10_000, unknownTotal: 10_000 })
+      revision('rev-debito', 'shift-corr', addDaysYmd(week.startYmd, 1) + 'T12:05:00.000Z', { soldTotal: 1500, cardWalletTotal: 1500, debit: 1500 })
+      revision('rev-visita', 'shift-corr', addDaysYmd(week.startYmd, 1) + 'T12:10:00.000Z', null)
+
+      const res = await getHandler()(null, { storeId: STORE_ID, startIso: week.startIso, endIso: week.endIso })
+      expect(res.ok).toBe(true)
+      const card = res.data!.shifts.find(shift => shift.id === 'shift-corr')!
+      expect(card).toMatchObject({
+        soldTotal: 16_500,
+        cashTotal: 3000,
+        cardWalletTotal: 3500,
+        unknownMethodTotal: 10_000,
+        uncountedCorrections: 1,
+        paymentSplit: { debit: 3500, wallet: 0, credit: 0 },
+      })
+      const view = summaryMoneyView(res.data!.shifts)
+      expect(view.separate.find(line => line.label === 'Sin saber el medio')?.amount).toBe(10_000)
+      // La caché guarda la ficha sellada, sin las correcciones.
+      expect(db.select().from(shifts).where(eq(shifts.id, 'shift-corr')).get()?.soldTotal).toBe(5000)
+    })
+
+    it('sin correcciones, la ficha queda igual', async () => {
+      const week = mondayWeekRange(-30)
+      sealedShift('shift-limpio', week.startIso, week.startIso)
+      const res = await getHandler()(null, { storeId: STORE_ID, startIso: week.startIso, endIso: week.endIso })
+      const card = res.data!.shifts.find(shift => shift.id === 'shift-limpio')!
+      expect(card.soldTotal).toBe(5000)
+      expect(card.unknownMethodTotal ?? 0).toBe(0)
+    })
   })
 
   describe('get-summary-expenses', () => {
