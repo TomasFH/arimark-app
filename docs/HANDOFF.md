@@ -20,7 +20,7 @@ Para un chat nuevo: «leé el HANDOFF y decime en qué quedamos».
   - Errores de tipos ya existentes (no de estos cambios) en `bags.ts`, `BagsPanel.tsx` y dos pruebas; y la prueba de Vales deja dos avisos de promesa sin manejar.
 - Pedidos: arriba solo vencidos y 7 días; el resto en «Más adelante» (`OrdersLaterCalendar`). Falta verlo en claro y en oscuro.
 - **Zoom en la pantalla de ingreso:** fijo en 120 % (`LOGIN_ZOOM`); Ctrl +/− ahí no hace nada. Pedidos de prueba: botón «Cargar pedidos de la semana» en la herramienta dev (se quitó `seed:orders:dev`).
-- **Después:** «Sin saber el medio» en el Resumen, punto 1 de `docs/ANTES_DE_LA_1.0.md` (Opus). Después, el historial compacto con «caja bien / mal» (punto 2). Stock queda para lo último.
+- **Orden para seguir (decidido el 11/12):** 1) contador de billetes en el menú de la caja (punto 3 de `docs/ANTES_DE_LA_1.0.md`, reusar el del cierre; Sonnet); 2) «Sin saber el medio» en el Resumen (punto 1, Opus); 3) historial compacto con «Dio bien / Faltó / Sobró», donde «Dio bien» es dentro del margen de $1.000 (punto 2, Opus); 4) tamaño de pantalla; 5) Stock.
 - **Tamaño de pantalla:** primera semana de enero de 2027. Todo decidido en `docs/TAMANO_DE_PANTALLA.md`. El «Tamaño» también va por usuaria.
 - **No guardar en git** (son de otros chats o del desarrollador): `AGENTS.md`, `PLAN.md`, `docs/POST_1.0.md`, `docs/STOCK_DOMINIO_FUNCIONAL.md`, `docs/FAMILIAS_PROPUESTA.md`, y nada de `docs/privado/`.
 - **Ramas en pausa:** usan la migración 0078 y hay que renumerarlas si se retoman.
