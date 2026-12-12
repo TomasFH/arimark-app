@@ -27,6 +27,7 @@ import {
 } from '../db/schema'
 import { getActiveSession } from '../activeSession'
 import { insertSampleSales, loadPricedProducts, type PricedProduct } from './devSeed.handler'
+import { addDaysYmd, todayLocalYmd } from '../../src/lib/datetime'
 import type { IpcResult } from '../../src/types/hw-api'
 
 type Db = ReturnType<typeof getDb>
@@ -357,7 +358,81 @@ export function seedShiftSample(db: Db, ctx: SampleCtx): ShiftSampleCounts {
   return counts
 }
 
+const WEEK_ORDER_NAMES = [
+  'María Gómez', 'Juan Pérez', 'Lucía Fernández', 'Carlos Rodríguez', 'Ana Martínez',
+  'Pedro Sánchez', 'Rosa Díaz', 'Jorge López', 'Silvia Torres', 'Miguel Ruiz',
+  'Laura Romero', 'Diego Álvarez', 'Patricia Flores', 'Raúl Benítez', 'Marta Suárez',
+  'Hugo Acosta', 'Noelia Giménez', 'Fabián Castro', 'Estela Rojas', 'Walter Medina',
+]
+const WEEK_ORDER_ITEMS = [
+  'Asado 2 kg, Chorizo 1 kg',
+  'Milanesa de nalga 1,5 kg',
+  'Pollo entero 2 u',
+  'Vacío 3 kg, Bife de chorizo 1 kg',
+  'Matambre 1 kg',
+  'Costillar 4 kg',
+  'Carne picada 2 kg, Chorizo 1 kg, Morcilla 6 u',
+  'Bife angosto 1 kg, Bife ancho 1 kg',
+  'Pechuga 2 kg',
+  'Entraña 1 kg',
+]
+/** Días desde hoy y cuántos pedidos: hoy, mañana, pasado, uno más de la semana y la que viene. */
+const WEEK_ORDER_PLAN: ReadonlyArray<{ days: number; count: number }> = [
+  { days: 0, count: 4 },
+  { days: 1, count: 5 },
+  { days: 2, count: 3 },
+  { days: 4, count: 4 },
+  { days: 8, count: 3 },
+]
+
+/** Pedidos repartidos en la semana para probar la pantalla de Pedidos. Cada clic suma más. */
+export function seedWeekOrders(db: Db, ctx: Pick<SampleCtx, 'storeId' | 'userId'>): number {
+  const today = todayLocalYmd()
+  let n = 0
+  db.transaction(tx => {
+    for (const { days, count } of WEEK_ORDER_PLAN) {
+      const pickupDate = addDaysYmd(today, days)
+      for (let i = 0; i < count; i++, n++) {
+        const slot = n % 3
+        const deposit = n % 3 === 0 ? 2_000 + n * 500 : 0
+        tx.insert(orders).values({
+          id: uuidv4(),
+          storeId: ctx.storeId,
+          customerName: WEEK_ORDER_NAMES[n % WEEK_ORDER_NAMES.length]!,
+          phone: n % 2 === 0 ? `11${String(4_000_000 + n * 137)}` : null,
+          items: WEEK_ORDER_ITEMS[(n + days) % WEEK_ORDER_ITEMS.length]!,
+          pickupDate,
+          timeSlot: slot === 0 ? 'morning' : slot === 1 ? 'afternoon' : 'specific',
+          pickupTime: slot === 2 ? (n % 2 === 0 ? '10:30' : '17:00') : null,
+          priority: n % 6 === 0,
+          status: 'pending',
+          notes: TAG,
+          depositAmount: deposit,
+          depositMethod: deposit > 0 ? 'cash' : null,
+          depositPayments: deposit > 0 ? JSON.stringify([{ method: 'cash', amount: deposit }]) : null,
+          createdAt: new Date().toISOString(),
+          createdBy: ctx.userId,
+        }).run()
+      }
+    }
+  })
+  return n
+}
+
 export function registerDevShiftSampleHandler(): void {
+  ipcMain.handle(IPC.DEV_SEED_WEEK_ORDERS, (): IpcResult<{ orders: number }> => {
+    const session = getActiveSession()
+    if (!session) return { ok: false, error: 'No hay sesión activa.', code: 'NO_SESSION' }
+    try {
+      const count = seedWeekOrders(getDb(), { storeId: session.storeId, userId: session.userId })
+      log.info('[ipc:dev-seed-week-orders] Pedidos de ejemplo cargados', { count })
+      return { ok: true, data: { orders: count } }
+    } catch (err) {
+      log.error('[ipc:dev-seed-week-orders] Error inesperado', err instanceof Error ? err.message : String(err))
+      return { ok: false, error: 'Error al cargar los pedidos de ejemplo.' }
+    }
+  })
+
   ipcMain.handle(IPC.DEV_SEED_SHIFT_SAMPLE, (): IpcResult<ShiftSampleCounts> => {
     const session = getActiveSession()
     if (!session) return { ok: false, error: 'No hay sesión activa.', code: 'NO_SESSION' }

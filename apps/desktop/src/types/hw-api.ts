@@ -2061,8 +2061,18 @@ export interface HwApi {
   }) => Promise<IpcResult<{ id: string }>>
   /** Control de talones de un turno: borrador y resumen. Null = nunca se empezó. */
   getTalonControl: (payload: { shiftId: string }) => Promise<IpcResult<TalonControlState | null>>
-  /** Guarda el borrador en el momento: cerrar la ventana es pausar. */
-  saveTalonControl: (payload: { shiftId: string; storeId?: string | null; entries: TalonEntry[] }) => Promise<IpcResult>
+  /**
+   * Guarda el borrador en el momento: cerrar la ventana es pausar.
+   * Con `counts` queda el resumen «en curso» para el Historial; con `pause` sube a la nube.
+   */
+  saveTalonControl: (payload: {
+    shiftId: string
+    storeId?: string | null
+    entries: TalonEntry[]
+    counts?: Pick<TalonControlSummary, 'talonCount' | 'green' | 'doubtful' | 'noSale' | 'salesWithoutTalon'>
+    problems?: TalonControlSummary['problems']
+    pause?: boolean
+  }) => Promise<IpcResult>
   /** «Terminar»: guarda el resumen en esta PC y lo sube al turno en la nube. */
   finishTalonControl: (payload: {
     shiftId: string
@@ -2261,6 +2271,8 @@ export interface HwApi {
    * cada pestaña. Solo en APP_ENV=dev; en producción el handler no se registra.
    */
   devSeedShiftSample: () => Promise<IpcResult<DevShiftSampleCounts>>
+  /** Solo modo dev: pedidos repartidos en hoy, mañana, el resto de la semana y la que viene. */
+  devSeedWeekOrders: () => Promise<IpcResult<{ orders: number }>>
   // ---- Prueba de la balanza Systel (solo APP_ENV=dev; en producción no hay handler) ----
   systelListPorts: () => Promise<SystelToolResult<SystelPortsInfo>>
   systelReadSignature: (payload: SystelConnection) => Promise<SystelToolResult<SystelSignatureInfo>>
@@ -2614,6 +2626,8 @@ export interface HwApi {
   // ---- Preferencias de UI ----
   getUiSettings: () => Promise<IpcResult<UiSettings>>
   setUiSettings: (payload: Partial<UiSettings>) => Promise<IpcResult<UiSettings>>
+  /** Pone el zoom de la usuaria que entró. La pantalla lo pide al salir del ingreso. */
+  applyUserZoom: () => Promise<IpcResult<UiSettings>>
 }
 
 declare global {

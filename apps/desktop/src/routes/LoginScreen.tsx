@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { PASSWORD_RESET_SENT_MESSAGE } from '../lib/passwordCopy'
 import { BrandMark, Button } from '../components/ui'
 
@@ -24,6 +24,16 @@ export default function LoginScreen({ onLogin, businessName }: Props) {
   const [resetSending, setResetSending] = useState(false)
   const [resetMode, setResetMode] = useState(false)
   const [errorKey, setErrorKey] = useState(0)
+  const [version, setVersion] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (typeof window.hw?.getAppInfo !== 'function') return
+    let alive = true
+    void window.hw.getAppInfo().then(result => {
+      if (alive && result.ok) setVersion(result.data.version)
+    })
+    return () => { alive = false }
+  }, [])
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -72,7 +82,7 @@ export default function LoginScreen({ onLogin, businessName }: Props) {
   }
 
   return (
-    <div className="flex flex-1 flex-col items-center justify-center bg-app p-6 gap-8">
+    <div className="relative flex flex-1 flex-col items-center justify-center bg-app p-6 gap-8">
       <div className="text-center space-y-3">
         <BrandMark size={64} className="mx-auto shadow-[0_12px_40px_rgba(28,28,30,0.16)]" />
         <div>
@@ -191,6 +201,10 @@ export default function LoginScreen({ onLogin, businessName }: Props) {
         >
           ⚠ Saltar login — {DEV_EMAIL} (modo pruebas)
         </button>
+      )}
+
+      {version && (
+        <p className="absolute bottom-3 left-0 right-0 text-center text-xs tabular-nums text-subtle">Versión {version}</p>
       )}
     </div>
   )

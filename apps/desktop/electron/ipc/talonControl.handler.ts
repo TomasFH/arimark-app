@@ -37,27 +37,52 @@ const entrySchema = z.object({
 
 const shiftIdSchema = z.string().min(1).max(128)
 const getSchema = z.object({ shiftId: shiftIdSchema })
-const saveSchema = z.object({
-  shiftId: shiftIdSchema,
-  storeId: z.string().min(1).max(128).nullable().optional(),
-  entries: z.array(entrySchema).max(MAX_ENTRIES),
-})
 const problemSchema = z.object({
   kind: z.enum(['no_sale', 'doubtful', 'no_talon']),
   amount: z.number().min(0).max(99_999_999),
   at: z.string().min(1).max(40),
   manual: z.boolean().optional(),
 })
-const finishSchema = saveSchema.extend({
-  counts: z.object({
-    talonCount: z.number().int().min(0),
-    green: z.number().int().min(0),
-    doubtful: z.number().int().min(0),
-    noSale: z.number().int().min(0),
-    salesWithoutTalon: z.number().int().min(0),
-  }),
-  problems: z.array(problemSchema).max(MAX_ENTRIES * 2),
+const countsSchema = z.object({
+  talonCount: z.number().int().min(0),
+  green: z.number().int().min(0),
+  doubtful: z.number().int().min(0),
+  noSale: z.number().int().min(0),
+  salesWithoutTalon: z.number().int().min(0),
 })
+const problemsSchema = z.array(problemSchema).max(MAX_ENTRIES * 2)
+const saveSchema = z.object({
+  shiftId: shiftIdSchema,
+  storeId: z.string().min(1).max(128).nullable().optional(),
+  entries: z.array(entrySchema).max(MAX_ENTRIES),
+  /** Lo revisado hasta ahora: el Historial lo muestra como «en curso». */
+  counts: countsSchema.optional(),
+  problems: problemsSchema.optional(),
+  /** Se pausó o se cerró la ventana: el resumen sube a la nube. */
+  pause: z.boolean().optional(),
+})
+const finishSchema = saveSchema.extend({
+  counts: countsSchema,
+  problems: problemsSchema,
+})
+
+function summaryOf(
+  db: Db,
+  session: Pick<ActiveSession, 'userId' | 'displayName'>,
+  at: string,
+  counts: z.infer<typeof countsSchema>,
+  problems: z.infer<typeof problemsSchema>,
+  inProgress: boolean,
+): TalonControlSummary {
+  return {
+    doneBy: session.userId,
+    doneByName: sessionAuthorName(db, session) ?? 'Sin nombre',
+    doneAt: at,
+    ...counts,
+    problems,
+    ...(inProgress ? { inProgress: true } : {}),
+  }
+}
 
 function invalid(error: z.ZodError, tag: string): IpcResult<never> {
   log.error(`[ipc:${tag}] Payload inválido`, error)
@@ -107,17 +132,45 @@ function upsertDraft(
   }).run()
 }
 
-/** El resumen guardado de varios turnos, para el historial. Solo los terminados. */
+/**
+ * El resumen guardado de varios turnos, para el historial: el terminado o el
+ * que está en curso. Un borrador de antes de guardar resumen solo dice cuántos
+ * talones lleva (los verdes y demás se ven al abrir el control).
+ */
 export function talonSummariesByShift(db: Db, shiftIds: readonly string[]): Map<string, TalonControlSummary> {
   const map = new Map<string, TalonControlSummary>()
   if (shiftIds.length === 0) return map
-  const rows = db.select({ shiftId: talonControls.shiftId, summaryJson: talonControls.summaryJson })
+  const rows = db.select({
+    shiftId: talonControls.shiftId,
+    summaryJson: talonControls.summaryJson,
+    entriesJson: talonControls.entriesJson,
+    startedBy: talonControls.startedBy,
+    startedByName: talonControls.startedByName,
+    updatedAt: talonControls.updatedAt,
+  })
     .from(talonControls)
-    .where(and(inArray(talonControls.shiftId, [...shiftIds]), isNotNull(talonControls.summaryJson)))
+    .where(inArray(talonControls.shiftId, [...shiftIds]))
     .all()
   for (const row of rows) {
     const summary = parseTalonSummary(row.summaryJson)
-    if (summary) map.set(row.shiftId, summary)
+    if (summary) {
+      map.set(row.shiftId, summary)
+      continue
+    }
+    const talonCount = parseTalonEntries(row.entriesJson).length
+    if (talonCount === 0) continue
+    map.set(row.shiftId, {
+      doneBy: row.startedBy ?? '',
+      doneByName: row.startedByName ?? 'Sin nombre',
+      doneAt: row.updatedAt,
+      talonCount,
+      green: 0,
+      doubtful: 0,
+      noSale: 0,
+      salesWithoutTalon: 0,
+      problems: [],
+      inProgress: true,
+    })
   }
   return map
 }
@@ -154,7 +207,18 @@ export function registerTalonControlHandlers(): void {
     const session = getActiveSession()
     if (!session) return { ok: false, error: 'No hay sesión activa.', code: 'NO_SESSION' }
     try {
-      upsertDraft(getDb(), parsed.data, session, new Date().toISOString())
+      const db = getDb()
+      const at = new Date().toISOString()
+      const { counts, problems, pause } = parsed.data
+      const extra: Partial<typeof talonControls.$inferInsert> = counts
+        ? {
+            status: 'draft',
+            summaryJson: JSON.stringify(summaryOf(db, session, at, counts, problems ?? [], true)),
+            syncedAt: null,
+          }
+        : {}
+      upsertDraft(db, parsed.data, session, at, extra)
+      if (pause) schedulePush()
       return { ok: true, data: undefined }
     } catch (err) {
       log.error('[ipc:talon-control-save] Error inesperado', err)
@@ -170,13 +234,7 @@ export function registerTalonControlHandlers(): void {
     try {
       const db = getDb()
       const at = new Date().toISOString()
-      const summary: TalonControlSummary = {
-        doneBy: session.userId,
-        doneByName: sessionAuthorName(db, session) ?? 'Sin nombre',
-        doneAt: at,
-        ...parsed.data.counts,
-        problems: parsed.data.problems,
-      }
+      const summary = summaryOf(db, session, at, parsed.data.counts, parsed.data.problems, false)
       db.transaction(tx => {
         upsertDraft(tx as unknown as Db, parsed.data, session, at, {
           status: 'done',

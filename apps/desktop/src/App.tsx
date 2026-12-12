@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback, useRef } from 'react'
+import { useEffect, useLayoutEffect, useState, useCallback, useRef } from 'react'
 import { DevBanner } from './components/SandboxBanner'
 import { OfflineSessionBanner } from './components/OfflineSessionBanner'
 import LoginScreen from './routes/LoginScreen'
@@ -86,6 +86,10 @@ export default function App() {
   const [showQuitConfirm, setShowQuitConfirm] = useState(false)
   const [inactivityCountdown, setInactivityCountdown] = useState(INACTIVITY_COUNTDOWN_SECONDS)
   const prevScreenRef = useRef(state.screen)
+  const zoomPrevScreenRef = useRef(state.screen)
+  /** Al salir del ingreso: la pantalla queda oculta mientras se pone el zoom de la usuaria. */
+  const [zoomPending, setZoomPending] = useState(false)
+  const [zoomRevealed, setZoomRevealed] = useState(false)
   const quitConfirmRef = useRef(false)
   quitConfirmRef.current = showQuitConfirm
 
@@ -119,6 +123,19 @@ export default function App() {
     depositPayments: DepositPayment[]
     items: SaleItemDraft[]
   } | null>(null)
+
+  useLayoutEffect(() => {
+    const prev = zoomPrevScreenRef.current
+    zoomPrevScreenRef.current = state.screen
+    if (prev !== 'login' || state.screen === 'login') return
+    if (typeof window.hw?.applyUserZoom !== 'function') return
+    setZoomRevealed(false)
+    setZoomPending(true)
+    void window.hw.applyUserZoom().finally(() => {
+      setZoomPending(false)
+      setZoomRevealed(true)
+    })
+  }, [state.screen])
 
   useEffect(() => {
     const prev = prevScreenRef.current
@@ -488,6 +505,9 @@ export default function App() {
         <OfflineSessionBanner />
       )}
 
+      <div
+        className={`flex min-h-0 flex-1 flex-col overflow-hidden ${zoomPending ? 'invisible' : zoomRevealed ? 'animate-page-enter' : ''}`}
+      >
       <ScreenErrorBoundary resetKey={state.screen} onReset={handleRecoverFromScreenError}>
 
       {state.screen === 'loading' && (
@@ -853,6 +873,7 @@ export default function App() {
       )}
 
       </ScreenErrorBoundary>
+      </div>
 
       <Modal
         open={showQuitConfirm}

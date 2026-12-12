@@ -731,6 +731,51 @@ describe('OrdersScreen — por día, panel y teclado', () => {
     const late = document.querySelector('[data-day-rows="late"]')
     expect(late).toHaveTextContent('Vencida Vera')
     expect(document.querySelector('[data-day-rows="2026-12-14"]')).toHaveTextContent('Lunes Lalo')
+    expect(screen.queryByRole('button', { name: /Más adelante/ })).not.toBeInTheDocument()
+  })
+
+  it('lo que pasa de 7 días va a «Más adelante», y el día elegido se muestra en ese mismo botón', async () => {
+    const list = vi.mocked(window.hw.listOrders)
+    const base = ((await list()) as { data: OrderRow[] }).data
+    list.mockResolvedValue({
+      ok: true,
+      data: [
+        ...base,
+        order({ id: 'xmas', pickupDate: '2026-12-24', status: 'pending', customerName: 'Noche Buena', timeSlot: 'morning' }),
+        order({ id: 'xmas2', pickupDate: '2026-12-24', status: 'pending', customerName: 'Otra Buena', timeSlot: 'afternoon' }),
+        order({ id: 'jan', pickupDate: '2027-01-09', status: 'pending', customerName: 'Enero Ema', timeSlot: 'morning' }),
+      ],
+    })
+    const user = userEvent.setup()
+    render(<OrdersScreen isAdmin={false} onBack={() => {}} currentShiftId="shift-1" />)
+    await screen.findByText('Hoy Hugo')
+
+    const chipKeys = () => [...document.querySelectorAll('[data-day-chip]')].map(c => c.getAttribute('data-day-chip'))
+    expect(chipKeys()).toEqual(['late', '2026-12-11', '2026-12-12', '2026-12-14'])
+    const later = screen.getByRole('button', { name: /Más adelante/ })
+    expect(later).toHaveTextContent('3 pedidos')
+
+    await user.click(later)
+    const calendar = screen.getByRole('dialog', { name: 'Días con pedidos más adelante' })
+    expect(within(calendar).getByText('Diciembre 2026')).toBeInTheDocument()
+    await user.click(within(calendar).getByRole('button', { name: 'Mes siguiente' }))
+    expect(within(calendar).getByRole('button', { name: /9 de enero, 1 pedido/ })).toBeInTheDocument()
+    await user.click(within(calendar).getByRole('button', { name: 'Mes anterior' }))
+    await user.click(within(calendar).getByRole('button', { name: /24 de diciembre, 2 pedidos/ }))
+
+    expect(screen.queryByRole('dialog', { name: 'Días con pedidos más adelante' })).not.toBeInTheDocument()
+    expect(chipKeys()).toEqual(['late', '2026-12-11', '2026-12-12', '2026-12-14'])
+    const laterNow = screen.getByRole('button', { name: /Más adelante/ })
+    expect(laterNow).toHaveAttribute('aria-pressed', 'true')
+    expect(laterNow).toHaveTextContent('Jue 24 · 2 pedidos')
+    expect(document.querySelector('[data-day-chip][aria-pressed="true"]')).toBeNull()
+
+    // Tocar un pedido no cambia el día resaltado.
+    await user.click(screen.getByRole('button', { name: /^Hoy/ }))
+    expect(document.querySelector('[data-day-chip="2026-12-11"]')).toHaveAttribute('aria-pressed', 'true')
+    await user.click(rowText('Mañana Marta'))
+    expect(document.querySelector('[data-day-chip="2026-12-11"]')).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: /Más adelante/ })).toHaveTextContent('3 pedidos')
   })
 
   it('el renglón muestra el primer producto completo y «+N más», y el turno si no hay hora', async () => {

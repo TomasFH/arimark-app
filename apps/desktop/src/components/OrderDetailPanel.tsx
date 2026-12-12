@@ -76,7 +76,7 @@ export default function OrderDetailPanel({
   const canCharge = order.status === 'pending' || order.status === 'ready'
 
   return (
-    <aside id={`order-${order.id}`} className="flex min-h-0 flex-col border-l border-line bg-panel" aria-label="Detalle del pedido">
+    <aside id={`order-${order.id}`} className="flex min-h-0 flex-col overflow-y-auto border-l border-line bg-panel" aria-label="Detalle del pedido">
       <div className="border-b border-line px-5 pb-3.5 pt-[18px]">
         <div className="flex min-w-0 items-center gap-2">
           {order.priority && <PriorityBolt />}
@@ -99,7 +99,7 @@ export default function OrderDetailPanel({
         )}
       </div>
 
-      <div className="grid flex-1 content-start gap-4 overflow-y-auto px-5 py-3.5">
+      <div className="grid flex-1 content-start gap-4 px-5 py-3.5">
         <section>
           <SectionTitle>Productos</SectionTitle>
           {lines ? (
@@ -182,14 +182,15 @@ export default function OrderDetailPanel({
       </div>
 
       {canCharge && (
-        <div className="flex gap-2 border-t border-line px-5 py-3.5">
+        <div className="sticky bottom-0 flex gap-2 border-t border-line bg-panel px-5 py-3.5">
           {showReadyState && order.status === 'pending' && (
             <Button size="md" variant="secondary" onClick={() => onRequestStatusChange(order, 'ready')}>Listo</Button>
           )}
           <Button size="md" className="flex-1" onClick={() => onCharge(order)}>
-            Cobrar <span aria-hidden className="text-[13px] font-medium opacity-75">↵</span>
+            Cobrar
           </Button>
           <ActionMenu
+            size="md"
             items={[
               ...(showReadyState && order.status === 'ready'
                 ? [{ id: 'undo', label: 'Deshacer', onSelect: () => onRequestStatusChange(order, 'pending') }]

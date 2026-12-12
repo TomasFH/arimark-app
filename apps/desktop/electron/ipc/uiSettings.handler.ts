@@ -31,7 +31,6 @@ export const uiSettingsSchema = z.object({
 const storedSchema = z.object({
   colorScheme: colorSchemeSchema.default('light'),
   zoomByUser: z.record(z.string(), z.number().min(0.6).max(2.0)).default({}),
-  lastZoomUserId: z.string().optional(),
   /** Marca del reinicio de zooms: el zoom viejo (uno por PC) se descarta una sola vez. */
   zoomPerUserMigrated: z.boolean().default(false),
 })
@@ -42,11 +41,11 @@ export type UiSettings = z.infer<typeof uiSettingsSchema>
 export type ColorScheme = z.infer<typeof colorSchemeSchema>
 
 const DEFAULT_ZOOM = 1.0
+/** La pantalla de ingreso tiene siempre el mismo tamaño, sea quien sea la última. */
+export const LOGIN_ZOOM = 1.2
 const STEP = 0.1
 const MIN_ZOOM = 0.6
 const MAX_ZOOM = 2.0
-/** Clave de zoom cuando nunca hubo ninguna usuaria en esta PC. */
-const NO_USER_KEY = '__sin_usuaria__'
 
 // ---------------------------------------------------------------------------
 // Persistence helpers
@@ -85,12 +84,15 @@ function readStored(): StoredSettings {
   return parsed
 }
 
-function currentZoomKey(stored: StoredSettings): string {
-  return getActiveSession()?.userId ?? stored.lastZoomUserId ?? NO_USER_KEY
+/** La usuaria que está adentro. Sin sesión (pantalla de ingreso) no hay. */
+function currentZoomKey(): string | null {
+  return getActiveSession()?.userId ?? null
 }
 
 function zoomOf(stored: StoredSettings): number {
-  return stored.zoomByUser[currentZoomKey(stored)] ?? DEFAULT_ZOOM
+  const key = currentZoomKey()
+  if (key === null) return LOGIN_ZOOM
+  return stored.zoomByUser[key] ?? DEFAULT_ZOOM
 }
 
 function toUiSettings(stored: StoredSettings): UiSettings {
@@ -102,10 +104,13 @@ export function readSettings(): UiSettings {
   return toUiSettings(readStored())
 }
 
-/** Guarda el zoom para la usuaria de ahora (o la última que hubo). */
+/**
+ * Guarda el zoom de la usuaria de ahora. En la pantalla de ingreso no se
+ * guarda: Ctrl + / Ctrl − cambian el tamaño solo hasta que alguien entra.
+ */
 function saveZoomForCurrentUser(stored: StoredSettings, zoom: number): StoredSettings {
-  const key = currentZoomKey(stored)
-  const updated: StoredSettings = { ...stored, zoomByUser: { ...stored.zoomByUser, [key]: zoom } }
+  const key = currentZoomKey()
+  const updated: StoredSettings = key === null ? stored : { ...stored, zoomByUser: { ...stored.zoomByUser, [key]: zoom } }
   writeStored(updated)
   return updated
 }
@@ -148,6 +153,7 @@ export function applyInitialZoom(): void {
 }
 
 function changeZoom(next: number): void {
+  if (currentZoomKey() === null) return
   const stored = readStored()
   if (next === zoomOf(stored)) return
   const updated = saveZoomForCurrentUser(stored, next)
@@ -161,17 +167,21 @@ function adjustZoom(delta: number): void {
 }
 
 /**
- * Entró, cambió o salió una usuaria: se aplica su zoom.
- * Si salió, queda el de la última (que es la misma que acaba de salir).
+ * Entró, cambió o salió una usuaria.
+ * Al entrar no se toca nada: su zoom lo pide la pantalla con APPLY_USER_ZOOM
+ * al pasar a la caja o al panel, para que no cambie la pantalla de ingreso.
+ * Al salir vuelve el tamaño fijo del ingreso.
  */
 export function handleActiveUserChanged(userId: string | null): void {
-  let stored = readStored()
-  if (userId !== null && stored.lastZoomUserId !== userId) {
-    stored = { ...stored, lastZoomUserId: userId }
-    writeStored(stored)
-  }
-  applyZoomToAll(zoomOf(stored))
-  notifyRenderer(IPC.UI_SETTINGS_CHANGED, toUiSettings(stored))
+  if (userId === null) applyUserZoom()
+}
+
+/** Aplica el zoom de la usuaria de ahora a todas las ventanas. */
+export function applyUserZoom(): UiSettings {
+  const settings = toUiSettings(readStored())
+  applyZoomToAll(settings.zoomFactor)
+  notifyRenderer(IPC.UI_SETTINGS_CHANGED, settings)
+  return settings
 }
 
 /**
@@ -209,6 +219,10 @@ export function registerUiSettingsHandlers(): void {
     return { ok: true, data: readSettings() }
   })
 
+  ipcMain.handle(IPC.APPLY_USER_ZOOM, (): IpcResult<UiSettings> => {
+    return { ok: true, data: applyUserZoom() }
+  })
+
   ipcMain.handle(IPC.SET_UI_SETTINGS, (_event, payload: unknown): IpcResult<UiSettings> => {
     if (!isPlainObject(payload)) {
       log.error('[ipc:set-ui-settings] Payload inválido', payload)
@@ -222,9 +236,10 @@ export function registerUiSettingsHandlers(): void {
     }
     const stored = readStored()
     const updated = saveZoomForCurrentUser({ ...stored, colorScheme: parsed.data.colorScheme }, parsed.data.zoomFactor)
-    applyZoomToAll(parsed.data.zoomFactor)
-    applyWindowChrome(parsed.data.colorScheme)
-    notifyRenderer(IPC.UI_SETTINGS_CHANGED, toUiSettings(updated))
-    return { ok: true, data: parsed.data }
+    const settings = toUiSettings(updated)
+    applyZoomToAll(settings.zoomFactor)
+    applyWindowChrome(settings.colorScheme)
+    notifyRenderer(IPC.UI_SETTINGS_CHANGED, settings)
+    return { ok: true, data: settings }
   })
 }

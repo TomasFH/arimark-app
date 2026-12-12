@@ -75,6 +75,33 @@ describe('control de talones', () => {
     expect(talonSummariesByShift(db as never, ['turno-ayer', 'otro']).get('turno-ayer')).toMatchObject({ talonCount: 2, noSale: 1 })
   })
 
+  it('sin «Terminar», el Historial ve el control en curso y sube recién al pausar', () => {
+    getHandler('ipc:talon-control-save')(null, {
+      shiftId: 'turno-ayer',
+      entries: [entry('a', 1000)],
+      counts: { talonCount: 1, green: 1, doubtful: 0, noSale: 0, salesWithoutTalon: 5 },
+      problems: [],
+    })
+    expect(pushUnsyncedTalonControls).not.toHaveBeenCalled()
+    expect(talonSummariesByShift(db as never, ['turno-ayer']).get('turno-ayer'))
+      .toMatchObject({ inProgress: true, talonCount: 1, green: 1, doneByName: 'Ana' })
+    getHandler('ipc:talon-control-save')(null, {
+      shiftId: 'turno-ayer',
+      entries: [entry('a', 1000)],
+      counts: { talonCount: 1, green: 1, doubtful: 0, noSale: 0, salesWithoutTalon: 5 },
+      problems: [],
+      pause: true,
+    })
+    expect(pushUnsyncedTalonControls).toHaveBeenCalled()
+    expect(db.select().from(talonControls).get()).toMatchObject({ status: 'draft', syncedAt: null })
+  })
+
+  it('un borrador sin resumen se ve en el Historial con los talones que lleva', () => {
+    getHandler('ipc:talon-control-save')(null, { shiftId: 'turno-ayer', entries: [entry('a', 1000), entry('b', 2000)] })
+    expect(talonSummariesByShift(db as never, ['turno-ayer']).get('turno-ayer'))
+      .toMatchObject({ inProgress: true, talonCount: 2, doneByName: 'Ana' })
+  })
+
   it('rechaza un talón con un código que no son 13 números o un monto en cero', () => {
     expect(getHandler('ipc:talon-control-save')(null, {
       shiftId: 'turno-ayer', entries: [{ ...entry('a', 1000), code: '123' }],

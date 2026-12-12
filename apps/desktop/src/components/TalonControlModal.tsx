@@ -44,6 +44,21 @@ const FLASH_CLASS: Record<FlashTone, string> = {
 
 type SaleState = 'green' | 'yellow' | 'partial' | 'none'
 
+/** Cuentas y problemas de lo revisado hasta ahora, como los guarda «Terminar». */
+function progressOf(list: readonly TalonEntry[], views: readonly SaleTicketView[]) {
+  const built = buildTalonSummary(list, matchTalones(views, list), { userId: '', name: '' }, '')
+  return {
+    counts: {
+      talonCount: built.talonCount,
+      green: built.green,
+      doubtful: built.doubtful,
+      noSale: built.noSale,
+      salesWithoutTalon: built.salesWithoutTalon,
+    },
+    problems: built.problems,
+  }
+}
+
 /** Fondo de cada venta según lo que ya tiene. Lo resuelto queda pintado mientras se sigue escaneando. */
 const ROW_CLASS: Record<SaleState | 'cancelled', string> = {
   green: 'border-[color:color-mix(in_srgb,var(--success)_30%,transparent)] bg-[color:color-mix(in_srgb,var(--success)_10%,transparent)]',
@@ -146,6 +161,8 @@ export default function TalonControlModal({
   const manualRef = useRef<HTMLInputElement>(null)
   const [forgottenAmount, setForgottenAmount] = useState<number | null>(null)
   const [finishing, setFinishing] = useState(false)
+  /** Hubo talones o respuestas nuevas desde que se abrió o se terminó. */
+  const changedRef = useRef(false)
   /** El talón resaltado: el último escaneado, o el dudoso que se eligió revisar. */
   const [focusId, setFocusId] = useState<string | null>(null)
   /** Cambia en cada escaneo: vuelve a centrar aunque el talón caiga en la misma venta. */
@@ -195,6 +212,7 @@ export default function TalonControlModal({
   useEffect(() => {
     if (!shiftId) return
     let alive = true
+    changedRef.current = false
     setPhase('loading')
     setLoadError('')
     setError('')
@@ -213,6 +231,14 @@ export default function TalonControlModal({
       }
       setDetail(result.detail)
       const state = result.state
+      // Borrador de antes, sin resumen: se completa para que el Historial lo muestre.
+      if (state && state.status !== 'done' && state.entries.length > 0 && !state.summary) {
+        void window.hw.saveTalonControl({
+          shiftId,
+          entries: state.entries,
+          ...progressOf(state.entries, shiftTalonViews(result.detail.sales)),
+        })
+      }
       setEntries(state?.entries ?? [])
       setSummary(state?.summary ?? null)
       if (state?.status === 'done' && state.summary) setPhase('final')
@@ -328,10 +354,20 @@ export default function TalonControlModal({
   function persist(next: TalonEntry[]) {
     setEntries(next)
     if (!shiftId) return
-    void window.hw.saveTalonControl({ shiftId, entries: next }).then(result => {
+    changedRef.current = true
+    void window.hw.saveTalonControl({ shiftId, entries: next, ...progressOf(next, views) }).then(result => {
       if (!result.ok) setError(result.error ?? 'No se pudo guardar el control. Volvé a intentar.')
       else setError('')
     })
+  }
+
+  /** Pausar o cerrar: lo revisado sube al turno como «en curso». */
+  function handleClose() {
+    if (shiftId && changedRef.current && phase !== 'final' && entries.length > 0) {
+      void window.hw.saveTalonControl({ shiftId, entries, ...progressOf(entries, views), pause: true })
+        .then(result => { if (result.ok) onChanged?.() })
+    }
+    onClose()
   }
 
   function flashFor(entry: TalonEntry, next: TalonEntry[]) {
@@ -464,25 +500,13 @@ export default function TalonControlModal({
     if (!shiftId) return
     setFinishing(true)
     setError('')
-    const result = matchTalones(withViews, withEntries)
-    const built = buildTalonSummary(withEntries, result, { userId: '', name: '' }, new Date().toISOString())
-    const saved = await window.hw.finishTalonControl({
-      shiftId,
-      entries: withEntries,
-      counts: {
-        talonCount: built.talonCount,
-        green: built.green,
-        doubtful: built.doubtful,
-        noSale: built.noSale,
-        salesWithoutTalon: built.salesWithoutTalon,
-      },
-      problems: built.problems,
-    })
+    const saved = await window.hw.finishTalonControl({ shiftId, entries: withEntries, ...progressOf(withEntries, withViews) })
     setFinishing(false)
     if (!saved.ok) {
       setError(saved.error ?? 'No se pudo terminar el control. Volvé a intentar.')
       return
     }
+    changedRef.current = false
     setSummary(saved.data)
     setPhase('final')
     onChanged?.()
@@ -511,7 +535,7 @@ export default function TalonControlModal({
     <>
       <Modal
         open
-        onClose={onClose}
+        onClose={handleClose}
         title={title}
         size="xl"
         frame="workspace"
@@ -522,7 +546,7 @@ export default function TalonControlModal({
             {phase === 'scan' && (
               <>
                 <Button variant="ghost" onClick={undoLast} disabled={entries.length === 0}>Deshacer el último</Button>
-                <Button variant="secondary" onClick={onClose}>Pausar</Button>
+                <Button variant="secondary" onClick={handleClose}>Pausar</Button>
                 <Button onClick={() => void finish()} disabled={finishing}>{finishing ? 'Guardando…' : 'Terminar'}</Button>
               </>
             )}

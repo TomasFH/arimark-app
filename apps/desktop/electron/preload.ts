@@ -186,6 +186,7 @@ const hw: HwApi = {
 
   devGenerateSales: payload => ipcRenderer.invoke(IPC.DEV_GENERATE_SALES, payload),
   devSeedShiftSample: () => ipcRenderer.invoke(IPC.DEV_SEED_SHIFT_SAMPLE),
+  devSeedWeekOrders: () => ipcRenderer.invoke(IPC.DEV_SEED_WEEK_ORDERS),
 
   systelListPorts: () => ipcRenderer.invoke(IPC.SYSTEL_LIST_PORTS),
   systelReadSignature: payload => ipcRenderer.invoke(IPC.SYSTEL_READ_SIGNATURE, payload),
@@ -357,6 +358,7 @@ const hw: HwApi = {
   // Preferencias de UI
   getUiSettings: () => ipcRenderer.invoke(IPC.GET_UI_SETTINGS),
   setUiSettings: (payload) => ipcRenderer.invoke(IPC.SET_UI_SETTINGS, payload),
+  applyUserZoom: () => ipcRenderer.invoke(IPC.APPLY_USER_ZOOM),
 }
 
 contextBridge.exposeInMainWorld('hw', hw)

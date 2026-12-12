@@ -12,9 +12,14 @@ Para un chat nuevo: «leé el HANDOFF y decime en qué quedamos».
   - la 0.7.12 en el local (talones): la cajera escaneó 6 talones del 11/12 mañana y quedaron guardados como borrador;
   - Pedidos nuevo, en su casa: `pnpm seed:orders:dev` (nuevo, solo base de dev) borra los pedidos del local de prueba y carga 19 repartidos en hoy, mañana, pasado, +4 y +8 días;
   - zoom por usuaria: dos cajeras con zoom distinto, cambiar de una a otra.
-- **Próxima tarea (pedida por el desarrollador el 11/12): el control de talones no tiene que depender de «Terminar».** Hoy cada talón se guarda en el momento en la PC, pero el Historial dice «Talones sin controlar» hasta que se toca «Terminar», y a la nube no sube nada. Le pasó al desarrollador y a la cajera. Propuesta (falta su sí): el Historial muestra el borrador («Control en curso: 6 talones, 6 verdes»), el resumen sube a la nube al pausar o cerrar la ventana (una escritura, sin lecturas), y «Terminar» queda como un «Listo» opcional. Con Opus.
-- **Versión a la vista:** hoy la app no muestra qué versión tiene. Propuesta (falta su sí): en letra chica al pie de la pantalla de ingreso.
-- **Zoom en la pantalla de ingreso:** el desarrollador opina que debería tener un tamaño fijo y no el de la última usuaria. Falta que decida.
+- **0.7.14 (instalador armado el 11/12, para instalar en Camarones):**
+  - Talones: cada guardado deja en `talon_controls.summary_json` un resumen con `inProgress: true`; sube a la nube solo al pausar o cerrar la ventana (`pause`), o al abrir otro control. El Historial muestra «En curso» y «Seguir controlando». Un borrador viejo sin resumen se completa al abrirlo; mientras tanto el Historial muestra solo cuántos talones lleva.
+  - Zoom: al entrar solo se anota la usuaria; la pantalla pide `APPLY_USER_ZOOM` al salir del ingreso, oculta un instante.
+  - Versión al pie del ingreso (`getAppInfo`).
+  - Pedidos: abre en Hoy, rueda en las fechas, el panel de detalle es una sola zona con scroll y altura acotada, «Cobrar» sin ↵.
+  - Errores de tipos ya existentes (no de estos cambios) en `bags.ts`, `BagsPanel.tsx` y dos pruebas; y la prueba de Vales deja dos avisos de promesa sin manejar.
+- Pedidos: arriba solo vencidos y 7 días; el resto en «Más adelante» (`OrdersLaterCalendar`). Falta verlo en claro y en oscuro.
+- **Zoom en la pantalla de ingreso:** fijo en 120 % (`LOGIN_ZOOM`); Ctrl +/− ahí no hace nada. Pedidos de prueba: botón «Cargar pedidos de la semana» en la herramienta dev (se quitó `seed:orders:dev`).
 - **Después:** «Sin saber el medio» en el Resumen, punto 1 de `docs/ANTES_DE_LA_1.0.md` (Opus). Después, el historial compacto con «caja bien / mal» (punto 2). Stock queda para lo último.
 - **Tamaño de pantalla:** primera semana de enero de 2027. Todo decidido en `docs/TAMANO_DE_PANTALLA.md`. El «Tamaño» también va por usuaria.
 - **No guardar en git** (son de otros chats o del desarrollador): `AGENTS.md`, `PLAN.md`, `docs/POST_1.0.md`, `docs/STOCK_DOMINIO_FUNCIONAL.md`, `docs/FAMILIAS_PROPUESTA.md`, y nada de `docs/privado/`.

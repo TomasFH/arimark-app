@@ -316,6 +316,50 @@ function SalesTab({ onLog, onDataChanged }: { onLog: (entry: Omit<LogEntry, 'id'
         )}
       </div>
       <ShiftSampleBlock onLog={onLog} onDataChanged={onDataChanged} />
+      <WeekOrdersBlock onLog={onLog} onDataChanged={onDataChanged} />
+    </div>
+  )
+}
+
+/** Pedidos repartidos en la semana, para ver la pantalla de Pedidos con muchos. */
+function WeekOrdersBlock({ onLog, onDataChanged }: { onLog: (entry: Omit<LogEntry, 'id'>) => void; onDataChanged?: () => void }) {
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState('')
+
+  async function load() {
+    setBusy(true)
+    setMsg('')
+    try {
+      const result = await window.hw.devSeedWeekOrders()
+      if (result.ok) {
+        setMsg(`✓ ${result.data.orders} pedidos cargados`)
+        onLog({ time: nowTime(), level: 'info', message: 'Pedidos de ejemplo cargados' })
+        onDataChanged?.()
+      } else {
+        setMsg(`Error: ${result.error}`)
+        onLog({ time: nowTime(), level: 'error', message: `Pedidos de ejemplo: ${result.error}` })
+      }
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="rounded-lg bg-raised p-3 space-y-2">
+      <p className="text-[10px] font-bold uppercase tracking-wide text-muted">Pedidos de la semana</p>
+      <p className="text-[10px] text-muted leading-relaxed">
+        19 pedidos: hoy, mañana, pasado, uno más de esta semana y la que viene, de 3 a 5 por día. Cada clic suma más.
+      </p>
+      <button
+        onClick={() => void load()}
+        disabled={busy}
+        className="w-full rounded border border-success/40 bg-success/15 py-1.5 text-xs font-semibold text-success hover:bg-success/20 disabled:opacity-40"
+      >
+        {busy ? 'Cargando…' : 'Cargar pedidos de la semana'}
+      </button>
+      {msg && (
+        <p className={`text-[10px] ${msg.startsWith('Error') ? 'text-red-400' : 'text-green-400'}`}>{msg}</p>
+      )}
     </div>
   )
 }

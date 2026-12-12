@@ -8,6 +8,7 @@ import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import NumericInput from '../components/NumericInput'
 import { Button, Modal, ModalCloseButton, ModalLayer } from '../components/ui'
 import OrderDetailPanel from '../components/OrderDetailPanel'
+import { OrdersLaterCalendar, type LaterDay } from '../components/OrdersLaterCalendar'
 import OrderListRow, { ORDER_ROW_GRID } from '../components/OrderListRow'
 import { ORDER_READY_STATE_ENABLED, type OrderDayGroup, groupOrdersByDay, isOrderOverdue, neighborOrderId } from '../lib/orderDayGroups'
 import { AdminSectionHeader } from '../components/AdminSectionHeader'
@@ -246,11 +247,19 @@ export default function OrdersScreen({ isAdmin, onBack, currentShiftId, sessionS
     () => visibleOrders.find(o => o.id === selectedId) ?? null,
     [visibleOrders, selectedId],
   )
-  const [stripDayKey, setStripDayKey] = useState<string | null>(null)
-  const selectedDayKey = selectedOrder
-    ? sections.find(section => section.items.some(o => o.id === selectedOrder.id))?.key ?? null
-    : null
-  const activeDayKey = selectedDayKey ?? stripDayKey
+  // Resaltado de la fila de fechas: el día que está arriba de todo en la lista.
+  // Al tocar un día queda ese hasta que se mueva la lista a mano.
+  const [topDayKey, setTopDayKey] = useState<string | null>(null)
+  const [pinnedDayKey, setPinnedDayKey] = useState<string | null>(null)
+  const activeDayKey = pinnedDayKey ?? topDayKey
+  // Arriba van solo los vencidos y los próximos 7 días; el resto, en «Más adelante».
+  // Si arriba de la lista hay un día de más adelante, se resalta «Más adelante» con ese día.
+  const lastNearYmd = addDaysYmd(todayYmd, 6)
+  const isLaterKey = (key: string) => key !== 'late' && key > lastNearYmd
+  const stripSections = dayStripVisible ? sections.filter(section => !isLaterKey(section.key)) : []
+  const laterDays: LaterDay[] = dayStripVisible
+    ? sections.filter(section => isLaterKey(section.key)).map(section => ({ ymd: section.key, count: section.items.length }))
+    : []
   const listScrollRef = useRef<HTMLDivElement>(null)
   const searchInputRef = useRef<HTMLInputElement>(null)
 
@@ -593,22 +602,69 @@ export default function OrdersScreen({ isAdmin, onBack, currentShiftId, sessionS
     const head = box.querySelector<HTMLElement>('[data-list-head]')?.offsetHeight ?? 0
     const day = box.querySelector<HTMLElement>('[data-day-head]')?.offsetHeight ?? 0
     const top = row.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop
-    if (top - head - day < box.scrollTop) box.scrollTop = top - head - day
-    else if (top + row.offsetHeight + 12 > box.scrollTop + box.clientHeight) {
+    if (top - head - day < box.scrollTop) {
+      box.scrollTop = top - head - day
+      setPinnedDayKey(null)
+    } else if (top + row.offsetHeight + 12 > box.scrollTop + box.clientHeight) {
       box.scrollTop = top + row.offsetHeight + 12 - box.clientHeight
+      setPinnedDayKey(null)
     }
   }
 
-  function jumpToDay(key: string) {
+  /** El día cuyo título está pegado arriba de la lista. */
+  function readTopDay(): string | null {
+    const box = listScrollRef.current
+    if (!box) return null
+    const head = box.querySelector<HTMLElement>('[data-list-head]')?.offsetHeight ?? 0
+    const limit = box.getBoundingClientRect().top + head + 1
+    let found: string | null = null
+    for (const rows of box.querySelectorAll<HTMLElement>('[data-day-rows]')) {
+      const block = rows.parentElement ?? rows
+      if (found !== null && block.getBoundingClientRect().top > limit) break
+      found = rows.dataset['dayRows'] ?? null
+    }
+    return found
+  }
+
+  function jumpToDay(key: string, behavior: ScrollBehavior = 'smooth') {
     const box = listScrollRef.current
     const list = box?.querySelector<HTMLElement>(`[data-day-rows="${key}"]`)
     if (!box || !list) return
     const head = box.querySelector<HTMLElement>('[data-list-head]')?.offsetHeight ?? 0
     const dayHead = list.previousElementSibling instanceof HTMLElement ? list.previousElementSibling.offsetHeight : 0
     const top = list.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop
-    box.scrollTo?.({ top: top - head - dayHead, behavior: 'smooth' })
-    if (selectedId == null) setStripDayKey(key)
+    box.scrollTo?.({ top: top - head - dayHead, behavior })
+    // Queda resaltado el día tocado, aunque la lista termine antes de llevarlo arriba,
+    // hasta que se mueva la lista a mano.
+    setPinnedDayKey(key)
   }
+
+  // Si cambian los pedidos, se vuelve a mirar qué día quedó arriba.
+  useEffect(() => {
+    if (!dayStripVisible) return
+    setTopDayKey(readTopDay())
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sections, dayStripVisible])
+
+  // El botón resaltado siempre a la vista en la fila de fechas.
+  useEffect(() => {
+    if (!activeDayKey) return
+    document.querySelector(`[data-day-chip="${activeDayKey}"]`)?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+  }, [activeDayKey])
+
+  // Al abrir «Por retirar», la lista arranca en Hoy (o el próximo día); los vencidos quedan arriba.
+  const openedOnDayRef = useRef(false)
+  const firstUpcomingKey = dayStripVisible ? sections.find(section => !section.late)?.key ?? null : null
+  useEffect(() => {
+    if (!dayStripVisible || loading) {
+      openedOnDayRef.current = false
+      return
+    }
+    if (openedOnDayRef.current || !firstUpcomingKey) return
+    openedOnDayRef.current = true
+    jumpToDay(firstUpcomingKey, 'auto')
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dayStripVisible, loading, firstUpcomingKey])
 
   // Teclado: ↑ ↓ cambian de pedido y Enter abre «Cobrar» del elegido.
   // Se lee todo desde una referencia para registrar el oyente una sola vez.
@@ -753,8 +809,17 @@ export default function OrdersScreen({ isAdmin, onBack, currentShiftId, sessionS
       </div>
 
       {dayStripVisible && (
-        <div className="flex shrink-0 gap-2 overflow-x-auto px-6 pt-3.5" aria-label="Saltar a un día">
-          {sections.map(section => (
+        <div className="flex shrink-0 items-start gap-2 px-6 pt-3.5">
+        <div
+          className="flex min-w-0 flex-1 gap-2 overflow-x-auto"
+          aria-label="Saltar a un día"
+          onWheel={event => {
+            // La rueda común mueve las fechas de costado.
+            if (event.deltaX !== 0 || event.shiftKey) return
+            event.currentTarget.scrollLeft += event.deltaY
+          }}
+        >
+          {stripSections.map(section => (
             <button
               key={section.key}
               type="button"
@@ -772,10 +837,29 @@ export default function OrdersScreen({ isAdmin, onBack, currentShiftId, sessionS
             </button>
           ))}
         </div>
+        {laterDays.length > 0 && (
+          <OrdersLaterCalendar
+            days={laterDays}
+            activeYmd={activeDayKey && isLaterKey(activeDayKey) ? activeDayKey : null}
+            onPick={ymd => jumpToDay(ymd)}
+          />
+        )}
+        </div>
       )}
 
-      <div className="mt-3.5 grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_360px] border-t border-line">
-        <div ref={listScrollRef} className="relative min-h-0 overflow-y-auto" role="listbox" aria-label="Pedidos">
+      <div className="mt-3.5 grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_360px] grid-rows-[minmax(0,1fr)] border-t border-line">
+        <div
+          ref={listScrollRef}
+          className="relative min-h-0 overflow-y-auto"
+          role="listbox"
+          aria-label="Pedidos"
+          onScroll={() => { if (dayStripVisible) setTopDayKey(readTopDay()) }}
+          onWheel={() => setPinnedDayKey(null)}
+          onPointerDown={event => {
+            // Barra de desplazamiento o clic central: se mueve a mano. Tocar un pedido no cuenta.
+            if (event.target === event.currentTarget || event.button === 1) setPinnedDayKey(null)
+          }}
+        >
           {loading && <p className="animate-pulse py-8 text-center text-sm text-muted">Cargando pedidos…</p>}
           {error && <p className="py-8 text-center text-sm text-danger-ink">{error}</p>}
           {listLoaded && (

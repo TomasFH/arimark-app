@@ -314,6 +314,11 @@ export interface TalonControlSummary {
   salesWithoutTalon: number
   /** Solo lo que dio mal. No se guarda cada talón verde. */
   problems: TalonProblem[]
+  /**
+   * Control empezado y sin «Terminar»: lo revisado hasta ahí.
+   * Las «ventas sin talón» todavía no son un problema: faltan revisar.
+   */
+  inProgress?: boolean
 }
 
 /** Lo que va al turno al tocar «Terminar». */
@@ -388,6 +393,7 @@ export function parseTalonSummary(raw: unknown): TalonControlSummary | null {
     noSale: v.noSale as number,
     salesWithoutTalon: v.salesWithoutTalon as number,
     problems: Array.isArray(v.problems) ? v.problems.filter(isProblem) : [],
+    ...(v.inProgress === true ? { inProgress: true } : {}),
   }
 }
 

@@ -65,20 +65,23 @@ describe('uiSettings.handler', () => {
   describe('GET_UI_SETTINGS', () => {
     it('devuelve defaults si el archivo no existe', () => {
       registerUiSettingsHandlers()
+      setActiveSession(session('ana'))
       const result = getHandler('ipc:get-ui-settings')({}, undefined)
       expect(result).toEqual({ ok: true, data: { zoomFactor: 1.0, colorScheme: 'light' } })
     })
 
     it('devuelve el valor guardado si el archivo existe', () => {
-      vi.mocked(fs.readFileSync).mockReturnValue(stored({ zoomByUser: { __sin_usuaria__: 1.2 }, colorScheme: 'dark' }))
+      vi.mocked(fs.readFileSync).mockReturnValue(stored({ zoomByUser: { ana: 1.2 }, colorScheme: 'dark' }))
       registerUiSettingsHandlers()
+      setActiveSession(session('ana'))
       const result = getHandler('ipc:get-ui-settings')({}, undefined)
       expect(result).toEqual({ ok: true, data: { zoomFactor: 1.2, colorScheme: 'dark' } })
     })
 
     it('completa colorScheme=light si el archivo viejo no lo tiene', () => {
-      vi.mocked(fs.readFileSync).mockReturnValue(stored({ zoomByUser: { __sin_usuaria__: 1.2 } }))
+      vi.mocked(fs.readFileSync).mockReturnValue(stored({ zoomByUser: { ana: 1.2 } }))
       registerUiSettingsHandlers()
+      setActiveSession(session('ana'))
       const result = getHandler('ipc:get-ui-settings')({}, undefined)
       expect(result).toEqual({ ok: true, data: { zoomFactor: 1.2, colorScheme: 'light' } })
     })
@@ -95,11 +98,12 @@ describe('uiSettings.handler', () => {
         { webContents: { setZoomFactor: mockSetZoomFactor } } as never,
       ])
       registerUiSettingsHandlers()
+      setActiveSession(session('ana'))
       const result = getHandler('ipc:set-ui-settings')({}, { zoomFactor: 1.3 })
       expect(result).toEqual({ ok: true, data: { zoomFactor: 1.3, colorScheme: 'light' } })
       expect(fs.writeFileSync).toHaveBeenCalledWith(
         SETTINGS_PATH,
-        expect.stringContaining('"__sin_usuaria__": 1.3'),
+        expect.stringContaining('"ana": 1.3'),
         'utf-8',
       )
       expect(mockSetZoomFactor).toHaveBeenCalledWith(1.3)
@@ -124,8 +128,9 @@ describe('uiSettings.handler', () => {
     })
 
     it('guarda colorScheme dark y conserva el zoom actual', () => {
-      vi.mocked(fs.readFileSync).mockReturnValue(stored({ zoomByUser: { __sin_usuaria__: 1.2 }, colorScheme: 'light' }))
+      vi.mocked(fs.readFileSync).mockReturnValue(stored({ zoomByUser: { ana: 1.2 }, colorScheme: 'light' }))
       registerUiSettingsHandlers()
+      setActiveSession(session('ana'))
       const result = getHandler('ipc:set-ui-settings')({}, { colorScheme: 'dark' })
       expect(result).toEqual({ ok: true, data: { zoomFactor: 1.2, colorScheme: 'dark' } })
       expect(fs.writeFileSync).toHaveBeenCalledWith(
@@ -138,6 +143,7 @@ describe('uiSettings.handler', () => {
     it('un cambio de zoom no resetea colorScheme dark', () => {
       vi.mocked(fs.readFileSync).mockReturnValue(stored({ colorScheme: 'dark' }))
       registerUiSettingsHandlers()
+      setActiveSession(session('ana'))
       const result = getHandler('ipc:set-ui-settings')({}, { zoomFactor: 1.3 })
       expect(result).toEqual({ ok: true, data: { zoomFactor: 1.3, colorScheme: 'dark' } })
     })
@@ -162,15 +168,15 @@ describe('uiSettings.handler', () => {
   it('readSettings devuelve defaults si el JSON es inválido', () => {
     vi.mocked(fs.readFileSync).mockReturnValue('{ broken json {{')
     const s = readSettings()
-    expect(s).toEqual({ zoomFactor: 1.0, colorScheme: 'light' })
+    expect(s).toEqual({ zoomFactor: 1.2, colorScheme: 'light' })
   })
 
   // -------------------------------------------------------------------------
   // applyInitialZoom
   // -------------------------------------------------------------------------
 
-  it('applyInitialZoom aplica el zoom guardado a todas las ventanas', () => {
-    vi.mocked(fs.readFileSync).mockReturnValue(stored({ zoomByUser: { __sin_usuaria__: 1.25 } }))
+  it('applyInitialZoom pone el tamaño del ingreso en todas las ventanas', () => {
+    vi.mocked(fs.readFileSync).mockReturnValue(stored({ zoomByUser: { ana: 1.6 } }))
     const mockSetZoom = vi.fn()
     vi.mocked(BrowserWindow.getAllWindows).mockReturnValue([
       { webContents: { setZoomFactor: mockSetZoom } } as never,
@@ -178,7 +184,7 @@ describe('uiSettings.handler', () => {
     ])
     applyInitialZoom()
     expect(mockSetZoom).toHaveBeenCalledTimes(2)
-    expect(mockSetZoom).toHaveBeenCalledWith(1.25)
+    expect(mockSetZoom).toHaveBeenCalledWith(1.2)
   })
 
   // -------------------------------------------------------------------------
@@ -227,14 +233,18 @@ describe('uiSettings.handler', () => {
       expect(readSettings().zoomFactor).toBe(1.4)
     })
 
-    it('al cambiar de usuaria se aplica el zoom de la que entra', () => {
+    it('al entrar no cambia el zoom hasta que la pantalla lo pide', () => {
       fakeDisk(stored({ zoomByUser: { ana: 1.4, bea: 0.8 } }))
       const setZoomFactor = vi.fn()
       vi.mocked(BrowserWindow.getAllWindows).mockReturnValue([{ webContents: { setZoomFactor } } as never])
       registerUiSettingsHandlers()
       setActiveSession(session('ana'))
+      expect(setZoomFactor).not.toHaveBeenCalled()
+      expect(getHandler('ipc:apply-user-zoom')({}, undefined)).toMatchObject({ ok: true, data: { zoomFactor: 1.4 } })
       expect(setZoomFactor).toHaveBeenLastCalledWith(1.4)
       setActiveSession(session('bea'))
+      expect(setZoomFactor).toHaveBeenLastCalledWith(1.4)
+      getHandler('ipc:apply-user-zoom')({}, undefined)
       expect(setZoomFactor).toHaveBeenLastCalledWith(0.8)
     })
 
@@ -245,7 +255,7 @@ describe('uiSettings.handler', () => {
       expect(readSettings().zoomFactor).toBe(1.0)
     })
 
-    it('sin sesión se usa el zoom de la última usuaria', () => {
+    it('al salir, el ingreso vuelve a 120 % sea quien sea la última', () => {
       fakeDisk(stored({ zoomByUser: { ana: 1.4, bea: 0.8 } }))
       const setZoomFactor = vi.fn()
       vi.mocked(BrowserWindow.getAllWindows).mockReturnValue([{ webContents: { setZoomFactor } } as never])
@@ -253,13 +263,15 @@ describe('uiSettings.handler', () => {
       setActiveSession(session('ana'))
       setActiveSession(session('bea'))
       setActiveSession(null)
-      expect(readSettings().zoomFactor).toBe(0.8)
-      expect(setZoomFactor).toHaveBeenLastCalledWith(0.8)
+      expect(readSettings().zoomFactor).toBe(1.2)
+      expect(setZoomFactor).toHaveBeenLastCalledWith(1.2)
     })
 
-    it('sin sesión y sin ninguna usuaria previa, 100 %', () => {
-      fakeDisk(null)
-      expect(readSettings().zoomFactor).toBe(1.0)
+    it('en el ingreso, Ctrl + no cambia nada ni pisa el zoom de nadie', () => {
+      const disk = fakeDisk(stored({ zoomByUser: { ana: 1.4 } }))
+      registerUiSettingsHandlers()
+      expect(setZoom(1.8)).toMatchObject({ ok: true, data: { zoomFactor: 1.2 } })
+      expect(disk.last()).toMatchObject({ zoomByUser: { ana: 1.4 } })
     })
 
     it('cambiar el zoom de una usuaria no toca el de la otra en el archivo', () => {

@@ -46,8 +46,9 @@ function setup(sales: unknown[]) {
     listTalonControlShifts: vi.fn().mockResolvedValue({ ok: true, data: [] }),
   }
   window.hw = hw as unknown as typeof window.hw
-  render(<TalonControlModal shiftId="turno-1" onClose={() => {}} />)
-  return hw
+  const onClose = vi.fn()
+  render(<TalonControlModal shiftId="turno-1" onClose={onClose} />)
+  return Object.assign(hw, { onClose })
 }
 
 function typeManual(amount: string) {
@@ -85,6 +86,20 @@ describe('Control de talones', () => {
       counts: expect.objectContaining({ talonCount: 2, green: 1, noSale: 1, salesWithoutTalon: 0 }),
     }))
     expect(screen.getByRole('button', { name: 'Cargar como venta olvidada' })).toBeInTheDocument()
+  })
+
+  it('cada talón guarda lo revisado y «Pausar» lo sube sin terminar', async () => {
+    const hw = setup([saleRow('v1', [{ subtotal: 5000 }]), saleRow('v2', [{ subtotal: 8000 }])])
+    await screen.findByText(/Escaneá el total de cada talón/)
+    typeManual('5000')
+    await screen.findByTestId('talon-flash')
+    expect(hw.saveTalonControl).toHaveBeenLastCalledWith(expect.objectContaining({
+      counts: expect.objectContaining({ talonCount: 1, green: 1, salesWithoutTalon: 1 }),
+    }))
+    fireEvent.click(screen.getByRole('button', { name: 'Pausar' }))
+    expect(hw.saveTalonControl).toHaveBeenLastCalledWith(expect.objectContaining({ pause: true }))
+    expect(hw.onClose).toHaveBeenCalled()
+    expect(hw.finishTalonControl).not.toHaveBeenCalled()
   })
 
   it('muestra las ventas de la última a la primera y abre los productos', async () => {

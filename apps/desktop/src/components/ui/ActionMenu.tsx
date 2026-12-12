@@ -16,11 +16,13 @@ export interface ActionMenuProps {
   align?: 'start' | 'end'
   label?: string
   trigger?: ReactNode
+  /** «md» tiene el alto de un Button md, para ir al lado de uno. */
+  size?: 'sm' | 'md'
 }
 
 const MENU_WIDTH = 224
 
-export function ActionMenu({ items, align = 'end', label = 'Más acciones', trigger }: ActionMenuProps) {
+export function ActionMenu({ items, align = 'end', label = 'Más acciones', trigger, size = 'sm' }: ActionMenuProps) {
   const [open, setOpen] = useState(false)
   const triggerRef = useRef<HTMLButtonElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
@@ -73,7 +75,8 @@ export function ActionMenu({ items, align = 'end', label = 'Más acciones', trig
         aria-controls={open ? menuId : undefined}
         onClick={() => setOpen(v => !v)}
         className={cx(
-          'flex h-8 w-8 items-center justify-center rounded-lg text-muted transition-colors',
+          'flex items-center justify-center text-muted transition-colors',
+          size === 'md' ? 'h-10 w-10 rounded-xl' : 'h-8 w-8 rounded-lg',
           'hover:bg-hover hover:text-ink',
           open && 'bg-hover text-ink',
         )}

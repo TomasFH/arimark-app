@@ -12,7 +12,6 @@
     "build:prod": "pnpm --filter @carniceria/desktop build:prod",
     "seed:dev": "pnpm --filter @carniceria/desktop seed:dev",
     "seed:prod": "pnpm --filter @carniceria/desktop seed:prod",
-    "seed:orders:dev": "pnpm --filter @carniceria/desktop seed:orders:dev",
     "mobile:dev": "pnpm --filter @carniceria/mobile dev",
     "mobile:build": "pnpm --filter @carniceria/mobile build",
     "mobile:deploy": "pnpm --filter @carniceria/mobile build && npx firebase-tools deploy --only hosting,firestore:rules,firestore:indexes",

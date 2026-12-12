@@ -8,7 +8,31 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 
 ## En preparación
 
-(Nada por ahora.)
+Nada todavía.
+
+---
+
+## 0.7.14 — instalador armado el 11 de diciembre de 2026
+
+### Ingreso y pantalla
+
+- **El zoom cambia al entrar, no en el ingreso.** Antes, al poner la contraseña, la pantalla de ingreso se agrandaba o achicaba antes de entrar. Ahora el ingreso queda igual y la caja o el panel aparecen directamente con el zoom de cada una.
+- **La pantalla de ingreso tiene siempre el mismo tamaño.** Antes tenía el zoom de la última que usó la PC: si la de la tarde lo usaba chico, la de la mañana veía el ingreso chico. Ahora siempre está en 120 %.
+- **La versión se ve en el ingreso.** Antes no había forma de saber qué versión tenía la PC. Ahora dice «Versión 0.7.14» abajo de todo, en la pantalla de ingreso.
+
+### Control de talones
+
+- **Lo revisado se ve aunque no se toque «Terminar».** Antes, si se escaneaban talones y se cerraba la ventana, el Historial decía «Talones sin controlar». Ahora dice «En curso», con cuántos talones van, cuántos verdes, dudosos y sin venta, y el botón «Seguir controlando». Los jefes lo ven desde su PC cuando se pausa o se cierra la ventana. «Terminar» queda para cuando se revisó todo.
+
+### Pedidos
+
+- **Arranca en «Hoy».** Antes la lista abría en «Vencidos». Ahora abre en los pedidos de hoy; los vencidos siguen arriba, subiendo con el mouse.
+- **Las fechas se mueven con la rueda del mouse.** Antes había que arrastrar la barrita de abajo. Ahora, con el mouse arriba de las fechas, la rueda las corre a los costados.
+- **Menos fechas arriba.** Antes había un botón por cada día con pedidos, aunque fuera para dentro de un mes. Ahora arriba quedan los vencidos y los próximos 7 días; el resto está en «Más adelante», un calendario chico con los días que tienen pedidos. Al elegir uno, la lista salta ahí y el botón dice qué día se está viendo.
+- **Arriba se marca el día que se está viendo.** Antes se marcaba el día del pedido abierto. Ahora se marca el día que está arriba de todo en la lista, y va cambiando al bajar.
+- **El detalle del pedido se puede recorrer.** Antes, con zoom grande, la rueda o el clic central movían la lista de pedidos en vez del detalle. Ahora el detalle se mueve solo, y «Cobrar» queda siempre a la vista abajo.
+- **«Cobrar» sin el dibujito de Enter.** Enter sigue abriendo el cobro.
+- **«Cobrar» y los tres puntitos tienen el mismo alto.**
 
 ---
 

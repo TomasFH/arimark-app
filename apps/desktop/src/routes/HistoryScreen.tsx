@@ -497,10 +497,14 @@ function ShiftListItem({
 
 /** Marca del control de talones en la lista: solo si algo dio mal. */
 function TalonListMark({ summary }: { summary: TalonControlSummary | null }) {
-  if (!summary || (summary.noSale === 0 && summary.doubtful === 0)) return null
+  if (!summary) return null
+  if (summary.noSale === 0 && summary.doubtful === 0) {
+    if (!summary.inProgress) return null
+    return <p className="mt-1 text-[11px] font-medium text-muted" data-testid="talon-list-mark">Talones: en curso</p>
+  }
   return (
     <p className="mt-1 text-[11px] font-medium" data-testid="talon-list-mark">
-      <span className="text-muted">Talones: </span>
+      <span className="text-muted">{summary.inProgress ? 'Talones (en curso): ' : 'Talones: '}</span>
       {summary.noSale > 0 && <span className="text-danger">{summary.noSale} sin venta</span>}
       {summary.noSale > 0 && summary.doubtful > 0 && <span className="text-muted"> · </span>}
       {summary.doubtful > 0 && <span className="text-warning">{summary.doubtful === 1 ? '1 dudoso' : `${summary.doubtful} dudosos`}</span>}
@@ -521,17 +525,52 @@ function TalonControlCard({
   summary: TalonControlSummary | null
   onOpen: () => void
 }) {
-  const kinds = (['no_sale', 'doubtful', 'no_talon'] as const)
+  const inProgress = summary?.inProgress === true
+  // Mientras está en curso, una venta sin talón es una que falta revisar, no un problema.
+  const kinds = (inProgress ? (['no_sale', 'doubtful'] as const) : (['no_sale', 'doubtful', 'no_talon'] as const))
     .map(kind => ({ kind, rows: (summary?.problems ?? []).filter(p => p.kind === kind) }))
     .filter(group => group.rows.length > 0)
+  const countsKnown = summary != null && summary.green + summary.doubtful + summary.noSale === summary.talonCount
   return (
     <div className="space-y-2 rounded-xl border border-line bg-panel p-4" data-testid="talon-control-card">
       <div className="flex min-w-0 items-center justify-between gap-3">
         <p className="text-sm font-medium text-ink">Control de talones</p>
-        <Button size="sm" variant="secondary" onClick={onOpen}>{summary ? 'Ver control' : 'Controlar talones'}</Button>
+        <Button size="sm" variant="secondary" onClick={onOpen}>
+          {!summary ? 'Controlar talones' : inProgress ? 'Seguir controlando' : 'Ver control'}
+        </Button>
       </div>
       {!summary ? (
         <p className="text-xs text-muted">Talones sin controlar.</p>
+      ) : inProgress ? (
+        <>
+          <p className="text-xs text-muted">
+            En curso: {summary.doneByName} · último cambio el {toLocalDate(summary.doneAt)} a las {toLocalTime(summary.doneAt)}.
+          </p>
+          {countsKnown ? (
+            <dl className="flex flex-wrap gap-x-5 gap-y-2">
+              <Fact label="Talones" value={String(summary.talonCount)} />
+              <Fact label="Verdes" value={String(summary.green)} />
+              <Fact label="Dudosos" value={String(summary.doubtful)} tone={summary.doubtful > 0 ? 'warning' : 'ink'} />
+              <Fact label="Sin venta" value={String(summary.noSale)} tone={summary.noSale > 0 ? 'danger' : 'ink'} />
+              <Fact label="Ventas por revisar" value={String(summary.salesWithoutTalon)} />
+            </dl>
+          ) : (
+            <p className="text-xs text-ink">{summary.talonCount === 1 ? '1 talón revisado' : `${summary.talonCount} talones revisados`}.</p>
+          )}
+          {kinds.map(group => (
+            <details key={group.kind} className="text-xs">
+              <summary className="cursor-pointer text-ink">{TALON_PROBLEM_TITLE[group.kind]} ({group.rows.length})</summary>
+              <ul className="mt-1 space-y-0.5 pl-4">
+                {group.rows.map((row, index) => (
+                  <li key={`${group.kind}-${index}`} className="flex gap-3 text-muted">
+                    <span className="w-24 font-mono tabular-nums text-ink">{formatARS(row.amount)}</span>
+                    <span>Escaneado a las {toLocalTime(row.at)}</span>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          ))}
+        </>
       ) : (
         <>
           <p className="text-xs text-muted">

@@ -6,6 +6,21 @@ Empezó con la 0.7.12. Para versiones anteriores, ver Novedades.
 
 ---
 
+## 0.7.14 — 11 de diciembre de 2026
+
+**Nuevo**
+- La versión se ve abajo en la pantalla de ingreso.
+- Pedidos: «Más adelante» con un calendario de los días que tienen pedidos.
+
+**Cambió**
+- La pantalla de ingreso queda siempre en 120 %; el zoom de cada una se pone recién al entrar.
+- Control de talones: lo revisado se guarda sin «Terminar»; el Historial lo muestra «En curso» y sube a la nube al pausar o cerrar.
+- Pedidos abre en «Hoy», muestra arriba solo los próximos 7 días y marca el día que se está viendo.
+- Pedidos: la rueda mueve las fechas de costado y el detalle tiene su propio desplazamiento.
+
+**Se quitó**
+- El dibujito de Enter en «Cobrar».
+
 ## 0.7.13 — 11 de diciembre de 2026
 
 **Nuevo**
