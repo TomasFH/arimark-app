@@ -15,6 +15,8 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 - **Si se carga una venta olvidada o se anula algo, el estado se acomoda y queda la historia.** Antes, cargar la venta olvidada no cambiaba lo que se veía del turno. Ahora se ve cómo dio al cerrar y cómo quedó: «Sobró $10.000 → Corregido: ✓ Dio bien · sobraron $300». Si la corrección no cambió el estado, dice «corregido» al lado.
 - **El detalle del turno es más corto.** Antes se veían todas las cuentas de la caja de entrada. Ahora arriba está lo importante (vendido y estado de la caja) y el resto se abre con «Ver detalle».
 - **«Quedó en la caja» aparece una sola vez** en el detalle de un turno cerrado (antes salía dos veces).
+- **Las cuentas de la caja están juntas.** Antes «Quedó en la caja» y «Se retiró» iban en un bloque aparte, con letra más grande, y lo retirado se repetía con «Entregó». Ahora «Quedó en la caja» está con el resto de la caja, y el botón «Corregir cierre» va al lado del título «Caja».
+- **Un turno de otra PC ya no muestra botones que fallan.** Antes, desde otra PC aparecían «Corregir visita» y las demás correcciones, pero daban error («No se encontró la visita»). Ahora un turno se corrige desde la PC donde se abrió, y el detalle lo dice.
 
 ### Cierre de caja
 

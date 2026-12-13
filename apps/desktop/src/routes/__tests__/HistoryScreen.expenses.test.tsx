@@ -195,6 +195,28 @@ describe('HistoryScreen — gastos del turno', () => {
     expect(screen.getByRole('button', { name: 'Anular visita' })).toBeInTheDocument()
   })
 
+  it('un turno abierto en otra PC no se corrige acá', async () => {
+    window.hw.listShiftRevisions = vi.fn().mockResolvedValue({ ok: true, data: [] })
+    window.hw.getHistoryShiftDetail = vi.fn().mockResolvedValue({
+      ok: true,
+      data: {
+        ...DETAIL,
+        shift: { ...DETAIL.shift, closedAt: `${day}T23:59:00.000Z`, openedHere: false },
+      },
+    })
+    const user = userEvent.setup()
+    render(<HistoryScreen onBack={vi.fn()} onLogout={vi.fn()} limitedToRecentWeeks />)
+    await user.click(await screen.findByRole('button', { name: /Ana/ }))
+    await user.click(await screen.findByRole('button', { name: 'Ver detalle' }))
+    expect(await screen.findByTestId('correct-elsewhere-note')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Corregir cierre' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Agregar venta olvidada' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Gastos \(1\)/ }))
+    expect(screen.queryByRole('button', { name: 'Agregar gasto olvidado' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Guido/ }))
+    expect(screen.queryByRole('button', { name: 'Corregir visita' })).not.toBeInTheDocument()
+  })
+
   it('la cajera no ve el formulario de corrección de un turno cerrado', async () => {
     window.hw.getHistoryShiftDetail = vi.fn().mockResolvedValue({
       ok: true,

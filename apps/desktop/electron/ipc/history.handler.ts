@@ -729,7 +729,17 @@ function finishHistoryDetail(
   detail: HistoryShiftDetail,
   hideMediaResPrice: boolean,
 ): HistoryShiftDetail {
-  return withLocalTalonSummary(db, withLocalUnpaid(db, withLocalVisits(db, detail, hideMediaResPrice)))
+  const done = withLocalTalonSummary(db, withLocalUnpaid(db, withLocalVisits(db, detail, hideMediaResPrice)))
+  return { ...done, shift: { ...done.shift, openedHere: shiftOpenedHere(db, done.shift.id) } }
+}
+
+/**
+ * Las correcciones usan las ventas, gastos y visitas de esta PC.
+ * Un turno abierto en otra PC (o bajado de la nube) no se corrige acá.
+ */
+function shiftOpenedHere(db: ReturnType<typeof getDb>, shiftId: string): boolean {
+  const row = db.select({ openedLocally: shifts.openedLocally }).from(shifts).where(eq(shifts.id, shiftId)).all()[0]
+  return Boolean(row?.openedLocally)
 }
 
 /** El control de talones hecho en esta PC manda sobre el de la nube (puede no haber subido). */

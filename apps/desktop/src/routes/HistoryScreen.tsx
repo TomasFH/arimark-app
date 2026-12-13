@@ -690,14 +690,17 @@ function ShiftDetail({
   const start = toLocalDateTime(shift.startedAt)
   const end = shift.closedAt ? toLocalDateTime(shift.closedAt) : '—'
   const collections = collectionFacts(summary)
-  const showCloseCorrection = Boolean(shift.closedAt) && canCorrectClose
-  // «Quedó en la caja» ya está junto a «Corregir cierre»: no se repite.
-  const drawer = drawerFacts(summary, shift, !showCloseCorrection)
+  // Las correcciones usan lo guardado en esta PC: un turno de otra PC se corrige allá.
+  const openedHere = shift.openedHere !== false
+  const showCloseCorrection = Boolean(shift.closedAt) && canCorrectClose && openedHere
+  const drawer = drawerFacts(summary, shift)
   const cashStatus = shift.closedAt ? detailCashStatus(detail, currentCashMargin) : null
   // Turno abierto: no hay estado, el detalle se ve entero.
   const [showMore, setShowMore] = useState(!shift.closedAt)
+  const [editingClose, setEditingClose] = useState(false)
   // Turno cerrado de esta semana o la anterior: se corrige desde cada pestaña.
-  const canCorrect = Boolean(shift.closedAt) && isShiftCorrectable(shift)
+  const canCorrect = Boolean(shift.closedAt) && isShiftCorrectable(shift) && openedHere
+  const correctElsewhere = Boolean(shift.closedAt) && isShiftCorrectable(shift) && !openedHere
   const [selectedSaleId, setSelectedSaleId] = useState<string | null>(null)
   const [correction, setCorrection] = useState<{
     action: ShiftCorrectionAction
@@ -794,13 +797,49 @@ function ShiftDetail({
         )}
 
         <div className="border-t border-line pt-3">
-          <p className="text-xs text-muted">Caja</p>
+          <div className="flex min-w-0 items-center justify-between gap-3">
+            <p className="text-xs text-muted">Caja</p>
+            {showCloseCorrection && (
+              <Button
+                size="sm"
+                variant="secondary"
+                className="shrink-0"
+                aria-expanded={editingClose}
+                onClick={() => setEditingClose(value => !value)}
+              >
+                {editingClose ? 'Cancelar' : 'Corregir cierre'}
+              </Button>
+            )}
+          </div>
           <dl className="mt-2 flex flex-wrap gap-x-5 gap-y-2">
             {drawer.map(item => (
               <Fact key={item.label} label={item.label} value={item.value} tone={item.tone} />
             ))}
           </dl>
           {unknownNote && <p className="mt-2 text-xs text-ink" data-testid="unknown-method-note">{unknownNote}</p>}
+          {showCloseCorrection && (
+            <ShiftCloseCorrection
+              key={`${shift.id}:${shift.cashLeft ?? ''}:${shift.deliveredAmount ?? ''}:${shift.closingCash ?? ''}`}
+              open={editingClose}
+              cashLeft={shift.cashLeft ?? null}
+              withdrawn={shift.deliveredAmount != null ? shift.deliveredAmount - shiftPartialTotal : null}
+              onSubmit={async (patch, reason) => {
+                // «Se retiró» es lo del cierre; las entregas parciales se vuelven a sumar.
+                const withPartials = patch.withdrawn !== undefined && shiftPartialTotal > 0
+                  ? { ...patch, withdrawn: patch.withdrawn + shiftPartialTotal }
+                  : patch
+                const r = await window.hw.correctShiftClose({ shiftId: shift.id, ...withPartials, reason })
+                if (!r.ok) throw new Error(r.error ?? 'No se pudo corregir.')
+                onCorrected()
+              }}
+              onDone={() => setEditingClose(false)}
+            />
+          )}
+          {correctElsewhere && (
+            <p className="mt-2 text-xs text-muted" data-testid="correct-elsewhere-note">
+              Este turno se corrige desde la PC donde se abrió.
+            </p>
+          )}
         </div>
 
         {shift.notes && (
@@ -840,25 +879,6 @@ function ShiftDetail({
           </div>
         )}
 
-        {showCloseCorrection && (
-          <div className="border-t border-line pt-3">
-            <ShiftCloseCorrection
-              key={`${shift.id}:${shift.cashLeft ?? ''}:${shift.deliveredAmount ?? ''}:${shift.closingCash ?? ''}`}
-              cashLeft={shift.cashLeft ?? null}
-              shownCashLeft={displayedCashLeft(shift)}
-              withdrawn={shift.deliveredAmount != null ? shift.deliveredAmount - shiftPartialTotal : null}
-              onSubmit={async (patch, reason) => {
-                // «Se retiró» es lo del cierre; las entregas parciales se vuelven a sumar.
-                const withPartials = patch.withdrawn !== undefined && shiftPartialTotal > 0
-                  ? { ...patch, withdrawn: patch.withdrawn + shiftPartialTotal }
-                  : patch
-                const r = await window.hw.correctShiftClose({ shiftId: shift.id, ...withPartials, reason })
-                if (!r.ok) throw new Error(r.error ?? 'No se pudo corregir.')
-                onCorrected()
-              }}
-            />
-          </div>
-        )}
         </>)}
       </div>
 
@@ -1280,7 +1300,6 @@ function activePartialTotal(rows: readonly PartialDeliveryRow[] | null | undefin
 function drawerFacts(
   summary: HistoryShiftDetail['summary'],
   shift: HistoryShiftDetail['shift'],
-  withCashLeft: boolean,
 ): FactItem[] {
   const items: FactItem[] = []
   items.push({ label: 'Efectivo al iniciar', value: formatARS(shift.openingCash) })
@@ -1306,7 +1325,8 @@ function drawerFacts(
   }
   items.push({ label: 'Efectivo esperado', value: formatARS(summary.cashInHand - partialTotal) })
   const left = displayedCashLeft(shift)
-  if (withCashLeft && left != null) items.push({ label: 'Quedó en la caja', value: formatARS(left) })
+  if (left != null) items.push({ label: 'Quedó en la caja', value: formatARS(left) })
+  else if (shift.closedAt) items.push({ label: 'Quedó en la caja', value: 'sin anotar', tone: 'muted' })
   const finalDelivered = shift.deliveredAmount != null ? shift.deliveredAmount - partialTotal : null
   if (finalDelivered != null && finalDelivered > 0) {
     const who = shift.deliveredTo?.trim()

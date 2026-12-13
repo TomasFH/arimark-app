@@ -1808,6 +1808,8 @@ export interface HistoryShiftDetail {
     source?: 'desktop' | 'mobile'
     /** Margen guardado al cerrar. Null = cerrado antes: se usa el de hoy. */
     cashMargin?: number | null
+    /** true si el turno se abrió en esta PC: solo así se corrige acá. */
+    openedHere?: boolean
   }
   cashHandover?: CashHandoverAudit | null
   /** Resumen del control de talones terminado. Null o ausente: sin controlar. */
