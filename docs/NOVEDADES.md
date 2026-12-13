@@ -8,7 +8,9 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 
 ## En preparación
 
-(nada todavía)
+### Historial de turnos
+
+- **Se ven los turnos que empiezan después de las 21.** Antes, un turno abierto a la noche (por ejemplo a las 22) no aparecía en el Historial hasta el día siguiente. Ahora aparece en su día.
 
 ---
 

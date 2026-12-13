@@ -263,6 +263,17 @@ describe('HistoryScreen — gastos del turno', () => {
     expect(screen.getByText(/No entra en la caja/)).toBeInTheDocument()
   })
 
+  it('muestra hoy un turno que empezó después de las 21', async () => {
+    // 22:05 en Argentina del 12/12 es 01:05 del 13/12 en la hora de la nube.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-13T01:30:00.000Z') })
+    window.hw.getHistoryShifts = vi.fn().mockResolvedValue({
+      ok: true,
+      data: [{ ...ROW, id: 's-noche', cashierName: 'Turno de la noche', startedAt: '2026-12-13T01:05:36.088Z' }],
+    })
+    render(<HistoryScreen onBack={vi.fn()} onLogout={vi.fn()} onOpenVisit={vi.fn()} />)
+    expect(await screen.findByRole('button', { name: /Turno de la noche/ })).toBeInTheDocument()
+  })
+
   it('agrupa por día y muestra el local sin cortar el texto', async () => {
     // Los títulos de día dependen de hoy: se fija la fecha para que no venza.
     vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-27T15:00:00.000Z') })

@@ -25,7 +25,7 @@ import {
   type HistoryVisitReturnState,
 } from '../lib/historyVisitReturn'
 import { clampHistoryRange, planHistoryFetch, type HistorySpan } from '../lib/historyRange'
-import { cashierHistoryWindow, displayedCashLeft, exceptionalDiscountLabel, injectHistoryLabel, isShiftCorrectable, isSobreAparte } from '@carniceria/shared'
+import { cashierHistoryWindow, civilYmd, displayedCashLeft, exceptionalDiscountLabel, injectHistoryLabel, isShiftCorrectable, isSobreAparte } from '@carniceria/shared'
 import type { HistoryShiftRow, HistoryShiftDetail, GetHistoryShiftsPayload, StoreRow, PartialDeliveryRow } from '../types/hw-api'
 import { SaleAmountHitLine, SaleAmountSearchField, useSaleAmountSearch } from '../components/SaleAmountSearch'
 import TalonControlModal from '../components/TalonControlModal'
@@ -124,7 +124,8 @@ export default function HistoryScreen({
     const plan = planHistoryFetch(range.from, range.to, cache.span, prefer)
     const show = (rows: HistoryShiftRow[]) => {
       const visible = rows.filter(shift => {
-        const day = shift.startedAt.slice(0, 10)
+        // Día de Argentina: un turno que empieza a las 22 es de ese día, no del siguiente.
+        const day = civilYmd(new Date(shift.startedAt))
         return day >= range.from && day <= range.to && (!cache.span || (day >= cache.span.from && day <= cache.span.to))
       })
       setShifts([...visible].sort((a, b) => {
