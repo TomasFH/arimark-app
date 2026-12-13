@@ -175,6 +175,7 @@ describe('HistoryScreen — gastos del turno', () => {
     const user = userEvent.setup()
     render(<HistoryScreen onBack={vi.fn()} onLogout={vi.fn()} limitedToRecentWeeks />)
     await user.click(await screen.findByRole('button', { name: /Ana/ }))
+    await user.click(await screen.findByRole('button', { name: 'Ver detalle' }))
     expect(await screen.findByRole('button', { name: 'Corregir cierre' })).toBeInTheDocument()
     // Sin correcciones no hay bloque aparte.
     expect(screen.queryByText(/Correcciones/)).not.toBeInTheDocument()
@@ -220,6 +221,7 @@ describe('HistoryScreen — gastos del turno', () => {
     const user = userEvent.setup()
     render(<HistoryScreen onBack={vi.fn()} onLogout={vi.fn()} />)
     await user.click(await screen.findByRole('button', { name: /Ana/ }))
+    await user.click(await screen.findByRole('button', { name: 'Ver detalle' }))
     expect(screen.getByRole('button', { name: 'Corregir cierre' })).toBeInTheDocument()
   })
 

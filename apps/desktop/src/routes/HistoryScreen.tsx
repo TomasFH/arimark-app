@@ -25,7 +25,8 @@ import {
   type HistoryVisitReturnState,
 } from '../lib/historyVisitReturn'
 import { clampHistoryRange, planHistoryFetch, type HistorySpan } from '../lib/historyRange'
-import { cashierHistoryWindow, civilYmd, displayedCashLeft, exceptionalDiscountLabel, injectHistoryLabel, isShiftCorrectable, isSobreAparte } from '@carniceria/shared'
+import { cashierHistoryWindow, civilYmd, closeAmountsForStatus, DEFAULT_CASH_MARGIN, displayedCashLeft, exceptionalDiscountLabel, injectHistoryLabel, isShiftCorrectable, isSobreAparte, shiftCashStatus } from '@carniceria/shared'
+import CashStatusBadge from '../components/CashStatusBadge'
 import type { HistoryShiftRow, HistoryShiftDetail, GetHistoryShiftsPayload, StoreRow, PartialDeliveryRow } from '../types/hw-api'
 import { SaleAmountHitLine, SaleAmountSearchField, useSaleAmountSearch } from '../components/SaleAmountSearch'
 import TalonControlModal from '../components/TalonControlModal'
@@ -99,6 +100,11 @@ export default function HistoryScreen({
   const [detailError, setDetailError] = useState<string | null>(null)
   const detailRequest = useRef(0)
   const listRequest = useRef(0)
+  /** Margen de hoy: lo usan los turnos cerrados antes de que se guardara en cada uno. */
+  const [cashMargin, setCashMargin] = useState(DEFAULT_CASH_MARGIN)
+  useEffect(() => {
+    void window.hw.getCashMargin?.().then(r => { if (r.ok) setCashMargin(r.data.margin) })
+  }, [])
 
   // Cargar locales al montar
   useEffect(() => {
@@ -378,7 +384,9 @@ export default function HistoryScreen({
           )}
           {detail && (
             <ShiftDetail
+              key={detail.shift.id}
               detail={detail}
+              currentCashMargin={cashMargin}
               canCorrectClose={!limitedToRecentWeeks || isShiftCorrectable(detail.shift)}
               activeTab={detailTab}
               onActiveTab={setDetailTab}
@@ -491,6 +499,11 @@ function ShiftListItem({
           ) : null}
         </div>
       </div>
+      {shift.cashStatus && (
+        <div className="mt-1 min-w-0">
+          <CashStatusBadge status={shift.cashStatus} />
+        </div>
+      )}
       <TalonListMark summary={shift.talonSummary ?? null} />
     </button>
   )
@@ -614,6 +627,7 @@ function saleCountLabel(count: number): string {
 
 function ShiftDetail({
   detail,
+  currentCashMargin,
   canCorrectClose,
   activeTab,
   onActiveTab,
@@ -623,6 +637,8 @@ function ShiftDetail({
   onOpenVisit,
 }: {
   detail: HistoryShiftDetail
+  /** Margen de hoy, para turnos cerrados sin margen guardado. */
+  currentCashMargin: number
   /** La cajera no corrige cierres hasta la tanda B: si lo ve y no guarda, cree que corrigió. */
   canCorrectClose: boolean
   activeTab: HistoryDetailTab
@@ -642,7 +658,19 @@ function ShiftDetail({
   const start = toLocalDateTime(shift.startedAt)
   const end = shift.closedAt ? toLocalDateTime(shift.closedAt) : '—'
   const collections = collectionFacts(summary)
-  const drawer = drawerFacts(summary, shift)
+  const showCloseCorrection = Boolean(shift.closedAt) && canCorrectClose
+  // «Quedó en la caja» ya está junto a «Corregir cierre»: no se repite.
+  const drawer = drawerFacts(summary, shift, !showCloseCorrection)
+  // Misma cuenta que la pantalla de cierre: el esperado ya trae las correcciones.
+  const closeAmounts = closeAmountsForStatus(shift)
+  const cashStatus = shift.closedAt
+    ? shiftCashStatus(
+      { cashLeft: closeAmounts.cashLeft, withdrawn: closeAmounts.withdrawn, expectedCash: summary.cashInHand },
+      shift.cashMargin ?? currentCashMargin,
+    )
+    : null
+  // Turno abierto: no hay estado, el detalle se ve entero.
+  const [showMore, setShowMore] = useState(!shift.closedAt)
   // Turno cerrado de esta semana o la anterior: se corrige desde cada pestaña.
   const canCorrect = Boolean(shift.closedAt) && isShiftCorrectable(shift)
   const [selectedSaleId, setSelectedSaleId] = useState<string | null>(null)
@@ -701,6 +729,26 @@ function ShiftDetail({
           </div>
         </div>
 
+        {shift.closedAt && (
+          <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 border-t border-line pt-3">
+            {cashStatus
+              ? <CashStatusBadge status={cashStatus} size="md" />
+              : <span className="text-xs text-muted">Caja sin anotar</span>}
+            <button
+              type="button"
+              aria-expanded={showMore}
+              onClick={() => setShowMore(value => !value)}
+              className="ml-auto shrink-0 rounded-md px-1.5 py-0.5 text-xs text-ink underline decoration-line underline-offset-2 hover:bg-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+            >
+              {showMore ? 'Ocultar detalle' : 'Ver detalle'}
+            </button>
+          </div>
+        )}
+        {shift.closedAt && unknownNote && !showMore && (
+          <p className="text-xs text-ink" data-testid="unknown-method-note-short">{unknownNote}</p>
+        )}
+
+        {showMore && (<>
         {(collections.length > 0 || unknownMethodTotal > 0) && (
           <div className="border-t border-line pt-3">
             <p className="text-xs text-muted">Cómo se cobró</p>
@@ -760,7 +808,7 @@ function ShiftDetail({
           </div>
         )}
 
-        {shift.closedAt && canCorrectClose && (
+        {showCloseCorrection && (
           <div className="border-t border-line pt-3">
             <ShiftCloseCorrection
               key={`${shift.id}:${shift.cashLeft ?? ''}:${shift.deliveredAmount ?? ''}:${shift.closingCash ?? ''}`}
@@ -779,9 +827,10 @@ function ShiftDetail({
             />
           </div>
         )}
+        </>)}
       </div>
 
-      {detail.cashHandover && <CashHandoverAuditCard key={shift.id} audit={detail.cashHandover} />}
+      {showMore && detail.cashHandover && <CashHandoverAuditCard key={shift.id} audit={detail.cashHandover} />}
 
       {shift.closedAt && (
         <TalonControlCard summary={detail.talonSummary ?? null} onOpen={() => setShowTalonControl(true)} />
@@ -1182,7 +1231,11 @@ function activePartialTotal(rows: readonly PartialDeliveryRow[] | null | undefin
   return (rows ?? []).filter(d => !d.voidedAt).reduce((acc, d) => acc + d.amount, 0)
 }
 
-function drawerFacts(summary: HistoryShiftDetail['summary'], shift: HistoryShiftDetail['shift']): FactItem[] {
+function drawerFacts(
+  summary: HistoryShiftDetail['summary'],
+  shift: HistoryShiftDetail['shift'],
+  withCashLeft: boolean,
+): FactItem[] {
   const items: FactItem[] = []
   items.push({ label: 'Efectivo al iniciar', value: formatARS(shift.openingCash) })
   if (summary.totalExpenses > 0) items.push({ label: 'Gastos', value: `- ${formatARS(summary.totalExpenses)}`, tone: 'muted' })
@@ -1207,7 +1260,7 @@ function drawerFacts(summary: HistoryShiftDetail['summary'], shift: HistoryShift
   }
   items.push({ label: 'Efectivo esperado', value: formatARS(summary.cashInHand - partialTotal) })
   const left = displayedCashLeft(shift)
-  if (left != null) items.push({ label: 'Quedó en la caja', value: formatARS(left) })
+  if (withCashLeft && left != null) items.push({ label: 'Quedó en la caja', value: formatARS(left) })
   const finalDelivered = shift.deliveredAmount != null ? shift.deliveredAmount - partialTotal : null
   if (finalDelivered != null && finalDelivered > 0) {
     const who = shift.deliveredTo?.trim()

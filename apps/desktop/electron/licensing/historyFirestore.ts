@@ -74,6 +74,7 @@ interface FsShift {
   providerAccountTotal?: number | null
   partialDeliveries?: unknown
   talonControl?: unknown
+  cashMargin?: number | null
 }
 
 interface FsSaleItem {
@@ -290,6 +291,10 @@ export async function fetchHistoryShiftsFromFirestore(
       contributionTotal: s.contributionTotal ?? null,
       walletCashTotal: s.walletCashTotal ?? null,
       moneySnapshottedAt: s.moneySnapshottedAt ?? null,
+      cashLeft: s.cashLeft ?? null,
+      closingCash: s.closingCash ?? null,
+      deliveredAmount: s.deliveredAmount ?? null,
+      cashMargin: s.cashMargin ?? null,
     }))
     const talonSummary = parseTalonSummary(s.talonControl)
     if (talonSummary) rows[rows.length - 1].talonSummary = talonSummary
@@ -379,6 +384,7 @@ export function mergeHistoryShiftDetails(
     ...chosen,
     sobreAparteTotal: chosen.sobreAparteTotal ?? local.shift.sobreAparteTotal ?? remote.shift.sobreAparteTotal ?? null,
     providerAccountTotal: chosen.providerAccountTotal ?? local.shift.providerAccountTotal ?? remote.shift.providerAccountTotal ?? null,
+    cashMargin: chosen.cashMargin ?? local.shift.cashMargin ?? remote.shift.cashMargin ?? null,
     // La PC que abrió el turno tiene la lista; si esta no, vale la de la nube.
     partialDeliveries: local.shift.partialDeliveries?.length
       ? local.shift.partialDeliveries
@@ -726,6 +732,7 @@ export async function fetchHistoryShiftDetailFromFirestore(
         deliveredTo: shift.deliveredTo,
         sobreAparteTotal: sobreAparteShown(shift.sobreAparteTotal, historyExpenses),
         providerAccountTotal: shift.providerAccountTotal ?? null,
+        cashMargin: typeof shift.cashMargin === 'number' ? shift.cashMargin : null,
         partialDeliveries: parsePartialDeliveries(shift.partialDeliveries),
         notes: shift.notes,
         source: shift.source === 'mobile' ? 'mobile' : 'desktop',

@@ -65,11 +65,11 @@ describe('buildCloseShiftRecapLines', () => {
     }))
     expect(withDiff.find(l => l.label === 'Cobrado digital')?.value).toBe(formatRecapMoney(2000))
     expect(withDiff.find(l => l.label === 'Débito')?.indent).toBe(true)
-    expect(withDiff.find(l => l.label === 'Faltante')?.tone).toBe('bad')
+    expect(withDiff.find(l => l.label === 'Faltó')?.tone).toBe('bad')
 
     const zeroLeft = buildCloseShiftRecapLines(base({ countedRegister: 0, diff: -15000 }))
     expect(zeroLeft.find(l => l.label === 'Queda en la caja')?.value).toBe(formatRecapMoney(0))
-    expect(zeroLeft.find(l => l.label === 'Faltante')?.value).toBe(formatRecapMoney(15000))
+    expect(zeroLeft.find(l => l.label === 'Faltó')?.value).toBe(formatRecapMoney(15000))
   })
 
   it('muestra caja cuadrada y entrega', () => {
@@ -81,7 +81,7 @@ describe('buildCloseShiftRecapLines', () => {
       notes: 'Todo ok',
     }))
     expect(lines.find(l => l.label === 'Entregado a Admin')).toBeTruthy()
-    expect(lines.find(l => l.label === 'Caja')?.value).toBe('Cuadrada')
+    expect(lines.find(l => l.label === 'Caja')?.value).toBe('Dio bien')
     expect(lines.find(l => l.label === 'Notas')?.value).toBe('Todo ok')
   })
 
@@ -117,6 +117,6 @@ describe('buildCloseShiftRecapLines', () => {
     expect(lines.find(l => l.label === 'Señas Débito')).toBeTruthy()
     expect(lines.find(l => l.label === 'Señas Billetera Virtual')).toBeTruthy()
     expect(lines.find(l => l.label === 'Señas Crédito')).toBeTruthy()
-    expect(lines.find(l => l.label === 'Sobrante')?.tone).toBe('info')
+    expect(lines.find(l => l.label === 'Sobró')?.tone).toBe('info')
   })
 })

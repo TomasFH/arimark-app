@@ -87,6 +87,8 @@ interface RemoteShiftDoc {
   sobreAparteTotal?: number | null
   providerAccountTotal?: number | null
   priceChangedSales?: number | null
+  /** Margen de la caja vigente al cerrar. No es plata: no está entre las claves selladas. */
+  cashMargin?: number | null
 }
 
 export interface ReconcileShiftsFilter {
@@ -263,6 +265,7 @@ function adoptRemoteClose(
   const notes = remoteText(data.notes)
   const closedByUserId = remoteText(data.closedByUserId)
   const closedByName = remoteText(data.closedByName)
+  const cashMargin = finiteAmount(data.cashMargin)
   const money = local.openedLocally ? snapshotShiftMoney(db, local, now) : null
   const adoptedMoney = local.openedLocally ? {} : remoteSealedMoney(data)
 
@@ -276,6 +279,7 @@ function adoptRemoteClose(
     ...(notes != null && !local.notes ? { notes } : {}),
     ...(closedByUserId != null ? { closedByUserId } : {}),
     ...(closedByName != null ? { closedByName } : {}),
+    ...(cashMargin != null && local.cashMargin == null ? { cashMargin } : {}),
     ...(money ?? {}),
     ...adoptedMoney,
     closingCounted: local.closingCounted || data.closingBillsCounted === true,
@@ -320,6 +324,7 @@ function shiftPushPayload(
       cashLeft: amountForPush(row.cashLeft, remote?.cashLeft),
       closedByUserId: textForPush(row.closedByUserId, remote?.closedByUserId),
       closedByName: textForPush(row.closedByName, remote?.closedByName),
+      cashMargin: amountForPush(row.cashMargin, remote?.cashMargin),
       soldTotal: amountForPush(row.soldTotal, remote?.soldTotal),
       cashTotal: amountForPush(row.cashTotal, remote?.cashTotal),
       cardWalletTotal: amountForPush(row.cardWalletTotal, remote?.cardWalletTotal),
@@ -515,6 +520,7 @@ export async function reconcileStoreShifts(
           cashLeft,
           closedByUserId: remoteText(data.closedByUserId),
           closedByName: remoteText(data.closedByName),
+          cashMargin: finiteAmount(data.cashMargin),
           openedLocally: false,
           soldTotal: finiteAmount(data.soldTotal),
           cashTotal: finiteAmount(data.cashTotal),

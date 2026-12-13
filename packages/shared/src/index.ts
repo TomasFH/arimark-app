@@ -259,6 +259,15 @@ export {
 } from './shiftCloseBox'
 export type { ShiftCloseBox, ShiftCloseBoxInput } from './shiftCloseBox'
 export {
+  DEFAULT_CASH_MARGIN,
+  closeAmountsForStatus,
+  fichaExpectedCash,
+  normalizeCashMargin,
+  shiftCashStatus,
+  shiftCashStatusText,
+} from './shiftCashStatus'
+export type { ShiftCashStatus } from './shiftCashStatus'
+export {
   boxAporteAmount,
   expectedRegisterCash,
   pickWrittenAmount,

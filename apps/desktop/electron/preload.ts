@@ -207,6 +207,8 @@ const hw: HwApi = {
 
   getCashDiscountRule: () => ipcRenderer.invoke(IPC.GET_CASH_DISCOUNT_RULE),
   setCashDiscountRule: payload => ipcRenderer.invoke(IPC.SET_CASH_DISCOUNT_RULE, payload),
+  getCashMargin: () => ipcRenderer.invoke(IPC.GET_CASH_MARGIN),
+  setCashMargin: payload => ipcRenderer.invoke(IPC.SET_CASH_MARGIN, payload),
 
   listShiftCebo: payload => ipcRenderer.invoke(IPC.LIST_SHIFT_CEBO, payload),
   registerCebo: payload => ipcRenderer.invoke(IPC.REGISTER_CEBO, payload),

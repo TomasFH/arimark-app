@@ -22,6 +22,7 @@ import { loadCashHandoverForStore, pushUnsyncedShifts, reconcileStoreShifts } fr
 import type { CashHandoverSnapshot, IpcResult, ShiftInfo, ShiftSummary } from '../../src/types/hw-api'
 import { addDepositToTotals, emptyDepositTotals } from '../lib/depositPayments'
 import { cashDebtCollected } from '../lib/debtCash'
+import { currentCashMargin } from '../db/cashMargin'
 
 const billLineSchema = z.object({
   denomination: z.number().int().positive(),
@@ -613,6 +614,7 @@ export function registerShiftHandlers(): void {
             closedAt: now,
             closingCash: storedClosingCash,
             cashLeft: declaredLeft,
+            cashMargin: currentCashMargin(t),
             safeAmount: safeAmount ?? null,
             deliveredAmount: storedDelivered,
             deliveredTo: deliveredTo ?? null,
@@ -801,6 +803,7 @@ export function registerShiftHandlers(): void {
           closedAt: now,
           ...(partials > 0 ? { deliveredAmount: partials } : {}),
           notes: shift.notes ?? 'Cerrado por un jefe',
+          cashMargin: currentCashMargin(db),
           closedByUserId: closer.closedByUserId,
           closedByName: closer.closedByName,
           syncedAt: null,
@@ -876,6 +879,7 @@ export function registerShiftHandlers(): void {
           closingCash: closingCashFromParts(cashLeft, withdrawn),
           closedByUserId: closer.closedByUserId,
           closedByName: closer.closedByName,
+          cashMargin: currentCashMargin(db),
           syncedAt: null,
           ...(money ?? {}),
         })

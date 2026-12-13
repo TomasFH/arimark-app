@@ -42,6 +42,17 @@ export const stores = sqliteTable('stores', {
   discountRulesUpdatedAt: text('discount_rules_updated_at'),
   /** true = los descuentos de esta PC todavía no se subieron. */
   discountRulesPending: integer('discount_rules_pending', { mode: 'boolean' }).notNull().default(false),
+  /**
+   * Margen de la caja en pesos: hasta ahí un faltante o sobrante «dio bien».
+   * Es de todos los locales: se guarda igual en cada uno. Null = el de fábrica.
+   */
+  cashMargin: integer('cash_margin'),
+  /** Último cambio del margen. Entre PCs gana el más nuevo. */
+  cashMarginUpdatedAt: text('cash_margin_updated_at'),
+  /** Nombre del jefe que lo cambió. */
+  cashMarginUpdatedBy: text('cash_margin_updated_by'),
+  /** true = el margen de esta PC todavía no se subió. */
+  cashMarginPending: integer('cash_margin_pending', { mode: 'boolean' }).notNull().default(false),
   /** null = pendiente de push a Firestore; ISO string = ya sincronizado. */
   syncedAt: text('synced_at'),
 })
@@ -360,6 +371,11 @@ export const shifts = sqliteTable(
     providerAccountTotal: real('provider_account_total'),
     /** Ventas con algún producto fuera de la lista. Null = la ficha no lo tiene. 0 es un dato. */
     priceChangedSales: integer('price_changed_sales'),
+    /**
+     * Margen de la caja vigente al cerrar (pesos). Así cambiar el margen no
+     * cambia los turnos viejos. Null = cerrado antes: se usa el de hoy.
+     */
+    cashMargin: integer('cash_margin'),
   },
   table => [index('idx_shifts_store').on(table.storeId, table.startedAt)]
 )

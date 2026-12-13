@@ -11,6 +11,18 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 ### Historial de turnos
 
 - **Se ven los turnos que empiezan después de las 21.** Antes, un turno abierto a la noche (por ejemplo a las 22) no aparecía en el Historial hasta el día siguiente. Ahora aparece en su día.
+- **Se ve de un vistazo si la caja dio bien.** Antes había que leer los números para saber si faltó o sobró plata. Ahora cada turno cerrado dice «Dio bien» (en gris), «Faltó $…» (en rojo) o «Sobró $…» (en ámbar), en la lista y arriba del detalle. «Dio bien» es que la diferencia no pasa del margen (arranca en $1.000), y también muestra cuánto faltó o sobró.
+- **Si se carga una venta olvidada o se anula algo, el estado se acomoda.** Antes, cargar la venta olvidada no cambiaba lo que se veía del turno. Ahora el «Sobró» se va solo si la venta explica la diferencia.
+- **El detalle del turno es más corto.** Antes se veían todas las cuentas de la caja de entrada. Ahora arriba está lo importante (vendido y estado de la caja) y el resto se abre con «Ver detalle».
+- **«Quedó en la caja» aparece una sola vez** en el detalle de un turno cerrado (antes salía dos veces).
+
+### Cierre de caja
+
+- **El resumen del cierre usa el margen.** Antes decía «Faltante» o «Sobrante» por cualquier diferencia, aunque fueran $50. Ahora, dentro del margen, dice «Dio bien» con el número al lado; si se pasa, «Faltó» o «Sobró».
+
+### Locales (solo los jefes)
+
+- **Margen de la caja.** Nuevo: arriba de la lista de locales, «Margen de la caja (todos los locales): $1.000 · Cambiar». Es el mismo para todos los locales. Cambiarlo no cambia los turnos ya cerrados.
 
 ---
 

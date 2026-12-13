@@ -11,7 +11,7 @@ Para un chat nuevo: «leé el HANDOFF y decime en qué quedamos».
 - **Después de la 0.7.15 (para el próximo instalador):** el Historial muestra en su día los turnos que empiezan después de las 21 (antes usaba el día UTC y los escondía hasta el día siguiente).
 - **Lo que falta, en orden:**
   1. Probar deudas sin internet en la PC de casa (no con TeamViewer abierto): «Saldar deuda» registra el pago, «Ajustar deuda» queda bloqueado, al volver internet el aviso se va solo.
-  2. Historial compacto con «Dio bien / Faltó / Sobró», donde «Dio bien» es dentro del margen de $1.000 (punto 2 de `docs/ANTES_DE_LA_1.0.md`, Opus). El margen va a pasar a un ajuste de los jefes en «Gestión de locales».
+  2. Historial compacto: **hecho en código el 13/12, falta probarlo en la app** (modo pruebas y `dev:prod`, en claro y en oscuro) y lo que dice el punto 2 de `docs/ANTES_DE_LA_1.0.md`. Migración `0082`. Sin cambiar reglas. Piezas: `packages/shared/src/shiftCashStatus.ts` (la cuenta), `electron/db/cashMargin.ts` y `ipc/cashMargin.handler.ts` (el margen), `electron/licensing/historyCashStatus.ts` (estado de la lista con correcciones), `CashMarginSetting` en «Gestión de locales», `CashStatusBadge` y el detalle con «Ver detalle» en `HistoryScreen`.
   3. Tamaño de pantalla (primera semana de enero).
   4. Stock.
 - **0.7.15 instalada en Camarones (12/12).** Oso resuelto: el desarrollador ajustó la deuda a mano a **$996.053** (igual al cuaderno). Las visitas del 11 y 12/12 no se corrigieron: el stock y los costos de esos días quedan corridos, aceptado. Si el saldo vuelve a desviarse, revisar.

@@ -110,6 +110,8 @@ export const IPC = {
   // Descuento por pago en efectivo
   GET_CASH_DISCOUNT_RULE: 'ipc:get-cash-discount-rule',
   SET_CASH_DISCOUNT_RULE: 'ipc:set-cash-discount-rule',
+  GET_CASH_MARGIN: 'ipc:get-cash-margin',
+  SET_CASH_MARGIN: 'ipc:set-cash-margin',
 
   // Cebo del turno
   LIST_SHIFT_CEBO: 'ipc:list-shift-cebo',

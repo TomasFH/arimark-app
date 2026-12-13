@@ -9,6 +9,7 @@ import { registerShiftHandlers } from './shift.handler'
 import { registerSaleHandlers } from './sale.handler'
 import { registerExpenseHandlers } from './expense.handler'
 import { registerCashDiscountHandlers } from './cashDiscount.handler'
+import { registerCashMarginHandlers } from './cashMargin.handler'
 import { registerCeboHandlers } from './cebo.handler'
 import { registerMerchIntakeHandlers } from './merchIntake.handler'
 import { registerMerchVisitCorrectionHandlers } from './merchVisitCorrection.handler'
@@ -58,6 +59,7 @@ export function registerAllHandlers(manager: HardwareManager): void {
   registerSaleHandlers()
   registerExpenseHandlers()
   registerCashDiscountHandlers()
+  registerCashMarginHandlers()
   registerCeboHandlers()
   registerMerchIntakeHandlers()
   registerMerchVisitCorrectionHandlers()

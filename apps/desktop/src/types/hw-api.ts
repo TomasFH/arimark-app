@@ -4,7 +4,7 @@
  * Todo pasa por este contrato.
  */
 
-import type { BillLine, ButcherValeDiscountRule, CashDiscountBlock, CashHandoverAudit, ChickenVisit, CustomerHistoryPage, MediaResVisit, MerchIntakeLineSnapshot, MerchIntakePaymentKind, MerchIntakeTemplate, MerchIntakeUnit, MerchVisitFormLine, MerchVisitLineDraft, MerchVisitRevision, MerchWeekBook, ShiftRevisionView, PeriodFiadoAccount, SalePriceFlag, SalePriceOrigin, SaleLineSource, SaleTicketRecord, TalonControlSummary, TalonEntry, ProviderIntakeKind, StoreHoursBlock, SummaryExpenseInput, SummaryFiadoSlice, SummaryPurchaseIntake, SummaryShiftCard } from '@carniceria/shared'
+import type { BillLine, ButcherValeDiscountRule, ShiftCashStatus,CashDiscountBlock, CashHandoverAudit, ChickenVisit, CustomerHistoryPage, MediaResVisit, MerchIntakeLineSnapshot, MerchIntakePaymentKind, MerchIntakeTemplate, MerchIntakeUnit, MerchVisitFormLine, MerchVisitLineDraft, MerchVisitRevision, MerchWeekBook, ShiftRevisionView, PeriodFiadoAccount, SalePriceFlag, SalePriceOrigin, SaleLineSource, SaleTicketRecord, TalonControlSummary, TalonEntry, ProviderIntakeKind, StoreHoursBlock, SummaryExpenseInput, SummaryFiadoSlice, SummaryPurchaseIntake, SummaryShiftCard } from '@carniceria/shared'
 
 export type { BillLine, CashDiscountBlock, CashHandoverAudit, MerchIntakeLineSnapshot, MerchIntakePaymentKind, MerchIntakeTemplate, MerchIntakeUnit, MerchVisitFormLine, MerchVisitLineDraft, MerchWeekBook, ProviderIntakeKind }
 
@@ -1547,6 +1547,14 @@ export interface GetDraftStockCountPayload {
 // Historial completo (Fase 7 — solo admin)
 // ---------------------------------------------------------------------------
 
+/** Margen de la caja: hasta ahí un faltante o sobrante «dio bien». */
+export interface CashMarginView {
+  margin: number
+  /** Null = nunca se cambió (es el de fábrica). */
+  updatedAt: string | null
+  updatedBy: string | null
+}
+
 export interface HistoryShiftRow {
   id: string
   shiftType: ShiftType
@@ -1570,6 +1578,15 @@ export interface HistoryShiftRow {
   source?: 'desktop' | 'mobile'
   /** Resumen del control de talones terminado. Null o ausente: sin controlar. */
   talonSummary?: TalonControlSummary | null
+  /** Datos del cierre, para el estado de la caja. */
+  cashLeft?: number | null
+  closingCash?: number | null
+  deliveredAmount?: number | null
+  /** Margen guardado al cerrar. Null = cerrado antes de que existiera. */
+  cashMargin?: number | null
+  moneySnapshottedAt?: string | null
+  /** ¿Dio bien? Con las correcciones de esta PC. Null = no se puede saber. */
+  cashStatus?: ShiftCashStatus | null
 }
 
 export interface RemoteEmployeeValeRow {
@@ -1785,6 +1802,8 @@ export interface HistoryShiftDetail {
     partialDeliveries?: PartialDeliveryRow[]
     notes: string | null
     source?: 'desktop' | 'mobile'
+    /** Margen guardado al cerrar. Null = cerrado antes: se usa el de hoy. */
+    cashMargin?: number | null
   }
   cashHandover?: CashHandoverAudit | null
   /** Resumen del control de talones terminado. Null o ausente: sin controlar. */
@@ -2328,6 +2347,10 @@ export interface HwApi {
   getExpenseCategories: () => Promise<IpcResult<string[]>>
 
   getCashDiscountRule: () => Promise<IpcResult<DiscountRulesView>>
+  /** Margen de la caja (igual en todos los locales). */
+  getCashMargin: () => Promise<IpcResult<CashMarginView>>
+  /** Solo los jefes. */
+  setCashMargin: (payload: { margin: number }) => Promise<IpcResult<CashMarginView>>
   setCashDiscountRule: (payload: {
     minAmount: number
     percent: number

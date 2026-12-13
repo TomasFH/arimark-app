@@ -92,7 +92,7 @@ describe('CloseShiftScreen — monto que queda', () => {
 
     expect(await screen.findByRole('heading', { name: 'Caja cerrada' })).toBeInTheDocument()
     expect(screen.getByText('Queda en la caja')).toBeInTheDocument()
-    expect(screen.getByText('Faltante')).toBeInTheDocument()
+    expect(screen.getByText('Faltó')).toBeInTheDocument()
     expect(onConfirmed).not.toHaveBeenCalled()
     expect(lastClosePayload()).toMatchObject({ closingCash: 0 })
     expect(lastClosePayload().billDenominations).toBeUndefined()

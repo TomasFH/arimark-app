@@ -21,6 +21,10 @@ export interface HistoryListFicha {
   contributionTotal: number | null
   walletCashTotal: number | null
   moneySnapshottedAt: string | null
+  cashLeft?: number | null
+  closingCash?: number | null
+  deliveredAmount?: number | null
+  cashMargin?: number | null
 }
 
 function finite(value: number | null | undefined): number | null {
@@ -68,5 +72,10 @@ export function historyListRowFromFicha(ficha: HistoryListFicha): HistoryShiftRo
     totalDeposits: null,
     source: ficha.source === 'mobile' ? 'mobile' : 'desktop',
     totalsSealed: sealed,
+    cashLeft: finite(ficha.cashLeft),
+    closingCash: finite(ficha.closingCash),
+    deliveredAmount: finite(ficha.deliveredAmount),
+    cashMargin: finite(ficha.cashMargin),
+    moneySnapshottedAt: sealed ? ficha.moneySnapshottedAt : null,
   }
 }

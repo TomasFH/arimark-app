@@ -575,6 +575,13 @@
       "when": 1797121814741,
       "tag": "0081_debt_balance_snapshots",
       "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "6",
+      "when": 1797208214741,
+      "tag": "0082_cash_margin",
+      "breakpoints": true
     }
   ]
 }

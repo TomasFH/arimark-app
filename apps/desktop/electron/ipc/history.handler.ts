@@ -35,6 +35,7 @@ import { argentinaEndOfDayIso, argentinaMidnightIso, buildCashHandoverAudit, cas
 import { merchDbLineToSnapshot } from '../licensing/merchIntakeDb'
 import { listPartialDeliveries } from '../db/partialDeliveries'
 import { historyListRowFromFicha } from '../licensing/historyListRow'
+import { withCashStatuses } from '../licensing/historyCashStatus'
 import { talonSummariesByShift } from './talonControl.handler'
 import { historyVisitLinesFromSnapshots, unpaidArrivalFromIntake, type HistoryUnpaidArrival } from '../licensing/historyVisitLines'
 import { debtPaymentMethod } from '../lib/debtPaymentMethod'
@@ -146,6 +147,10 @@ export function registerHistoryHandlers(): void {
         contributionTotal: s.contributionTotal,
         walletCashTotal: s.walletCashTotal,
         moneySnapshottedAt: s.moneySnapshottedAt,
+        cashLeft: s.cashLeft,
+        closingCash: s.closingCash,
+        deliveredAmount: s.deliveredAmount,
+        cashMargin: s.cashMargin,
       }))
 
       if (!useRemote) {
@@ -600,6 +605,7 @@ export function registerHistoryHandlers(): void {
           partialDeliveries: listPartialDeliveries(db, shift.id),
           notes: shift.notes,
           source: shift.source === 'mobile' ? 'mobile' : 'desktop',
+          cashMargin: shift.cashMargin ?? null,
         },
         cashHandover: buildCashHandoverAudit({
           cashierName,
@@ -736,10 +742,12 @@ function withLocalTalonSummary(
   return { ...detail, talonSummary: local }
 }
 
+/** Lo que la lista suma de esta PC: talones controlados y estado de la caja. */
 function withLocalTalonSummaries(
   db: ReturnType<typeof getDb>,
-  rows: HistoryShiftRow[],
+  listRows: HistoryShiftRow[],
 ): HistoryShiftRow[] {
+  const rows = withCashStatuses(db, listRows)
   const map = talonSummariesByShift(db, rows.map(r => r.id))
   if (map.size === 0) return rows
   return rows.map(r => {

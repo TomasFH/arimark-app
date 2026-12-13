@@ -64,6 +64,10 @@ interface RemoteStoreDoc {
   butcherValePercentBelow?: number | null
   /** Último cambio de los descuentos. Sin esto (documento viejo) vale el último cambio anotado. */
   discountRulesUpdatedAt?: string | null
+  /** Margen de la caja (igual en todos los locales). Gana el cambio más nuevo. */
+  cashMargin?: number | null
+  cashMarginUpdatedAt?: string | null
+  cashMarginUpdatedBy?: string | null
 }
 
 function hoursScheduleForSqlite(raw: unknown): string | null {
@@ -237,6 +241,48 @@ function reconcileDiscountRules(
   return false
 }
 
+interface RemoteCashMargin {
+  margin: number | null
+  /** '' = la nube no lo tiene. */
+  updatedAt: string
+  updatedBy: string | null
+}
+
+function remoteCashMargin(data: RemoteStoreDoc): RemoteCashMargin {
+  const updatedAt = typeof data.cashMarginUpdatedAt === 'string' ? data.cashMarginUpdatedAt.trim() : ''
+  return {
+    margin: optionalNumber(data.cashMargin),
+    updatedAt,
+    updatedBy: typeof data.cashMarginUpdatedBy === 'string' ? data.cashMarginUpdatedBy : null,
+  }
+}
+
+/**
+ * Margen de la caja: gana el cambio más nuevo, como los descuentos.
+ * Devuelve true si esta PC tiene uno más nuevo y hay que volver a subirlo.
+ */
+function reconcileCashMargin(
+  id: string,
+  existing: { syncedAt: string | null; cashMarginUpdatedAt: string | null; cashMarginPending: boolean },
+  remote: RemoteCashMargin,
+): boolean {
+  const localTs = existing.cashMarginUpdatedAt ?? ''
+  if (remote.updatedAt < localTs) {
+    if (existing.cashMarginPending) return false
+    const syncedAt = existing.syncedAt === STORE_SYNC_UNARCHIVE ? existing.syncedAt : null
+    getDb().update(stores).set({ cashMarginPending: true, syncedAt }).where(eq(stores.id, id)).run()
+    return true
+  }
+  if (remote.updatedAt === localTs) return false
+  getDb().update(stores).set({
+    cashMargin: remote.margin,
+    cashMarginUpdatedAt: remote.updatedAt,
+    cashMarginUpdatedBy: remote.updatedBy,
+    cashMarginPending: false,
+  }).where(eq(stores.id, id)).run()
+  return false
+}
+
 /**
  * true si el local quedó archivado y hay que volver a empujar esa baja
  * (otro dispositivo había republicado el placeholder como activo).
@@ -256,15 +302,19 @@ function upsertStoreFromRemote(data: RemoteStoreDoc, docId: string, tenantId: st
       archivedAt: stores.archivedAt,
       discountRulesUpdatedAt: stores.discountRulesUpdatedAt,
       discountRulesPending: stores.discountRulesPending,
+      cashMarginUpdatedAt: stores.cashMarginUpdatedAt,
+      cashMarginPending: stores.cashMarginPending,
     })
     .from(stores)
     .where(eq(stores.id, id))
     .get()
+  const cashMargin = remoteCashMargin(data)
 
   let repushDiscounts = false
   if (existing) {
     mergeRemoteAudits(id, parseRemoteAudits(data.cashDiscountAudits))
     repushDiscounts = reconcileDiscountRules(id, existing, discountRules)
+    if (reconcileCashMargin(id, existing, cashMargin)) repushDiscounts = true
     if (repushDiscounts) existing.syncedAt = existing.syncedAt === STORE_SYNC_UNARCHIVE ? existing.syncedAt : null
   }
 
@@ -301,6 +351,10 @@ function upsertStoreFromRemote(data: RemoteStoreDoc, docId: string, tenantId: st
     butcherValePercentBelow: discountRules.butcherValePercentBelow,
     discountRulesUpdatedAt: discountRules.updatedAt || null,
     discountRulesPending: false,
+    cashMargin: cashMargin.margin,
+    cashMarginUpdatedAt: cashMargin.updatedAt || null,
+    cashMarginUpdatedBy: cashMargin.updatedBy,
+    cashMarginPending: false,
     syncedAt: now,
   })
     .onConflictDoUpdate({
@@ -401,15 +455,24 @@ export async function pushUnsyncedStores(tenantId: string): Promise<void> {
         payload.discountRulesUpdatedAt = s.discountRulesUpdatedAt ?? null
         payload.cashDiscountAudits = auditsForPush(s.id)
       }
+      // El margen sube solo si se cambió acá, igual que los descuentos.
+      const pushMargin = s.cashMarginPending && s.cashMarginUpdatedAt != null
+      if (pushMargin) {
+        payload.cashMargin = s.cashMargin ?? null
+        payload.cashMarginUpdatedAt = s.cashMarginUpdatedAt
+        payload.cashMarginUpdatedBy = s.cashMarginUpdatedBy ?? null
+      }
       if (s.syncedAt === STORE_SYNC_UNARCHIVE) {
         payload.reactivatedAt = new Date().toISOString()
       }
       await setDoc(ref, payload, { merge: true })
 
       db.update(stores)
-        .set(pushDiscounts
-          ? { syncedAt: now, discountRulesPending: false }
-          : { syncedAt: now })
+        .set({
+          syncedAt: now,
+          ...(pushDiscounts ? { discountRulesPending: false } : {}),
+          ...(pushMargin ? { cashMarginPending: false } : {}),
+        })
         .where(eq(stores.id, s.id))
         .run()
     } catch (err) {

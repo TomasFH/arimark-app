@@ -2,6 +2,7 @@
  * Líneas del resumen que se muestra DESPUÉS de confirmar el cierre de caja.
  * La pregunta “¿cerrar?” es otro modal; este es el recap post-cierre.
  */
+import { shiftCashStatusText, type ShiftCashStatus } from '@carniceria/shared'
 export interface CloseRecapLine {
   label: string
   value: string
@@ -57,6 +58,8 @@ export interface CloseRecapInput {
   deliveredTo: string
   countedRegister: number
   diff: number
+  /** Margen de la caja. Sin margen, solo exacto «Dio bien». */
+  cashMargin?: number
   notes: string
 }
 
@@ -151,12 +154,16 @@ export function buildCloseShiftRecapLines(input: CloseRecapInput): CloseRecapLin
     })
   }
   lines.push({ label: 'Queda en la caja', value: formatRecapMoney(input.countedRegister) })
-  if (input.diff === 0) {
-    lines.push({ label: 'Caja', value: 'Cuadrada', tone: 'ok' })
+  // diff: positivo = sobró. Dentro del margen, «Dio bien» con el número al lado.
+  const difference = -Math.round(input.diff)
+  const margin = input.cashMargin ?? 0
+  if (Math.abs(difference) <= margin) {
+    const status: ShiftCashStatus = { kind: 'ok', difference }
+    lines.push({ label: 'Caja', value: shiftCashStatusText(status, formatRecapMoney), tone: 'ok' })
   } else if (input.diff > 0) {
-    lines.push({ label: 'Sobrante', value: formatRecapMoney(input.diff), tone: 'info' })
+    lines.push({ label: 'Sobró', value: formatRecapMoney(input.diff), tone: 'info' })
   } else {
-    lines.push({ label: 'Faltante', value: formatRecapMoney(Math.abs(input.diff)), tone: 'bad' })
+    lines.push({ label: 'Faltó', value: formatRecapMoney(Math.abs(input.diff)), tone: 'bad' })
   }
   if (input.notes) {
     lines.push({ label: 'Notas', value: input.notes })

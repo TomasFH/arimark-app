@@ -84,6 +84,11 @@ export default function CloseShiftScreen({ onConfirmed, onCancel }: Props) {
     notes: string
   } | null>(null)
   const [draftStockCount, setDraftStockCount] = useState(false)
+  /** Margen de la caja: dentro de él, el resumen dice «Dio bien». */
+  const [cashMargin, setCashMargin] = useState<number | undefined>(undefined)
+  useEffect(() => {
+    void window.hw.getCashMargin?.().then(r => { if (r.ok) setCashMargin(r.data.margin) })
+  }, [])
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -288,6 +293,7 @@ export default function CloseShiftScreen({ onConfirmed, onCancel }: Props) {
         deliveredTo: closedSummary.deliveredTo,
         countedRegister: closedSummary.countedRegister,
         diff: closedSummary.diff,
+        cashMargin,
         notes: closedSummary.notes,
       })
     : []

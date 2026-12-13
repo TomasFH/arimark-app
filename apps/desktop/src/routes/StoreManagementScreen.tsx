@@ -6,6 +6,7 @@
  */
 import { useState, useEffect } from 'react'
 import StoreHoursScheduleEditor from '../components/StoreHoursScheduleEditor'
+import CashMarginSetting from '../components/CashMarginSetting'
 import { Button, Modal, ModalCloseButton } from '../components/ui'
 import type { StoreRow } from '../types/hw-api'
 import {
@@ -160,6 +161,7 @@ export default function StoreManagementScreen({ onBack }: Props) {
         </div>
       )}
     >
+        <CashMarginSetting />
         <div className="mb-4 grid grid-cols-2 rounded-xl bg-app p-1" role="tablist" aria-label="Estado de los locales">
           <button
             type="button"
