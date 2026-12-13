@@ -185,6 +185,7 @@ const hw: HwApi = {
 
   devGenerateSales: payload => ipcRenderer.invoke(IPC.DEV_GENERATE_SALES, payload),
   devSeedShiftSample: () => ipcRenderer.invoke(IPC.DEV_SEED_SHIFT_SAMPLE),
+  devSeedCashStatusSample: () => ipcRenderer.invoke(IPC.DEV_SEED_CASH_STATUS_SAMPLE),
   devSeedWeekOrders: () => ipcRenderer.invoke(IPC.DEV_SEED_WEEK_ORDERS),
 
   systelListPorts: () => ipcRenderer.invoke(IPC.SYSTEL_LIST_PORTS),

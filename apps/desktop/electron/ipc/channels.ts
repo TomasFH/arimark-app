@@ -91,6 +91,7 @@ export const IPC = {
   // Herramientas de desarrollo (solo APP_ENV=dev)
   DEV_GENERATE_SALES: 'ipc:dev-generate-sales',
   DEV_SEED_SHIFT_SAMPLE: 'ipc:dev-seed-shift-sample',
+  DEV_SEED_CASH_STATUS_SAMPLE: 'ipc:dev-seed-cash-status-sample',
   DEV_SEED_WEEK_ORDERS: 'ipc:dev-seed-week-orders',
   // Prueba de la balanza Systel (solo APP_ENV=dev)
   SYSTEL_LIST_PORTS: 'ipc:systel-list-ports',

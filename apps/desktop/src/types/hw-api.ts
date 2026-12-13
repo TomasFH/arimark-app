@@ -2303,6 +2303,8 @@ export interface HwApi {
    * cada pestaña. Solo en APP_ENV=dev; en producción el handler no se registra.
    */
   devSeedShiftSample: () => Promise<IpcResult<DevShiftSampleCounts>>
+  /** Solo dev: turnos cerrados con cada estado de caja para el Historial. */
+  devSeedCashStatusSample: () => Promise<IpcResult<{ shifts: number }>>
   /** Solo modo dev: pedidos repartidos en hoy, mañana, el resto de la semana y la que viene. */
   devSeedWeekOrders: () => Promise<IpcResult<{ orders: number }>>
   // ---- Prueba de la balanza Systel (solo APP_ENV=dev; en producción no hay handler) ----

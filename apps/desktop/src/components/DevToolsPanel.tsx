@@ -316,6 +316,7 @@ function SalesTab({ onLog, onDataChanged }: { onLog: (entry: Omit<LogEntry, 'id'
         )}
       </div>
       <ShiftSampleBlock onLog={onLog} onDataChanged={onDataChanged} />
+      <CashStatusSampleBlock onLog={onLog} onDataChanged={onDataChanged} />
       <WeekOrdersBlock onLog={onLog} onDataChanged={onDataChanged} />
     </div>
   )
@@ -406,6 +407,50 @@ function ShiftSampleBlock({ onLog, onDataChanged }: { onLog: (entry: Omit<LogEnt
         className="w-full rounded border border-success/40 bg-success/15 py-1.5 text-xs font-semibold text-success hover:bg-success/20 disabled:opacity-40"
       >
         {busy ? 'Cargando…' : 'Cargar turno de ejemplo'}
+      </button>
+      {msg && (
+        <p className={`text-[10px] ${msg.startsWith('Error') ? 'text-red-400' : 'text-green-400'}`}>{msg}</p>
+      )}
+    </div>
+  )
+}
+
+/** Turnos cerrados con cada estado de caja, para ver el Historial. */
+function CashStatusSampleBlock({ onLog, onDataChanged }: { onLog: (entry: Omit<LogEntry, 'id'>) => void; onDataChanged?: () => void }) {
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState('')
+
+  async function load() {
+    setBusy(true)
+    setMsg('')
+    try {
+      const result = await window.hw.devSeedCashStatusSample()
+      if (result.ok) {
+        setMsg(`✓ ${result.data.shifts} turnos cerrados cargados`)
+        onLog({ time: nowTime(), level: 'info', message: 'Turnos de ejemplo para el estado de la caja' })
+        onDataChanged?.()
+      } else {
+        setMsg(`Error: ${result.error}`)
+        onLog({ time: nowTime(), level: 'error', message: `Estado de la caja: ${result.error}` })
+      }
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="rounded-lg bg-raised p-3 space-y-2">
+      <p className="text-[10px] font-bold uppercase tracking-wide text-muted">Estado de la caja</p>
+      <p className="text-[10px] text-muted leading-relaxed">
+        7 turnos cerrados de días anteriores: exacto, dentro del margen (faltó y sobró), faltó,
+        sobró, sin margen guardado y sin anotar. La nota de cada turno dice qué probar.
+      </p>
+      <button
+        onClick={() => void load()}
+        disabled={busy}
+        className="w-full rounded border border-success/40 bg-success/15 py-1.5 text-xs font-semibold text-success hover:bg-success/20 disabled:opacity-40"
+      >
+        {busy ? 'Cargando…' : 'Cargar turnos cerrados'}
       </button>
       {msg && (
         <p className={`text-[10px] ${msg.startsWith('Error') ? 'text-red-400' : 'text-green-400'}`}>{msg}</p>
