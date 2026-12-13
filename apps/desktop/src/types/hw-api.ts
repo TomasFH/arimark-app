@@ -887,6 +887,8 @@ export interface CustomerDebtSummary {
   openingBalance: number
   lastEventAt: string
   events: DebtEventRow[]
+  /** La nube confirmó el saldo. False: sin internet, puede no ser el real. */
+  confirmed: boolean
 }
 
 /** Alta de cliente fiado con saldo inicial. No asocia una venta ni un cliente existente. */
@@ -1116,6 +1118,13 @@ export interface ProviderDebtRow {
   lastPaymentAt?: string
   /** Nota del último movimiento (p. ej. ajuste de admin), visible también para cajeras. */
   lastEventNotes?: string | null
+  /**
+   * La nube confirmó el saldo. False: sin internet, es el último saldo que
+   * confirmó más lo que esta PC no subió. No se puede saldar ni ajustar con él.
+   */
+  confirmed: boolean
+  /** Cuándo la nube confirmó la base de un saldo sin confirmar. Null si se desconoce. */
+  lastConfirmedAt?: string | null
 }
 
 export interface RegisterExpensePayload {
@@ -1177,6 +1186,8 @@ export interface OwedProviderRow {
   ownDebt: number
   /** Lo que le deben los otros locales, solo los que deben. */
   others: Array<{ storeId: string; storeName: string; debt: number }>
+  /** Todos los saldos de la fila están confirmados por la nube. */
+  confirmed: boolean
 }
 
 export interface ProviderWithDebtRow {
@@ -1186,6 +1197,8 @@ export interface ProviderWithDebtRow {
   total: number
   /** Desglose por local (solo visible para admin). */
   perStore: Array<{ storeId: string; storeName: string; balance: number }>
+  /** Todos los saldos de la fila están confirmados por la nube. */
+  confirmed: boolean
   archivedAt?: string
   phone?: string
   notes?: string
@@ -1235,6 +1248,13 @@ export interface ProviderAccountHistory {
     checkpointAt?: string | null
   }>
   events: ProviderDebtEventRow[]
+  /**
+   * La nube contestó. False: son los movimientos que guardó esta PC y el
+   * saldo de cada local es el último confirmado (`unconfirmedBalances`).
+   */
+  confirmed: boolean
+  /** Sin confirmar: saldo por local según el último dato de la nube. */
+  unconfirmedBalances?: Array<{ storeId: string; balance: number }>
 }
 
 export interface SettleProviderDebtPayload {
@@ -2494,6 +2514,21 @@ export interface HwApi {
     amount: number
     notes?: string
   }) => Promise<IpcResult<{ eventId: string }>>
+  /**
+   * Jefes: deja el saldo de un local en `targetBalance` (positivo = deuda,
+   * negativo = a favor). La diferencia la calcula la PC contra el saldo
+   * confirmado por la nube; sin confirmar, no ajusta (BALANCE_UNCONFIRMED).
+   */
+  adjustProviderDebt: (payload: {
+    providerId: string
+    storeId: string
+    targetBalance: number
+  }) => Promise<IpcResult<{ eventId: string }>>
+  /**
+   * Última vez que la caja de un local avisó que tenía internet (cada 15 min).
+   * `lastSeenAt` null: el local nunca avisó o la nube no contestó.
+   */
+  getStoreLastSeen: (payload: { storeId: string }) => Promise<IpcResult<{ lastSeenAt: string | null }>>
   /** Admin: aplica saldos a favor contra deudas de otros locales. */
   compensateProviderStores: (payload: { providerId: string }) => Promise<IpcResult<{ events: number }>>
   /**

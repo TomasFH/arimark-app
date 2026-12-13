@@ -769,6 +769,34 @@ export const providerDebtEvents = sqliteTable(
   ]
 )
 
+/**
+ * Movimientos de proveedor borrados en esta PC que todavía hay que marcar
+ * borrados en la nube. Se reintenta en cada subida hasta que sale; mientras
+ * tanto, esta PC no vuelve a bajar ese movimiento.
+ */
+export const providerDebtEventRemoteDeletes = sqliteTable('provider_debt_event_remote_deletes', {
+  eventId: text('event_id').primaryKey(),
+  createdAt: text('created_at').notNull(),
+})
+
+/**
+ * Último saldo confirmado por la nube, por proveedor o cliente y local.
+ * Sin internet, el saldo es este más lo que esta PC todavía no subió.
+ */
+export const debtBalanceSnapshots = sqliteTable(
+  'debt_balance_snapshots',
+  {
+    kind: text('kind', { enum: ['provider', 'customer'] }).notNull(),
+    entityId: text('entity_id').notNull(),
+    storeId: text('store_id').notNull(),
+    balance: real('balance').notNull(),
+    confirmedAt: text('confirmed_at').notNull(),
+  },
+  table => [
+    primaryKey({ columns: [table.kind, table.entityId, table.storeId] }),
+  ],
+)
+
 // ---------------------------------------------------------------------------
 // Empleados / carniceros (sin cuenta Firebase — solo nombre)
 // ---------------------------------------------------------------------------

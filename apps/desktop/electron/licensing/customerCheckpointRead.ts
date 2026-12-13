@@ -25,6 +25,7 @@ import {
 import { getBusinessConfig } from '../businessConfig'
 import { signedCustomerAmount, type CustomerLedgerEvent, type CustomerRemoteSlice } from './customerStoreBalance'
 import { getFirebaseApp } from './firebase'
+import { withDebtReadTimeout } from './providerStoreBalance'
 
 function textOrNull(value: unknown): string | null {
   return typeof value === 'string' && value.trim() ? value : null
@@ -35,8 +36,18 @@ function paymentMethodOf(value: unknown): CustomerLedgerEvent['paymentMethod'] {
   return null
 }
 
-/** Corte de un local y solo la cola. Si no hay documento, el corte está vacío. */
-export async function readCustomerAccountSlice(
+/**
+ * Corte de un local y solo la cola. Si no hay documento, el corte está vacío.
+ * Con tiempo límite: si la nube no contesta, falla enseguida.
+ */
+export function readCustomerAccountSlice(
+  customerId: string,
+  storeId: string,
+): Promise<CustomerRemoteSlice> {
+  return withDebtReadTimeout(readCustomerAccountSliceUncapped(customerId, storeId))
+}
+
+async function readCustomerAccountSliceUncapped(
   customerId: string,
   storeId: string,
 ): Promise<CustomerRemoteSlice> {

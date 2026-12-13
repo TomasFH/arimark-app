@@ -80,7 +80,22 @@ vi.mock('../../licensing/merchRubroSync', () => ({
   ensureMerchRubrosSynced: vi.fn().mockResolvedValue(undefined),
 }))
 
+vi.mock('../../licensing/debtBalanceLive', () => ({
+  startDebtBalanceLiveSync: vi.fn(),
+}))
+
+vi.mock('../../licensing/storeHeartbeat', () => ({
+  startStoreHeartbeat: vi.fn(),
+}))
+
+vi.mock('../../offlineSessionWatch', () => ({
+  addOfflineUpgradeHandler: vi.fn(() => true),
+}))
+
 import { ipcMain } from 'electron'
+import { startDebtBalanceLiveSync } from '../../licensing/debtBalanceLive'
+import { addOfflineUpgradeHandler } from '../../offlineSessionWatch'
+import { startStoreHeartbeat } from '../../licensing/storeHeartbeat'
 import { getDb } from '../../db/client'
 import { getActiveSession } from '../../activeSession'
 import { ensureStoresSynced } from '../../licensing/storeSync'
@@ -128,6 +143,8 @@ describe('stores.handler', () => {
       expect(res.ok).toBe(true)
       expect(res.data.storeId).toBe(STORE_ID)
       expect(res.data.role).toBe('admin')
+      // La PC del jefe no cuenta como conexión del local.
+      expect(startStoreHeartbeat).not.toHaveBeenCalled()
     })
 
     it('selecciona un local y hace upsert del usuario cajera', async () => {
@@ -184,6 +201,34 @@ describe('stores.handler', () => {
       expect(res.ok).toBe(true)
       expect(res.data.offlineSession).toBe(true)
       expect(ensureStoresSynced).not.toHaveBeenCalled()
+      expect(startDebtBalanceLiveSync).not.toHaveBeenCalled()
+    })
+
+    it('la cajera con internet arranca el saldo de deudas en vivo, con los fiados de su local', async () => {
+      vi.mocked(getActiveSession).mockReturnValue(CASHIER_SESSION as unknown as ReturnType<typeof getActiveSession>)
+      const res = await getHandler('ipc:select-store')(null, { storeId: STORE_ID }) as { ok: boolean }
+      expect(res.ok).toBe(true)
+      expect(startDebtBalanceLiveSync).toHaveBeenCalledWith('test-key', { customerStoreId: STORE_ID })
+      expect(startStoreHeartbeat).toHaveBeenCalledWith('test-key', STORE_ID)
+      expect(addOfflineUpgradeHandler).not.toHaveBeenCalled()
+    })
+
+    it('la cajera que entró sin internet arranca todo cuando vuelve la conexión (12/12)', async () => {
+      vi.mocked(getActiveSession).mockReturnValue({
+        ...CASHIER_SESSION,
+        offlineSession: true,
+      } as unknown as ReturnType<typeof getActiveSession>)
+      const res = await getHandler('ipc:select-store')(null, { storeId: STORE_ID }) as { ok: boolean }
+      expect(res.ok).toBe(true)
+      expect(startDebtBalanceLiveSync).not.toHaveBeenCalled()
+      expect(addOfflineUpgradeHandler).toHaveBeenCalledTimes(1)
+
+      const onUpgrade = vi.mocked(addOfflineUpgradeHandler).mock.calls[0]?.[0]
+      onUpgrade?.()
+      await vi.waitFor(() => {
+        expect(startDebtBalanceLiveSync).toHaveBeenCalledWith('test-key', { customerStoreId: STORE_ID })
+      })
+      expect(ensureStoresSynced).toHaveBeenCalled()
     })
   })
 

@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import NumericInput from '../components/NumericInput'
 import PaymentReceipt from '../components/PaymentReceipt'
+import UnconfirmedBalanceNotice from '../components/UnconfirmedBalanceNotice'
 import { ModalCloseButton, ModalLayer } from '../components/ui'
 import { formatIntegerWithDots, parseNumericInput } from '../lib/numericInput'
 import { formatARS } from '../lib/datetime'
@@ -30,6 +31,8 @@ interface StoreBalance {
   balance: number
   amountRaw: string
   lastEventNotes?: string | null
+  /** La nube confirmó el saldo. Sin confirmar no se paga. */
+  confirmed: boolean
 }
 
 interface SettleReceiptLine {
@@ -46,6 +49,8 @@ interface SettleReceipt {
   usedCredit: boolean
   cashOut: number
   lines: SettleReceiptLine[]
+  /** Sin internet: el saldo que queda no está confirmado. */
+  unconfirmed: boolean
 }
 
 /** border-success/30 cae a currentColor. Mismo aviso que el comprobante de Gastos. */
@@ -69,10 +74,14 @@ export default function SettleProviderDebtModal({ onClose, onSaved }: Props) {
   const [businessName, setBusinessName] = useState('')
   const [receipt, setReceipt] = useState<SettleReceipt | null>(null)
 
-  useEffect(() => {
+  const loadOwed = useCallback(() => {
     void window.hw.listOwedProviders()
       .then(r => { if (r.ok) setProviders(r.data) })
       .finally(() => setProvidersLoaded(true))
+  }, [])
+
+  useEffect(() => {
+    loadOwed()
     providerInputRef.current?.focus()
     void window.hw.getStores().then(r => {
       if (r.ok) setStores(r.data.filter(s => !s.archivedAt))
@@ -82,8 +91,9 @@ export default function SettleProviderDebtModal({ onClose, onSaved }: Props) {
     })
   }, [])
 
-  const loadBalances = useCallback(async (provider: PickedProvider, storeList: StoreRow[]) => {
-    setLoading(true)
+  // `silent`: vuelve a leer sin borrar lo escrito (cuando cambia un saldo o vuelve internet).
+  const loadBalances = useCallback(async (provider: PickedProvider, storeList: StoreRow[], silent = false) => {
+    if (!silent) setLoading(true)
     setError(null)
     try {
       const results = await Promise.all(
@@ -95,12 +105,15 @@ export default function SettleProviderDebtModal({ onClose, onSaved }: Props) {
             balance: r.ok && r.data ? r.data.balance : 0,
             amountRaw: '',
             lastEventNotes: r.ok && r.data ? r.data.lastEventNotes : null,
+            confirmed: r.ok ? (r.data?.confirmed ?? true) : false,
           }
         }),
       )
-      setRows(results)
+      setRows(prev => silent
+        ? results.map(row => ({ ...row, amountRaw: prev.find(p => p.storeId === row.storeId)?.amountRaw ?? '' }))
+        : results)
     } finally {
-      setLoading(false)
+      if (!silent) setLoading(false)
     }
   }, [])
 
@@ -108,6 +121,14 @@ export default function SettleProviderDebtModal({ onClose, onSaved }: Props) {
     if (!selected || stores.length === 0) return
     void loadBalances(selected, stores)
   }, [selected, stores, loadBalances])
+
+  // Cuando llega un saldo nuevo de la nube (o vuelve internet), se actualiza solo.
+  useEffect(() => {
+    return window.hw.onDebtSyncUpdated(() => {
+      loadOwed()
+      if (selected && stores.length > 0) void loadBalances(selected, stores, true)
+    })
+  }, [selected, stores, loadBalances, loadOwed])
 
   const searching = providerInput.trim().length > 0
   // Sin escribir: solo lo de este local. Escribiendo: todos los locales.
@@ -145,8 +166,11 @@ export default function SettleProviderDebtModal({ onClose, onSaved }: Props) {
   }
 
   const anyDebt = rows.some(r => r.balance > 0)
+  const unconfirmed = rows.some(r => !r.confirmed)
+  const listUnconfirmed = providers.some(p => !p.confirmed)
   const creditRows = rows.filter(r => r.balance < 0)
-  const hasMixed = anyDebt && creditRows.length > 0
+  // Compensar entre locales mueve saldos según lo que dice la nube: sin confirmar, no.
+  const hasMixed = anyDebt && creditRows.length > 0 && !unconfirmed
   const creditTotal = creditRows.reduce((s, r) => s + Math.abs(r.balance), 0)
   const applyCredit = useCredit && hasMixed
 
@@ -158,6 +182,11 @@ export default function SettleProviderDebtModal({ onClose, onSaved }: Props) {
 
   function remainingOf(storeId: string): number {
     return Math.max(0, effectiveByStore[storeId] ?? 0)
+  }
+
+  // Sin internet el saldo puede estar corrido: se paga lo que se escribe, sin tope.
+  function payCapOf(r: StoreBalance): number {
+    return r.confirmed ? remainingOf(r.storeId) : Number.POSITIVE_INFINITY
   }
 
   function setAmount(storeId: string, raw: string) {
@@ -204,7 +233,7 @@ export default function SettleProviderDebtModal({ onClose, onSaved }: Props) {
     () => rows
       .map(r => {
         const typed = parseNumericInput(r.amountRaw) ?? 0
-        const capped = Math.min(typed, remainingOf(r.storeId))
+        const capped = Math.min(typed, payCapOf(r))
         return { storeId: r.storeId, storeName: r.storeName, amount: capped }
       })
       .filter(a => a.amount > 0),
@@ -263,6 +292,7 @@ export default function SettleProviderDebtModal({ onClose, onSaved }: Props) {
       date: new Date().toISOString(),
       usedCredit: applyCredit,
       cashOut: total,
+      unconfirmed,
       lines: lines.length > 0 ? lines : rows.map(r => ({
         storeName: r.storeName,
         paid: 0,
@@ -284,12 +314,19 @@ export default function SettleProviderDebtModal({ onClose, onSaved }: Props) {
         concept="Saldar deuda"
         onClose={() => { onClose() }}
         resultClassName={
-          leftover > 0
+          receipt.unconfirmed
+            ? 'border border-warning/30 bg-warning-soft'
+            : leftover > 0
             ? 'border border-amber-500/30 bg-amber-500/10'
             : `border ${successNoticeClass}`
         }
         result={
-          leftover > 0 ? (
+          receipt.unconfirmed ? (
+            <>
+              <p className="text-xs font-semibold text-warning uppercase tracking-wide">Pago guardado</p>
+              <p className="text-sm font-medium text-warning mt-1">El saldo se confirma cuando vuelva internet.</p>
+            </>
+          ) : leftover > 0 ? (
             <>
               <p className="text-xs font-semibold text-amber-700 uppercase tracking-wide">Deuda restante</p>
               <p className="text-2xl font-bold text-amber-600 mt-1">{formatARS(leftover)}</p>
@@ -334,7 +371,7 @@ export default function SettleProviderDebtModal({ onClose, onSaved }: Props) {
                   <span className="font-semibold text-ink">{formatARS(l.paid)}</span>
                 </div>
               )}
-              <div className="flex justify-between">
+              {!receipt.unconfirmed && <div className="flex justify-between">
                 <span className="text-muted">Saldo del local</span>
                 <span className={`font-semibold ${l.remaining > 0 ? 'text-amber-700' : 'text-success'}`}>
                   {l.remaining > 0
@@ -343,7 +380,7 @@ export default function SettleProviderDebtModal({ onClose, onSaved }: Props) {
                       ? `A favor ${formatARS(-l.remaining)}`
                       : 'Sin deuda'}
                 </span>
-              </div>
+              </div>}
             </div>
           ))}
           {isSettled && receipt.usedCredit && (
@@ -405,6 +442,7 @@ export default function SettleProviderDebtModal({ onClose, onSaved }: Props) {
           {providersLoaded && providers.length === 0 && (
             <p className="mt-1 text-[11px] text-muted">No se le debe nada a ningún proveedor.</p>
           )}
+          {!selected && listUnconfirmed && <UnconfirmedBalanceNotice className="mt-2" />}
           {providersLoaded && providers.length > 0 && !selected && providerInput.trim() && filtered.length === 0 && (
             <p className="mt-1 text-[11px] text-muted">A ese proveedor no se le debe nada.</p>
           )}
@@ -524,7 +562,7 @@ export default function SettleProviderDebtModal({ onClose, onSaved }: Props) {
                         {r.lastEventNotes}
                       </p>
                     )}
-                    {debt > 0 && (
+                    {(debt > 0 || !r.confirmed) && (
                       <div className="flex items-center gap-2">
                         <NumericInput
                           value={r.amountRaw}
@@ -532,13 +570,15 @@ export default function SettleProviderDebtModal({ onClose, onSaved }: Props) {
                           placeholder="0"
                           className="min-w-0 flex-1 rounded-lg border border-line bg-input px-3 py-2 text-ink text-sm focus:outline-none focus:border-success/40"
                         />
-                        <button
-                          type="button"
-                          onClick={() => fillStore(r.storeId, debt)}
-                          className="shrink-0 px-2 py-2 rounded-lg border border-line text-xs text-ink hover:bg-hover"
-                        >
-                          Todo
-                        </button>
+                        {debt > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => fillStore(r.storeId, debt)}
+                            className="shrink-0 px-2 py-2 rounded-lg border border-line text-xs text-ink hover:bg-hover"
+                          >
+                            Todo
+                          </button>
+                        )}
                       </div>
                     )}
                   </div>
@@ -547,20 +587,20 @@ export default function SettleProviderDebtModal({ onClose, onSaved }: Props) {
             </div>
           )}
 
-          {selected && !loading && !anyDebt && rows.length > 0 && (
+          {selected && !loading && !anyDebt && !unconfirmed && rows.length > 0 && (
             <p className="text-sm text-muted">
               Este proveedor no tiene deuda pendiente. Si trajo mercadería, usá Gastos.
             </p>
           )}
 
-          {!loading && selected && remainingTotal >= 0 && (anyDebt || applyCredit) && (
+          {!loading && selected && remainingTotal >= 0 && (anyDebt || applyCredit || (unconfirmed && total > 0)) && (
             <div className="space-y-1 border-t border-line pt-3 text-sm">
-              <div className="flex items-center justify-between">
+              {!unconfirmed && <div className="flex items-center justify-between">
                 <span className="text-muted">Resta pagar</span>
                 <span className={`font-bold ${remainingTotal > 0 ? 'text-amber-300' : 'text-success'}`}>
                   {formatARS(remainingTotal)}
                 </span>
-              </div>
+              </div>}
               {total > 0 && (
                 <div className="flex items-center justify-between">
                   <span className="text-muted">Sale de esta caja</span>
@@ -569,6 +609,8 @@ export default function SettleProviderDebtModal({ onClose, onSaved }: Props) {
               )}
             </div>
           )}
+
+          {!loading && selected && rows.length > 0 && unconfirmed && <UnconfirmedBalanceNotice paymentSaved />}
 
           {error && <p className="text-sm text-danger">{error}</p>}
         </div>

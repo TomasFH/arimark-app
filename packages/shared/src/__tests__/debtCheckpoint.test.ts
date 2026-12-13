@@ -7,8 +7,8 @@ import {
   debtCheckpointDocId,
   emptyCheckpoint,
   eventBelongsInCheckpoint,
-  createdAtInsideCheckpoint,
   eventCountsAfterCheckpoint,
+  planDebtEventUpload,
   foldEventsIntoCheckpoint,
   liveSaldoFromCheckpoint,
   pairHasPendingFold,
@@ -154,13 +154,13 @@ describe('liveSaldoFromCheckpoint', () => {
     foldedCount: 1,
   }
 
-  it('no vuelve a sumar un evento cuya fecha de negocio ya está en el corte', () => {
+  it('subida tardía: cuenta lo que llegó después del corte aunque su fecha sea anterior', () => {
     const saldo = liveSaldoFromCheckpoint('customer', checkpoint, [
       {
-        id: 'viejo',
+        id: 'tarde',
         serverAt: { seconds: checkpointAt.seconds + 10, nanos: 0 },
         customerEventType: 'created',
-        amount: 99_999,
+        amount: 5_000,
         createdAt: '2026-10-15T10:35:25.298Z',
       },
       {
@@ -171,12 +171,56 @@ describe('liveSaldoFromCheckpoint', () => {
         createdAt: '2026-11-26T15:09:30.832Z',
       },
     ])
-    expect(saldo).toBe(122_418)
-    expect(createdAtInsideCheckpoint('2026-10-15T10:35:25.298Z', checkpointAt)).toBe(true)
+    expect(saldo).toBe(99_999 + 5_000 + 22_419)
     expect(eventCountsAfterCheckpoint({
       serverAt: { seconds: checkpointAt.seconds + 10, nanos: 0 },
-      createdAt: '2026-10-15T10:35:25.298Z',
+    }, checkpointAt)).toBe(true)
+  })
+
+  it('no cuenta lo que llegó antes del corte ni lo borrado', () => {
+    expect(eventCountsAfterCheckpoint({ serverAt: checkpointAt }, checkpointAt)).toBe(false)
+    expect(eventCountsAfterCheckpoint({
+      serverAt: { seconds: checkpointAt.seconds + 1, nanos: 0 },
+      deleted: true,
     }, checkpointAt)).toBe(false)
+  })
+
+  it('el saldo no salta cuando el corte pliega un movimiento subido tarde', () => {
+    const t0 = msToTsRank(Date.parse('2026-11-01T00:00:00.000Z'))
+    const lateArrival = msToTsRank(Date.parse('2026-11-10T00:00:00.000Z'))
+    const before = { ...emptyCheckpoint('provider', 'oso', 'camarones'), saldoAcumulado: 1_000, checkpointAt: t0, foldedCount: 3 }
+    const events = [{
+      id: 'merca-sin-internet',
+      serverAt: lateArrival,
+      providerType: 'debt' as const,
+      amount: 2_412_206,
+      // Se hizo antes del corte, sin internet; llegó días después.
+      createdAt: '2026-10-28T11:23:00.000Z',
+    }]
+    const liveBefore = liveSaldoFromCheckpoint('provider', before, events)
+    const { next } = foldEventsIntoCheckpoint({
+      kind: 'provider',
+      current: before,
+      cutoff: msToTsRank(Date.parse('2026-11-20T00:00:00.000Z')),
+      events,
+    })
+    const liveAfter = liveSaldoFromCheckpoint('provider', next, events)
+    expect(liveBefore).toBe(1_000 + 2_412_206)
+    expect(liveAfter).toBe(liveBefore)
+  })
+})
+
+describe('planDebtEventUpload', () => {
+  it('sube lo que no está en la nube', () => {
+    expect(planDebtEventUpload(undefined)).toBe('create')
+  })
+
+  it('subida repetida: no toca lo que ya está con hora de llegada', () => {
+    expect(planDebtEventUpload({ amount: 10, createdAtServer: { seconds: 100, nanoseconds: 0 } })).toBe('skip')
+  })
+
+  it('a un movimiento viejo sin hora de llegada solo le pone la hora', () => {
+    expect(planDebtEventUpload({ amount: 10 })).toBe('stamp')
   })
 })
 

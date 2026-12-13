@@ -41,7 +41,7 @@ vi.mock('../../offlineAuth', () => ({
 
 import { getDoc } from 'firebase/firestore'
 import { signInWithEmailAndPassword } from 'firebase/auth'
-import { signInWithRole, signInAutoDetect, loginAdmin, logoutAdmin, getStoredAdminSession, isNetworkAuthError, reverifyOnlineOnly } from '../session'
+import { signInWithRole, signInAutoDetect, loginAdmin, logoutAdmin, getStoredAdminSession, isNetworkAuthError, reverifyOnlineOnly, classifyReverifyError } from '../session'
 import { cacheCredentials, validateOffline } from '../../offlineAuth'
 
 function firebaseErr(code: string): Error & { code: string } {
@@ -333,5 +333,36 @@ describe('login offline (DT-02)', () => {
 
     vi.mocked(signInWithEmailAndPassword).mockRejectedValue(firebaseErr('auth/user-disabled'))
     await expect(reverifyOnlineOnly('LIC-001', 'a@b.com', 'pw')).resolves.toBe('disabled')
+  })
+
+  it('reverifyOnlineOnly no corta la sesión por un error pasajero (12/12)', async () => {
+    for (const code of ['auth/too-many-requests', 'auth/internal-error', 'unavailable', 'deadline-exceeded']) {
+      vi.mocked(signInWithEmailAndPassword).mockRejectedValue(firebaseErr(code))
+      await expect(reverifyOnlineOnly('LIC-001', 'a@b.com', 'pw')).resolves.toBe('still_offline')
+    }
+    vi.mocked(signInWithEmailAndPassword).mockRejectedValue(new Error('sin código'))
+    await expect(reverifyOnlineOnly('LIC-001', 'a@b.com', 'pw')).resolves.toBe('still_offline')
+  })
+
+  it('reverifyOnlineOnly: un perfil que no llegó del servidor no corta la sesión', async () => {
+    vi.mocked(signInWithEmailAndPassword).mockResolvedValue({
+      user: { uid: 'uid-1', email: 'a@b.com', getIdToken: vi.fn().mockResolvedValue('t') },
+    } as never)
+    vi.mocked(getDoc).mockResolvedValue({ exists: () => false, metadata: { fromCache: true } } as never)
+    await expect(reverifyOnlineOnly('LIC-001', 'a@b.com', 'pw')).resolves.toBe('still_offline')
+
+    vi.mocked(getDoc).mockResolvedValue({ exists: () => false, metadata: { fromCache: false } } as never)
+    await expect(reverifyOnlineOnly('LIC-001', 'a@b.com', 'pw')).resolves.toBe('invalid')
+  })
+
+  it('classifyReverifyError solo corta con errores definitivos', () => {
+    expect(classifyReverifyError(firebaseErr('auth/user-disabled'))).toBe('disabled')
+    expect(classifyReverifyError(firebaseErr('auth/wrong-password'))).toBe('invalid')
+    expect(classifyReverifyError(firebaseErr('auth/invalid-credential'))).toBe('invalid')
+    expect(classifyReverifyError(firebaseErr('auth/user-not-found'))).toBe('invalid')
+    expect(classifyReverifyError(firebaseErr('permission-denied'))).toBe('invalid')
+    expect(classifyReverifyError(firebaseErr('auth/network-request-failed'))).toBe('still_offline')
+    expect(classifyReverifyError(firebaseErr('unavailable'))).toBe('still_offline')
+    expect(classifyReverifyError('raro')).toBe('still_offline')
   })
 })

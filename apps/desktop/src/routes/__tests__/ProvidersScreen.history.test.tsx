@@ -36,6 +36,7 @@ describe('ProvidersScreen — historial de Oso', () => {
         ok: true,
         data: [{ id: CAMARONES, name: 'Camarones', archivedAt: null }],
       }),
+      getStoreLastSeen: vi.fn().mockResolvedValue({ ok: true, data: { lastSeenAt: null } }),
       getUiSettings: vi.fn().mockResolvedValue({ ok: true, data: { zoomFactor: 1, colorScheme: 'light' } }),
       setUiSettings: vi.fn().mockResolvedValue({ ok: true }),
       onUiSettingsChanged: vi.fn(() => () => undefined),
@@ -236,5 +237,105 @@ describe('ProvidersScreen — historial de Oso', () => {
     const tabs = await screen.findByRole('tablist', { name: 'Local del historial' })
     expect(within(tabs).getByRole('tab', { name: 'Todos' })).toHaveAttribute('aria-selected', 'true')
     expect(within(tabs).getByRole('tab', { name: 'Camarones' })).toHaveAttribute('aria-selected', 'false')
+  })
+
+  it('con el saldo sin confirmar avisa, deja saldar y no deja ajustar', async () => {
+    window.hw.onDebtSyncUpdated = vi.fn(() => () => undefined)
+    window.hw.getProviderDebtHistory = vi.fn().mockResolvedValue({
+      ok: true,
+      data: {
+        openings: [],
+        events: [{
+          id: 'deuda-vieja', type: 'debt', amount: 1_780_914, storeId: CAMARONES, storeName: 'Camarones',
+          createdAt: '2026-10-22T12:00:00.000Z', createdByName: 'Ana', expenseId: null, notes: null,
+        }],
+        confirmed: false,
+        unconfirmedBalances: [{ storeId: CAMARONES, balance: 0 }],
+      },
+    })
+    render(
+      <ProvidersScreen onBack={vi.fn()} onLogout={vi.fn()} focusAccount={{ providerId: '6f736f', providerName: 'Oso' }} />,
+    )
+    expect(await screen.findByText(/No se puede ajustar ni compensar hasta que vuelva/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Saldar deuda' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Ajustar deuda' })).toBeDisabled()
+    // El saldo que se muestra es el último confirmado, no la suma de la historia.
+    expect(screen.getAllByText('Sin deuda').length).toBeGreaterThan(0)
+    expect(window.hw.onDebtSyncUpdated).toHaveBeenCalled()
+  })
+
+  it('Ajustar deuda manda el saldo final y la PC calcula la diferencia', async () => {
+    const user = userEvent.setup()
+    window.hw.adjustProviderDebt = vi.fn().mockResolvedValue({ ok: true, data: { eventId: 'e1' } })
+    window.hw.getProviderDebtHistory = vi.fn().mockResolvedValue({
+      ok: true,
+      data: {
+        openings: [],
+        events: [{
+          id: 'deuda-oso', type: 'debt', amount: 5000, storeId: CAMARONES, storeName: 'Camarones',
+          createdAt: '2026-11-26T11:20:49.286Z', createdByName: 'Ana', expenseId: null, notes: null,
+        }],
+        confirmed: true,
+      },
+    })
+    render(
+      <ProvidersScreen onBack={vi.fn()} onLogout={vi.fn()} focusAccount={{ providerId: '6f736f', providerName: 'Oso' }} />,
+    )
+    await user.click(await screen.findByRole('button', { name: 'Ajustar deuda' }))
+    await user.click(screen.getByRole('button', { name: 'Cero' }))
+    await user.click(screen.getByRole('button', { name: 'Confirmar ajuste' }))
+    expect(window.hw.adjustProviderDebt).toHaveBeenCalledWith({
+      providerId: '6f736f', storeId: CAMARONES, targetBalance: 0,
+    })
+  })
+
+  it('Ajustar deuda avisa si la caja del local no se conecta hace rato', async () => {
+    const user = userEvent.setup()
+    window.hw.getStoreLastSeen = vi.fn().mockResolvedValue({
+      ok: true,
+      data: { lastSeenAt: new Date(Date.now() - 3 * 60 * 60_000).toISOString() },
+    })
+    window.hw.getProviderDebtHistory = vi.fn().mockResolvedValue({
+      ok: true,
+      data: {
+        openings: [],
+        events: [{
+          id: 'deuda-oso', type: 'debt', amount: 5000, storeId: CAMARONES, storeName: 'Camarones',
+          createdAt: '2026-11-26T11:20:49.286Z', createdByName: 'Ana', expenseId: null, notes: null,
+        }],
+        confirmed: true,
+      },
+    })
+    render(
+      <ProvidersScreen onBack={vi.fn()} onLogout={vi.fn()} focusAccount={{ providerId: '6f736f', providerName: 'Oso' }} />,
+    )
+    await user.click(await screen.findByRole('button', { name: 'Ajustar deuda' }))
+    expect(await screen.findByText(/Camarones se conectó por última vez el .*Puede tener pagos sin subir/)).toBeInTheDocument()
+    expect(window.hw.getStoreLastSeen).toHaveBeenCalledWith({ storeId: CAMARONES })
+  })
+
+  it('Ajustar deuda no avisa si la caja se conectó hace poco', async () => {
+    const user = userEvent.setup()
+    window.hw.getStoreLastSeen = vi.fn().mockResolvedValue({
+      ok: true,
+      data: { lastSeenAt: new Date(Date.now() - 5 * 60_000).toISOString() },
+    })
+    window.hw.getProviderDebtHistory = vi.fn().mockResolvedValue({
+      ok: true,
+      data: {
+        openings: [],
+        events: [{
+          id: 'deuda-oso', type: 'debt', amount: 5000, storeId: CAMARONES, storeName: 'Camarones',
+          createdAt: '2026-11-26T11:20:49.286Z', createdByName: 'Ana', expenseId: null, notes: null,
+        }],
+        confirmed: true,
+      },
+    })
+    render(
+      <ProvidersScreen onBack={vi.fn()} onLogout={vi.fn()} focusAccount={{ providerId: '6f736f', providerName: 'Oso' }} />,
+    )
+    await user.click(await screen.findByRole('button', { name: 'Ajustar deuda' }))
+    await vi.waitFor(() => expect(window.hw.getStoreLastSeen).toHaveBeenCalled())
+    expect(screen.queryByText(/Puede tener pagos sin subir/)).not.toBeInTheDocument()
   })
 })

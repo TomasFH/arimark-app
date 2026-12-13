@@ -193,6 +193,8 @@ export const IPC = {
   GET_PROVIDER_DEBT_HISTORY: 'ipc:get-provider-debt-history',
   SETTLE_PROVIDER_DEBT: 'ipc:settle-provider-debt',
   RECORD_PROVIDER_LEDGER: 'ipc:record-provider-ledger',
+  ADJUST_PROVIDER_DEBT: 'ipc:adjust-provider-debt',
+  GET_STORE_LAST_SEEN: 'ipc:get-store-last-seen',
   COMPENSATE_PROVIDER_STORES: 'ipc:compensate-provider-stores',
   PAY_PROVIDER_FROM_SHIFT: 'ipc:pay-provider-from-shift',
 

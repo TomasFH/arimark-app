@@ -9,6 +9,9 @@ import { stores, users, shifts, orders, storeProducts } from '../db/schema'
 import { getActiveSession, updateActiveStore, setActiveSession } from '../activeSession'
 import { syncCatalogWithFirestore, startCatalogSyncListener } from '../licensing/catalogSync'
 import { startMobileSyncListener } from '../licensing/mobileSync'
+import { startDebtBalanceLiveSync } from '../licensing/debtBalanceLive'
+import { startStoreHeartbeat } from '../licensing/storeHeartbeat'
+import { addOfflineUpgradeHandler } from '../offlineSessionWatch'
 import {
   startProviderSyncListener,
   pushUnsyncedProviders,
@@ -208,6 +211,95 @@ async function publishButcherStores(reason: string): Promise<void> {
   }
 }
 
+/**
+ * Sync con la nube del local elegido. Corre al elegir el local con internet,
+ * o cuando una sesión abierta sin internet recupera la conexión.
+ */
+async function startStoreRemoteSync(role: SessionInfo['role'], storeId: string): Promise<void> {
+  // Catálogo: publica si esta PC es la vigente; baja solo si SQLite está vacío o Firestore es más nuevo.
+  {
+    const config = getBusinessConfig()
+    try {
+      await syncCatalogWithFirestore(config.tenant_id, storeId)
+    } catch (err) {
+      log.warn('[ipc:select-store] syncCatalogWithFirestore falló (no bloqueante)', err)
+    }
+    startCatalogSyncListener(config.tenant_id)
+  }
+
+  // Para cajeras: iniciar listeners de sincronización adicionales
+  if (role === 'cashier') {
+    const config = getBusinessConfig()
+    startMobileSyncListener(config.tenant_id, storeId)
+    // Saldos de deuda en vivo: proveedores de todos los locales (Saldar paga
+    // deudas de otros); fiados solo de este local, para gastar menos lecturas.
+    startDebtBalanceLiveSync(config.tenant_id, { customerStoreId: storeId })
+    // Avisa cada 15 min que este local está conectado (los jefes lo ven al ajustar).
+    startStoreHeartbeat(config.tenant_id, storeId)
+
+    // Sync de proveedores y pushear pendientes.
+    startProviderSyncListener(config.tenant_id)
+    pushUnsyncedProviders(config.tenant_id).catch(err =>
+      log.warn('[ipc:select-store] pushUnsyncedProviders falló (no bloqueante)', err)
+    )
+    pushUnsyncedDebtEvents(config.tenant_id).catch(err =>
+      log.warn('[ipc:select-store] pushUnsyncedDebtEvents falló (no bloqueante)', err)
+    )
+  }
+
+  // Sync de locales: push + pull fresco + listener (ambos roles)
+  {
+    const config = getBusinessConfig()
+    try {
+      await ensureStoresSynced(config.tenant_id)
+    } catch (err) {
+      log.warn('[ipc:select-store] ensureStoresSynced falló (no bloqueante)', err)
+    }
+    try {
+      await ensureEmployeesSynced(config.tenant_id)
+    } catch (err) {
+      log.warn('[ipc:select-store] ensureEmployeesSynced falló (no bloqueante)', err)
+    }
+    pushUnsyncedEmployeeOps(config.tenant_id).catch(err =>
+      log.warn('[ipc:select-store] pushUnsyncedEmployeeOps falló (no bloqueante)', err)
+    )
+  }
+
+  // Tras catálogo: pedidos / fiados / clientes especiales (precios especiales necesitan productos)
+  {
+    const config = getBusinessConfig()
+    try {
+      await ensureOrdersSynced(config.tenant_id)
+    } catch (err) {
+      log.warn('[ipc:select-store] ensureOrdersSynced falló (no bloqueante)', err)
+    }
+    try {
+      await ensureCustomerDebtsSynced(config.tenant_id)
+    } catch (err) {
+      log.warn('[ipc:select-store] ensureCustomerDebtsSynced falló (no bloqueante)', err)
+    }
+    try {
+      await ensureSpecialCustomersSynced(config.tenant_id)
+    } catch (err) {
+      log.warn('[ipc:select-store] ensureSpecialCustomersSynced falló (no bloqueante)', err)
+    }
+    try {
+      await ensureMerchRubrosSynced(config.tenant_id)
+    } catch (err) {
+      log.warn('[ipc:select-store] ensureMerchRubrosSynced falló (no bloqueante)', err)
+    }
+    pushUnsyncedOrders(config.tenant_id).catch(err =>
+      log.warn('[ipc:select-store] pushUnsyncedOrders falló (no bloqueante)', err),
+    )
+    pushUnsyncedCustomerDebtOps(config.tenant_id).catch(err =>
+      log.warn('[ipc:select-store] pushUnsyncedCustomerDebtOps falló (no bloqueante)', err),
+    )
+    pushUnsyncedSpecialCustomerOps(config.tenant_id).catch(err =>
+      log.warn('[ipc:select-store] pushUnsyncedSpecialCustomerOps falló (no bloqueante)', err),
+    )
+  }
+}
+
 export function registerStoresHandlers(): void {
   // --------------------------------------------------------------------------
   // SELECT_STORE — finaliza la sesión con el local elegido por el usuario
@@ -268,86 +360,17 @@ export function registerStoresHandlers(): void {
       }
 
       // Catálogo y sync remoto: omitir si el login fue offline (Firestore cuelga sin red).
+      // Al recuperar la conexión se hace lo mismo que en un ingreso con internet.
       if (!session.offlineSession) {
-      // Catálogo: publica si esta PC es la vigente; baja solo si SQLite está vacío o Firestore es más nuevo.
-      {
-        const config = getBusinessConfig()
-        try {
-          await syncCatalogWithFirestore(config.tenant_id, storeId)
-        } catch (err) {
-          log.warn('[ipc:select-store] syncCatalogWithFirestore falló (no bloqueante)', err)
-        }
-        startCatalogSyncListener(config.tenant_id)
-      }
-
-      // Para cajeras: iniciar listeners de sincronización adicionales
-      if (session.role === 'cashier') {
-        const config = getBusinessConfig()
-        startMobileSyncListener(config.tenant_id, storeId)
-
-        // Sync de proveedores y pushear pendientes.
-        startProviderSyncListener(config.tenant_id)
-        pushUnsyncedProviders(config.tenant_id).catch(err =>
-          log.warn('[ipc:select-store] pushUnsyncedProviders falló (no bloqueante)', err)
-        )
-        pushUnsyncedDebtEvents(config.tenant_id).catch(err =>
-          log.warn('[ipc:select-store] pushUnsyncedDebtEvents falló (no bloqueante)', err)
-        )
-      }
-
-      // Sync de locales: push + pull fresco + listener (ambos roles)
-      {
-        const config = getBusinessConfig()
-        try {
-          await ensureStoresSynced(config.tenant_id)
-        } catch (err) {
-          log.warn('[ipc:select-store] ensureStoresSynced falló (no bloqueante)', err)
-        }
-        try {
-          await ensureEmployeesSynced(config.tenant_id)
-        } catch (err) {
-          log.warn('[ipc:select-store] ensureEmployeesSynced falló (no bloqueante)', err)
-        }
-        pushUnsyncedEmployeeOps(config.tenant_id).catch(err =>
-          log.warn('[ipc:select-store] pushUnsyncedEmployeeOps falló (no bloqueante)', err)
-        )
-      }
-
-      // Tras catálogo: pedidos / fiados / clientes especiales (precios especiales necesitan productos)
-      {
-        const config = getBusinessConfig()
-        try {
-          await ensureOrdersSynced(config.tenant_id)
-        } catch (err) {
-          log.warn('[ipc:select-store] ensureOrdersSynced falló (no bloqueante)', err)
-        }
-        try {
-          await ensureCustomerDebtsSynced(config.tenant_id)
-        } catch (err) {
-          log.warn('[ipc:select-store] ensureCustomerDebtsSynced falló (no bloqueante)', err)
-        }
-        try {
-          await ensureSpecialCustomersSynced(config.tenant_id)
-        } catch (err) {
-          log.warn('[ipc:select-store] ensureSpecialCustomersSynced falló (no bloqueante)', err)
-        }
-        try {
-          await ensureMerchRubrosSynced(config.tenant_id)
-        } catch (err) {
-          log.warn('[ipc:select-store] ensureMerchRubrosSynced falló (no bloqueante)', err)
-        }
-        pushUnsyncedOrders(config.tenant_id).catch(err =>
-          log.warn('[ipc:select-store] pushUnsyncedOrders falló (no bloqueante)', err),
-        )
-        pushUnsyncedCustomerDebtOps(config.tenant_id).catch(err =>
-          log.warn('[ipc:select-store] pushUnsyncedCustomerDebtOps falló (no bloqueante)', err),
-        )
-        pushUnsyncedSpecialCustomerOps(config.tenant_id).catch(err =>
-          log.warn('[ipc:select-store] pushUnsyncedSpecialCustomerOps falló (no bloqueante)', err),
-        )
-      }
+        await startStoreRemoteSync(session.role, storeId)
       } else {
-        log.info('[ipc:select-store] Sesión offline — omito sync Firestore', { storeId })
+        const role = session.role
+        const watched = addOfflineUpgradeHandler(() => {
+          startStoreRemoteSync(role, storeId).catch(err =>
+            log.error('[ipc:select-store] Sync al recuperar la conexión falló', err),
+          )
+        })
+        log.info('[ipc:select-store] Sesión offline — sync Firestore al volver internet', { storeId, watched })
       }
 
       log.info('[ipc:select-store] Local seleccionado', { storeId, role: session.role })

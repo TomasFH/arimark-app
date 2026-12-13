@@ -4,9 +4,11 @@
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
-const { mockOnSnapshot, mockGetDocs } = vi.hoisted(() => ({
+const { mockOnSnapshot, mockGetDocs, mockSaveSnapshot, mockWhere } = vi.hoisted(() => ({
   mockOnSnapshot: vi.fn(),
   mockGetDocs: vi.fn(),
+  mockSaveSnapshot: vi.fn(),
+  mockWhere: vi.fn((field: string, op: string, value: unknown) => `${field}${op}${String(value)}`),
 }))
 
 vi.mock('electron-log', () => ({
@@ -16,8 +18,11 @@ vi.mock('electron-log', () => ({
 vi.mock('firebase/firestore', () => ({
   getFirestore: vi.fn(() => ({})),
   collection: vi.fn((_db: unknown, ...parts: string[]) => parts.join('/')),
-  query: vi.fn((col: unknown) => col),
-  where: vi.fn(),
+  query: vi.fn((col: unknown, ...constraints: unknown[]) =>
+    constraints.some(c => typeof c === 'string' && c.startsWith('storeId=='))
+      ? `${String(col)}?${constraints.filter(c => typeof c === 'string').join('&')}`
+      : col),
+  where: mockWhere,
   orderBy: vi.fn(),
   onSnapshot: mockOnSnapshot,
   getDocs: mockGetDocs,
@@ -39,11 +44,37 @@ vi.mock('../providerSync', () => ({
   applyRemoteProviderDebtEvent: vi.fn(),
 }))
 
-import { storeLiveFiadoBalance } from '@carniceria/shared'
-import { getLiveCustomerPairs, startDebtBalanceLiveSync, stopDebtBalanceLiveSync } from '../debtBalanceLive'
+vi.mock('../debtBalanceSnapshots', () => ({
+  saveDebtBalanceSnapshot: mockSaveSnapshot,
+}))
 
-type Snap = { docs: Array<{ id: string; data: () => Record<string, unknown> }> }
+vi.mock('../notifyRenderer', () => ({
+  notifyRenderer: vi.fn(),
+}))
+
+import { storeLiveFiadoBalance } from '@carniceria/shared'
+import {
+  getLiveCustomerPairs,
+  getLiveDebtState,
+  isDebtBalanceLiveOffline,
+  startDebtBalanceLiveSync,
+  stopDebtBalanceLiveSync,
+} from '../debtBalanceLive'
+
+type Snap = {
+  docs: Array<{ id: string; data: () => Record<string, unknown> }>
+  metadata?: { fromCache: boolean }
+}
 type SnapFn = (snap: Snap) => void
+
+/** Los listeners piden cambios de metadatos: (consulta, opciones, callback, error). */
+function captureListeners(callbacks: Map<string, SnapFn>) {
+  mockOnSnapshot.mockImplementation((target: unknown, options: unknown, cb: SnapFn) => {
+    expect(options).toEqual({ includeMetadataChanges: true })
+    callbacks.set(String(target), cb)
+    return vi.fn()
+  })
+}
 
 describe('getLiveCustomerPairs', () => {
   const callbacks = new Map<string, SnapFn>()
@@ -52,10 +83,8 @@ describe('getLiveCustomerPairs', () => {
     callbacks.clear()
     mockGetDocs.mockReset()
     mockOnSnapshot.mockReset()
-    mockOnSnapshot.mockImplementation((target: unknown, cb: SnapFn) => {
-      callbacks.set(String(target), cb)
-      return vi.fn()
-    })
+    mockSaveSnapshot.mockReset()
+    captureListeners(callbacks)
   })
 
   afterEach(() => {
@@ -63,7 +92,7 @@ describe('getLiveCustomerPairs', () => {
   })
 
   it('arma el saldo con lo que el listener ya guardó, sin leer de nuevo', () => {
-    startDebtBalanceLiveSync('tenant', {} as never)
+    startDebtBalanceLiveSync('tenant', { firestore: {} as never })
     expect(getLiveCustomerPairs()).toEqual([])
 
     const provider = callbacks.get('licenses/tenant/providerDebtCheckpoints')
@@ -119,8 +148,8 @@ describe('getLiveCustomerPairs', () => {
     expect(mockOnSnapshot.mock.calls.length).toBe(listensBefore + 1)
   })
 
-  it('no suma en el resumen un evento cuya fecha ya está en el corte', () => {
-    startDebtBalanceLiveSync('tenant', {} as never)
+  it('el resumen suma un evento de fecha vieja que llegó después del corte (subida tardía)', () => {
+    startDebtBalanceLiveSync('tenant', { firestore: {} as never })
     const customer = callbacks.get('licenses/tenant/customerDebtCheckpoints')
     const checkpointAt = { seconds: Math.floor(Date.parse('2026-11-20T00:00:00.000Z') / 1000), nanoseconds: 0 }
     customer?.({
@@ -162,6 +191,100 @@ describe('getLiveCustomerPairs', () => {
         },
       ],
     })
-    expect(storeLiveFiadoBalance('store-001', getLiveCustomerPairs())).toBe(122_418)
+    expect(storeLiveFiadoBalance('store-001', getLiveCustomerPairs())).toBe(99_999 + 99_999 + 22_419)
+  })
+})
+
+describe('saldo en vivo confirmado o no', () => {
+  const callbacks = new Map<string, SnapFn>()
+  const providerCheckpoint = {
+    id: 'oso__camarones',
+    data: () => ({
+      entityId: 'oso',
+      storeId: 'camarones',
+      saldoAcumulado: 3_403_162,
+      checkpointAt: { seconds: 50, nanoseconds: 0 },
+      foldedCount: 4,
+    }),
+  }
+  const payment = {
+    id: 'pago-12-12',
+    data: () => ({
+      providerId: 'oso',
+      storeId: 'camarones',
+      type: 'payment',
+      amount: 3_403_162,
+      createdAtServer: { seconds: 80, nanoseconds: 0 },
+      createdAt: '2026-12-12T12:00:00.000Z',
+    }),
+  }
+
+  function eventsKey(): string {
+    return [...callbacks.keys()].find(key => key.includes('providerDebtEvents')) ?? ''
+  }
+
+  beforeEach(() => {
+    callbacks.clear()
+    mockOnSnapshot.mockReset()
+    mockSaveSnapshot.mockReset()
+    captureListeners(callbacks)
+  })
+
+  afterEach(() => {
+    stopDebtBalanceLiveSync()
+  })
+
+  it('confirma el par cuando llega del servidor y guarda ese saldo en la PC', () => {
+    startDebtBalanceLiveSync('tenant', { firestore: {} as never })
+    callbacks.get('licenses/tenant/providerDebtCheckpoints')?.({ docs: [providerCheckpoint], metadata: { fromCache: false } })
+    expect(getLiveDebtState('provider', 'oso', 'camarones')).toEqual({ balance: 3_403_162, confirmed: false })
+
+    callbacks.get(eventsKey())?.({ docs: [payment], metadata: { fromCache: false } })
+    expect(getLiveDebtState('provider', 'oso', 'camarones')).toEqual({ balance: 0, confirmed: true })
+    expect(mockSaveSnapshot).toHaveBeenLastCalledWith('provider', 'oso', 'camarones', 0)
+  })
+
+  it('al cortarse internet queda el último saldo, sin confirmar y sin guardarlo de nuevo', () => {
+    startDebtBalanceLiveSync('tenant', { firestore: {} as never })
+    const checkpoints = callbacks.get('licenses/tenant/providerDebtCheckpoints')
+    checkpoints?.({ docs: [providerCheckpoint], metadata: { fromCache: false } })
+    callbacks.get(eventsKey())?.({ docs: [payment], metadata: { fromCache: false } })
+    mockSaveSnapshot.mockClear()
+
+    checkpoints?.({ docs: [providerCheckpoint], metadata: { fromCache: true } })
+    expect(getLiveDebtState('provider', 'oso', 'camarones')).toEqual({ balance: 0, confirmed: false })
+    expect(isDebtBalanceLiveOffline('provider')).toBe(true)
+    expect(mockSaveSnapshot).not.toHaveBeenCalled()
+
+    checkpoints?.({ docs: [providerCheckpoint], metadata: { fromCache: false } })
+    expect(getLiveDebtState('provider', 'oso', 'camarones')).toEqual({ balance: 0, confirmed: true })
+    expect(isDebtBalanceLiveOffline('provider')).toBe(false)
+  })
+
+  it('un error del listener deja el par sin confirmar', () => {
+    startDebtBalanceLiveSync('tenant', { firestore: {} as never })
+    callbacks.get('licenses/tenant/providerDebtCheckpoints')?.({ docs: [providerCheckpoint], metadata: { fromCache: false } })
+    callbacks.get(eventsKey())?.({ docs: [payment], metadata: { fromCache: false } })
+    const call = mockOnSnapshot.mock.calls.find(args => String(args[0]).includes('providerDebtEvents'))
+    const onError = call?.[3] as ((err: unknown) => void) | undefined
+    onError?.(new Error('client is offline'))
+    expect(getLiveDebtState('provider', 'oso', 'camarones')?.confirmed).toBe(false)
+  })
+
+  it('para una cajera, de fiados escucha solo su local', () => {
+    startDebtBalanceLiveSync('tenant', { firestore: {} as never, customerStoreId: 'camarones' })
+    const keys = [...callbacks.keys()]
+    expect(keys).toContain('licenses/tenant/providerDebtCheckpoints')
+    expect(keys).toContain('licenses/tenant/customerDebtCheckpoints?storeId==camarones')
+    expect(keys).not.toContain('licenses/tenant/customerDebtCheckpoints')
+  })
+
+  it('con otro local vuelve a escuchar con el alcance nuevo', () => {
+    startDebtBalanceLiveSync('tenant', { firestore: {} as never, customerStoreId: 'camarones' })
+    startDebtBalanceLiveSync('tenant', { firestore: {} as never, customerStoreId: 'camarones' })
+    expect(mockOnSnapshot).toHaveBeenCalledTimes(3)
+    startDebtBalanceLiveSync('tenant', { firestore: {} as never, customerStoreId: 'san-martin' })
+    expect(mockOnSnapshot).toHaveBeenCalledTimes(6)
+    expect([...callbacks.keys()]).toContain('licenses/tenant/customerDebtCheckpoints?storeId==san-martin')
   })
 })

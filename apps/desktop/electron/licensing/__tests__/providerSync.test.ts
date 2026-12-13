@@ -10,15 +10,19 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { createInMemoryDb } from '../../db/__tests__/helpers/inMemoryDb'
-import { stores, users, providers, providerDebtEvents, shifts } from '../../db/schema'
+import { stores, users, providers, providerDebtEvents, providerDebtEventRemoteDeletes, shifts } from '../../db/schema'
 import { eq, isNull, isNotNull } from 'drizzle-orm'
 
 // ---------------------------------------------------------------------------
 // Mocks de Firebase
 // ---------------------------------------------------------------------------
 
-const { mockSetDoc, mockOnSnapshot, mockCollection, mockDoc } = vi.hoisted(() => ({
+const { mockSetDoc, mockGetDoc, mockUpdateDoc, mockOnSnapshot, mockCollection, mockDoc, mockRunTransaction } = vi.hoisted(() => ({
   mockSetDoc: vi.fn().mockResolvedValue(undefined),
+  // Por defecto el evento no está en la nube.
+  mockGetDoc: vi.fn(),
+  mockRunTransaction: vi.fn(),
+  mockUpdateDoc: vi.fn().mockResolvedValue(undefined),
   mockOnSnapshot: vi.fn(),
   mockCollection: vi.fn(),
   mockDoc: vi.fn(),
@@ -29,15 +33,20 @@ vi.mock('firebase/firestore', () => ({
   collection: (...args: unknown[]) => { mockCollection(...args); return {} },
   doc: (...args: unknown[]) => { mockDoc(...args); return {} },
   setDoc: mockSetDoc,
+  getDoc: mockGetDoc,
+  updateDoc: mockUpdateDoc,
   onSnapshot: mockOnSnapshot,
   serverTimestamp: vi.fn(() => 'SERVER_TS'),
-  runTransaction: vi.fn(async (_db: unknown, fn: (tx: { get: () => Promise<{ exists: () => boolean; data: () => undefined }>; set: () => void }) => Promise<unknown>) =>
-    fn({
-      get: async () => ({ exists: () => false, data: () => undefined }),
-      set: vi.fn(),
-    }),
-  ),
+  runTransaction: mockRunTransaction,
 }))
+
+function remoteMissing() {
+  return { exists: () => false, data: () => undefined }
+}
+
+function remoteDoc(data: Record<string, unknown>) {
+  return { exists: () => true, data: () => data }
+}
 
 vi.mock('../firebase', () => ({
   getFirebaseApp: vi.fn(() => ({})),
@@ -60,6 +69,7 @@ import {
   applyRemoteProviderDebtEvent,
   pushUnsyncedProviders,
   pushUnsyncedDebtEvents,
+  queueProviderDebtEventRemoteDeletes,
   startProviderSyncListener,
   stopProviderSyncListener,
 } from '../providerSync'
@@ -71,6 +81,9 @@ describe('providerSync', () => {
 
   beforeEach(async () => {
     vi.clearAllMocks()
+    mockGetDoc.mockResolvedValue(remoteMissing())
+    mockRunTransaction.mockImplementation(async (_db: unknown, fn: (tx: { get: () => Promise<unknown>; set: () => void }) => Promise<unknown>) =>
+      fn({ get: async () => remoteMissing(), set: vi.fn() }))
     stopProviderSyncListener()
     const instance = await createInMemoryDb()
     db = instance.db
@@ -209,6 +222,115 @@ describe('providerSync', () => {
 
       await pushUnsyncedDebtEvents(LICENSE)
       expect(mockSetDoc).not.toHaveBeenCalled()
+    })
+
+    function insertPendingDebt(id: string): string {
+      const pid = providerIdFromName('oso')
+      const now = new Date().toISOString()
+      db.insert(providers).values({ id: pid, name: 'Oso', nameKey: 'oso', createdAt: now, syncedAt: now })
+        .onConflictDoNothing().run()
+      db.insert(providerDebtEvents).values({
+        id, storeId: 'store-001', providerId: pid, provider: 'Oso', type: 'debt',
+        amount: 2_412_206, shiftId: 'shift-001', createdAt: '2026-12-01T11:23:00.000Z',
+        createdBy: 'user-001', syncedAt: null,
+      }).run()
+      return pid
+    }
+
+    it('subida tardía: un evento nuevo sube con su hora de llegada', async () => {
+      insertPendingDebt('evt-tarde')
+      await pushUnsyncedDebtEvents(LICENSE)
+      expect(mockSetDoc).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ id: 'evt-tarde', createdAt: '2026-12-01T11:23:00.000Z', createdAtServer: 'SERVER_TS' }),
+      )
+      // Avisa al trabajo de cortes que el par tiene movimientos.
+      expect(mockRunTransaction).toHaveBeenCalledTimes(1)
+    })
+
+    it('subida repetida: si el evento ya está en la nube no lo toca y lo da por subido', async () => {
+      insertPendingDebt('evt-repetido')
+      mockGetDoc.mockResolvedValue(remoteDoc({ id: 'evt-repetido', amount: 2_412_206, createdAtServer: { seconds: 100, nanoseconds: 0 } }))
+
+      await pushUnsyncedDebtEvents(LICENSE)
+
+      expect(mockSetDoc).not.toHaveBeenCalled()
+      expect(mockUpdateDoc).not.toHaveBeenCalled()
+      expect(mockRunTransaction).not.toHaveBeenCalled()
+      const row = db.select().from(providerDebtEvents).where(eq(providerDebtEvents.id, 'evt-repetido')).get()
+      expect(row?.syncedAt).not.toBeNull()
+    })
+
+    it('a un evento viejo sin hora de llegada solo le pone la hora', async () => {
+      insertPendingDebt('evt-viejo')
+      mockGetDoc.mockResolvedValue(remoteDoc({ id: 'evt-viejo', amount: 2_412_206 }))
+
+      await pushUnsyncedDebtEvents(LICENSE)
+
+      expect(mockSetDoc).not.toHaveBeenCalled()
+      expect(mockUpdateDoc).toHaveBeenCalledWith(expect.anything(), { createdAtServer: 'SERVER_TS' })
+    })
+
+    it('si no se puede leer la nube, no sube a ciegas y queda para reintentar', async () => {
+      insertPendingDebt('evt-sin-red')
+      mockGetDoc.mockRejectedValue(new Error('offline'))
+
+      await pushUnsyncedDebtEvents(LICENSE)
+
+      expect(mockSetDoc).not.toHaveBeenCalled()
+      const row = db.select().from(providerDebtEvents).where(eq(providerDebtEvents.id, 'evt-sin-red')).get()
+      expect(row?.syncedAt).toBeNull()
+    })
+  })
+
+  // -------------------------------------------------------------------------
+  describe('borrados pendientes en la nube', () => {
+    function queue(...ids: string[]) {
+      db.transaction(tx => queueProviderDebtEventRemoteDeletes(
+        tx as unknown as Parameters<typeof queueProviderDebtEventRemoteDeletes>[0],
+        ids,
+      ))
+    }
+
+    it('anota cada evento una sola vez', () => {
+      queue('evt-a', 'evt-b')
+      queue('evt-a')
+      expect(db.select().from(providerDebtEventRemoteDeletes).all().map(row => row.eventId).sort())
+        .toEqual(['evt-a', 'evt-b'])
+    })
+
+    it('la próxima subida lo marca borrado en la nube y lo saca de la lista', async () => {
+      queue('evt-a')
+      await pushUnsyncedDebtEvents(LICENSE)
+      expect(mockUpdateDoc).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ deleted: true }))
+      expect(db.select().from(providerDebtEventRemoteDeletes).all()).toHaveLength(0)
+    })
+
+    it('si la nube no contesta queda anotado para reintentar', async () => {
+      queue('evt-a')
+      mockUpdateDoc.mockRejectedValueOnce(Object.assign(new Error('unavailable'), { code: 'unavailable' }))
+      await pushUnsyncedDebtEvents(LICENSE)
+      expect(db.select().from(providerDebtEventRemoteDeletes).all()).toHaveLength(1)
+      await pushUnsyncedDebtEvents(LICENSE)
+      expect(db.select().from(providerDebtEventRemoteDeletes).all()).toHaveLength(0)
+    })
+
+    it('si el evento no estaba en la nube no insiste', async () => {
+      queue('evt-a')
+      mockUpdateDoc.mockRejectedValueOnce(Object.assign(new Error('not found'), { code: 'not-found' }))
+      await pushUnsyncedDebtEvents(LICENSE)
+      expect(db.select().from(providerDebtEventRemoteDeletes).all()).toHaveLength(0)
+    })
+
+    it('un evento borrado acá que todavía figura en la nube no vuelve a aparecer', () => {
+      const pid = providerIdFromName('oso borrado')
+      const now = new Date().toISOString()
+      db.insert(providers).values({ id: pid, name: 'Oso Borrado', nameKey: 'oso borrado', createdAt: now }).run()
+      queue('evt-borrado')
+      applyRemoteProviderDebtEvent({
+        id: 'evt-borrado', providerId: pid, storeId: 'store-001', type: 'debt', amount: 1000, date: now,
+      }, 'evt-borrado')
+      expect(db.select().from(providerDebtEvents).all()).toHaveLength(0)
     })
   })
 
@@ -413,7 +535,6 @@ describe('providerSync', () => {
       expect(mockSetDoc).toHaveBeenCalledWith(
         expect.anything(),
         expect.objectContaining({ id: 'evt-fix', correctsIntakeId: 'visita-1' }),
-        { merge: true },
       )
 
       applyRemoteProviderDebtEvent({

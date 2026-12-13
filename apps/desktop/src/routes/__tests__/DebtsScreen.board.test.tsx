@@ -36,6 +36,7 @@ function account(name: string, balance: number, events: DebtEventRow[] = []): Cu
     openingBalance: 0,
     lastEventAt: events[0]?.createdAt ?? '2026-11-01T12:00:00.000Z',
     events,
+    confirmed: true,
   }
 }
 

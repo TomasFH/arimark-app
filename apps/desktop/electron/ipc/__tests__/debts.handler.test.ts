@@ -1,7 +1,7 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { eq } from 'drizzle-orm'
 import { createInMemoryDb } from '../../db/__tests__/helpers/inMemoryDb'
-import { stores, users, shifts, sales, salePayments, customers, debtEvents, orders } from '../../db/schema'
+import { stores, users, shifts, sales, salePayments, customers, debtEvents, orders, debtBalanceSnapshots } from '../../db/schema'
 
 vi.mock('electron', () => ({
   ipcMain: { handle: vi.fn() },
@@ -34,6 +34,11 @@ vi.mock('../../licensing/firebase', () => ({
 
 vi.mock('../../licensing/debtBalanceLive', () => ({
   getLiveCustomerPairs: vi.fn(() => []),
+  isDebtBalanceLiveOffline: vi.fn(() => false),
+}))
+
+vi.mock('../../licensing/customerCheckpointRead', () => ({
+  readCustomerAccountSlice: vi.fn(async () => { throw new Error('sin nube en tests') }),
 }))
 
 vi.mock('../../lib/deviceHint', () => ({
@@ -46,7 +51,8 @@ import { getActiveSession } from '../../activeSession'
 import { registerDebtHandlers } from '../debts.handler'
 import { pushUnsyncedCustomerDebtOps } from '../../licensing/customerDebtSync'
 import { isFirebaseAvailable } from '../../licensing/firebase'
-import { getLiveCustomerPairs } from '../../licensing/debtBalanceLive'
+import { getLiveCustomerPairs, isDebtBalanceLiveOffline } from '../../licensing/debtBalanceLive'
+import { readCustomerAccountSlice } from '../../licensing/customerCheckpointRead'
 import { liveSaldoFromCheckpoint, storeLiveFiadoBalance } from '@carniceria/shared'
 
 type HandlerFn = (_event: unknown, payload?: unknown) => unknown
@@ -486,6 +492,7 @@ describe('debts.handler', () => {
 
       const pair = {
         customerId,
+        confirmed: true,
         storeId: 'store-001',
         checkpoint: {
           kind: 'customer' as const,
@@ -517,7 +524,10 @@ describe('debts.handler', () => {
       expect(storeLiveFiadoBalance('store-001', [pair])).toBe(result.data[0]?.balance)
     })
 
-    it('no suma el cargo viejo que sigue en la PC y también en la cola', async () => {
+    // Un cargo de fecha vieja que llegó a la nube después del corte (subida tardía)
+    // se cuenta enseguida, igual que lo va a contar el corte. Que no se suba dos
+    // veces lo cuida la subida (writeDebtEventOnce), no la pantalla.
+    it('cuenta un cargo de fecha vieja que llegó a la nube después del corte', async () => {
       const customerId = 'fb368d55-2126-450b-8ec4-5a2438e6bee7'
       const checkpointAt = {
         seconds: Math.floor(Date.parse('2026-11-20T00:00:00.000Z') / 1000),
@@ -557,6 +567,7 @@ describe('debts.handler', () => {
 
       const pair = {
         customerId,
+        confirmed: true,
         storeId: 'store-001',
         checkpoint: {
           kind: 'customer' as const,
@@ -588,10 +599,10 @@ describe('debts.handler', () => {
       }
       expect(result.ok).toBe(true)
       expect(result.data).toHaveLength(1)
-      expect(result.data[0]?.balance).toBe(72_419)
+      expect(result.data[0]?.balance).toBe(172_418)
       expect(result.data[0]?.openingBalance).toBe(99_999)
-      expect(result.data[0]?.events.map(event => event.id)).not.toContain(oldId)
-      expect(storeLiveFiadoBalance('store-001', [pair])).toBe(72_419)
+      expect(result.data[0]?.events.map(event => event.id)).toContain(oldId)
+      expect(storeLiveFiadoBalance('store-001', [pair])).toBe(172_418)
     })
 
     it('no suma un cargo ya subido cuyo reloj local quedó después del corte', async () => {
@@ -634,6 +645,7 @@ describe('debts.handler', () => {
 
       const pair = {
         customerId,
+        confirmed: true,
         storeId: 'store-001',
         checkpoint: {
           kind: 'customer' as const,
@@ -830,6 +842,93 @@ describe('debts.handler', () => {
   // CANCEL_DEBT
   // ---------------------------------------------------------------------------
 
+  describe('fiados con el saldo sin confirmar', () => {
+    const OLD_AT = '2026-10-15T10:00:00.000Z'
+
+    function insertCustomerWithFoldedDebt(id: string, name: string) {
+      db.insert(customers).values({
+        id, storeId: 'store-001', name, active: true, createdAt: OLD_AT, createdBy: 'user-001',
+      }).run()
+      // Cargo viejo que la nube ya plegó: sumado daría 99.999.
+      db.insert(debtEvents).values({
+        id: `viejo-${id}`, customerId: id, saleId: null, storeId: 'store-001',
+        eventType: 'created', amount: 99_999, createdAt: OLD_AT, createdBy: 'user-001', syncedAt: OLD_AT,
+      }).run()
+    }
+
+    beforeEach(() => {
+      vi.mocked(isFirebaseAvailable).mockReturnValue(true)
+      vi.mocked(isDebtBalanceLiveOffline).mockReturnValue(false)
+      vi.mocked(readCustomerAccountSlice).mockRejectedValue(new Error('deadline-exceeded'))
+    })
+
+    afterEach(() => {
+      vi.mocked(isFirebaseAvailable).mockReturnValue(false)
+    })
+
+    it('si la nube no contesta, usa el último saldo confirmado más lo de hoy, marcado sin confirmar', async () => {
+      insertCustomerWithFoldedDebt(CUST_ID, 'Cliente Sin Internet')
+      db.insert(debtBalanceSnapshots).values({
+        kind: 'customer', entityId: CUST_ID, storeId: 'store-001', balance: 30_000,
+        confirmedAt: '2026-12-11T20:00:00.000Z',
+      }).run()
+      db.insert(debtEvents).values({
+        id: 'de-hoy', customerId: CUST_ID, saleId: null, storeId: 'store-001',
+        eventType: 'created', amount: 5_000, createdAt: new Date().toISOString(), createdBy: 'user-001',
+      }).run()
+
+      const result = await getHandler('ipc:get-debts')(null) as {
+        ok: boolean
+        data: Array<{ balance: number; confirmed: boolean }>
+      }
+      expect(result.ok).toBe(true)
+      expect(result.data).toHaveLength(1)
+      expect(result.data[0]).toMatchObject({ balance: 35_000, confirmed: false })
+    })
+
+    it('si una lectura falla no espera las demás', async () => {
+      insertCustomerWithFoldedDebt(CUST_ID, 'Uno')
+      insertCustomerWithFoldedDebt(CUST_ID_2, 'Dos')
+      const result = await getHandler('ipc:get-debts')(null) as { ok: boolean; data: Array<{ confirmed: boolean }> }
+      expect(result.ok).toBe(true)
+      expect(readCustomerAccountSlice).toHaveBeenCalledTimes(1)
+      expect(result.data.every(row => row.confirmed === false)).toBe(true)
+    })
+
+    it('sin conexión ya conocida no le pregunta a la nube', async () => {
+      vi.mocked(isDebtBalanceLiveOffline).mockReturnValue(true)
+      insertCustomerWithFoldedDebt(CUST_ID, 'Sin Conexión')
+      const result = await getHandler('ipc:get-debts')(null) as { ok: boolean; data: Array<{ confirmed: boolean }> }
+      expect(result.ok).toBe(true)
+      expect(readCustomerAccountSlice).not.toHaveBeenCalled()
+      expect(result.data[0]?.confirmed).toBe(false)
+    })
+
+    it('lo que contesta la nube queda guardado como último saldo confirmado', async () => {
+      insertCustomerWithFoldedDebt(CUST_ID, 'Con Internet')
+      vi.mocked(readCustomerAccountSlice).mockResolvedValue({
+        checkpoint: {
+          kind: 'customer',
+          entityId: CUST_ID,
+          storeId: 'store-001',
+          saldoAcumulado: 40_000,
+          checkpointAt: { seconds: Math.floor(Date.parse('2026-12-01T00:00:00.000Z') / 1000), nanos: 0 },
+          foldedCount: 1,
+        },
+        events: [],
+        display: [],
+      })
+      const result = await getHandler('ipc:get-debts')(null) as {
+        ok: boolean
+        data: Array<{ balance: number; confirmed: boolean }>
+      }
+      expect(result.data[0]).toMatchObject({ balance: 40_000, confirmed: true })
+      expect(db.select().from(debtBalanceSnapshots).all()).toEqual([
+        expect.objectContaining({ kind: 'customer', entityId: CUST_ID, storeId: 'store-001', balance: 40_000 }),
+      ])
+    })
+  })
+
   describe('CANCEL_DEBT (ipc:cancel-debt)', () => {
     it('registra un evento negativo que cancela el saldo vigente', async () => {
       const now = new Date().toISOString()
@@ -952,6 +1051,7 @@ describe('debts.handler', () => {
       ]).run()
       const pair = {
         customerId,
+        confirmed: true,
         storeId: 'store-001',
         checkpoint: {
           kind: 'customer' as const,

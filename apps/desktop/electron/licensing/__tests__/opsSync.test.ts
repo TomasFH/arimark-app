@@ -9,8 +9,9 @@ import {
 } from '../../db/schema'
 import { isNull } from 'drizzle-orm'
 
-const { mockSetDoc, mockGetDocs, mockOnSnapshot } = vi.hoisted(() => ({
+const { mockSetDoc, mockGetDoc, mockGetDocs, mockOnSnapshot } = vi.hoisted(() => ({
   mockSetDoc: vi.fn().mockResolvedValue(undefined),
+  mockGetDoc: vi.fn(),
   mockGetDocs: vi.fn().mockResolvedValue({ size: 0, docs: [] }),
   mockOnSnapshot: vi.fn().mockReturnValue(vi.fn()),
 }))
@@ -23,7 +24,7 @@ vi.mock('firebase/firestore', () => ({
   getDocs: mockGetDocs,
   query: vi.fn((...args: unknown[]) => args),
   where: vi.fn(),
-  getDoc: vi.fn(),
+  getDoc: mockGetDoc,
   onSnapshot: mockOnSnapshot,
   serverTimestamp: vi.fn(() => 'SERVER_TS'),
   runTransaction: vi.fn(async (_db: unknown, fn: (tx: { get: () => Promise<{ exists: () => boolean; data: () => undefined }>; set: () => void }) => Promise<unknown>) =>
@@ -86,6 +87,8 @@ describe('ops sync (orders / debts / special customers)', () => {
     stopSpecialCustomerSyncListener()
     mockOnSnapshot.mockReturnValue(vi.fn())
     mockGetDocs.mockResolvedValue({ size: 0, docs: [] })
+    // Por defecto, el evento todavía no está en la nube.
+    mockGetDoc.mockResolvedValue({ exists: () => false, data: () => undefined })
     vi.mocked(isFirebaseAvailable).mockReturnValue(true)
 
     const instance = await createInMemoryDb()
@@ -198,6 +201,27 @@ describe('ops sync (orders / debts / special customers)', () => {
 
     expect(mockSetDoc).toHaveBeenCalled()
     expect(db.select().from(customers).where(isNull(customers.syncedAt)).all()).toHaveLength(0)
+    expect(db.select().from(debtEvents).where(isNull(debtEvents.syncedAt)).all()).toHaveLength(0)
+  })
+
+  it('fiado subido de nuevo: si ya está en la nube no se pisa ni revive', async () => {
+    const now = new Date().toISOString()
+    db.insert(customers).values({
+      id: 'cust-rep', storeId: 'store-001', name: 'Cliente Rep',
+      active: true, createdAt: now, createdBy: 'user-001', syncedAt: now,
+    }).run()
+    db.insert(debtEvents).values({
+      id: 'debt-rep', customerId: 'cust-rep', storeId: 'store-001', eventType: 'created',
+      amount: 5000, createdAt: now, createdBy: 'user-001', syncedAt: null,
+    }).run()
+    mockGetDoc.mockResolvedValue({
+      exists: () => true,
+      data: () => ({ id: 'debt-rep', deleted: true, createdAtServer: { seconds: 100, nanoseconds: 0 } }),
+    })
+
+    await pushUnsyncedCustomerDebtEvents(TENANT)
+
+    expect(mockSetDoc).not.toHaveBeenCalled()
     expect(db.select().from(debtEvents).where(isNull(debtEvents.syncedAt)).all()).toHaveLength(0)
   })
 

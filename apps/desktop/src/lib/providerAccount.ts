@@ -8,9 +8,12 @@ import type { ProviderAccountHistory, ProviderDebtEventRow } from '../types/hw-a
 export function normalizeProviderAccount(
   data: ProviderAccountHistory | ProviderDebtEventRow[] | null | undefined,
 ): ProviderAccountHistory {
-  if (Array.isArray(data)) return { openings: [], events: data }
+  if (Array.isArray(data)) return { openings: [], events: data, confirmed: true }
   return {
     openings: Array.isArray(data?.openings) ? data.openings : [],
     events: Array.isArray(data?.events) ? data.events : [],
+    // Un proceso principal anterior no lo mandaba: era el saldo de siempre.
+    confirmed: data?.confirmed !== false,
+    unconfirmedBalances: Array.isArray(data?.unconfirmedBalances) ? data.unconfirmedBalances : undefined,
   }
 }

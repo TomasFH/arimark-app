@@ -32,10 +32,23 @@ describe('normalizeProviderAccount', () => {
         hasCheckpoint: true,
       }],
       events: [adjust],
+      confirmed: true,
     })
     const balances = []
     for (const opening of account.openings) balances.push(opening.balance)
     expect(balances).toEqual([255978])
     expect(account.openings[0]?.hasCheckpoint).toBe(true)
+  })
+
+  it('una cuenta sin confirmar trae el último saldo de cada local', () => {
+    const account = normalizeProviderAccount({
+      openings: [],
+      events: [adjust],
+      confirmed: false,
+      unconfirmedBalances: [{ storeId: CAMARONES, balance: 0 }],
+    })
+    expect(account.confirmed).toBe(false)
+    expect(account.unconfirmedBalances).toEqual([{ storeId: CAMARONES, balance: 0 }])
+    expect(normalizeProviderAccount([adjust]).confirmed).toBe(true)
   })
 })

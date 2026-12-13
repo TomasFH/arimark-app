@@ -127,17 +127,25 @@ export function weaveProviderVisits(input: {
   const skipped = new Set<string>()
   const visitOfDebt = new Map<string, ProviderAccountVisit>()
   const synthetic: ProviderNotebookLine[] = []
-  const visitIds = new Set(input.visits.map(visit => visit.id))
+  const tailDebtExpenseIds = new Set(input.events
+    .filter(event => event.type === 'debt' && event.expenseId && !event.correctsIntakeId)
+    .map(event => event.expenseId as string))
+  const woven = input.visits.filter(visit => {
+    if (visit.paidAmount + visit.debtAmount <= 0 && !visit.revision) return false
+    // Ya plegada en el corte, salvo que su deuda haya llegado después (subida tarde).
+    return !createdAtInsideCheckpoint(visit.createdAt, checkpointOf.get(visit.storeId) ?? null)
+      || (visit.expenseId != null && tailDebtExpenseIds.has(visit.expenseId))
+  })
+  const visitIds = new Set(woven.map(visit => visit.id))
 
   // Una corrección queda dentro de su visita: el cargo ya muestra el total nuevo.
+  // Si la visita ya está en el corte, la corrección queda como renglón propio.
   for (const event of input.events) {
     if (event.correctsIntakeId && !event.correctsOldDebt && visitIds.has(event.correctsIntakeId)) skipped.add(event.id)
   }
 
-  for (const visit of input.visits) {
+  for (const visit of woven) {
     const merchandise = visit.paidAmount + visit.debtAmount
-    if (merchandise <= 0 && !visit.revision) continue
-    if (createdAtInsideCheckpoint(visit.createdAt, checkpointOf.get(visit.storeId) ?? null)) continue
 
     const debt = visit.expenseId
       ? input.events.find(event =>

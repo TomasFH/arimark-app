@@ -19,8 +19,21 @@ export interface OfflineWatchParams {
 }
 
 let current: OfflineWatchParams | null = null
+/** Lo que se suma después de empezar a vigilar (por ejemplo, al elegir el local). */
+let extraUpgradeHandlers: Array<() => void> = []
 let timer: ReturnType<typeof setInterval> | null = null
 let ticking = false
+
+/**
+ * Suma algo para hacer cuando la sesión sin internet recupere la conexión.
+ * Devuelve false si no hay una sesión sin internet vigilada: quien llama ya
+ * está conectado y lo hace ahora.
+ */
+export function addOfflineUpgradeHandler(handler: () => void): boolean {
+  if (!current) return false
+  extraUpgradeHandlers.push(handler)
+  return true
+}
 
 export function startOfflineSessionWatch(params: OfflineWatchParams): void {
   stopOfflineSessionWatch()
@@ -37,6 +50,7 @@ export function stopOfflineSessionWatch(): void {
     timer = null
   }
   current = null
+  extraUpgradeHandlers = []
 }
 
 export async function tickOfflineSessionWatch(): Promise<void> {
@@ -52,8 +66,16 @@ export async function tickOfflineSessionWatch(): Promise<void> {
       if (session) setActiveSession({ ...session, offlineSession: false })
       log.info('[offlineSessionWatch] Sesión revalidada online')
       notifyRenderer(IPC.OFFLINE_SESSION_UPGRADED)
-      snapshot.onUpgraded?.()
+      const extras = extraUpgradeHandlers
       stopOfflineSessionWatch()
+      snapshot.onUpgraded?.()
+      for (const handler of extras) {
+        try {
+          handler()
+        } catch (err) {
+          log.error('[offlineSessionWatch] Falló una tarea al recuperar la conexión', err)
+        }
+      }
       return
     }
 

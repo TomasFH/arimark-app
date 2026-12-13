@@ -583,6 +583,7 @@ export {
   parseCheckpointData,
   parseCompactableEvent,
   planCreatedAtServerBackfill,
+  planDebtEventUpload,
   ranksEqual,
   shouldRebindDebtEventsListener,
   timestampToRank,
@@ -592,6 +593,7 @@ export type {
   CreatedAtServerBackfillPlan,
   DebtCheckpointFields,
   DebtCheckpointKind,
+  DebtEventUploadPlan,
   FoldCheckpointResult,
   TsRank,
 } from './debtCheckpoint'

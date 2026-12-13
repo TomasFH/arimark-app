@@ -6,6 +6,10 @@
  * un push le haya corrido la fecha de servidor por delante del corte.
  *
  * Sin Firebase el libro local es el ledger completo.
+ *
+ * Si la nube no confirmó el par (sin internet), el saldo es el último que
+ * confirmó más lo que esta PC no subió, y la cuenta queda «sin confirmar».
+ * La suma de todo el libro local solo se usa si nunca hubo un saldo de la nube.
  */
 import {
   applyCustomerEventToSaldo,
@@ -49,7 +53,17 @@ export interface CustomerStoreLedger {
   openingBalance: number
   balance: number
   events: CustomerLedgerEvent[]
+  /** La nube confirmó el saldo (o no hay Firebase y el libro local es todo). */
+  confirmed: boolean
+  /**
+   * Saldo de la nube sin lo que esta PC no subió, para guardarlo como último
+   * confirmado. Null si el saldo no está confirmado por la nube.
+   */
+  cloudBalance: number | null
 }
+
+/** Par del listener con su estado. Sin `confirmed`, se toma como confirmado. */
+export type CustomerLedgerPair = CustomerLivePair & { confirmed?: boolean }
 
 const DUST = 0.01
 
@@ -93,30 +107,19 @@ function syntheticFromTail(
   }
 }
 
-function withBusinessDate(
-  tail: CompactableDebtEvent[],
-  localById: ReadonlyMap<string, CustomerLedgerEvent>,
-  remoteById: ReadonlyMap<string, CustomerLedgerEvent>,
-): CompactableDebtEvent[] {
-  return tail.map(event => {
-    if (event.createdAt) return event
-    const createdAt = localById.get(event.id)?.createdAt ?? remoteById.get(event.id)?.createdAt
-    return createdAt ? { ...event, createdAt } : event
-  })
-}
-
 function sharedLedger(
   customerId: string,
   storeId: string,
   checkpoint: DebtCheckpointFields,
-  rawTail: CompactableDebtEvent[],
+  tail: CompactableDebtEvent[],
   localEvents: CustomerLedgerEvent[],
   remoteDisplay: CustomerLedgerEvent[],
+  confirmed: boolean,
 ): CustomerStoreLedger {
   const localById = new Map(localEvents.map(event => [event.id, event]))
   const remoteById = new Map(remoteDisplay.map(event => [event.id, event]))
-  const tail = withBusinessDate(rawTail, localById, remoteById)
   let balance = liveSaldoFromCheckpoint('customer', checkpoint, tail)
+  const cloudBalance = roundMoney(balance)
   const counted = new Set(
     tail.filter(event => eventCountsAfterCheckpoint(event, checkpoint.checkpointAt)).map(event => event.id),
   )
@@ -152,11 +155,18 @@ function sharedLedger(
     openingBalance: checkpoint.checkpointAt ? checkpoint.saldoAcumulado : 0,
     balance: roundMoney(balance),
     events: shown,
+    confirmed,
+    cloudBalance: confirmed ? cloudBalance : null,
   }
 }
 
+function sortedEvents(events: CustomerLedgerEvent[]): CustomerLedgerEvent[] {
+  return [...events].sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id))
+}
+
+/** Sin Firebase: el libro local es todo. */
 function localLedger(customerId: string, storeId: string, events: CustomerLedgerEvent[]): CustomerStoreLedger {
-  const sorted = [...events].sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id))
+  const sorted = sortedEvents(events)
   const balance = sorted.reduce(
     (sum, event) => applyCustomerEventToSaldo(sum, event.eventType, event.amount),
     0,
@@ -167,6 +177,35 @@ function localLedger(customerId: string, storeId: string, events: CustomerLedger
     openingBalance: 0,
     balance: roundMoney(balance),
     events: sorted,
+    confirmed: true,
+    cloudBalance: null,
+  }
+}
+
+/**
+ * La nube no contestó: el último saldo que confirmó más lo que esta PC no
+ * subió. Si nunca confirmó este par, la suma local, también sin confirmar.
+ * Se muestran los movimientos que tiene esta PC.
+ */
+function unconfirmedLedger(
+  customerId: string,
+  storeId: string,
+  events: CustomerLedgerEvent[],
+  lastConfirmed: number | null,
+): CustomerStoreLedger {
+  const sorted = sortedEvents(events)
+  const pending = sorted.filter(event => event.syncedAt == null)
+  const balance = lastConfirmed != null
+    ? pending.reduce((sum, event) => applyCustomerEventToSaldo(sum, event.eventType, event.amount), lastConfirmed)
+    : sorted.reduce((sum, event) => applyCustomerEventToSaldo(sum, event.eventType, event.amount), 0)
+  return {
+    customerId,
+    storeId,
+    openingBalance: 0,
+    balance: roundMoney(balance),
+    events: sorted,
+    confirmed: false,
+    cloudBalance: null,
   }
 }
 
@@ -175,9 +214,11 @@ function localLedger(customerId: string, storeId: string, events: CustomerLedger
  */
 export function buildCustomerStoreLedgers(input: {
   firebaseOn: boolean
-  pairs: CustomerLivePair[]
+  pairs: CustomerLedgerPair[]
   localEvents: CustomerLedgerEvent[]
   remoteByKey?: ReadonlyMap<string, CustomerRemoteSlice>
+  /** Último saldo confirmado por la nube, por `customerSnapshotKey`. */
+  lastConfirmed?: ReadonlyMap<string, number>
 }): CustomerStoreLedger[] {
   const localByKey = new Map<string, CustomerLedgerEvent[]>()
   for (const event of input.localEvents) {
@@ -187,7 +228,7 @@ export function buildCustomerStoreLedgers(input: {
     else localByKey.set(key, [event])
   }
 
-  const pairByKey = new Map<string, CustomerLivePair>()
+  const pairByKey = new Map<string, CustomerLedgerPair>()
   if (input.firebaseOn) {
     for (const pair of input.pairs) {
       if (pair.checkpoint.kind !== 'customer') continue
@@ -206,12 +247,16 @@ export function buildCustomerStoreLedgers(input: {
     const customerId = key.slice(0, sep)
     const storeId = key.slice(sep + 1)
     const local = localByKey.get(key) ?? []
-    const pair = pairByKey.get(key)
-    if (input.firebaseOn && pair) {
-      ledgers.push(sharedLedger(customerId, storeId, pair.checkpoint, pair.events, local, []))
+    if (!input.firebaseOn) {
+      ledgers.push(localLedger(customerId, storeId, local))
       continue
     }
-    const remote = input.firebaseOn ? input.remoteByKey?.get(key) : undefined
+    const pair = pairByKey.get(key)
+    if (pair && pair.confirmed !== false) {
+      ledgers.push(sharedLedger(customerId, storeId, pair.checkpoint, pair.events, local, [], true))
+      continue
+    }
+    const remote = input.remoteByKey?.get(key)
     if (remote) {
       ledgers.push(sharedLedger(
         customerId,
@@ -220,10 +265,25 @@ export function buildCustomerStoreLedgers(input: {
         remote.events,
         local,
         remote.display,
+        true,
       ))
       continue
     }
-    ledgers.push(localLedger(customerId, storeId, local))
+    // El listener sin conexión todavía tiene el último saldo que vio.
+    if (pair) {
+      ledgers.push(sharedLedger(customerId, storeId, pair.checkpoint, pair.events, local, [], false))
+      continue
+    }
+    ledgers.push(unconfirmedLedger(
+      customerId,
+      storeId,
+      local,
+      input.lastConfirmed?.get(customerSnapshotKey(customerId, storeId)) ?? null,
+    ))
   }
   return ledgers
+}
+
+export function customerSnapshotKey(customerId: string, storeId: string): string {
+  return `${customerId}\0${storeId}`
 }

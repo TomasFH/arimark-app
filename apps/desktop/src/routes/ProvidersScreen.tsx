@@ -6,11 +6,12 @@
  * Le paga al proveedor desde Gastos del turno.
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { formatARS, toLocalDateTime, utcToLocalYmd } from '../lib/datetime'
+import { formatARS, toLocalDateTime, toVisitStamp, utcToLocalYmd } from '../lib/datetime'
 import { formatIntegerWithDots, parseNumericInput } from '../lib/numericInput'
 import NumericInput from '../components/NumericInput'
 import { isAdminAdjustNote, formatAdminAdjustNote, adminAdjustNoteText, providerAccountSaleLabel } from '../lib/providerLedgerNotes'
 import { normalizeProviderAccount } from '../lib/providerAccount'
+import UnconfirmedBalanceNotice from '../components/UnconfirmedBalanceNotice'
 import type { ProviderWithDebtRow, ProviderRow, ProviderAccountHistory, ProviderDebtEventRow, StoreRow } from '../types/hw-api'
 import { formatPhoneInput, parsePhoneNumber, digitsOnly } from '../lib/phoneInput'
 import { ActionMenu, Button, CollapseReveal, ModalCloseButton, ModalLayer } from '../components/ui'
@@ -93,13 +94,13 @@ export default function ProvidersScreen({ onBack, onLogout, onOpenVisit, focusAc
   const [restoringId, setRestoringId] = useState<string | null>(null)
   const [compensatingId, setCompensatingId] = useState<string | null>(null)
 
-  async function load() {
-    setLoading(true)
+  async function load(silent = false) {
+    if (!silent) setLoading(true)
     setError(null)
     const r = await window.hw.getProvidersWithDebt(
       showArchived ? { includeArchived: true } : undefined,
     )
-    setLoading(false)
+    if (!silent) setLoading(false)
     if (r.ok) {
       setList(showArchived ? r.data.filter(p => p.archivedAt) : r.data)
     } else {
@@ -117,6 +118,14 @@ export default function ProvidersScreen({ onBack, onLogout, onOpenVisit, focusAc
     void load()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [showArchived, canManageDebt])
+
+  // Saldos sin confirmar: se actualizan solos cuando vuelve internet.
+  const listUnconfirmed = list.some(p => p.confirmed === false)
+  useEffect(() => {
+    if (!canManageDebt || !listUnconfirmed) return
+    return window.hw.onDebtSyncUpdated(() => { void load(true) })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canManageDebt, listUnconfirmed, showArchived])
 
   const openedFocusAccount = useRef<string | null>(null)
   useEffect(() => {
@@ -136,6 +145,7 @@ export default function ProvidersScreen({ onBack, onLogout, onOpenVisit, focusAc
         name: focusAccount.providerName,
         total: 0,
         perStore: [],
+        confirmed: true,
       },
     })
   }, [focusAccount, loading, list])
@@ -225,6 +235,7 @@ export default function ProvidersScreen({ onBack, onLogout, onOpenVisit, focusAc
 
         {canManageDebt && !loading && !error && (
           <div className="mx-auto w-full max-w-[1600px] px-4 py-4">
+            {listUnconfirmed && <UnconfirmedBalanceNotice className="mb-4" />}
             <div className="mb-4 grid max-w-xs grid-cols-2 rounded-xl bg-raised p-1" role="tablist" aria-label="Estado de los proveedores">
               <button
                 type="button"
@@ -660,7 +671,7 @@ function openingLines(
 
 function ProviderDebtHistoryModal({ provider, initialStoreId, onClose, onSettled, onOpenVisit, canManageDebt = true }: ProviderDebtHistoryModalProps & { canManageDebt?: boolean }) {
   const [loading, setLoading] = useState(true)
-  const [account, setAccount] = useState<ProviderAccountHistory>({ openings: [], events: [] })
+  const [account, setAccount] = useState<ProviderAccountHistory>({ openings: [], events: [], confirmed: true })
   const [error, setError] = useState<string | null>(null)
   const [storeFilter, setStoreFilter] = useState<string | null>(initialStoreId ?? null)
   const [stores, setStores] = useState<StoreRow[]>([])
@@ -687,6 +698,13 @@ function ProviderDebtHistoryModal({ provider, initialStoreId, onClose, onSettled
     })
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [provider.id])
+
+  // Sin confirmar: se vuelve a leer cuando la nube manda novedades (vuelve internet).
+  useEffect(() => {
+    if (account.confirmed) return
+    return window.hw.onDebtSyncUpdated(() => { void fetchHistory() })
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [account.confirmed, provider.id])
 
   const events = account.events
 
@@ -741,7 +759,13 @@ function ProviderDebtHistoryModal({ provider, initialStoreId, onClose, onSettled
     return lines.reverse()
   }, [account.openings, events, storeFilter])
 
-  const currentBalance = displayEvents[0]?.runningBalance ?? (
+  // Sin confirmar, los movimientos son los de esta PC: el saldo no sale de
+  // sumarlos sino del último que confirmó la nube, por local.
+  const unconfirmed = !account.confirmed
+  const unconfirmedTotal = (account.unconfirmedBalances ?? [])
+    .filter(row => !storeFilter || row.storeId === storeFilter)
+    .reduce((sum, row) => sum + row.balance, 0)
+  const currentBalance = unconfirmed ? unconfirmedTotal : displayEvents[0]?.runningBalance ?? (
     storeFilter
       ? (account.openings.find(opening => opening.storeId === storeFilter)?.balance ?? 0)
       : provider.total
@@ -749,6 +773,16 @@ function ProviderDebtHistoryModal({ provider, initialStoreId, onClose, onSettled
 
   const allStoreBalances = useMemo(() => {
     const map: Record<string, { storeName: string; balance: number }> = {}
+    if (account.unconfirmedBalances && !account.confirmed) {
+      const names = new Map(storeList.map(s => [s.storeId, s.storeName]))
+      for (const row of account.unconfirmedBalances) {
+        map[row.storeId] = { storeName: names.get(row.storeId) ?? row.storeId, balance: row.balance }
+      }
+      for (const s of storeList) {
+        if (!map[s.storeId]) map[s.storeId] = { storeName: s.storeName, balance: 0 }
+      }
+      return Object.entries(map).map(([storeId, v]) => ({ storeId, ...v }))
+    }
     for (const opening of account.openings) {
       map[opening.storeId] = { storeName: opening.storeName, balance: opening.balance }
     }
@@ -760,7 +794,7 @@ function ProviderDebtHistoryModal({ provider, initialStoreId, onClose, onSettled
       if (!map[s.storeId]) map[s.storeId] = { storeName: s.storeName, balance: 0 }
     }
     return Object.entries(map).map(([storeId, v]) => ({ storeId, ...v }))
-  }, [account.openings, events, storeList])
+  }, [account.openings, account.unconfirmedBalances, account.confirmed, events, storeList])
 
   const anyDebt = allStoreBalances.some(s => s.balance > 0)
   const canSettle = storeFilter
@@ -992,13 +1026,15 @@ function ProviderDebtHistoryModal({ provider, initialStoreId, onClose, onSettled
                       </div>
                     </div>
 
-                    {/* Balance acumulado después de este evento */}
-                    <div className="shrink-0 text-right">
-                      <p className="text-xs text-subtle">Saldo</p>
-                      <p className={`text-sm font-semibold ${balanceColor}`}>
-                        {balanceLabel}
-                      </p>
-                    </div>
+                    {/* Balance acumulado después de este evento. Sin confirmar no se suma: no sería el real. */}
+                    {!unconfirmed && (
+                      <div className="shrink-0 text-right">
+                        <p className="text-xs text-subtle">Saldo</p>
+                        <p className={`text-sm font-semibold ${balanceColor}`}>
+                          {balanceLabel}
+                        </p>
+                      </div>
+                    )}
                   </div>
                 )
               })}
@@ -1046,12 +1082,13 @@ function ProviderDebtHistoryModal({ provider, initialStoreId, onClose, onSettled
                     : 'Sin deuda'}
               </span>
             </div>
+            {unconfirmed && <UnconfirmedBalanceNotice blocksActions={canManageDebt} />}
             {canManageDebt && (
               <>
                 <div className="flex gap-2">
                   <button
                     type="button"
-                    disabled={!canSettle}
+                    disabled={!canSettle && !unconfirmed}
                     onClick={() => setOverlay('settle')}
                     className="flex-1 py-2 rounded-xl bg-accent hover:bg-accent text-sm font-medium disabled:opacity-40 disabled:hover:bg-accent"
                   >
@@ -1067,8 +1104,9 @@ function ProviderDebtHistoryModal({ provider, initialStoreId, onClose, onSettled
                 </div>
                 <button
                   type="button"
+                  disabled={unconfirmed}
                   onClick={() => setOverlay('adjust')}
-                  className="w-full py-2 rounded-xl border border-line text-ink text-sm hover:bg-hover"
+                  className="w-full py-2 rounded-xl border border-line text-ink text-sm hover:bg-hover disabled:opacity-40"
                 >
                   Ajustar deuda
                 </button>
@@ -1084,6 +1122,7 @@ function ProviderDebtHistoryModal({ provider, initialStoreId, onClose, onSettled
           providerName={provider.name}
           storeFilter={storeFilter}
           stores={allStoreBalances}
+          unconfirmed={unconfirmed}
           onClose={() => setOverlay('none')}
           onSaved={() => void refreshAfterChange()}
         />
@@ -1123,6 +1162,7 @@ function AdminSettleDebtOverlay({
   providerName,
   storeFilter,
   stores,
+  unconfirmed = false,
   onClose,
   onSaved,
 }: {
@@ -1130,17 +1170,19 @@ function AdminSettleDebtOverlay({
   providerName: string
   storeFilter: string | null
   stores: StoreBalanceRow[]
+  /** Sin internet: se puede pagar en cualquier local, sin monto sugerido. */
+  unconfirmed?: boolean
   onClose: () => void
   onSaved: () => void
 }) {
-  const debtStores = stores.filter(s => s.balance > 0)
+  const debtStores = unconfirmed ? stores : stores.filter(s => s.balance > 0)
   const visible = storeFilter
     ? debtStores.filter(s => s.storeId === storeFilter)
     : debtStores
   const [amounts, setAmounts] = useState<Record<string, string>>(() => {
     const init: Record<string, string> = {}
     for (const s of visible) {
-      init[s.storeId] = formatIntegerWithDots(String(Math.round(s.balance)))
+      init[s.storeId] = !unconfirmed && s.balance > 0 ? formatIntegerWithDots(String(Math.round(s.balance))) : ''
     }
     return init
   })
@@ -1192,7 +1234,8 @@ function AdminSettleDebtOverlay({
           <p className="text-sm text-muted">No hay deuda pendiente en {storeFilter ? 'este local' : 'ningún local'}.</p>
         ) : (
           <>
-            {visible.length > 1 && (
+            {unconfirmed && <UnconfirmedBalanceNotice paymentSaved />}
+            {visible.length > 1 && !unconfirmed && (
               <button
                 type="button"
                 onClick={fillAll}
@@ -1214,13 +1257,15 @@ function AdminSettleDebtOverlay({
                     placeholder="0"
                     className={`min-w-0 flex-1 ${FIELD}`}
                   />
-                  <button
-                    type="button"
-                    onClick={() => setAmounts(prev => ({ ...prev, [s.storeId]: formatIntegerWithDots(String(Math.round(s.balance))) }))}
-                    className="shrink-0 px-2 py-2 rounded-lg border border-line text-xs text-ink"
-                  >
-                    Todo
-                  </button>
+                  {!unconfirmed && s.balance > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setAmounts(prev => ({ ...prev, [s.storeId]: formatIntegerWithDots(String(Math.round(s.balance))) }))}
+                      className="shrink-0 px-2 py-2 rounded-lg border border-line text-xs text-ink"
+                    >
+                      Todo
+                    </button>
+                  )}
                 </div>
               </div>
             ))}
@@ -1299,6 +1344,22 @@ function AdminRecordDebtOverlay({
   )
 }
 
+/** Más de media hora sin avisar: la caja de ese local puede estar sin internet. */
+const STORE_STALE_MS = 30 * 60_000
+
+function useStoreLastSeen(storeId: string): string | null {
+  const [seen, setSeen] = useState<{ storeId: string; at: string | null } | null>(null)
+  useEffect(() => {
+    if (!storeId) return
+    let alive = true
+    void window.hw.getStoreLastSeen({ storeId })
+      .then(r => { if (alive) setSeen({ storeId, at: r.ok ? r.data.lastSeenAt : null }) })
+      .catch(() => { if (alive) setSeen({ storeId, at: null }) })
+    return () => { alive = false }
+  }, [storeId])
+  return seen?.storeId === storeId ? seen.at : null
+}
+
 function AdminAdjustDebtOverlay({
   providerId,
   stores,
@@ -1319,21 +1380,23 @@ function AdminAdjustDebtOverlay({
 
   const current = stores.find(s => s.storeId === storeId)?.balance ?? 0
   const amount = parseNumericInput(amountRaw) ?? 0
+  const lastSeenAt = useStoreLastSeen(storeId)
+  const staleStoreName = lastSeenAt && Date.now() - Date.parse(lastSeenAt) > STORE_STALE_MS
+    ? stores.find(s => s.storeId === storeId)?.storeName ?? null
+    : null
   const target = kind === 'zero' ? 0 : kind === 'debt' ? amount : -amount
 
   async function handleSubmit() {
     if (!storeId) { setError('Elegí un local.'); return }
     if (kind !== 'zero' && amount <= 0) { setError('Ingresá el monto.'); return }
-    const delta = Math.round(target) - Math.round(current)
-    if (delta === 0) { setError('El saldo ya es ese valor.'); return }
+    if (Math.round(target) === Math.round(current)) { setError('El saldo ya es ese valor.'); return }
     setSaving(true)
     setError(null)
-    const r = await window.hw.recordProviderLedger({
+    // La PC calcula la diferencia contra el saldo confirmado de este momento.
+    const r = await window.hw.adjustProviderDebt({
       providerId,
       storeId,
-      type: delta > 0 ? 'debt' : 'payment',
-      amount: Math.abs(delta),
-      notes: formatAdminAdjustNote(target),
+      targetBalance: Math.round(target),
     })
     setSaving(false)
     if (!r.ok) { setError(r.error ?? 'Error al ajustar la deuda.'); return }
@@ -1352,6 +1415,11 @@ function AdminAdjustDebtOverlay({
           Queda en el historial que un jefe lo determinó, con su nombre.
         </p>
         <LedgerStoreSelect stores={stores} value={storeId} onChange={id => { setStoreId(id); setError(null) }} />
+        {staleStoreName && lastSeenAt && (
+          <p role="status" className="rounded-lg border border-warning/30 bg-warning-soft px-3 py-2 text-xs font-medium text-warning">
+            {staleStoreName} se conectó por última vez el {toVisitStamp(lastSeenAt)}. Puede tener pagos sin subir.
+          </p>
+        )}
         {storeId ? (
           <p className="text-xs text-muted">
             Hoy la app muestra:{' '}

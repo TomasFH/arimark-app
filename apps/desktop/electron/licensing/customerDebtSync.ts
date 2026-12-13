@@ -21,7 +21,7 @@ import { getFirebaseApp, isFirebaseAvailable } from './firebase'
 import { ensureUserStub } from './syncUserStub'
 import { notifyRenderer } from './notifyRenderer'
 import { IPC } from '../ipc/channels'
-import { debtEventServerTimestampFields } from './debtCheckpoint'
+import { writeDebtEventOnce } from './debtCheckpoint'
 import { touchDebtCheckpointTail } from './debtCheckpointTail'
 
 interface RemoteCustomerDoc {
@@ -234,6 +234,8 @@ function upsertDebtEventFromRemote(
 /**
  * Altas de fiado anteriores a 2026-08-24 no guardaban shiftId.
  * Completa el campo desde la venta y deja syncedAt=null para re-pushear.
+ * Si el evento ya estaba en la nube, la subida no lo toca (no se recuenta):
+ * el turno queda completo solo en esta PC.
  */
 export function backfillDebtEventShiftIdsFromSales(): number {
   const db = getDb()
@@ -316,7 +318,7 @@ export async function pushUnsyncedCustomerDebtEvents(tenantId: string): Promise<
   for (const row of pending) {
     try {
       const ref = doc(firestore, 'licenses', tenantId, 'customerDebtEvents', row.id)
-      await setDoc(ref, {
+      const plan = await writeDebtEventOnce(ref, {
         id: row.id,
         customerId: row.customerId,
         saleId: row.saleId ?? null,
@@ -333,15 +335,16 @@ export async function pushUnsyncedCustomerDebtEvents(tenantId: string): Promise<
         createdAt: row.createdAt,
         createdBy: row.createdBy,
         deleted: false,
-        ...debtEventServerTimestampFields(),
-      }, { merge: true })
-
-      await touchDebtCheckpointTail({
-        tenantId,
-        kind: 'customer',
-        entityId: row.customerId,
-        storeId: row.storeId,
       })
+
+      if (plan !== 'skip') {
+        await touchDebtCheckpointTail({
+          tenantId,
+          kind: 'customer',
+          entityId: row.customerId,
+          storeId: row.storeId,
+        })
+      }
 
       db.update(debtEvents).set({ syncedAt: now }).where(eq(debtEvents.id, row.id)).run()
     } catch (err) {

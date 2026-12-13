@@ -21,6 +21,7 @@ import { notifyRenderer } from '../licensing/notifyRenderer'
 import { getActiveSession, setActiveSession } from '../activeSession'
 import { reverifyOnlineOnly } from '../licensing/session'
 import {
+  addOfflineUpgradeHandler,
   startOfflineSessionWatch,
   stopOfflineSessionWatch,
 } from '../offlineSessionWatch'
@@ -81,5 +82,23 @@ describe('offlineSessionWatch', () => {
     })
     expect(setActiveSession).not.toHaveBeenCalled()
     expect(notifyRenderer).not.toHaveBeenCalled()
+  })
+
+  it('al volver la conexión corre lo que se anotó al elegir el local, una sola vez', async () => {
+    vi.mocked(reverifyOnlineOnly).mockResolvedValue('upgraded')
+    const startStoreSync = vi.fn()
+    const failing = vi.fn(() => { throw new Error('falla') })
+    startOfflineSessionWatch({ licenseKey: 'LIC', email: 'ana@negocio.com', password: 'pw' })
+    expect(addOfflineUpgradeHandler(failing)).toBe(true)
+    expect(addOfflineUpgradeHandler(startStoreSync)).toBe(true)
+    await vi.waitFor(() => {
+      expect(startStoreSync).toHaveBeenCalledTimes(1)
+    })
+    expect(failing).toHaveBeenCalledTimes(1)
+    expect(addOfflineUpgradeHandler(vi.fn())).toBe(false)
+  })
+
+  it('sin sesión vigilada no anota nada', () => {
+    expect(addOfflineUpgradeHandler(vi.fn())).toBe(false)
   })
 })

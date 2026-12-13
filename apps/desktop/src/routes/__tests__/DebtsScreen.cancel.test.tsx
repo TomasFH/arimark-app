@@ -17,6 +17,7 @@ function debt(): CustomerDebtSummary {
     balance: 15000,
     openingBalance: 0,
     lastEventAt: '2026-11-29T15:00:00.000Z',
+    confirmed: true,
     events: [{
       id: 'evt-1',
       customerId: CUSTOMER_ID,

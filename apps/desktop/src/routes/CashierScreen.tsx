@@ -1690,7 +1690,7 @@ export default function CashierScreen({
                       />
                       <ListRow
                         dense
-                        title="Saldar"
+                        title="Saldar deuda"
                         leading={menuLeading(<IconSettle />)}
                         onClick={() => { setShowSettleDebtModal(true); closeMenu() }}
                       />

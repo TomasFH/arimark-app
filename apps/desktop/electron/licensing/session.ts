@@ -327,6 +327,29 @@ export function getStoredAdminSession(): AdminSession | null {
   }
 }
 
+/** Firebase dijo que la contraseña o la cuenta no sirven. */
+const DEFINITIVE_SIGN_IN_ERRORS = new Set([
+  'auth/wrong-password',
+  'auth/invalid-credential',
+  'auth/invalid-login-credentials',
+  'auth/user-not-found',
+  'auth/invalid-email',
+])
+
+/**
+ * Cómo tomar un error al re-verificar. Solo una respuesta segura de Firebase
+ * corta la sesión: cuenta desactivada, contraseña que ya no sirve o sin
+ * permiso de lectura del perfil. Todo lo demás (sin red, la nube todavía no
+ * lista —«client is offline»—, demasiados intentos) se reintenta.
+ */
+export function classifyReverifyError(err: unknown): OnlineReverifyResult {
+  const code = firebaseAuthCode(err)
+  if (code === 'auth/user-disabled') return 'disabled'
+  if (DEFINITIVE_SIGN_IN_ERRORS.has(code)) return 'invalid'
+  if (code === 'permission-denied') return 'invalid'
+  return 'still_offline'
+}
+
 /**
  * Re-verifica contra Firebase sin caer al hash local.
  * Usado cuando una sesión offline recupera internet.
@@ -349,6 +372,8 @@ export async function reverifyOnlineOnly(
     const profileRef = doc(db, 'licenses', licenseKey, 'users', credential.user.uid)
     const snap = await getDoc(profileRef)
 
+    // Un perfil que no llegó del servidor no prueba que no exista.
+    if (!snap.exists() && snap.metadata?.fromCache === true) return 'still_offline'
     if (!snap.exists()) return 'invalid'
     const data = snap.data() as {
       role?: string
@@ -370,8 +395,13 @@ export async function reverifyOnlineOnly(
     tryCacheCredentials(email, password, profile)
     return 'upgraded'
   } catch (err) {
-    if (firebaseAuthCode(err) === 'auth/user-disabled') return 'disabled'
-    if (isNetworkAuthError(err)) return 'still_offline'
-    return 'invalid'
+    const outcome = classifyReverifyError(err)
+    if (outcome === 'still_offline' && !isNetworkAuthError(err)) {
+      log.warn('[session] Re-verificación con error pasajero, se reintenta', {
+        code: firebaseAuthCode(err),
+        message: err instanceof Error ? err.message : String(err),
+      })
+    }
+    return outcome
   }
 }

@@ -296,15 +296,35 @@ export function createdAtInsideCheckpoint(createdAt: string, checkpointAt: TsRan
   return compareTsRank(msToTsRank(ms), checkpointAt) <= 0
 }
 
-/** Cola que todavía no está plegada. La fecha de negocio gana al timestamp de servidor. */
+/**
+ * Cola que todavía no está plegada: llegó a la nube después del corte,
+ * sea de la fecha de negocio que sea. Es el mismo criterio que usa el
+ * pliegue (`createdAtServer`), así un movimiento subido tarde se cuenta
+ * enseguida y no se esconde hasta entrar al corte.
+ * No se recuenta lo resubido porque la subida no toca un evento que ya
+ * está en la nube (ver `writeDebtEventOnce`).
+ */
 export function eventCountsAfterCheckpoint(
-  event: Pick<CompactableDebtEvent, 'serverAt' | 'deleted' | 'createdAt'>,
+  event: Pick<CompactableDebtEvent, 'serverAt' | 'deleted'>,
   checkpointAt: TsRank | null,
 ): boolean {
   if (event.deleted === true) return false
   if (checkpointAt != null && compareTsRank(event.serverAt, checkpointAt) <= 0) return false
-  if (event.createdAt != null && createdAtInsideCheckpoint(event.createdAt, checkpointAt)) return false
   return true
+}
+
+/**
+ * Qué hacer al subir un movimiento de deuda, según lo que ya hay en la nube.
+ * - `create`: no está; se sube entero con su hora de llegada.
+ * - `stamp`: está pero sin hora de llegada (muy viejo); solo se le pone la hora.
+ * - `skip`: ya está; no se toca (cambiar la hora lo haría contar dos veces).
+ */
+export type DebtEventUploadPlan = 'create' | 'stamp' | 'skip'
+
+export function planDebtEventUpload(remote: Record<string, unknown> | undefined): DebtEventUploadPlan {
+  if (!remote) return 'create'
+  if (timestampToRank(remote[DEBT_EVENT_SERVER_TS_FIELD]) == null) return 'stamp'
+  return 'skip'
 }
 
 export function liveSaldoFromCheckpoint(

@@ -28,14 +28,15 @@ import {
   restoreProviderLedgerInFirestore,
 } from '../licensing/providerSync'
 import { pushUnsyncedExpenses } from '../licensing/expenseSync'
-import { getFirebaseApp, isFirebaseAvailable } from '../licensing/firebase'
-import { getLiveProviderStoreBalances } from '../licensing/debtBalanceLive'
+import { isFirebaseAvailable } from '../licensing/firebase'
+import { getLiveProviderStoreBalances, isDebtBalanceLiveOffline } from '../licensing/debtBalanceLive'
 import { mergeProviderAccountTails, weaveProviderVisits, type ProviderAccountEvent, type ProviderNotebookLine } from '../licensing/providerAccountHistory'
 import { readProviderAccountSlice } from '../licensing/providerCheckpointRead'
-import { PROVIDER_DEBT_CHECKPOINTS_COL } from '@carniceria/shared'
-import { getFirestore, collection, getDocs } from 'firebase/firestore'
+import { readDebtBalanceSnapshots } from '../licensing/debtBalanceSnapshots'
+import { providerStoreBalanceWithoutRead, readProviderStoreBalance } from '../licensing/providerBalanceRead'
+import { BALANCE_UNCONFIRMED_ERROR, type ProviderBalanceEvent } from '../licensing/providerStoreBalance'
 import type { IpcResult, ProviderRow, ProviderWithDebtRow, ProviderAccountHistory, ProviderDebtEventRow } from '../../src/types/hw-api'
-import { stampAdminAdjustAuthor } from '../../src/lib/providerLedgerNotes'
+import { formatAdminAdjustNote, stampAdminAdjustAuthor } from '../../src/lib/providerLedgerNotes'
 import { coerceProviderIntakeKind, isMerchIntakeExpenseConcept, PROVIDER_INTAKE_KINDS } from '@carniceria/shared'
 
 function mapProviderRow(r: {
@@ -103,6 +104,13 @@ const recordProviderLedgerSchema = z.object({
   type: z.enum(['debt', 'payment']),
   amount: z.number().int().positive(),
   notes: z.string().max(300).optional(),
+})
+
+const adjustProviderDebtSchema = z.object({
+  providerId: z.string().min(1),
+  storeId: z.string().min(1),
+  /** Positivo = deuda; negativo = saldo a favor; 0 = sin deuda. */
+  targetBalance: z.number().int(),
 })
 
 const compensateProviderStoresSchema = z.object({
@@ -537,15 +545,26 @@ export function registerProvidersHandlers(): void {
 
     const { providerId } = parsed.data
 
-    try {
-      if (isFirebaseAvailable()) {
-        return await getProviderDebtHistoryFromFirestore(providerId)
-      }
-      return getProviderDebtHistoryLocal(providerId)
-    } catch (err) {
-      log.error('[ipc:get-provider-debt-history] Error', err)
+    if (!isFirebaseAvailable()) {
       try {
-        return getProviderDebtHistoryLocal(providerId)
+        return getProviderDebtHistoryLocal(providerId, { confirmed: true })
+      } catch (err) {
+        log.error('[ipc:get-provider-debt-history] Error', err)
+        return { ok: false, error: 'Error al obtener historial de deuda.' }
+      }
+    }
+    if (isDebtBalanceLiveOffline('provider')) {
+      // El listener ya sabe que no hay internet: preguntar solo haría esperar.
+      return getProviderDebtHistoryLocal(providerId, { confirmed: false })
+    }
+    try {
+      return await getProviderDebtHistoryFromFirestore(providerId)
+    } catch (err) {
+      // Sin la nube: los movimientos de esta PC, y el saldo de cada local es el
+      // último confirmado. Saldar y Ajustar quedan frenados en la pantalla.
+      log.error('[ipc:get-provider-debt-history] No se pudo leer la nube', err)
+      try {
+        return getProviderDebtHistoryLocal(providerId, { confirmed: false })
       } catch (fallbackErr) {
         log.error('[ipc:get-provider-debt-history] Fallback local también falló', fallbackErr)
         return { ok: false, error: 'Error al obtener historial de deuda.' }
@@ -583,6 +602,9 @@ export function registerProvidersHandlers(): void {
         .where(eq(providers.id, providerId))
         .get()
       if (!providerRow) return { ok: false, error: 'Proveedor no encontrado.', code: 'NOT_FOUND' }
+
+      // Un pago es un hecho: se guarda aunque no haya internet y se sube después.
+      // No depende del saldo que se ve (eso solo lo hacen Ajustar y compensar).
 
       // Garantizar que el admin tiene fila en la tabla users (FK created_by).
       // Un admin puede llegar aquí sin haber pasado por SELECT_STORE si solo usa el panel admin.
@@ -689,8 +711,81 @@ export function registerProvidersHandlers(): void {
   })
 
   // -----------------------------------------------------------------------
+  // ADJUST_PROVIDER_DEBT — admin: deja el saldo de un local en un valor.
+  //   La diferencia se calcula acá, contra el saldo confirmado de este
+  //   momento, no contra el número que quedó en pantalla. Sin confirmar,
+  //   no ajusta: un ajuste contra un saldo falso deja la deuda corrida.
+  // -----------------------------------------------------------------------
+  ipcMain.handle(IPC.ADJUST_PROVIDER_DEBT, async (_event, payload: unknown): Promise<IpcResult<{ eventId: string }>> => {
+    const parsed = adjustProviderDebtSchema.safeParse(payload)
+    if (!parsed.success) {
+      log.error('[ipc:adjust-provider-debt] Payload inválido', parsed.error)
+      return { ok: false, error: 'Payload inválido.', code: 'INVALID_PAYLOAD' }
+    }
+
+    const session = getActiveSession()
+    if (!session) return { ok: false, error: 'No hay sesión activa.', code: 'NO_SESSION' }
+    if (session.role !== 'admin') return { ok: false, error: 'Solo disponible para los jefes.', code: 'FORBIDDEN' }
+
+    const { providerId, storeId, targetBalance } = parsed.data
+    const now = new Date().toISOString()
+
+    try {
+      const db = getDb()
+      const providerRow = db.select({ name: providers.name }).from(providers).where(eq(providers.id, providerId)).get()
+      if (!providerRow) return { ok: false, error: 'Proveedor no encontrado.', code: 'NOT_FOUND' }
+      const storeRow = db.select({ id: stores.id }).from(stores).where(eq(stores.id, storeId)).get()
+      if (!storeRow) return { ok: false, error: 'Local no encontrado.', code: 'NOT_FOUND' }
+
+      const reading = await readProviderStoreBalance(providerId, storeId)
+      if (!reading.confirmed) {
+        log.warn('[ipc:adjust-provider-debt] Saldo sin confirmar, no se ajusta', { providerId, storeId })
+        return { ok: false, error: BALANCE_UNCONFIRMED_ERROR, code: 'BALANCE_UNCONFIRMED' }
+      }
+      const delta = targetBalance - Math.round(reading.balance)
+      if (delta === 0) return { ok: false, error: 'El saldo ya es ese valor.', code: 'NO_CHANGE' }
+
+      ensureLocalUser(db, session, now)
+      const authorName =
+        session.displayName
+        ?? db.select({ name: users.name }).from(users).where(eq(users.id, session.userId)).get()?.name
+        ?? 'admin'
+
+      const eventId = uuidv4()
+      db.insert(providerDebtEvents).values({
+        id: eventId,
+        storeId,
+        providerId,
+        provider: providerRow.name,
+        type: delta > 0 ? 'debt' : 'payment',
+        amount: Math.abs(delta),
+        expenseId: null,
+        shiftId: session.shiftId ?? null,
+        createdAt: now,
+        createdBy: session.userId,
+        notes: stampAdminAdjustAuthor(formatAdminAdjustNote(targetBalance), authorName),
+        syncedAt: null,
+      }).run()
+
+      const config = getBusinessConfig()
+      pushUnsyncedDebtEvents(config.tenant_id).catch(err =>
+        log.warn('[ipc:adjust-provider-debt] push falló (no bloqueante)', err)
+      )
+
+      log.info('[ipc:adjust-provider-debt] Saldo ajustado', {
+        providerId, storeId, from: reading.balance, to: targetBalance, eventId,
+      })
+      return { ok: true, data: { eventId } }
+    } catch (err) {
+      log.error('[ipc:adjust-provider-debt] Error', err)
+      return { ok: false, error: 'Error al ajustar la deuda.' }
+    }
+  })
+
+  // -----------------------------------------------------------------------
   // COMPENSATE_PROVIDER_STORES — admin: aplica saldos a favor contra deudas
-  //   de otros locales (sin mover caja).
+  //   de otros locales (sin mover caja). Con los saldos confirmados por la
+  //   nube, nunca con la historia local entera.
   // -----------------------------------------------------------------------
   ipcMain.handle(IPC.COMPENSATE_PROVIDER_STORES, async (_event, payload: unknown): Promise<IpcResult<{ events: number }>> => {
     const parsed = compensateProviderStoresSchema.safeParse(payload)
@@ -717,12 +812,25 @@ export function registerProvidersHandlers(): void {
         storeId: providerDebtEvents.storeId,
         type: providerDebtEvents.type,
         amount: providerDebtEvents.amount,
+        syncedAt: providerDebtEvents.syncedAt,
       }).from(providerDebtEvents).where(eq(providerDebtEvents.providerId, providerId)).all()
-
-      const byStore = new Map<string, number>()
+      const eventsByStore = new Map<string, ProviderBalanceEvent[]>()
       for (const evt of events) {
-        const delta = evt.type === 'debt' ? evt.amount : -evt.amount
-        byStore.set(evt.storeId, (byStore.get(evt.storeId) ?? 0) + delta)
+        const list = eventsByStore.get(evt.storeId) ?? []
+        list.push(evt)
+        eventsByStore.set(evt.storeId, list)
+      }
+
+      const storeIds = db.select({ id: stores.id }).from(stores).where(isNull(stores.archivedAt)).all().map(row => row.id)
+      const byStore = new Map<string, number>()
+      for (const storeId of storeIds) {
+        const reading = await readProviderStoreBalance(providerId, storeId, eventsByStore.get(storeId) ?? [])
+        if (!reading.confirmed) {
+          log.warn('[ipc:compensate-provider-stores] Saldo sin confirmar, no se compensa', { providerId, storeId })
+          return { ok: false, error: BALANCE_UNCONFIRMED_ERROR, code: 'BALANCE_UNCONFIRMED' }
+        }
+        const balance = Math.round(reading.balance)
+        if (balance !== 0) byStore.set(storeId, balance)
       }
 
       const credits = [...byStore.entries()]
@@ -812,6 +920,7 @@ export function registerProvidersHandlers(): void {
         const storeRow = db.select({ id: stores.id }).from(stores).where(eq(stores.id, a.storeId)).get()
         if (!storeRow) return { ok: false, error: 'Local no encontrado.', code: 'NOT_FOUND' }
       }
+      // El pago se guarda aunque falte internet: la plata salió de la caja.
 
       ensureLocalUser(db, session, now)
 
@@ -879,19 +988,10 @@ export function registerProvidersHandlers(): void {
     const includeArchived = parsed.data.includeArchived === true
 
     try {
-      if (isFirebaseAvailable()) {
-        return await getProvidersWithDebtFromFirestore(includeArchived)
-      }
-      return getProvidersWithDebtLocal(includeArchived)
+      return getProvidersWithDebt(includeArchived)
     } catch (err) {
       log.error('[ipc:get-providers-with-debt] Error', err)
-      // Fallback gracioso a local si Firestore falla
-      try {
-        return getProvidersWithDebtLocal(includeArchived)
-      } catch (fallbackErr) {
-        log.error('[ipc:get-providers-with-debt] Fallback local también falló', fallbackErr)
-        return { ok: false, error: 'Error al obtener deuda de proveedores.' }
-      }
+      return { ok: false, error: 'Error al obtener deuda de proveedores.' }
     }
   })
 }
@@ -918,49 +1018,19 @@ function ensureLocalUser(
   }).run()
 }
 
-async function getProvidersWithDebtFromFirestore(includeArchived: boolean): Promise<IpcResult<ProviderWithDebtRow[]>> {
-  const config = getBusinessConfig()
-  const app = getFirebaseApp()
-  const firestore = getFirestore(app)
+/**
+ * Deuda por proveedor y local, sin leer la nube: el saldo en vivo si está,
+ * o el último confirmado más lo que esta PC no subió (marcado sin confirmar).
+ * Sin Firebase, la suma del libro local.
+ */
+function getProvidersWithDebt(includeArchived: boolean): IpcResult<ProviderWithDebtRow[]> {
   const db = getDb()
 
-  // Cargar nombres de locales desde SQLite local para resolver storeId → storeName
   const storeRows = db.select({ id: stores.id, name: stores.name }).from(stores).all()
   const storeNameMap = new Map(storeRows.map(s => [s.id, s.name]))
-
-  // Cargar nombres de proveedores desde cache local
   const providerRows = db.select({ id: providers.id, name: providers.name, archivedAt: providers.archivedAt, phone: providers.phone, notes: providers.notes }).from(providers).all()
 
-  interface BalanceEntry { balance: number; providerId: string; storeId: string }
-  const balances = new Map<string, BalanceEntry>()
-
-  const live = getLiveProviderStoreBalances()
-  if (live.length > 0) {
-    for (const row of live) {
-      balances.set(`${row.providerId}::${row.storeId}`, {
-        balance: row.balance,
-        providerId: row.providerId,
-        storeId: row.storeId,
-      })
-    }
-  } else {
-    // Listener todavía no listo: checkpoints (1 doc por par), nunca el ledger entero.
-    const cpSnap = await getDocs(
-      collection(firestore, 'licenses', config.tenant_id, PROVIDER_DEBT_CHECKPOINTS_COL),
-    )
-    for (const d of cpSnap.docs) {
-      const data = d.data() as { entityId?: string; storeId?: string; saldoAcumulado?: number }
-      if (!data.entityId || !data.storeId) continue
-      balances.set(`${data.entityId}::${data.storeId}`, {
-        balance: typeof data.saldoAcumulado === 'number' ? data.saldoAcumulado : 0,
-        providerId: data.entityId,
-        storeId: data.storeId,
-      })
-    }
-  }
-
   const localEvents = db.select({
-    id: providerDebtEvents.id,
     providerId: providerDebtEvents.providerId,
     storeId: providerDebtEvents.storeId,
     type: providerDebtEvents.type,
@@ -968,13 +1038,38 @@ async function getProvidersWithDebtFromFirestore(includeArchived: boolean): Prom
     syncedAt: providerDebtEvents.syncedAt,
   }).from(providerDebtEvents).all()
 
+  const pairs = new Map<string, { providerId: string; storeId: string; events: ProviderBalanceEvent[] }>()
+  function pairOf(providerId: string, storeId: string) {
+    const key = `${providerId}::${storeId}`
+    let pair = pairs.get(key)
+    if (!pair) {
+      pair = { providerId, storeId, events: [] }
+      pairs.set(key, pair)
+    }
+    return pair
+  }
   for (const evt of localEvents) {
-    if (evt.syncedAt != null || !evt.providerId) continue
-    const key = `${evt.providerId}::${evt.storeId}`
-    const existing = balances.get(key)
-    const delta = evt.type === 'debt' ? evt.amount : -evt.amount
-    if (existing) existing.balance += delta
-    else balances.set(key, { balance: delta, providerId: evt.providerId, storeId: evt.storeId })
+    if (!evt.providerId) continue
+    pairOf(evt.providerId, evt.storeId).events.push(evt)
+  }
+  const snapshots = readDebtBalanceSnapshots('provider')
+  if (isFirebaseAvailable()) {
+    for (const row of getLiveProviderStoreBalances()) pairOf(row.providerId, row.storeId)
+    for (const key of snapshots.keys()) {
+      const sep = key.indexOf('\0')
+      pairOf(key.slice(0, sep), key.slice(sep + 1))
+    }
+  }
+
+  const balances = new Map<string, ProviderStoreBalanceEntry>()
+  for (const [key, pair] of pairs) {
+    const reading = providerStoreBalanceWithoutRead({ ...pair, snapshots })
+    balances.set(key, {
+      providerId: pair.providerId,
+      storeId: pair.storeId,
+      balance: reading.balance,
+      confirmed: reading.confirmed,
+    })
   }
 
   return {
@@ -1173,11 +1268,20 @@ async function getProviderDebtHistoryFromFirestore(providerId: string): Promise<
         checkpointAt: checkpointToIso(opening.checkpointAt),
       })),
       events: notebookToRows(lines, storeNameMap, userNameMap),
+      confirmed: true,
     },
   }
 }
 
-function getProviderDebtHistoryLocal(providerId: string): IpcResult<ProviderAccountHistory> {
+/**
+ * Historial con los movimientos que guardó esta PC. Sin Firebase es el
+ * libro completo. Si la nube no contestó, el saldo de cada local no sale de
+ * esta suma sino del último confirmado más lo que esta PC no subió.
+ */
+function getProviderDebtHistoryLocal(
+  providerId: string,
+  options: { confirmed: boolean },
+): IpcResult<ProviderAccountHistory> {
   const db = getDb()
 
   const storeRows = db.select({ id: stores.id, name: stores.name }).from(stores).all()
@@ -1197,6 +1301,7 @@ function getProviderDebtHistoryLocal(providerId: string): IpcResult<ProviderAcco
     notes: providerDebtEvents.notes,
     correctsIntakeId: providerDebtEvents.correctsIntakeId,
     correctsOldDebt: providerDebtEvents.correctsOldDebt,
+    syncedAt: providerDebtEvents.syncedAt,
   })
     .from(providerDebtEvents)
     .where(eq(providerDebtEvents.providerId, providerId))
@@ -1218,47 +1323,31 @@ function getProviderDebtHistoryLocal(providerId: string): IpcResult<ProviderAcco
     events: accountEvents,
     visits: loadConfirmedVisits(db, providerId),
   })
+  const rows = notebookToRows(lines, storeNameMap, userNameMap)
+  if (options.confirmed) return { ok: true, data: { openings: [], events: rows, confirmed: true } }
 
-  return { ok: true, data: { openings: [], events: notebookToRows(lines, storeNameMap, userNameMap) } }
+  const snapshots = readDebtBalanceSnapshots('provider')
+  const unconfirmedBalances = storeRows.map(store => ({
+    storeId: store.id,
+    balance: providerStoreBalanceWithoutRead({
+      providerId,
+      storeId: store.id,
+      events: events.filter(evt => evt.storeId === store.id),
+      snapshots,
+    }).balance,
+  }))
+  return { ok: true, data: { openings: [], events: rows, confirmed: false, unconfirmedBalances } }
 }
 
-function getProvidersWithDebtLocal(includeArchived: boolean): IpcResult<ProviderWithDebtRow[]> {
-  const db = getDb()
-
-  const storeRows = db.select({ id: stores.id, name: stores.name }).from(stores).all()
-  const storeNameMap = new Map(storeRows.map(s => [s.id, s.name]))
-
-  const providerRows = db.select({ id: providers.id, name: providers.name, archivedAt: providers.archivedAt, phone: providers.phone, notes: providers.notes }).from(providers).all()
-
-  const events = db.select({
-    providerId: providerDebtEvents.providerId,
-    storeId: providerDebtEvents.storeId,
-    type: providerDebtEvents.type,
-    amount: providerDebtEvents.amount,
-  }).from(providerDebtEvents).all()
-
-  const balances = new Map<string, { balance: number; providerId: string; storeId: string }>()
-
-  for (const evt of events) {
-    if (!evt.providerId) continue
-    const key = `${evt.providerId}::${evt.storeId}`
-    const delta = evt.type === 'debt' ? evt.amount : -evt.amount
-    const existing = balances.get(key)
-    if (existing) {
-      existing.balance += delta
-    } else {
-      balances.set(key, { balance: delta, providerId: evt.providerId, storeId: evt.storeId })
-    }
-  }
-
-  return {
-    ok: true,
-    data: assembleProviderDebtRows(balances, storeNameMap, providerRows, includeArchived),
-  }
+interface ProviderStoreBalanceEntry {
+  balance: number
+  providerId: string
+  storeId: string
+  confirmed: boolean
 }
 
 function assembleProviderDebtRows(
-  balances: Map<string, { balance: number; providerId: string; storeId: string }>,
+  balances: Map<string, ProviderStoreBalanceEntry>,
   storeNameMap: Map<string, string>,
   providerRows: Array<{ id: string; name: string; archivedAt: string | null; phone?: string | null; notes?: string | null }>,
   includeArchived: boolean,
@@ -1270,7 +1359,7 @@ function assembleProviderDebtRows(
   const byProvider = new Map<string, ProviderWithDebtRow>()
 
   for (const entry of balances.values()) {
-    const { providerId, storeId, balance } = entry
+    const { providerId, storeId, balance, confirmed } = entry
     const storeName = storeNameMap.get(storeId) ?? storeId
     const providerName = providerNameMap.get(providerId) ?? providerId
     const archivedAt = archivedAtMap.get(providerId)
@@ -1279,12 +1368,14 @@ function assembleProviderDebtRows(
     if (existing) {
       existing.perStore.push({ storeId, storeName, balance })
       existing.total += balance
+      if (!confirmed) existing.confirmed = false
     } else {
       byProvider.set(providerId, {
         id: providerId,
         name: providerName,
         total: balance,
         perStore: [{ storeId, storeName, balance }],
+        confirmed,
         archivedAt,
         phone: phoneMap.get(providerId),
         notes: notesMap.get(providerId),
@@ -1300,6 +1391,7 @@ function assembleProviderDebtRows(
       name: p.name,
       total: 0,
       perStore: [],
+      confirmed: true,
       archivedAt: p.archivedAt ?? undefined,
       phone: p.phone ?? undefined,
       notes: p.notes ?? undefined,

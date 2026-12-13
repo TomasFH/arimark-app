@@ -26,7 +26,11 @@ Esta es la única lista de lo que queda para más adelante. Si hay que decidir q
 
 ## El celu (decidido 2026-12-01)
 
-La 1.0 es la PC. El celu queda para después de la 1.0, y quizás para más adelante que la 1.1. Mientras tanto no se trabaja en el celu. Lo que se hizo en la PC y algún día va a tener que llegar al celu:
+La 1.0 es la PC. El celu queda para después de la 1.0, y quizás para más adelante que la 1.1. Mientras tanto no se trabaja en el celu. **Regla (2026-12-12): cada cambio grande de la PC se anota en esta lista en vez de hacerse en el celu.** El desarrollador desconfía del celu (tiene funciones que ya no quiere y le faltan muchas de la PC) y lo va a retomar con varias sesiones largas. Idea a decidir: bloquear el celu hasta nuevo aviso, o dejar entrar solo al desarrollador. Lo que se hizo en la PC y algún día va a tener que llegar al celu:
+
+- **Saldo de deudas sin confirmar (2026-12-12).** En la PC, sin internet el saldo es el último que confirmó la nube más lo pendiente, con el aviso «Saldo sin confirmar». «Saldar deuda» registra el pago igual; «Ajustar deuda» y compensar entre locales esperan a internet. El ajuste lo calcula la PC contra el saldo confirmado (`ADJUST_PROVIDER_DEBT`). El celu no sabe nada de esto: revisar qué hace su ajuste.
+- **Última conexión de cada local (2026-12-12).** Cada caja escribe cada 15 min `ops/connection-<local>`; «Ajustar deuda» avisa si ese local no se conecta hace más de media hora. Si el celu ajusta deudas, tiene que mostrar el mismo aviso.
+- **Subida única de movimientos de deuda (2026-12-12).** Esto sí se hizo también en el código del celu (otra sesión), pero el celu no está publicado. Antes de publicarlo, revisarlo junto con el resto: una versión vieja del celu sube los movimientos dos veces.
 
 - **Corregir un turno cerrado.** En la PC el historial del turno muestra «Correcciones (N)»: corregir el cierre, anular ventas, agregar una venta olvidada, gastos y visitas. El celu no las muestra. Como mínimo, que las lea.
 - **Fiados con quién y por qué.** En la PC cada movimiento dice quién lo hizo, y cancelar una deuda pide motivo. Revisar que el celu muestre las dos cosas y que también pida el motivo.
@@ -36,6 +40,10 @@ La 1.0 es la PC. El celu queda para después de la 1.0, y quizás para más adel
 - **Fiados como tablero.** En la PC, Fiados es una tabla con filtros Deben, A favor y Todos, un buscador que encuentra también a los que están al día, y la ficha del cliente al lado. El Resumen muestra los 5 que más deben y lleva a Fiados.
 - **Mes del Resumen y calendario.** Desde el 2026-12-08 la PC usa el mes del calendario (del 1 al 30/11) y elige el período en un calendario. El celu sigue con la lista vieja y con el mes de los lunes (las semanas cuyo lunes cae en el mes: noviembre = 02/11 al 06/12, con `summaryPeriodQuery` y `summaryMonthStep`). Hasta pasarlo, «Noviembre» no da lo mismo en la PC que en el celu.
 - **A cuenta de proveedor** y **visitas corregidas**: ya anotados más abajo.
+
+## Deudas con proveedores
+
+- **Pago sin internet y ajuste del jefe en el medio (prioridad media, anotado 2026-12-12).** Caso: Camarones paga $1.000.000 a Oso sin internet; el jefe, desde otro lado, ve el millón, le pregunta a la cajera, ella dice que pagó, y el jefe ajusta a $0. Cuando vuelve internet sube el pago y queda $1.000.000 a favor. No frenar el pago en la caja (la plata ya salió y la cajera no sabe qué ajustó el jefe). Propuesta: en la cuenta del proveedor que ve el jefe, marcar el pago: «Cargado en Camarones antes de tu ajuste del 12/12 15:00, subió después. Revisá si ya estaba incluido». Se compara la hora en que se cargó y la hora en que llegó a la nube con la del ajuste: cero lecturas extra. El aviso de última conexión en «Ajustar deuda» ya ayuda a que no pase.
 
 ## Caja y celu
 

@@ -23,6 +23,7 @@ function account(name: string, balance: number, extra: Partial<CustomerDebtSumma
     openingBalance: 0,
     lastEventAt: '2026-11-20T12:00:00.000Z',
     events: [],
+    confirmed: true,
     ...extra,
   }
 }

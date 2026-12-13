@@ -1309,4 +1309,19 @@ describe('migrations', () => {
     const pullCols = sqlite.prepare('PRAGMA table_info(revision_week_pulls)').all() as { name: string; pk: number }[]
     expect(pullCols.map(col => col.name)).toEqual(['store_id', 'week_start_iso', 'pulled_at'])
   })
+  it('guarda el último saldo de la nube y los borrados pendientes (migración 0081)', async () => {
+    const journal = JSON.parse(fs.readFileSync(
+      path.resolve(__dirname, '../../../drizzle/meta/_journal.json'),
+      'utf8',
+    )) as { entries: { tag: string; when: number }[] }
+    const previous = journal.entries.find(entry => entry.tag === '0080_revision_money_delta')
+    const current = journal.entries.find(entry => entry.tag === '0081_debt_balance_snapshots')
+    expect(current?.when).toBeGreaterThan(previous!.when)
+    const { sqlite } = await createInMemoryDb()
+    const snapCols = sqlite.prepare('PRAGMA table_info(debt_balance_snapshots)').all() as { name: string; pk: number }[]
+    expect(snapCols.map(col => col.name)).toEqual(['kind', 'entity_id', 'store_id', 'balance', 'confirmed_at'])
+    expect(snapCols.filter(col => col.pk > 0).map(col => col.name)).toEqual(['kind', 'entity_id', 'store_id'])
+    const delCols = sqlite.prepare('PRAGMA table_info(provider_debt_event_remote_deletes)').all() as { name: string; pk: number }[]
+    expect(delCols.map(col => col.name)).toEqual(['event_id', 'created_at'])
+  })
 })

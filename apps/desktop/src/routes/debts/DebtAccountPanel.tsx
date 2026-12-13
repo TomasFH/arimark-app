@@ -13,6 +13,7 @@ import {
 import { formatARS, formatYmd } from '../../lib/datetime'
 import { hasCredit, olderMoves, owes } from '../../lib/debtsBoard'
 import { ActionMenu, Button } from '../../components/ui'
+import UnconfirmedBalanceNotice from '../../components/UnconfirmedBalanceNotice'
 import type { CustomerDebtSummary, DebtEventRow } from '../../types/hw-api'
 
 /** Un movimiento viejo de una cajera que esta PC no conoce. */
@@ -177,6 +178,7 @@ export function DebtAccountPanel({
             {due.overdue ? 'Vencida. ' : ''}Fecha acordada: {formatYmd(due.nextDueDay)}
           </p>
         )}
+        {account.confirmed === false && <UnconfirmedBalanceNotice className="mt-2" />}
         {owes(account) && (
           <div className="mt-4 flex items-center gap-2">
             <Button size="sm" onClick={onPayment}>Registrar pago</Button>

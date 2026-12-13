@@ -65,6 +65,7 @@ Saldo en vivo = `saldoAcumulado` + eventos con `createdAtServer` **estrictamente
 
 - `createdAt` (ISO del cliente): día de negocio, lo que se muestra en pantalla.
 - `createdAtServer` (Timestamp de servidor): único campo para ordenar, plegar y armar la cola. Los writes nuevos lo ponen con `serverTimestamp()`.
+- **Se escribe una sola vez** (2026-12-12): al subir un evento, la PC y el celu leen el doc; si ya existe no lo tocan (`writeDebtEventOnce`, plan en `planDebtEventUpload`). Si existe sin `createdAtServer`, solo se le pone. Por eso la cola en vivo cuenta todo lo posterior al corte sin mirar `createdAt`: un evento subido tarde suma enseguida y uno resubido no se recuenta.
 
 ### Margen de 5 días
 

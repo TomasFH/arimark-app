@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { eq } from 'drizzle-orm'
 import { createInMemoryDb } from '../../db/__tests__/helpers/inMemoryDb'
-import { stores, users, providers, providerDebtEvents, shifts, expenses, merchandiseIntakes, merchandiseIntakeLines } from '../../db/schema'
+import { stores, users, providers, providerDebtEvents, shifts, expenses, merchandiseIntakes, merchandiseIntakeLines, debtBalanceSnapshots } from '../../db/schema'
 
 vi.mock('electron', () => ({
   ipcMain: { handle: vi.fn() },
@@ -26,7 +26,7 @@ vi.mock('../../businessConfig', () => ({
 vi.mock('../../licensing/providerSync', () => ({
   pushUnsyncedProviders: vi.fn().mockResolvedValue(undefined),
   pushUnsyncedDebtEvents: vi.fn().mockResolvedValue(undefined),
-  markDebtEventsDeletedInFirestore: vi.fn().mockResolvedValue(undefined),
+  queueProviderDebtEventRemoteDeletes: vi.fn(),
   restoreProviderLedgerInFirestore: vi.fn().mockResolvedValue(undefined),
 }))
 
@@ -37,6 +37,9 @@ vi.mock('../../licensing/expenseSync', () => ({
 
 vi.mock('../../licensing/debtBalanceLive', () => ({
   getLiveProviderStoreBalances: vi.fn(() => []),
+  getLiveDebtState: vi.fn(() => null),
+  isDebtBalanceLiveOffline: vi.fn(() => false),
+  isDebtBalanceLiveRunning: vi.fn(() => false),
 }))
 
 // GET_PROVIDERS_WITH_DEBT usa Firebase o fallback local; en tests usa fallback local.
@@ -63,7 +66,8 @@ import { ipcMain } from 'electron'
 import { getDb } from '../../db/client'
 import { getActiveSession } from '../../activeSession'
 import { isFirebaseAvailable } from '../../licensing/firebase'
-import { readProviderAccountSlice } from '../../licensing/providerCheckpointRead'
+import { readProviderAccountSlice, readProviderCheckpointBalance } from '../../licensing/providerCheckpointRead'
+import { getLiveDebtState, isDebtBalanceLiveOffline, getLiveProviderStoreBalances, isDebtBalanceLiveRunning } from '../../licensing/debtBalanceLive'
 import { registerProvidersHandlers } from '../providers.handler'
 import { providerIdFromName } from '../providerUtils'
 
@@ -1188,6 +1192,185 @@ describe('providers.handler', () => {
       expect(payEvents).toHaveLength(2)
       expect(payEvents.every(e => e.type === 'payment')).toBe(true)
       expect(payEvents.reduce((s, e) => s + e.amount, 0)).toBe(350000)
+    })
+  })
+  // -------------------------------------------------------------------------
+  // Saldo sin confirmar (Camarones 12/12): con la nube sin contestar, lo que
+  // mueve plata según el saldo no se hace; lo demás se ve con aviso.
+  // -------------------------------------------------------------------------
+  describe('saldo sin confirmar', () => {
+    const OSO = providerIdFromName('oso')
+
+    function goOffline(liveBalance: number | null = 0) {
+      vi.mocked(isFirebaseAvailable).mockReturnValue(true)
+      vi.mocked(isDebtBalanceLiveOffline).mockReturnValue(true)
+      vi.mocked(getLiveDebtState).mockReturnValue(
+        liveBalance == null ? null : { balance: liveBalance, confirmed: false },
+      )
+    }
+
+    function goOnline(cloudBalance: number) {
+      vi.mocked(isFirebaseAvailable).mockReturnValue(true)
+      vi.mocked(isDebtBalanceLiveOffline).mockReturnValue(false)
+      vi.mocked(getLiveDebtState).mockReturnValue({ balance: cloudBalance, confirmed: true })
+    }
+
+    function insertOsoWithOldDebt() {
+      const now = new Date().toISOString()
+      db.insert(providers).values({ id: OSO, name: 'Oso', nameKey: 'oso', createdAt: now }).run()
+      // Historia vieja ya plegada en la nube: sumada da $1.780.914, la nube dice $0.
+      db.insert(providerDebtEvents).values({
+        id: 'evt-plegado', storeId: 'store-001', providerId: OSO, provider: 'Oso', type: 'debt',
+        amount: 1_780_914, createdAt: '2026-10-22T12:00:00.000Z', createdBy: 'user-001',
+        syncedAt: '2026-10-22T12:00:01.000Z',
+      }).run()
+    }
+
+    beforeEach(() => {
+      vi.mocked(isFirebaseAvailable).mockReturnValue(false)
+      vi.mocked(isDebtBalanceLiveOffline).mockReturnValue(false)
+      vi.mocked(isDebtBalanceLiveRunning).mockReturnValue(false)
+      vi.mocked(getLiveDebtState).mockReturnValue(null)
+      vi.mocked(getLiveProviderStoreBalances).mockReturnValue([])
+    })
+
+    it('Saldar guarda el pago aunque falte internet, sin preguntarle a la nube', async () => {
+      vi.mocked(getActiveSession).mockReturnValue(ADMIN_SESSION as ReturnType<typeof getActiveSession>)
+      insertOsoWithOldDebt()
+      goOffline(0)
+      const result = await (getHandler('ipc:settle-provider-debt')(null, { providerId: OSO, amount: 1_000_000 }) as Promise<{ ok: boolean }>)
+      expect(result.ok).toBe(true)
+      const payment = db.select().from(providerDebtEvents).all().find(e => e.type === 'payment')
+      expect(payment).toMatchObject({ amount: 1_000_000, syncedAt: null })
+      expect(readProviderCheckpointBalance).not.toHaveBeenCalled()
+    })
+
+    it('pagar desde la caja guarda el pago aunque falte internet (la plata ya salió)', async () => {
+      const now = new Date().toISOString()
+      db.insert(shifts).values({
+        id: 'shift-unc', storeId: 'store-001', userId: 'user-001', shiftType: 'morning',
+        startedAt: now, openingCash: 10000, source: 'desktop',
+      }).run()
+      vi.mocked(getActiveSession).mockReturnValue({ ...CASHIER_SESSION, shiftId: 'shift-unc' } as ReturnType<typeof getActiveSession>)
+      insertOsoWithOldDebt()
+      goOffline(0)
+      const result = await (getHandler('ipc:pay-provider-from-shift')(null, {
+        providerId: OSO, allocations: [{ storeId: 'store-001', amount: 1_000_000 }],
+      }) as Promise<{ ok: boolean }>)
+      expect(result.ok).toBe(true)
+      expect(db.select().from(expenses).all()).toEqual([expect.objectContaining({ amount: 1_000_000 })])
+      expect(readProviderCheckpointBalance).not.toHaveBeenCalled()
+    })
+
+    it('compensar entre locales no se hace si algún saldo no está confirmado', async () => {
+      vi.mocked(getActiveSession).mockReturnValue(ADMIN_SESSION as ReturnType<typeof getActiveSession>)
+      insertOsoWithOldDebt()
+      goOffline(0)
+      const result = await (getHandler('ipc:compensate-provider-stores')(null, { providerId: OSO }) as Promise<{ ok: boolean; code: string }>)
+      expect(result.ok).toBe(false)
+      expect(result.code).toBe('BALANCE_UNCONFIRMED')
+      expect(db.select().from(providerDebtEvents).all()).toHaveLength(1)
+    })
+
+    describe('ADJUST_PROVIDER_DEBT (ipc:adjust-provider-debt)', () => {
+      const adjust = (payload: unknown) =>
+        getHandler('ipc:adjust-provider-debt')(null, payload) as Promise<{ ok: boolean; code?: string; data?: { eventId: string } }>
+
+      it('rechaza payload malformado', async () => {
+        vi.mocked(getActiveSession).mockReturnValue(ADMIN_SESSION as ReturnType<typeof getActiveSession>)
+        const result = await adjust({ providerId: OSO, storeId: 'store-001', targetBalance: 'cero' })
+        expect(result.code).toBe('INVALID_PAYLOAD')
+      })
+
+      it('la cajera no puede ajustar', async () => {
+        insertOsoWithOldDebt()
+        const result = await adjust({ providerId: OSO, storeId: 'store-001', targetBalance: 0 })
+        expect(result.code).toBe('FORBIDDEN')
+        expect(db.select().from(providerDebtEvents).all()).toHaveLength(1)
+      })
+
+      it('proveedor inexistente devuelve NOT_FOUND', async () => {
+        vi.mocked(getActiveSession).mockReturnValue(ADMIN_SESSION as ReturnType<typeof getActiveSession>)
+        const result = await adjust({ providerId: 'no-existe', storeId: 'store-001', targetBalance: 0 })
+        expect(result.code).toBe('NOT_FOUND')
+      })
+
+      it('calcula la diferencia contra el saldo de la nube, no contra la suma local', async () => {
+        vi.mocked(getActiveSession).mockReturnValue(ADMIN_SESSION as ReturnType<typeof getActiveSession>)
+        insertOsoWithOldDebt()
+        goOnline(100_000)
+        const result = await adjust({ providerId: OSO, storeId: 'store-001', targetBalance: 60_000 })
+        expect(result.ok).toBe(true)
+        const created = db.select().from(providerDebtEvents).where(eq(providerDebtEvents.id, result.data!.eventId)).get()
+        expect(created).toMatchObject({ type: 'payment', amount: 40_000, storeId: 'store-001' })
+        expect(created?.notes).toContain('dejó la deuda en $ 60.000')
+      })
+
+      it('no ajusta con el saldo sin confirmar', async () => {
+        vi.mocked(getActiveSession).mockReturnValue(ADMIN_SESSION as ReturnType<typeof getActiveSession>)
+        insertOsoWithOldDebt()
+        goOffline(0)
+        const result = await adjust({ providerId: OSO, storeId: 'store-001', targetBalance: 0 })
+        expect(result.code).toBe('BALANCE_UNCONFIRMED')
+        expect(db.select().from(providerDebtEvents).all()).toHaveLength(1)
+      })
+
+      it('si el saldo ya es ese valor no crea nada', async () => {
+        vi.mocked(getActiveSession).mockReturnValue(ADMIN_SESSION as ReturnType<typeof getActiveSession>)
+        insertOsoWithOldDebt()
+        goOnline(0)
+        const result = await adjust({ providerId: OSO, storeId: 'store-001', targetBalance: 0 })
+        expect(result.code).toBe('NO_CHANGE')
+        expect(db.select().from(providerDebtEvents).all()).toHaveLength(1)
+      })
+    })
+
+    it('el historial sin conexión muestra lo local, marcado sin confirmar y con el último saldo guardado', async () => {
+      vi.mocked(getActiveSession).mockReturnValue(ADMIN_SESSION as ReturnType<typeof getActiveSession>)
+      insertOsoWithOldDebt()
+      vi.mocked(isFirebaseAvailable).mockReturnValue(true)
+      vi.mocked(isDebtBalanceLiveOffline).mockReturnValue(true)
+      db.insert(debtBalanceSnapshots).values({
+        kind: 'provider', entityId: OSO, storeId: 'store-001', balance: 0, confirmedAt: '2026-12-11T20:00:00.000Z',
+      }).run()
+      const result = await (getHandler('ipc:get-provider-debt-history')(null, { providerId: OSO }) as Promise<{
+        ok: boolean
+        data: { confirmed: boolean; unconfirmedBalances?: Array<{ storeId: string; balance: number }> }
+      }>)
+      expect(result.ok).toBe(true)
+      expect(result.data.confirmed).toBe(false)
+      expect(result.data.unconfirmedBalances).toContainEqual({ storeId: 'store-001', balance: 0 })
+      expect(readProviderAccountSlice).not.toHaveBeenCalled()
+    })
+
+    it('el historial con la nube sin contestar también queda sin confirmar', async () => {
+      vi.mocked(getActiveSession).mockReturnValue(ADMIN_SESSION as ReturnType<typeof getActiveSession>)
+      insertOsoWithOldDebt()
+      vi.mocked(isFirebaseAvailable).mockReturnValue(true)
+      vi.mocked(readProviderAccountSlice).mockRejectedValue(new Error('unavailable'))
+      const result = await (getHandler('ipc:get-provider-debt-history')(null, { providerId: OSO }) as Promise<{
+        ok: boolean
+        data: { confirmed: boolean }
+      }>)
+      expect(result.ok).toBe(true)
+      expect(result.data.confirmed).toBe(false)
+    })
+
+    it('la lista de deudas marca sin confirmar lo que no pudo confirmar, sin leer la nube', async () => {
+      vi.mocked(getActiveSession).mockReturnValue(ADMIN_SESSION as ReturnType<typeof getActiveSession>)
+      insertOsoWithOldDebt()
+      goOffline(null)
+      db.insert(debtBalanceSnapshots).values({
+        kind: 'provider', entityId: OSO, storeId: 'store-001', balance: 25_000, confirmedAt: '2026-12-11T20:00:00.000Z',
+      }).run()
+      const result = await (getHandler('ipc:get-providers-with-debt')(null, {}) as Promise<{
+        ok: boolean
+        data: Array<{ id: string; totalDebt?: number; confirmed: boolean }>
+      }>)
+      expect(result.ok).toBe(true)
+      const oso = result.data.find(row => row.id === OSO)
+      expect(oso?.confirmed).toBe(false)
+      expect(readProviderCheckpointBalance).not.toHaveBeenCalled()
     })
   })
 })

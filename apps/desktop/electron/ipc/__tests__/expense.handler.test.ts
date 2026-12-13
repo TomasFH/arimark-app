@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { createInMemoryDb } from '../../db/__tests__/helpers/inMemoryDb'
-import { stores, users, shifts, expenses, providers, providerDebtEvents, merchandiseIntakes } from '../../db/schema'
+import { stores, users, shifts, expenses, providers, providerDebtEvents, merchandiseIntakes, debtBalanceSnapshots } from '../../db/schema'
 
 vi.mock('electron', () => ({
   ipcMain: { handle: vi.fn() },
@@ -25,7 +25,7 @@ vi.mock('../../businessConfig', () => ({
 vi.mock('../../licensing/providerSync', () => ({
   pushUnsyncedProviders: vi.fn().mockResolvedValue(undefined),
   pushUnsyncedDebtEvents: vi.fn().mockResolvedValue(undefined),
-  markDebtEventsDeletedInFirestore: vi.fn().mockResolvedValue(undefined),
+  queueProviderDebtEventRemoteDeletes: vi.fn(),
 }))
 
 vi.mock('../../licensing/firebase', () => ({
@@ -34,7 +34,10 @@ vi.mock('../../licensing/firebase', () => ({
 }))
 
 vi.mock('../../licensing/debtBalanceLive', () => ({
-  getLiveDebtBalance: vi.fn(() => null),
+  getLiveDebtState: vi.fn(() => null),
+  isDebtBalanceLiveOffline: vi.fn(() => false),
+  isDebtBalanceLiveRunning: vi.fn(() => false),
+  getLiveProviderStoreBalances: vi.fn(() => []),
 }))
 
 vi.mock('../../licensing/providerCheckpointRead', () => ({
@@ -55,7 +58,8 @@ import { ipcMain } from 'electron'
 import { getDb } from '../../db/client'
 import { getActiveSession } from '../../activeSession'
 import { isFirebaseAvailable } from '../../licensing/firebase'
-import { getLiveDebtBalance } from '../../licensing/debtBalanceLive'
+import { getLiveDebtState, isDebtBalanceLiveOffline } from '../../licensing/debtBalanceLive'
+import { queueProviderDebtEventRemoteDeletes } from '../../licensing/providerSync'
 import { readProviderCheckpointBalance } from '../../licensing/providerCheckpointRead'
 import { registerExpenseHandlers } from '../expense.handler'
 import { providerIdFromName } from '../providerUtils'
@@ -94,7 +98,8 @@ describe('expense.handler', () => {
     vi.mocked(getDb).mockReturnValue(db as unknown as ReturnType<typeof getDb>)
     vi.mocked(getActiveSession).mockReturnValue(SESSION as ReturnType<typeof getActiveSession>)
     vi.mocked(isFirebaseAvailable).mockReturnValue(false)
-    vi.mocked(getLiveDebtBalance).mockReturnValue(null)
+    vi.mocked(getLiveDebtState).mockReturnValue(null)
+    vi.mocked(isDebtBalanceLiveOffline).mockReturnValue(false)
     vi.mocked(readProviderCheckpointBalance).mockResolvedValue(0)
 
     registerExpenseHandlers()
@@ -510,6 +515,27 @@ describe('expense.handler', () => {
       expect(result.ok).toBe(true)
       expect(db.select().from(expenses).all()).toHaveLength(0)
     })
+
+    it('deja anotado para borrar en la nube el movimiento de deuda que ya se había subido', async () => {
+      const expenseId = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeef'
+      const now = new Date().toISOString()
+      db.insert(providers).values({ id: 'p-oso', name: 'Oso', nameKey: 'oso', createdAt: now }).run()
+      db.insert(expenses).values({
+        id: expenseId, storeId: 'store-001', shiftId: 'shift-001', concept: 'Pago deuda',
+        providerId: 'p-oso', amount: 5000, createdAt: now, createdBy: 'user-001',
+      }).run()
+      db.insert(providerDebtEvents).values([
+        { id: 'ev-subido', storeId: 'store-001', providerId: 'p-oso', provider: 'Oso', type: 'payment',
+          amount: 5000, createdAt: now, createdBy: 'user-001', expenseId, syncedAt: now },
+        { id: 'ev-sin-subir', storeId: 'store-001', providerId: 'p-oso', provider: 'Oso', type: 'payment',
+          amount: 1000, createdAt: now, createdBy: 'user-001', expenseId },
+      ]).run()
+
+      const result = await getHandler('ipc:delete-expense')(null, { id: expenseId }) as { ok: boolean }
+      expect(result.ok).toBe(true)
+      expect(db.select().from(providerDebtEvents).all()).toHaveLength(0)
+      expect(queueProviderDebtEventRemoteDeletes).toHaveBeenCalledWith(expect.anything(), ['ev-subido'])
+    })
   })
 
   describe('GET_SHIFT_EXPENSES (ipc:get-shift-expenses)', () => {
@@ -825,8 +851,8 @@ describe('expense.handler', () => {
       const result = getHandler('ipc:list-owed-providers')(null) as { ok: boolean; data: Array<{ id: string; debt: number }> }
       expect(result.ok).toBe(true)
       expect(result.data).toEqual([
-        { id: 'p-debe', name: 'Debe', debt: 30_000, ownDebt: 30_000, others: [] },
-        { id: 'p-mixto', name: 'Mixto', debt: 20_000, ownDebt: 20_000, others: [] },
+        { id: 'p-debe', name: 'Debe', debt: 30_000, ownDebt: 30_000, others: [], confirmed: true },
+        { id: 'p-mixto', name: 'Mixto', debt: 20_000, ownDebt: 20_000, others: [], confirmed: true },
       ])
     })
 
@@ -842,6 +868,7 @@ describe('expense.handler', () => {
       expect(result.data).toEqual([{
         id: 'p-oso', name: 'Oso', debt: 1_439_950, ownDebt: 0,
         others: [{ storeId: 'store-002', storeName: 'Camarones', debt: 1_439_950 }],
+        confirmed: true,
       }])
     })
   })
@@ -935,7 +962,7 @@ describe('expense.handler', () => {
 
     it('con Firebase usa el saldo compartido y no el historial local ya plegado', async () => {
       vi.mocked(isFirebaseAvailable).mockReturnValue(true)
-      vi.mocked(getLiveDebtBalance).mockReturnValue(255978)
+      vi.mocked(getLiveDebtState).mockReturnValue({ balance: 255978, confirmed: true })
       const pid = providerIdFromName('oso')
       const now = new Date().toISOString()
       db.insert(providers).values({ id: pid, name: 'Oso', nameKey: 'oso', createdAt: now }).run()
@@ -969,9 +996,9 @@ describe('expense.handler', () => {
       expect(readProviderCheckpointBalance).not.toHaveBeenCalled()
     })
 
-    it('si el listener no tiene el par, lee el checkpoint de ese local', async () => {
+    it('si el listener no tiene el par, lee el checkpoint de ese local y lo guarda', async () => {
       vi.mocked(isFirebaseAvailable).mockReturnValue(true)
-      vi.mocked(getLiveDebtBalance).mockReturnValue(null)
+      vi.mocked(getLiveDebtState).mockReturnValue(null)
       vi.mocked(readProviderCheckpointBalance).mockResolvedValue(132500)
       const pid = providerIdFromName('bolsas')
       const now = new Date().toISOString()
@@ -992,11 +1019,77 @@ describe('expense.handler', () => {
       const handler = getHandler('ipc:get-provider-debt')
       const result = await handler(null, { providerId: pid, storeId: 'store-002' }) as {
         ok: boolean
-        data: { balance: number }
+        data: { balance: number; confirmed: boolean }
       }
       expect(result.ok).toBe(true)
       expect(result.data?.balance).toBe(132500)
+      expect(result.data?.confirmed).toBe(true)
       expect(readProviderCheckpointBalance).toHaveBeenCalledWith(pid, 'store-002')
+      const saved = db.select().from(debtBalanceSnapshots).all()
+      expect(saved).toEqual([expect.objectContaining({
+        kind: 'provider', entityId: pid, storeId: 'store-002', balance: 132500,
+      })])
+    })
+
+    it('si la nube no contesta, usa el último saldo confirmado y no la suma local (Camarones 12/12)', async () => {
+      vi.mocked(isFirebaseAvailable).mockReturnValue(true)
+      vi.mocked(getLiveDebtState).mockReturnValue(null)
+      vi.mocked(readProviderCheckpointBalance).mockRejectedValue(new Error('unavailable'))
+      const pid = providerIdFromName('oso')
+      const now = new Date().toISOString()
+      db.insert(providers).values({ id: pid, name: 'Oso', nameKey: 'oso', createdAt: now }).run()
+      db.insert(providerDebtEvents).values({
+        id: 'evt-plegado', storeId: 'store-001', providerId: pid, provider: 'Oso', type: 'debt',
+        amount: 1_780_914, createdAt: '2026-10-22T12:00:00.000Z', createdBy: 'user-001',
+        syncedAt: '2026-10-22T12:00:01.000Z',
+      }).run()
+      db.insert(debtBalanceSnapshots).values({
+        kind: 'provider', entityId: pid, storeId: 'store-001', balance: 0,
+        confirmedAt: '2026-12-11T20:00:00.000Z',
+      }).run()
+
+      const result = await getHandler('ipc:get-provider-debt')(null, { providerId: pid }) as {
+        ok: boolean
+        data: { balance: number; confirmed: boolean; lastConfirmedAt?: string }
+      }
+      expect(result.ok).toBe(true)
+      expect(result.data.balance).toBe(0)
+      expect(result.data.confirmed).toBe(false)
+      expect(result.data.lastConfirmedAt).toBe('2026-12-11T20:00:00.000Z')
+    })
+
+    it('sin conexión no le pregunta a la nube y suma lo que falta subir al último saldo', async () => {
+      vi.mocked(isFirebaseAvailable).mockReturnValue(true)
+      vi.mocked(getLiveDebtState).mockReturnValue({ balance: 10_000, confirmed: false })
+      vi.mocked(isDebtBalanceLiveOffline).mockReturnValue(true)
+      const pid = providerIdFromName('oso')
+      const now = new Date().toISOString()
+      db.insert(providers).values({ id: pid, name: 'Oso', nameKey: 'oso', createdAt: now }).run()
+      db.insert(providerDebtEvents).values({
+        id: 'evt-hoy', storeId: 'store-001', providerId: pid, provider: 'Oso', type: 'debt',
+        amount: 5_000, createdAt: now, createdBy: 'user-001',
+      }).run()
+
+      const result = await getHandler('ipc:get-provider-debt')(null, { providerId: pid }) as {
+        ok: boolean
+        data: { balance: number; confirmed: boolean }
+      }
+      expect(result.data.balance).toBe(15_000)
+      expect(result.data.confirmed).toBe(false)
+      expect(readProviderCheckpointBalance).not.toHaveBeenCalled()
+    })
+
+    it('sin saldo confirmado ni movimientos igual avisa en vez de decir que no hay deuda', async () => {
+      vi.mocked(isFirebaseAvailable).mockReturnValue(true)
+      vi.mocked(getLiveDebtState).mockReturnValue({ balance: 0, confirmed: false })
+      vi.mocked(isDebtBalanceLiveOffline).mockReturnValue(true)
+      const pid = providerIdFromName('nuevo')
+      const result = await getHandler('ipc:get-provider-debt')(null, { providerId: pid }) as {
+        ok: boolean
+        data: { balance: number; confirmed: boolean } | null
+      }
+      expect(result.ok).toBe(true)
+      expect(result.data).toEqual(expect.objectContaining({ balance: 0, confirmed: false }))
     })
 
     it('rechaza payload inválido — providerId vacío', async () => {

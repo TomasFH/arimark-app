@@ -104,6 +104,49 @@ describe('weaveProviderVisits', () => {
   })
 })
 
+describe('weaveProviderVisits — corte', () => {
+  // Corte del 20/11; la visita es del 18/11.
+  const checkpoints = [{ storeId: 'sm', checkpointAt: { seconds: Math.floor(Date.parse('2026-11-20T00:00:00.000Z') / 1000), nanos: 0 } }]
+  const folded = { createdAt: '2026-11-18T10:00:00.000Z' }
+
+  it('una visita ya plegada en el corte no se muestra', () => {
+    const lines = weaveProviderVisits({
+      events: [],
+      visits: [visit({ id: 'vieja', paidAmount: 0, debtAmount: 100_000, ...folded })],
+      checkpoints,
+    })
+    expect(lines).toEqual([])
+  })
+
+  it('subida tardía: la visita se ve completa si su deuda llegó después del corte', () => {
+    const debt = event({ id: 'deuda-tarde', amount: 70_000, expenseId: 'exp-1', storeId: 'sm', ...folded })
+    const lines = weaveProviderVisits({
+      events: [debt],
+      visits: [visit({ id: 'tarde', paidAmount: 30_000, debtAmount: 70_000, ...folded })],
+      checkpoints,
+    })
+    expect(lines.find(line => line.role === 'cargo')).toMatchObject({ amount: 100_000 })
+    expect(lines.find(line => line.role === 'abono')).toMatchObject({ amount: 30_000 })
+    expect(lines.some(line => line.id === 'deuda-tarde')).toBe(false)
+    expect(providerNotebookMatchesLedger([debt], lines)).toBe(true)
+  })
+
+  it('la corrección de una visita ya plegada queda como renglón propio', () => {
+    const fix = event({
+      id: 'correccion', type: 'debt', amount: 5_000, storeId: 'sm', expenseId: 'exp-1',
+      correctsIntakeId: 'plegada', createdAt: '2026-11-22T10:00:00.000Z',
+    })
+    const revision = { reason: 'Faltó un renglón', byName: 'Ana', at: '2026-11-22T10:00:00.000Z', voided: false, originalTotal: 100_000 }
+    const lines = weaveProviderVisits({
+      events: [fix],
+      visits: [visit({ id: 'plegada', paidAmount: 0, debtAmount: 105_000, revision, ...folded })],
+      checkpoints,
+    })
+    expect(lines.map(line => line.id)).toEqual(['correccion'])
+    expect(providerNotebookMatchesLedger([fix], lines)).toBe(true)
+  })
+})
+
 describe('weaveProviderVisits — visita corregida o anulada', () => {
   const revision = {
     reason: 'Se cargó mal el peso', byName: 'Ana', at: '2026-11-27T15:00:00.000Z', voided: false, originalTotal: 1_000_000,

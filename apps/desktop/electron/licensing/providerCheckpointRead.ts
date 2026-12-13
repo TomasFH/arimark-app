@@ -17,7 +17,6 @@ import {
   type QueryConstraint,
 } from 'firebase/firestore'
 import {
-  createdAtInsideCheckpoint,
   debtCheckpointDocId,
   type TsRank,
   parseCheckpointData,
@@ -27,6 +26,7 @@ import {
 } from '@carniceria/shared'
 import { getBusinessConfig } from '../businessConfig'
 import { getFirebaseApp } from './firebase'
+import { withDebtReadTimeout } from './providerStoreBalance'
 
 export interface ProviderAccountSliceEvent {
   id: string
@@ -53,8 +53,19 @@ function textOrNull(value: unknown): string | null {
   return typeof value === 'string' && value.trim() ? value : null
 }
 
-/** Checkpoint de un local y solo los eventos posteriores. No baja el ledger plegado. */
-export async function readProviderAccountSlice(
+/**
+ * Checkpoint de un local y solo los eventos posteriores. No baja el ledger plegado.
+ * Con tiempo límite: si la nube no contesta, falla enseguida y quien llama
+ * muestra el saldo «sin confirmar».
+ */
+export function readProviderAccountSlice(
+  providerId: string,
+  storeId: string,
+): Promise<ProviderAccountSlice> {
+  return withDebtReadTimeout(readProviderAccountSliceUncapped(providerId, storeId))
+}
+
+async function readProviderAccountSliceUncapped(
   providerId: string,
   storeId: string,
 ): Promise<ProviderAccountSlice> {
@@ -107,12 +118,11 @@ export async function readProviderAccountSlice(
       correctsOldDebt: data.correctsOldDebt === true,
     })
   }
-  const visible = events.filter(event => !createdAtInsideCheckpoint(event.createdAt, checkpoint.checkpointAt))
   return {
     openingBalance: checkpoint.saldoAcumulado,
     hasCheckpoint: checkpoint.checkpointAt != null,
     checkpointAt: checkpoint.checkpointAt,
-    events: visible,
+    events,
   }
 }
 

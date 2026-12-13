@@ -29,13 +29,13 @@ import {
 import log from 'electron-log'
 import { isNull } from 'drizzle-orm'
 import { getDb } from '../db/client'
-import { providers, providerDebtEvents, stores, shifts, users } from '../db/schema'
+import { providers, providerDebtEvents, providerDebtEventRemoteDeletes, stores, shifts, users } from '../db/schema'
 import { eq } from 'drizzle-orm'
 import { getFirebaseApp, isFirebaseAvailable } from './firebase'
 import { ensureUserStub } from './syncUserStub'
 import { coerceProviderIntakeKind } from '@carniceria/shared'
 import { providerNameKey } from '../ipc/providerUtils'
-import { debtEventServerTimestampFields } from './debtCheckpoint'
+import { writeDebtEventOnce } from './debtCheckpoint'
 import { touchDebtCheckpointTail } from './debtCheckpointTail'
 
 const listeners: Unsubscribe[] = []
@@ -132,6 +132,12 @@ export function applyRemoteProviderDebtEvent(data: {
     getDb().delete(providerDebtEvents).where(eq(providerDebtEvents.id, id)).run()
     return
   }
+  // Borrado en esta PC y todavía no en la nube: no se vuelve a bajar.
+  const pendingDelete = getDb().select({ eventId: providerDebtEventRemoteDeletes.eventId })
+    .from(providerDebtEventRemoteDeletes)
+    .where(eq(providerDebtEventRemoteDeletes.eventId, data.id || docId))
+    .get()
+  if (pendingDelete) return
   const providerId = data.providerId ?? null
   const storeId = data.storeId
   const type = data.type
@@ -276,6 +282,8 @@ export async function pushUnsyncedProviders(licenseKey: string): Promise<void> {
 export async function pushUnsyncedDebtEvents(licenseKey: string): Promise<void> {
   if (!isFirebaseAvailable()) return
 
+  await pushPendingRemoteDeletes(licenseKey)
+
   const db = getDb()
   const pending = db.select().from(providerDebtEvents).where(isNull(providerDebtEvents.syncedAt)).all()
 
@@ -290,7 +298,7 @@ export async function pushUnsyncedDebtEvents(licenseKey: string): Promise<void> 
   for (const evt of pending) {
     try {
       const ref = doc(firestore, 'licenses', licenseKey, 'providerDebtEvents', evt.id)
-      await setDoc(ref, {
+      const plan = await writeDebtEventOnce(ref, {
         id: evt.id,
         storeId: evt.storeId,
         providerId: evt.providerId ?? null,
@@ -307,10 +315,9 @@ export async function pushUnsyncedDebtEvents(licenseKey: string): Promise<void> 
         correctsIntakeId: evt.correctsIntakeId ?? null,
         correctsOldDebt: evt.correctsOldDebt,
         saleId: evt.saleId ?? null,
-        ...debtEventServerTimestampFields(),
-      }, { merge: true })
+      })
 
-      if (evt.providerId) {
+      if (evt.providerId && plan !== 'skip') {
         await touchDebtCheckpointTail({
           tenantId: licenseKey,
           kind: 'provider',
@@ -388,39 +395,64 @@ export function startProviderSyncListener(licenseKey: string): void {
 }
 
 /** Detiene todos los listeners activos de providerSync. */
+/** Transacción de Drizzle sobre SQLite (o la base misma). */
+type DbWriter = Pick<ReturnType<typeof getDb>, 'insert'>
+
 /**
- * Marca eventos de deuda ya sincronizados como eliminados en Firestore.
- *
- * Se llama cuando una cajera elimina o edita un gasto durante el turno activo.
- * En lugar de borrar los documentos (no permitido por las reglas del ledger),
- * se setea `deleted: true` vía updateDoc. El handler de consulta filtra estos
- * documentos al calcular el balance de deuda del proveedor.
- *
- * No-op si Firebase no está disponible o la lista de IDs es vacía.
+ * Anota movimientos ya subidos que esta PC borró (al editar o borrar un gasto),
+ * para marcarlos borrados en la nube. Va en la misma transacción que el borrado.
+ * Se suben con `pushUnsyncedDebtEvents` y se reintentan hasta que salen.
  */
-export async function markDebtEventsDeletedInFirestore(
-  licenseKey: string,
-  eventIds: string[],
-): Promise<void> {
-  if (!isFirebaseAvailable() || eventIds.length === 0) return
-
-  const app = getFirebaseApp()
-  const firestore = getFirestore(app)
+export function queueProviderDebtEventRemoteDeletes(tx: DbWriter, eventIds: string[]): void {
+  if (eventIds.length === 0) return
   const now = new Date().toISOString()
+  for (const eventId of eventIds) {
+    tx.insert(providerDebtEventRemoteDeletes)
+      .values({ eventId, createdAt: now })
+      .onConflictDoNothing()
+      .run()
+  }
+}
 
-  for (const id of eventIds) {
+/**
+ * Marca en la nube `deleted: true` (las reglas no dejan borrar del ledger).
+ * Lo que no sale queda anotado para la próxima subida. El saldo compartido
+ * no cuenta los marcados.
+ */
+async function pushPendingRemoteDeletes(licenseKey: string): Promise<void> {
+  const db = getDb()
+  const pending = db.select({ eventId: providerDebtEventRemoteDeletes.eventId })
+    .from(providerDebtEventRemoteDeletes)
+    .all()
+  if (pending.length === 0) return
+
+  const firestore = getFirestore(getFirebaseApp())
+  const now = new Date().toISOString()
+  for (const { eventId } of pending) {
     try {
-      const ref = doc(firestore, 'licenses', licenseKey, 'providerDebtEvents', id)
+      const ref = doc(firestore, 'licenses', licenseKey, 'providerDebtEvents', eventId)
       await updateDoc(ref, { deleted: true, deletedAt: now })
-      log.info('[providerSync] Evento de deuda marcado como eliminado en Firestore', { id })
+      db.delete(providerDebtEventRemoteDeletes).where(eq(providerDebtEventRemoteDeletes.eventId, eventId)).run()
+      log.info('[providerSync] Evento de deuda marcado como eliminado en Firestore', { id: eventId })
     } catch (err) {
-      // No bloqueante: si falla, el balance puede quedar desincronizado temporalmente.
-      // Se corregirá en el próximo push o recarga. Se registra el error explícitamente.
-      log.error('[providerSync] No se pudo marcar evento como eliminado en Firestore', { id, err })
+      if (firestoreErrorCode(err) === 'not-found') {
+        // Nunca llegó a la nube: no hay nada que borrar allá.
+        db.delete(providerDebtEventRemoteDeletes).where(eq(providerDebtEventRemoteDeletes.eventId, eventId)).run()
+        log.warn('[providerSync] Evento a borrar no estaba en Firestore', { id: eventId })
+        continue
+      }
+      log.error('[providerSync] No se pudo marcar evento como eliminado en Firestore (se reintenta)', { id: eventId, err })
     }
   }
 }
 
+function firestoreErrorCode(err: unknown): string {
+  if (err && typeof err === 'object' && 'code' in err) {
+    const code = (err as { code: unknown }).code
+    if (typeof code === 'string') return code
+  }
+  return ''
+}
 
 /**
  * Restaura eventos de deuda marcados deleted en Firestore (p. ej. un purge viejo).

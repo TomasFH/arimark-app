@@ -38,9 +38,12 @@ import {
   limit,
   getDoc,
   getDocs,
+  setDoc,
+  updateDoc,
   runTransaction,
   serverTimestamp,
   Timestamp,
+  type DocumentReference,
   type Firestore,
   type QueryConstraint,
 } from 'firebase/firestore'
@@ -57,10 +60,12 @@ import {
   foldEventsIntoCheckpoint,
   parseCheckpointData,
   parseCompactableEvent,
+  planDebtEventUpload,
   ranksEqual,
   timestampToRank,
   type DebtCheckpointFields,
   type DebtCheckpointKind,
+  type DebtEventUploadPlan,
   type TsRank,
 } from '@carniceria/shared'
 import { getFirebaseApp, isFirebaseAvailable } from './firebase'
@@ -106,6 +111,25 @@ function eventsCol(firestore: Firestore, tenantId: string, kind: DebtCheckpointK
 /** Campos de servidor que todo evento nuevo debe incluir en setDoc. */
 export function debtEventServerTimestampFields(): { createdAtServer: ReturnType<typeof serverTimestamp> } {
   return { createdAtServer: serverTimestamp() }
+}
+
+/**
+ * Sube un movimiento de deuda una sola vez (una lectura por movimiento).
+ * Si ya está en la nube no se toca: volver a ponerle la hora de llegada
+ * lo haría contar otra vez en el corte. Devuelve qué hizo.
+ */
+export async function writeDebtEventOnce(
+  ref: DocumentReference,
+  payload: Record<string, unknown>,
+): Promise<DebtEventUploadPlan> {
+  const snap = await getDoc(ref)
+  const plan = planDebtEventUpload(snap.exists() ? snap.data() as Record<string, unknown> : undefined)
+  if (plan === 'create') {
+    await setDoc(ref, { ...payload, ...debtEventServerTimestampFields() })
+  } else if (plan === 'stamp') {
+    await updateDoc(ref, debtEventServerTimestampFields())
+  }
+  return plan
 }
 
 export function buildCheckpointWritePayload(checkpoint: DebtCheckpointFields): Record<string, unknown> {

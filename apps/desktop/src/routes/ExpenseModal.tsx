@@ -13,6 +13,7 @@
 import { useEffect, useRef, useState, useCallback } from 'react'
 import { markedIndex, moveSuggest } from '../lib/suggestKeys'
 import NumericInput from '../components/NumericInput'
+import UnconfirmedBalanceNotice from '../components/UnconfirmedBalanceNotice'
 import { parseNumericInput } from '../lib/numericInput'
 import { formatARS } from '../lib/datetime'
 import { formatPhoneInput } from '../lib/phoneInput'
@@ -273,6 +274,16 @@ export default function ExpenseModal({ onRegistered, onSaved, onCancel, onDraftC
     if (!selectedProviderId) return
     void fetchProviderDebt(selectedProviderId)
   }, [selectedProviderId, fetchProviderDebt])
+
+  // Un saldo sin confirmar se actualiza solo cuando vuelve internet.
+  const debtUnconfirmed = providerDebt?.confirmed === false
+  useEffect(() => {
+    if (!selectedProviderId || !debtUnconfirmed) return
+    return window.hw.onDebtSyncUpdated(() => {
+      void window.hw.getProviderDebt({ providerId: selectedProviderId })
+        .then(r => { if (r.ok) setProviderDebt(r.data) })
+    })
+  }, [selectedProviderId, debtUnconfirmed])
 
   const catalog = useVisitCatalog(currentStoreId)
   const memory = usePurchaseMemory(selectedProviderId)
@@ -934,6 +945,9 @@ export default function ExpenseModal({ onRegistered, onSaved, onCancel, onDraftC
               </p>
             )}
           </div>
+        )}
+        {showVisitFields && (debtUnconfirmed || (crossLocalDebt && crossStoreDebt?.confirmed === false)) && (
+          <UnconfirmedBalanceNotice />
         )}
         {showVisitFields && hasProviderCredit && (
           <div className={`rounded-xl border ${successNoticeClass} px-4 py-3`}>

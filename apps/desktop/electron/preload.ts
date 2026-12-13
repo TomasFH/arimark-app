@@ -250,6 +250,8 @@ const hw: HwApi = {
   getProviderDebtHistory: payload => ipcRenderer.invoke(IPC.GET_PROVIDER_DEBT_HISTORY, payload),
   settleProviderDebt: payload => ipcRenderer.invoke(IPC.SETTLE_PROVIDER_DEBT, payload),
   recordProviderLedger: payload => ipcRenderer.invoke(IPC.RECORD_PROVIDER_LEDGER, payload),
+  adjustProviderDebt: payload => ipcRenderer.invoke(IPC.ADJUST_PROVIDER_DEBT, payload),
+  getStoreLastSeen: payload => ipcRenderer.invoke(IPC.GET_STORE_LAST_SEEN, payload),
   compensateProviderStores: payload => ipcRenderer.invoke(IPC.COMPENSATE_PROVIDER_STORES, payload),
   payProviderFromShift: payload => ipcRenderer.invoke(IPC.PAY_PROVIDER_FROM_SHIFT, payload),
 

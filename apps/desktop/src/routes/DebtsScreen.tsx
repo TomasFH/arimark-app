@@ -20,6 +20,7 @@ import NumericInput from '../components/NumericInput'
 import { parseNumericInput, formatIntegerWithDots } from '../lib/numericInput'
 import { formatARS } from '../lib/datetime'
 import HistoryStoreSelect from '../components/HistoryStoreSelect'
+import UnconfirmedBalanceNotice from '../components/UnconfirmedBalanceNotice'
 import {
   accountKey,
   DEFAULT_DEBTS_SORT,
@@ -86,6 +87,7 @@ function DebtPaymentModal({ summary, onConfirm, onClose, loading, error }: Payme
     >
         <p className="truncate text-lg font-bold text-ink" title={summary.customerName}>{summary.customerName}</p>
         <p className="mb-4 text-xs text-muted">Saldo: {formatARS(summary.balance)}</p>
+        {summary.confirmed === false && <UnconfirmedBalanceNotice className="-mt-2 mb-4" />}
 
         <div className="space-y-4">
         <div>
@@ -490,6 +492,7 @@ export default function DebtsScreen({ onBack, onLogout, isAdmin = false, initial
                 className="w-full rounded-lg border border-line bg-input py-2 pl-9 pr-3 text-sm text-ink placeholder:text-muted focus:border-line-accent focus:outline-none"
               />
             </div>
+            {accounts.some(account => account.confirmed === false) && <UnconfirmedBalanceNotice />}
             {searching ? (
               <p className="text-xs text-muted" aria-live="polite">
                 {rows.length === 1 ? '1 cliente' : `${rows.length} clientes`}, también los que están al día

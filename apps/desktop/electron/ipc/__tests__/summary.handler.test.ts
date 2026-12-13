@@ -1322,6 +1322,7 @@ describe('summary.handler', () => {
     vi.mocked(getLiveCustomerPairs).mockReturnValue([{
       customerId: 'c1',
       storeId: STORE_ID,
+      confirmed: true,
       checkpoint: {
         kind: 'customer',
         entityId: 'c1',
@@ -1465,6 +1466,7 @@ describe('summary.handler', () => {
     vi.mocked(getLiveCustomerPairs).mockReturnValue([{
       customerId: 'c1',
       storeId: STORE_ID,
+      confirmed: true,
       checkpoint: {
         kind: 'customer',
         entityId: 'c1',

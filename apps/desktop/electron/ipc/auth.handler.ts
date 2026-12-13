@@ -32,6 +32,7 @@ import { ensureSpecialCustomersSynced, stopSpecialCustomerSyncListener } from '.
 import { ensureMerchRubrosSynced, stopMerchRubroSyncListener } from '../licensing/merchRubroSync'
 import { startDebtCheckpointJob, stopDebtCheckpointJob } from '../licensing/debtCheckpointJob'
 import { startDebtBalanceLiveSync, stopDebtBalanceLiveSync } from '../licensing/debtBalanceLive'
+import { startStoreHeartbeat, stopStoreHeartbeat } from '../licensing/storeHeartbeat'
 import { setSecret, SECRET_KEYS } from '../secureStorage'
 import type { IpcResult, SessionInfo } from '../../src/types/hw-api'
 
@@ -438,7 +439,8 @@ export function registerAuthHandlers(): void {
       pushUnsyncedEmployeeOps(config.tenant_id).catch(err =>
         log.warn('[ipc:login-cashier] pushUnsyncedEmployeeOps falló (no bloqueante)', err)
       )
-      startDebtBalanceLiveSync(config.tenant_id)
+      startDebtBalanceLiveSync(config.tenant_id, { customerStoreId: storeId })
+      startStoreHeartbeat(config.tenant_id, storeId)
       startDebtCheckpointJob(config.tenant_id)
       } else {
         startOfflineSessionWatch({
@@ -535,6 +537,7 @@ export function registerAuthHandlers(): void {
         stopCatalogSyncListener()
         stopDebtBalanceLiveSync()
         stopDebtCheckpointJob()
+        stopStoreHeartbeat()
       } else if (role === 'admin') {
         stopProviderSyncListener()
         stopStoreSyncListener()

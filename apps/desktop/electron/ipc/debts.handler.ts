@@ -13,7 +13,8 @@ import { knownUserNames, sessionAuthorName } from '../lib/sessionAuthor'
 import { getBusinessConfig } from '../businessConfig'
 import { readCustomerAccountSlice } from '../licensing/customerCheckpointRead'
 import { pushUnsyncedCustomerDebtOps } from '../licensing/customerDebtSync'
-import { getLiveCustomerPairs } from '../licensing/debtBalanceLive'
+import { getLiveCustomerPairs, isDebtBalanceLiveOffline } from '../licensing/debtBalanceLive'
+import { readDebtBalanceSnapshots, saveDebtBalanceSnapshot } from '../licensing/debtBalanceSnapshots'
 import { isFirebaseAvailable } from '../licensing/firebase'
 import {
   buildCustomerStoreLedgers,
@@ -139,6 +140,8 @@ export type CustomerDebtSummary = {
   openingBalance: number
   lastEventAt: string
   events: DebtEventRow[]
+  /** La nube confirmó el saldo. False: sin internet, puede no ser el real. */
+  confirmed: boolean
 }
 
 function resolveLedgerTarget(
@@ -231,7 +234,8 @@ async function loadCustomerLedgers(storeId: string | null): Promise<CustomerStor
     : []
   const pairKeys = new Set(pairs.map(pair => `${pair.customerId}\0${pair.storeId}`))
   const remoteByKey = new Map<string, Awaited<ReturnType<typeof readCustomerAccountSlice>>>()
-  if (firebaseOn) {
+  // Sin conexión ya conocida no se pregunta: solo haría esperar el tiempo límite.
+  if (firebaseOn && !isDebtBalanceLiveOffline('customer')) {
     const missing = new Set<string>()
     for (const event of localEvents) {
       const key = `${event.customerId}\0${event.storeId}`
@@ -244,12 +248,29 @@ async function loadCustomerLedgers(storeId: string | null): Promise<CustomerStor
       try {
         remoteByKey.set(key, await readCustomerAccountSlice(customerId, sid))
       } catch (err) {
-        log.error('[ipc:debts] No se pudo leer el saldo compartido', { customerId, storeId: sid, err })
+        // Si una no contesta, las demás tampoco: quedan sin confirmar sin esperar cada una.
+        log.error('[ipc:debts] No se pudo leer el saldo compartido; el resto queda sin confirmar', {
+          customerId,
+          storeId: sid,
+          pending: missing.size - remoteByKey.size - 1,
+          err,
+        })
+        break
       }
     }
   }
 
-  return buildCustomerStoreLedgers({ firebaseOn, pairs, localEvents, remoteByKey })
+  const lastConfirmed = new Map<string, number>()
+  if (firebaseOn) {
+    for (const [key, snap] of readDebtBalanceSnapshots('customer')) lastConfirmed.set(key, snap.balance)
+  }
+  const ledgers = buildCustomerStoreLedgers({ firebaseOn, pairs, localEvents, remoteByKey, lastConfirmed })
+  for (const ledger of ledgers) {
+    if (ledger.cloudBalance == null) continue
+    if (lastConfirmed.get(`${ledger.customerId}\0${ledger.storeId}`) === ledger.cloudBalance) continue
+    saveDebtBalanceSnapshot('customer', ledger.customerId, ledger.storeId, ledger.cloudBalance)
+  }
+  return ledgers
 }
 
 // ---------------------------------------------------------------------------
@@ -531,7 +552,15 @@ export function registerDebtHandlers(): void {
           .all()
         for (const row of scoped) {
           if (!row.storeId || listed.has(`${row.id} ${row.storeId}`)) continue
-          open.push({ customerId: row.id, storeId: row.storeId, openingBalance: 0, balance: 0, events: [] })
+          open.push({
+            customerId: row.id,
+            storeId: row.storeId,
+            openingBalance: 0,
+            balance: 0,
+            events: [],
+            confirmed: true,
+            cloudBalance: null,
+          })
         }
       }
       if (open.length === 0) return { ok: true, data: [] }
@@ -562,6 +591,7 @@ export function registerDebtHandlers(): void {
           openingBalance: ledger.openingBalance,
           lastEventAt,
           events: ledger.events.map(event => toDebtEventRow(event, customer.name, authorNames)),
+          confirmed: ledger.confirmed,
         })
       }
 
@@ -611,6 +641,7 @@ export function registerDebtHandlers(): void {
           openingBalance,
           lastEventAt: events.length > 0 ? events[events.length - 1]!.createdAt : customer.createdAt,
           events: events.map(event => toDebtEventRow(event, customer.name, authorNames)),
+          confirmed: ledgers.every(ledger => ledger.confirmed),
         },
       }
     } catch (err) {

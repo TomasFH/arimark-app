@@ -9,6 +9,7 @@ import { formatARS } from '../lib/datetime'
 import { providerBalanceLabel } from '../lib/providerBalance'
 import type { ProviderRow } from '../types/hw-api'
 import { Button, Modal } from './ui'
+import UnconfirmedBalanceNotice from './UnconfirmedBalanceNotice'
 
 interface Props {
   /** Total de la venta: se descuenta entero de la deuda con el proveedor. */
@@ -26,6 +27,7 @@ export default function ProviderAccountModal({ total, loading = false, error = n
   const [selected, setSelected] = useState<ProviderRow | null>(null)
   const [balance, setBalance] = useState<number | null>(null)
   const [balanceError, setBalanceError] = useState<string | null>(null)
+  const [balanceConfirmed, setBalanceConfirmed] = useState(true)
   /** Se tocó cobrar sin elegir proveedor: el buscador se marca en rojo. */
   const [providerMissing, setProviderMissing] = useState(false)
   const searchRef = useRef<HTMLInputElement>(null)
@@ -44,10 +46,13 @@ export default function ProviderAccountModal({ total, loading = false, error = n
     let alive = true
     setBalance(null)
     setBalanceError(null)
+    setBalanceConfirmed(true)
     void window.hw.getProviderDebt({ providerId: selected.id }).then(r => {
       if (!alive) return
-      if (r.ok) setBalance(r.data?.balance ?? 0)
-      else setBalanceError(r.error ?? 'No se pudo leer el saldo.')
+      if (r.ok) {
+        setBalance(r.data?.balance ?? 0)
+        setBalanceConfirmed(r.data?.confirmed ?? true)
+      } else setBalanceError(r.error ?? 'No se pudo leer el saldo.')
     })
     return () => { alive = false }
   }, [selected])
@@ -155,6 +160,7 @@ export default function ProviderAccountModal({ total, loading = false, error = n
             </div>
           </div>
         )}
+        {selected && !balanceConfirmed && <UnconfirmedBalanceNotice />}
 
         {error && <p className="rounded border border-danger/40 bg-danger/10 px-3 py-2 text-xs text-danger">{error}</p>}
       </div>

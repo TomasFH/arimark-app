@@ -11,12 +11,10 @@ import { getBusinessConfig } from '../businessConfig'
 import { coerceInjectReason, injectConceptForReason, isMerchIntakeExpenseConcept, visitOldDebtTotal } from '@carniceria/shared'
 import { providerIdFromName, providerNameKey } from './providerUtils'
 import { crossStorePaymentFits, expenseCashAmount, splitOldDebtPayments } from './expenseCash'
-import { pushUnsyncedProviders, pushUnsyncedDebtEvents, markDebtEventsDeletedInFirestore } from '../licensing/providerSync'
+import { pushUnsyncedProviders, pushUnsyncedDebtEvents, queueProviderDebtEventRemoteDeletes } from '../licensing/providerSync'
 import { pushUnsyncedExpenses, markExpensesDeletedInFirestore } from '../licensing/expenseSync'
-import { isFirebaseAvailable } from '../licensing/firebase'
-import { getLiveDebtBalance } from '../licensing/debtBalanceLive'
-import { readProviderCheckpointBalance } from '../licensing/providerCheckpointRead'
-import { providerBalanceFromSources } from '../licensing/providerStoreBalance'
+import { readDebtBalanceSnapshots } from '../licensing/debtBalanceSnapshots'
+import { providerStoreBalanceWithoutRead, readProviderStoreBalance } from '../licensing/providerBalanceRead'
 import type { IpcResult, ExpenseRow, OwedProviderRow, ProviderDebtRow } from '../../src/types/hw-api'
 
 /** Conceptos predefinidos que se sugieren si el local aún no tiene historial */
@@ -429,8 +427,10 @@ export function registerExpenseHandlers(): void {
           syncedAt: null,
         }).where(eq(expenses.id, id)).run()
 
-        // Eliminar eventos de deuda anteriores de este gasto y recrearlos
+        // Eliminar eventos de deuda anteriores de este gasto y recrearlos.
+        // Los que ya estaban en la nube quedan anotados para borrarlos allá.
         tx.delete(providerDebtEvents).where(eq(providerDebtEvents.expenseId, id)).run()
+        queueProviderDebtEventRemoteDeletes(tx, syncedOldEventIds)
 
         if (resolvedProviderId && resolvedProviderName) {
           // La deuda de una visita queda en el local de esa visita.
@@ -487,10 +487,11 @@ export function registerExpenseHandlers(): void {
         )
       }
 
-      // Marcar como eliminados los eventos viejos que ya estaban en Firestore
-      if (syncedOldEventIds.length > 0) {
-        markDebtEventsDeletedInFirestore(config.tenant_id, syncedOldEventIds).catch(err =>
-          log.error('[ipc:update-expense] markDebtEventsDeletedInFirestore falló', err)
+      // Los eventos viejos que ya estaban en la nube se borran allá en la
+      // próxima subida, y se reintenta hasta que sale.
+      if (syncedOldEventIds.length > 0 && !resolvedProviderId) {
+        pushUnsyncedDebtEvents(config.tenant_id).catch(err =>
+          log.warn('[ipc:update-expense] pushUnsyncedDebtEvents falló', err)
         )
       }
 
@@ -559,6 +560,7 @@ export function registerExpenseHandlers(): void {
 
       db.transaction(tx => {
         tx.delete(providerDebtEvents).where(eq(providerDebtEvents.expenseId, id)).run()
+        queueProviderDebtEventRemoteDeletes(tx, syncedEventIds)
         tx.delete(expenses).where(eq(expenses.id, id)).run()
       })
 
@@ -569,10 +571,10 @@ export function registerExpenseHandlers(): void {
           log.error('[ipc:delete-expense] markExpensesDeletedInFirestore falló', err)
         )
       }
-      // Marcar como eliminados en Firestore los eventos que ya habían sido sincronizados
+      // Los eventos que ya estaban en la nube se borran allá; se reintenta hasta que sale.
       if (syncedEventIds.length > 0) {
-        markDebtEventsDeletedInFirestore(config.tenant_id, syncedEventIds).catch(err =>
-          log.error('[ipc:delete-expense] markDebtEventsDeletedInFirestore falló', err)
+        pushUnsyncedDebtEvents(config.tenant_id).catch(err =>
+          log.warn('[ipc:delete-expense] pushUnsyncedDebtEvents falló', err)
         )
       }
 
@@ -740,8 +742,9 @@ export function registerExpenseHandlers(): void {
   })
 
   // LIST_OWED_PROVIDERS — a quién le debe algún local, para Saldar deuda.
-  //   Con el saldo que ya está en memoria (o los movimientos de esta PC):
-  //   no lee la nube. Un local con saldo a favor no compensa a otro que debe.
+  //   Con el saldo que ya está en memoria (o el último confirmado más lo que
+  //   esta PC no subió): no lee la nube. Un local con saldo a favor no
+  //   compensa a otro que debe.
   ipcMain.handle(IPC.LIST_OWED_PROVIDERS, (): IpcResult<OwedProviderRow[]> => {
     const session = getActiveSession()
     if (!session) return { ok: false, error: 'No hay sesión activa.', code: 'NO_SESSION' }
@@ -767,24 +770,26 @@ export function registerExpenseHandlers(): void {
         list.push(ev)
         eventsByPair.set(key, list)
       }
-      const firebaseOn = isFirebaseAvailable()
+      const snapshots = readDebtBalanceSnapshots('provider')
       const owed: OwedProviderRow[] = []
       for (const provider of providerRows) {
         let ownDebt = 0
+        let confirmed = true
         const others: OwedProviderRow['others'] = []
         for (const store of storeRows) {
-          const balance = providerBalanceFromSources({
-            firebaseOn,
-            liveBalance: firebaseOn ? getLiveDebtBalance('provider', provider.id, store.id) : null,
-            remoteBalance: null,
+          const reading = providerStoreBalanceWithoutRead({
+            providerId: provider.id,
+            storeId: store.id,
             events: eventsByPair.get(`${provider.id}::${store.id}`) ?? [],
+            snapshots,
           })
-          if (balance <= 0) continue
-          if (store.id === session.storeId) ownDebt = Math.round(balance)
-          else others.push({ storeId: store.id, storeName: store.name, debt: Math.round(balance) })
+          if (reading.balance <= 0) continue
+          if (!reading.confirmed) confirmed = false
+          if (store.id === session.storeId) ownDebt = Math.round(reading.balance)
+          else others.push({ storeId: store.id, storeName: store.name, debt: Math.round(reading.balance) })
         }
         const debt = ownDebt + others.reduce((sum, row) => sum + row.debt, 0)
-        if (debt > 0) owed.push({ id: provider.id, name: provider.name, debt, ownDebt, others })
+        if (debt > 0) owed.push({ id: provider.id, name: provider.name, debt, ownDebt, others, confirmed })
       }
       owed.sort((a, b) => a.name.localeCompare(b.name, 'es-AR'))
       return { ok: true, data: owed }
@@ -797,6 +802,7 @@ export function registerExpenseHandlers(): void {
   // GET_PROVIDER_DEBT — saldo de un proveedor en un local.
   //   Con Firebase usa checkpoint + cola, igual que Admin Hub. El historial
   //   local ya plegado no se vuelve a sumar. Sin storeId, el local es el de la sesión.
+  //   Si la nube no confirma, avisa con `confirmed: false`.
   ipcMain.handle(IPC.GET_PROVIDER_DEBT, async (_event, payload: unknown): Promise<IpcResult<ProviderDebtRow | null>> => {
     const parsed = getProviderDebtSchema.safeParse(payload)
     if (!parsed.success) {
@@ -831,29 +837,10 @@ export function registerExpenseHandlers(): void {
         ))
         .all()
 
-      const firebaseOn = isFirebaseAvailable()
-      const liveBalance = firebaseOn
-        ? getLiveDebtBalance('provider', providerId, effectiveStoreId)
-        : null
-      let remoteBalance: number | null = null
-      if (firebaseOn && liveBalance == null) {
-        try {
-          remoteBalance = await readProviderCheckpointBalance(providerId, effectiveStoreId)
-        } catch (err) {
-          log.error('[ipc:get-provider-debt] No se pudo leer el saldo compartido', {
-            providerId,
-            storeId: effectiveStoreId,
-            err,
-          })
-        }
-      }
-      const balance = providerBalanceFromSources({
-        firebaseOn,
-        liveBalance,
-        remoteBalance,
-        events: eventRows,
-      })
-      if (eventRows.length === 0 && balance === 0) return { ok: true, data: null }
+      const reading = await readProviderStoreBalance(providerId, effectiveStoreId, eventRows)
+      const balance = reading.balance
+      // Sin confirmar se informa igual: «sin deuda» sería afirmar algo que la nube no dijo.
+      if (eventRows.length === 0 && balance === 0 && reading.confirmed) return { ok: true, data: null }
 
       const lastEvent = eventRows.length === 0
         ? undefined
@@ -910,6 +897,8 @@ export function registerExpenseHandlers(): void {
           lastPaymentStoreName,
           lastPaymentAt,
           lastEventNotes,
+          confirmed: reading.confirmed,
+          lastConfirmedAt: reading.confirmed ? null : reading.lastConfirmedAt,
         },
       }
     } catch (err) {
