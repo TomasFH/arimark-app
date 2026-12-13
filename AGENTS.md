@@ -257,7 +257,7 @@ Si el contexto del mensaje es ambiguo y no queda claro si "checkpoint" se refier
 ## Tareas bloqueantes — no implementar hasta tener datos
 
 - **Modo de emergencia con escaneo de tickets de balanza:** no implementar hasta haber inspeccionado empíricamente qué datos contiene el código de barras/QR del ticket de la KRETZ RPF US30P2CAR con la configuración de código por producto activa. Esta tarea está documentada en la Fase 1 como bloqueante. Si el agente llega a ese punto sin que el desarrollador haya provisto los datos, debe detenerse y solicitar la información.
-- **Fase 6 (Stock):** no codificar hasta que el desarrollador confirme haber tenido la charla con el carnicero titular sobre el manejo de ingreso de mercadería. La estructura preliminar existe en el esquema pero el flujo operativo está pendiente de definición.
+- **Fase 8 (Stock; antes se llamaba «Fase 6»):** la charla con el carnicero titular sobre el ingreso de mercadería ya se hizo (el desarrollador lo confirmó el 2026-12-03). El diseño está en `docs/STOCK_DOMINIO_FUNCIONAL.md`. No codificar lo que ese documento marca como «Decisiones pendientes» ni lo marcado «Propuesta» sin que el desarrollador lo apruebe. Antes de crear tablas o pantallas, leer su sección «Lo que ya existe en la app».
 
 ---
 

@@ -15,11 +15,28 @@ Orden acordado el 2026-12-12 (a la noche): **primero el 4 (deudas de proveedores
   - La plata «Sin saber el medio» no entra en el efectivo esperado, pero se muestra al lado de la diferencia (ver `docs/CONTROL_DE_TALONES.md`, parte 3).
   - Los tres estados («Dio bien», «Faltó», «Sobró», con el número al lado) y la revisión pendiente también están en `docs/POST_1.0.md`. Antes de mostrar colores, comprobar que la cuenta da igual que la pantalla de cierre en los 5 turnos con diferencias grandes.
 - **Más compacto.** Lo que muestra hoy el detalle está bien. Va un resumen corto, y lo de hoy se despliega con «ver detalle» o en una ventana.
+- **Hecho en código el 2026-12-13, falta probar en la app y armar instalador.** Migración local `0082` (margen en `stores` y en `shifts`). Sin cambiar reglas: el margen viaja en la ficha del local y en la del turno (ninguno está entre las claves de plata). Lo que falta mirar al probar:
+  - Que el estado coincida con lo que vio la cajera al cerrar, en los turnos con diferencias grandes de Camarones.
+  - La lista suma solo las correcciones que la PC ya tiene (no lee de la nube para eso). Una corrección hecha en otra PC se ve en el detalle, pero en la lista recién cuando esta PC la baja (por ejemplo, al mirar el Resumen de esa semana).
+- **Decidido el 2026-12-12:**
+  - Arriba del detalle: fecha, turno, cajera, horario, total vendido y el estado de la caja con el número. «Cómo se cobró» y las cuentas de la caja van en «Ver detalle», desplegable en el mismo lugar. Las pestañas siguen igual.
+  - Las cajeras también ven el estado (ya ven los números de la caja).
+  - La cuenta es la de la pantalla de cierre (apertura + efectivo + señas + cobros de fiado + ingresos − gastos). Revisado en el código: la ficha sellada da lo mismo, así que el estado coincide con lo que vio la cajera. La cuenta del Resumen de la nota de `POST_1.0.md` era otra.
+  - El margen de los jefes se guarda en la ficha de cada local (`stores`), igual en todos: se lee con los locales, sin lecturas nuevas y sin cambiar reglas. El turno guarda el suyo al cerrar; los turnos viejos usan el de hoy.
 - **«Quedó en la caja» aparece dos veces** en el detalle de un turno cerrado: dejar una.
 
 ## Tamaño de pantalla (primera semana de enero)
 
 - Que las cajeras lean grande sin usar el zoom y sin que se rompan las pantallas. Todo lo decidido está en `docs/TAMANO_DE_PANTALLA.md`.
+
+## Una de las últimas: rediseño del resumen «Caja cerrada» (sin prioridad)
+
+Anotado el 2026-12-13. Es solo diseño: si no llega, pasa a `docs/POST_1.0.md`.
+
+- **Qué molesta:** son unas 25 líneas iguales, una abajo de la otra, en una columna angosta centrada (parece hecha para celular). Todo pesa lo mismo, así que no se ve qué importa.
+- **Qué se queda:** toda la información está bien; no se saca nada. Que la cajera no lea cada número es aceptable: lo que importa es si la caja dio bien. Si algo no cuadra, ahí se mira el detalle.
+- **Qué se busca:** que se note lo importante (el estado de la caja y los números del cierre) y lo demás quede de apoyo, aprovechando el ancho de la pantalla de la PC.
+- **Cómo arrancar:** el agente **propone varios diseños** al desarrollador antes de codear (recap en `src/lib/closeShiftRecap.ts`, pantalla en `CloseShiftScreen`). Revisar en claro y en oscuro.
 
 ## 4. Deudas de proveedores: el caso de Oso y dos fallas del saldo (con Opus)
 
@@ -48,12 +65,7 @@ Orden acordado el 2026-12-12 (a la noche): **primero el 4 (deudas de proveedores
   - un gasto «Otros» con el concepto «oso» por $596.837, que no está ligado al proveedor y no baja la deuda.
 
   La mercadería real del 12/12 no se cargó. En la nube la deuda quedó en $0 y en el cuaderno en $996.053. La diferencia es el pechito ($253.099) más la mercadería del 12/12 ($1.339.792) menos el pago que quedó en «Otros» ($596.837). Fue un mal uso: lo correcto era cargar la visita real y pagar ahí, o usar «Saldar» en el menú de la caja.
-- **Arreglo (un jefe, con internet):**
-  1. Corregir la visita del 11/12: agregar pechito 44,5 kg × $5.800.
-  2. Corregir la visita del 12/12: cambiar «Asado $1» por los renglones reales (total $1.339.792) y poner lo entregado por esa mercadería en $596.838, sin tocar el pago de deuda anterior.
-  3. Anular el gasto «oso» de $596.837 del 12/12 a la mañana, porque ese dinero ya queda dentro de la visita.
-
-  Con eso la caja de ese turno no cambia y la deuda queda en $1.001.054 con el pechito a $258.100, o en $996.054 si el remito dice $253.100. Sin internet no hay que ajustar: el ajuste calcula la diferencia contra el saldo que se ve, y sin internet ese saldo está mal.
+- **Resuelto a mano el 12/12:** con la 0.7.15 instalada, el desarrollador ajustó la deuda de Oso en Camarones a $996.053 (igual al cuaderno). Las visitas del 11 y 12/12 no se corrigieron, así que el stock y los costos de esos días quedan corridos (aceptado). Si el saldo vuelve a desviarse, revisar.
 - **Falla vista el 12/12: «No se encontró la visita».** El Historial con «Todos los locales» muestra «Corregir visita» en visitas de otro local, pero el modal (`findVisit` → `listShiftMerch`) solo busca en el local de la sesión. Desde la PC de casa no se puede corregir una visita de Camarones: hay que hacerlo en la PC de Camarones, con un jefe. O se oculta el botón, o se hace que funcione.
 - **Dos PCs, dos saldos (12/12).** En la PC de casa (con la nube) Oso aparece «Sin deuda». En la de Camarones, con el cartel «Sin conexión — sesión guardada localmente», aparece $1.780.914. Esa PC suma sus movimientos guardados desde octubre y no usa el corte de la nube. Para saber de dónde sale ese número exacto hay que leer una copia de la base de esa PC. Es el punto 3 de la tarea técnica, y es grave: la cajera puede pagar o ajustar con un saldo falso. Propuesta: sin internet, mostrar el último saldo que llegó de la nube más lo que esta PC todavía no subió, y avisar que es «a confirmar».
   - **Ya con internet, «Saldar» en Camarones sigue mostrando $1.780.914** (después de 7 s en «Consultando datos»). Confirmado con la copia de la base y el registro de esa PC (12/12 a la noche):
@@ -77,3 +89,35 @@ Orden acordado el 2026-12-12 (a la noche): **primero el 4 (deudas de proveedores
 3. **(Hecho en código el 12/12, sin commit: ahora usa el último saldo confirmado y avisa.)** Menor: mientras la caja no recibió el saldo de la nube (al abrir o sin internet), muestra la suma de lo que tiene esta PC, que puede estar incompleta. Se corrige sola al conectarse.
 
 No hace falta cambiar reglas de la nube.
+
+## Reportes de errores a la nube (de las últimas tareas, con Opus)
+
+Idea del 2026-12-12. Que la app avise sola qué falló y qué se estaba haciendo, sin depender de que las cajeras lo cuenten. Los reportes los ve solo el desarrollador; ni las cajeras ni los jefes los ven.
+
+**Qué hay hoy.** Si una pantalla se rompe, aparece «Esta pantalla no se pudo mostrar» con Volver y Reintentar, pero abajo muestra el error técnico (en inglés). El error queda solo en el registro de esa PC. No cubre los errores al guardar, los del proceso principal ni la ventana entera que se cae.
+
+**Lo que ve la cajera.**
+- Un mensaje simple («Algo salió mal. Reintentá») y un código corto para dictar por teléfono. Sin texto técnico. Solo si la causa se puede explicar sin jerga, se dice cuál es.
+- El código tiene dos partes, por ejemplo `CAJA-12 · K7P3`: el **tipo** de error (el desarrollador le anota en el código una «posible causa», y esa lista crece con cada error real) y el **suceso** puntual (para buscarlo en la nube). Sin letras que se confundan (O/0, I/1).
+- Si se cae la ventana entera, se vuelve a cargar sola.
+
+**Qué se guarda de cada error.** Versión de la app, PC, local, usuaria, pantalla, el rastro de las últimas acciones (pantallas abiertas, botones tocados, sin contraseñas ni datos de clientes), y el horario: primera y última vez, y las horas de cada vez, con un tope.
+
+**Graves y leves (decidido el 2026-12-12).**
+- **Grave:** la cajera vio el cartel de error o la ventana se recargó. Se sube al instante; sin internet, apenas vuelve. Prioridad máxima.
+- **Leve:** falló algo por detrás y la cajera no se enteró. Queda en la PC y se sube todo junto al cerrar el turno. Si no hubo cierre (PC de casa, corte de luz, app cerrada a la fuerza), al abrir la app la próxima vez.
+- La clasificación es automática; nadie la decide a mano.
+- **Errores que se repiten:** no cambian de categoría solos, porque puede ser algo serio o un aviso que quedó informando a cada rato. Se destacan con una marca y el contador, para que se vean de un vistazo al consultar, y el desarrollador decide qué es.
+- **El mismo error en varias PCs o locales** también se destaca, aunque pase pocas veces en cada una: suele indicar una falla de la app y no de una PC puntual.
+
+**Cuidar la cuota gratis.** El mismo error en la misma PC se junta en un solo reporte con contador («pasó 37 veces»), con tope por día. Los leves suben en un solo envío. Las PCs solo pueden escribir reportes, nunca leerlos. Las lecturas son solo las del desarrollador al consultar.
+
+**No son errores:** quedarse sin internet o sin balanza. Ya tienen su aviso y no van a los reportes.
+
+**Para que se entienda dónde falló.** En el instalador el código va comprimido y el «dónde» llega ilegible. En cada versión hay que guardar aparte (nunca en el instalador ni en GitHub público) el archivo que lo traduce.
+
+**Hecho por nosotros, sobre Firestore.** No se usa un servicio de afuera tipo Sentry: ya tenemos la nube, la subida que espera internet y las reglas, y así se controla qué se guarda.
+
+**Consultarlos:** solo el desarrollador. Falta decidir cómo (pantalla oculta de desarrollador o un comando).
+
+**Antes, de paso: limpiar los avisos de balanza.** Las balanzas ya andan bien. Sacar los avisos y registros que miran a cada momento si hay una balanza conectada, y dejar solo los que hagan falta de verdad.

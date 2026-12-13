@@ -432,9 +432,17 @@ Pendiente de largo plazo (no bloqueante):
 - Registro local de medios de pago. La app no interactúa con caja registradora ni terminal de pago.
 - **Rework de cobro (hecho 2026-09-02, Pedidos PC cerrado 2026-09-04):** `FEAT-ORDER-CART-01`. Cobrar arma el carrito en el POS. Lista de Pedidos: [`CHECKLIST_TESTEO_PEDIDOS_LISTA.md`](CHECKLIST_TESTEO_PEDIDOS_LISTA.md). Carnicero celu: [`CHECKLIST_TESTEO_CARNICERO.md`](CHECKLIST_TESTEO_CARNICERO.md).
 
-### Fase 8 — Stock ⚠️ DISEÑO ACORDADO — IMPLEMENTACIÓN BLOQUEADA
+### Fase 8 — Stock ⚠️ DISEÑO REVISADO 2026-12-10 — SIN CÓDIGO TODAVÍA
 
 > **Especificación funcional completa:** [`docs/STOCK_DOMINIO_FUNCIONAL.md`](./docs/STOCK_DOMINIO_FUNCIONAL.md). Ese documento es la fuente de verdad del dominio. Lo que sigue es un resumen del enfoque; no duplicar definiciones aquí.
+
+**Estado (2026-12-03).** La charla con los dueños y el carnicero ya se hizo; el bloqueo general se levantó. Siguen bloqueadas solo las «Decisiones pendientes» del documento. El diseño sigue en charla con el desarrollador: no está cerrado. La revisión agregó: decisiones del desarrollador, mercadería y familias, la herramienta de familias en el catálogo (cajeras y admins), formas de compra del proveedor, estadísticas por producto, dónde se calcula y qué sube a la nube, y un inventario de **lo que ya existe en la app** para reusar (pantalla de catálogo, vínculo oferta → corte, visitas de proveedor, memoria de compra, conteo, vales, ventas anuladas y del celu, correcciones de turno, envíos, Resumen). Leer ese inventario antes de crear tablas o pantallas.
+
+**Revisión 2026-12-10.** El desarrollador respondió punto por punto (decisiones 16 a 32 del documento). Lo central: nada es exacto, ni bolsas ni huevos, y todo se maneja con tolerancia. Cajeras y jefes hacen lo mismo en la herramienta de familias, que arranca en el Mapa del catálogo, y Claude propone las familias leyendo el catálogo. Los envíos entre locales se mejoran: registra el local que envía y el que recibe puede confirmar o corregir. Las alertas quedan solo para los jefes. El pollo es una sola familia por kilo, porque nadie anota cuántos se cortan. Hallazgos: los vínculos oferta → corte están vacíos en la nube y en la PC de casa, y las bolsas ya tienen PLU (900 a 902). Segunda tanda del mismo día (decisiones 33 a 40): el PLU decide si es oferta o común, nunca los kilos; las bolsas nuevas se crean desde la visita; la vaca y el pollo muestran rentabilidad por el total; la comida del personal no es un vale y espera a los jefes; el descarte lo carga cualquiera, con quién lo hizo; la tolerancia se observa unas semanas antes de fijarla; el conteo lo carga la cajera. Tercera tanda (decisiones 41 a 44): recetas postergadas; las bolsas de arranque no son stock («No se vende» en la visita); el número de una bolsa nueva se sugiere, no se impone; una sola «Salida de mercadería» (mal estado, consumo de los jefes, comida del personal, otros) con motivo opcional y registro de quién y cuándo. La milanesa de pollo entra en la familia del pollo, sin receta (decisión 45).
+
+**Orden propuesto** (detalle en el documento): 1) herramienta de familias y formas de compra, como proyecto aparte, 2) ventas por familia en el Resumen, 3) arreglos previos (conteo por producto y no por PLU, precio abierto sin corte visible para los jefes, media res y pollo atados a su familia, bola y cuadrada en dos PLU), 4) stock por unidad, aproximado, empezando por las bolsas para el cliente, 5) envíos entre locales mejorados, 6) stock por kilo de lo que entra igual que se vende (con el pollo como una sola familia), 7) media res y delantero con tabla publicada, 8) milanesas y hamburguesas con receta (la picada solo se cuenta).
+
+**Pausado (2026-12-11): el stock queda para después de la 1.0.** Se investigó y se dejó la propuesta de familias en `docs/FAMILIAS_PROPUESTA.md`. Las formas de compra, la «Salida de mercadería» y el «Sin corte» quedaron a medio hacer, sin juntar, cada uno en su rama `claude/…`, con notas de lo decidido. El arreglo de los vínculos oferta → corte está terminado en `claude/fervent-greider-d872a5`: no es stock, arregla un error de cobro de pedidos de hoy.
 
 **Modelo por eventos con disponibilidad estimada.**
 
@@ -450,17 +458,16 @@ La charla con los dueños del negocio (jul 2026) definió el enfoque:
 - Disponible para venta inmediata (mostrador + cámara refrigerada cuando ambos están aptos).
 - Congelado (mismo producto, condición distinta: altera decisiones de compra, rotación y respaldo).
 - Otros estados solo si crean una decisión operativa real.
+- Decidido 2026-12-03: la condición se anota solo en el conteo, sin eventos de congelar o descongelar.
 
-**Eventos de registro obligatorio:** ingreso de mercadería, venta confirmada (automático desde POS), conteo físico por condición, descarte o merma excepcional, devolución al proveedor, cambio relevante de condición (congelar/descongelar).
+**Eventos de registro obligatorio:** ingreso de mercadería, venta confirmada (automático desde POS), conteo físico por condición, descarte o merma excepcional, devolución al proveedor. Las salidas que ya existen (ventas anuladas, ventas del celu, vales con mercadería, bolsas para el cliente, cebo, correcciones de turno cerrado) también mueven el stock.
 
 **Descarte de mercadería** (incluyendo el caso de corte de luz prolongado) es un evento obligatorio dentro del modelo general, no una función aislada. Registra qué se descartó, cuánto, por qué y quién lo declaró.
 
 **Decisiones pendientes que bloquean partes de la implementación** (ver spec completa):
-- Modelo de ingreso para pollo, cerdo, embutidos y congelados.
-- Tratamiento de devoluciones de clientes.
-- Flujo de transferencias entre locales.
-- Definición de umbrales para sugerencias de recalibración.
-- Canal de alertas de disponibilidad baja.
+- Milanesas x3kg (postergado; se sigue cobrando con el 343).
+- Recetas de milanesas y hamburguesas: postergadas.
+- Comida del personal: si los jefes la quieren, el tope y si se cobra lo que pasa. No es un vale.
 
 ### Fase 9 — Empleados, vales y asistencia
 
@@ -1065,7 +1072,7 @@ DT-06 (un turno vivo en PC+celu a la vez) **no** es este FEAT. Acá el relevo es
 
 ---
 
-### FEAT-AUTH-PASSWORD-01: Cambio de contraseña por el usuario + mail en español — **pendiente, antes de v1.0** (acordado 2026-09-07)
+### FEAT-AUTH-PASSWORD-01: Cambio de contraseña por el usuario + mail en español — **hecho** (acordado 2026-09-07; PC y celu tienen «¿Olvidaste tu contraseña?» y «Cambiar contraseña»)
 
 Hoy no hay forma de que cajera, admin o carnicero **cambien su contraseña**. El alta manda `sendPasswordResetEmail` (definir la primera vez). El mail de Firebase está en **inglés genérico**.
 
@@ -1081,7 +1088,7 @@ Hoy no hay forma de que cajera, admin o carnicero **cambien su contraseña**. El
 
 Los cinco FEAT siguientes son huecos operativos acordados **2026-09-10**. **A implementar ahora** (no “no codear”). Orden de código: `FEAT-MOB-ORDER-CART-01` → `FEAT-MOB-STAFF-AUTH-01` → `FEAT-CASH-INJECT-02` → `FEAT-CASH-DISCOUNT-01` → `FEAT-CEBO-01`. No mezclar con `FEAT-CASH-HANDOVER-01` ni `FEAT-AUTH-PASSWORD-01`.
 
-### FEAT-CEBO-01: Registro de cebo — **pendiente, a implementar ahora** (acordado 2026-09-10)
+### FEAT-CEBO-01: Registro de cebo — **hecho** (acordado 2026-09-10)
 
 En el local hay que anotar el cebo (kilos + nota). Hoy no hay pantalla ni tabla. No es stock (Fase 8) ni mueve caja.
 
@@ -1109,7 +1116,7 @@ No es stock (Fase 8). No suma ni resta caja.
 
 **Cuándo implementar:** ahora, último de esta oleada (bloque R en `TASKS_V1.md`). No mezclar con handover de billetes ni cambio de contraseña.
 
-### FEAT-CASH-INJECT-02: Efectivo por acreditación digital — **pendiente, a implementar ahora** (acordado 2026-09-10)
+### FEAT-CASH-INJECT-02: Efectivo por acreditación digital — **hecho; desde el 1/12 es el «sobre aparte», que no entra en la caja** (acordado 2026-09-10)
 
 Hoy un solo inject: `kind: 'inject'` y `concept` fijo `'Aporte'` (`expense.handler.ts`, `CashInjectModal` en PC y celu). Eso **ya suma** a `cashInHand`.
 
@@ -1132,7 +1139,7 @@ La app no habla con Mercado Pago ni Postnet; no se registra salida digital (no e
 
 **Cuándo implementar:** ahora, bloque P en `TASKS_V1.md` (después de pedidos celu y staff Auth). No mezclar con handover de billetes ni cambio de contraseña.
 
-### FEAT-CASH-DISCOUNT-01: Descuento si se paga en efectivo — **pendiente, a implementar ahora** (acordado 2026-09-10)
+### FEAT-CASH-DISCOUNT-01: Descuento si se paga en efectivo — **hecho** (acordado 2026-09-10)
 
 **Producto:** regla por **local** en `stores` (y el doc Firestore de stores, que ya se sincroniza): `cashDiscountMinAmount`, `cashDiscountPercent` (0 = apagado). Auditoría en SQLite `cash_discount_audits` (quién, cuándo, mínimo y % anterior/nuevo) y las últimas N en el modal; no una colección infinita en Firestore. Cajera y admin cambian la regla; el historial de quién la cambió se ve en el modal de configuración.
 
@@ -1172,7 +1179,7 @@ Descuento en fiado. Tope automático del faltante digital. Handover de billetes.
 
 **Cuándo implementar:** ahora, bloque Q en `TASKS_V1.md` (PC + celu POS). No mezclar con handover de billetes ni cambio de contraseña.
 
-### FEAT-MOB-STAFF-AUTH-01: Email y cuenta al dar de alta en el celu — **pendiente, a implementar ahora** (acordado 2026-09-10)
+### FEAT-MOB-STAFF-AUTH-01: Email y cuenta al dar de alta en el celu — **hecho** (acordado 2026-09-10)
 
 Hoy el celu solo crea ficha de sueldo y avisa que el email es por PC/Firebase (`StaffScreen.tsx` móvil). En PC, cajera = email + Auth (`StaffScreen.tsx` desktop + `tenantAuth.ts`); carnicero = “Dar acceso” después.
 
@@ -1182,7 +1189,7 @@ Hoy el celu solo crea ficha de sueldo y avisa que el email es por PC/Firebase (`
 
 **Cuándo implementar:** ahora, bloque O en `TASKS_V1.md` (después del carrito de pedidos en celu). No mezclar con handover de billetes ni cambio de contraseña.
 
-### FEAT-MOB-ORDER-CART-01: Pedido con productos de la lista en el celu — **pendiente, a implementar ahora** (acordado 2026-09-10)
+### FEAT-MOB-ORDER-CART-01: Pedido con productos de la lista en el celu — **hecho** (acordado 2026-09-10)
 
 Hoy admin móvil: textarea “Descripción del pedido” (`OrdersScreen.tsx` móvil, `orderMapping.ts`). PC: typeahead + `budgetItems` (`OrdersScreen.tsx` desktop). El carrito en celu quedó fuera de `FEAT-BUTCHER-01` / alcance PC de `FEAT-ORDER-CART-01`.
 
@@ -1255,11 +1262,11 @@ El aporte y el efectivo por digital **ya se guardan distintos** (`injectReason`:
 
 ---
 
-### Caja colgada — la cajera se fue sin cerrar (propuesta 2026-10-01, no implementar todavía)
+### Caja colgada — la cajera se fue sin cerrar (propuesta 2026-10-01; **pasa a después de la 1.0**, decidido 2026-12-10: no pasó en dos semanas de prueba)
 
 Hoy un turno abierto bloquea al siguiente en ese local. `FORCE_CLOSE_OPEN_SHIFT` existe solo en la PC, solo para admin, y cierra **sin** contar billetes. No está en el celu. La inactividad larga avisa, no reemplaza este caso.
 
-**Qué conviene (antes de 1.0, cuando se codee):**
+**Qué conviene (cuando se codee):**
 
 1. Quien llega (cajera o admin) ve «{nombre} dejó la caja abierta» y puede **cerrar esa caja contando lo que hay ahora**. Ese conteo es el cierre del turno anterior y la apertura del nuevo. Queda anotado quién cerró, no la cajera que se fue. No hace falta su contraseña.
 2. Lo mismo desde el **celu del admin**: en el hub, turnos abiertos del local, misma acción. El celu no opera esa caja; solo la cierra para que la PC pueda abrir.
@@ -1371,7 +1378,7 @@ Solo PC. El celu queda afuera: lo que escribe sigue igual y los campos nuevos le
 
 **Cambio del 29/11, después del paso 1:** la cuenta del cliente muestra **quién** hizo cada movimiento, no la PC. Cada PC la usan varias cajeras, y una cajera puede cubrir en el otro local. Migración `0067`: `debt_events.created_by_name`, que se guarda al escribir, porque una cajera no puede leer el perfil de otra en Firestore. La PC se sigue guardando y no se muestra.
 
-### Orden hasta la 1.0 — acordado 2026-11-29
+### Orden hasta la 1.0 — acordado 2026-11-29 (**todo hecho**; lo que falta ahora está en `docs/ANTES_DE_LA_1.0.md`)
 
 Meta: la 1.0 antes del domingo 6/12. Todo esto va en la 1.0. El orden es por riesgo de errores de plata, no por tamaño.
 
@@ -1380,13 +1387,13 @@ Meta: la 1.0 antes del domingo 6/12. Todo esto va en la 1.0. El orden es por rie
 3. ~~B3: «a cuenta de proveedor» como forma de pago.~~ Hecho el 29/11, migración `0072`. Toda la venta va a cuenta; combinarla con otro medio queda para después. Hoy, si el Oso baja $1.000.000, la cajera paga $800.000 y el resto se compensa con mercadería que se lleva el proveedor, la cuenta no cierra sin un ajuste del admin: la cajera no puede tocar la deuda del proveedor. Con esta forma de pago, la venta baja la deuda y el cierre lo muestra en una línea aparte.
 4. ~~B2 paso 5: «No se vende» recuerda la compra.~~ Hecho el 29/11, migración `0071`.
 5. ~~Historial de un cliente al día.~~ Ya existía para el admin en Resumen → Fiados. El 29/11 se le sumó quién hizo cada movimiento y el motivo.
-6. Publicar reglas e índices una sola vez y armar el instalador. Pendiente: lo confirma el desarrollador. Reglas nuevas desde la 0.6.19 publicada: `shiftRevisions`, y `providerAccountTotal` en la ficha sellada. El índice de vales (`employeeVales` por `storeId` + `createdAt`) ya está en `firestore.indexes.json`: publicar reglas e índices juntos (`--only firestore`).
+6. ~~Publicar reglas e índices una sola vez y armar el instalador.~~ Hecho: el deploy del 2026-12-01 confirmó las reglas en la nube. Reglas nuevas desde la 0.6.19 publicada: `shiftRevisions`, y `providerAccountTotal` en la ficha sellada. El índice de vales (`employeeVales` por `storeId` + `createdAt`) ya está en `firestore.indexes.json`: publicar reglas e índices juntos (`--only firestore`).
 
 **Pasan a después de la 1.0 (29/11):** los pasos 3 y 4 de B2, ver los fiados de los dos locales y el cobro cruzado. Es posible, pero muy raro. Están en `docs/POST_1.0.md`.
 
 El checklist de cierre 1.0 se prueba sobre todo en lo nuevo. Las cajeras siguen una semana más en modo de prueba.
 
-### Anotado 2026-11-29 — historial de un cliente al día, antes de la 1.0 si llega
+### Anotado 2026-11-29 — historial de un cliente al día — **hecho** (ver «Orden hasta la 1.0», paso 5)
 
 Hoy la pantalla de Fiados solo lista cuentas con saldo. Un cliente al día no aparece, y no se puede ver qué compró ni qué pagó. Al admin le interesa sobre todo con los clientes grandes (restaurantes, mayoristas).
 
@@ -1398,7 +1405,7 @@ Hoy la pantalla de Fiados solo lista cuentas con saldo. Un cliente al día no ap
 - **Estimación:** abrir un cliente cuesta 0 lecturas, o 20 si toca «Ver más». Aunque alguien abra 100 clientes por día y pida una página de cada uno, son 2.000 lecturas, el 4% del cupo diario.
 - **A revisar al codear:** que exista el índice de Firestore para pedir los movimientos de un cliente y un local ordenados por fecha. Si no existe, entra en la misma publicación de índices de la 1.0.
 
-### Anotado 2026-11-29 — pulir el historial, sin hacerlo ahora
+### Anotado 2026-11-29 — pulir el historial — pasa a `docs/ANTES_DE_LA_1.0.md` (historial compacto)
 
 En el detalle de un turno cerrado, «Quedó en la caja» aparece dos veces: en la línea de Caja y otra vez junto a «Corregir cierre». Tiene que quedar una sola. No se toca en esta publicación.
 
