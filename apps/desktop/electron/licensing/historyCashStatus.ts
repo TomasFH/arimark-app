@@ -30,7 +30,11 @@ export function expectedCashDelta(delta: ShiftMoneyDelta): number {
   return delta.cashTotal + delta.contributionTotal + delta.walletCashTotal - delta.expenseTotal
 }
 
-/** Suma de lo que movieron el esperado las correcciones posteriores al sello. */
+/**
+ * Por turno: cuánto movieron el esperado las correcciones posteriores al sello.
+ * Un turno con alguna corrección posterior (aunque no mueva plata, como
+ * corregir el cierre) aparece en el mapa.
+ */
 function correctionsByShift(db: AppDb, rows: HistoryShiftRow[]): Map<string, number> {
   const sealed = rows.filter(row => row.closedAt && row.moneySnapshottedAt)
   const out = new Map<string, number>()
@@ -51,10 +55,9 @@ function correctionsByShift(db: AppDb, rows: HistoryShiftRow[]): Map<string, num
   for (const rev of revisions) {
     const at = sealedAt.get(rev.shiftId)
     if (!at || rev.createdAt <= at) continue
-    const delta = parseShiftMoneyDelta(rev.moneyDeltaJson)
-    if (!delta) continue
     const sum = sums.get(rev.shiftId) ?? emptyShiftMoneyDelta()
-    addShiftMoneyDelta(sum, delta)
+    const delta = parseShiftMoneyDelta(rev.moneyDeltaJson)
+    if (delta) addShiftMoneyDelta(sum, delta)
     sums.set(rev.shiftId, sum)
   }
   for (const [id, sum] of sums) out.set(id, expectedCashDelta(sum))
@@ -68,13 +71,16 @@ export function withCashStatuses(db: AppDb, rows: HistoryShiftRow[]): HistoryShi
     const corrections = correctionsByShift(db, rows)
     return rows.map(row => {
       if (!row.closedAt || !row.totalsSealed || row.cashInHand == null) return row
-      const expected = row.cashInHand + (corrections.get(row.id) ?? 0)
       const amounts = closeAmountsForStatus(row)
-      const cashStatus = shiftCashStatus(
-        { cashLeft: amounts.cashLeft, withdrawn: amounts.withdrawn, expectedCash: expected },
+      const statusFor = (expectedCash: number) => shiftCashStatus(
+        { cashLeft: amounts.cashLeft, withdrawn: amounts.withdrawn, expectedCash },
         row.cashMargin ?? margin,
       )
-      return { ...row, cashStatus }
+      const correction = corrections.get(row.id)
+      const cashStatus = statusFor(row.cashInHand + (correction ?? 0))
+      if (correction === undefined) return { ...row, cashStatus }
+      // Para auditar: cómo dio al cerrar (ficha sellada) y cómo quedó.
+      return { ...row, cashStatus, cashCorrected: true, originalCashStatus: statusFor(row.cashInHand) }
     })
   } catch (err) {
     log.warn('[history] No se pudo calcular el estado de la caja', err)

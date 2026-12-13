@@ -6,6 +6,8 @@ const isDevMode = import.meta.env['VITE_APP_ENV'] === 'dev'
 
 const DEV_EMAIL = 'cajera1@dev.local'
 const DEV_PASSWORD = 'cajera1234'
+/** En modo pruebas, un mail con «admin» entra como jefe (ver signInAutoDetect). */
+const DEV_ADMIN_EMAIL = 'jefe@admin.dev.local'
 
 const FIELD =
   'w-full rounded-xl border border-line bg-input px-4 py-3 text-sm text-ink placeholder-subtle focus:border-line-accent focus:outline-none transition-colors'
@@ -183,24 +185,33 @@ export default function LoginScreen({ onLogin, businessName }: Props) {
       </div>
 
       {isDevMode && (
-        <button
-          onClick={async () => {
-            setLoading(true)
-            setError('')
-            try {
-              await onLogin(DEV_EMAIL, DEV_PASSWORD)
-            } catch (err) {
-              setError(err instanceof Error ? err.message : 'Error al saltar login.')
-              setErrorKey(k => k + 1)
-            } finally {
-              setLoading(false)
-            }
-          }}
-          disabled={loading}
-          className="w-full max-w-sm rounded-xl border-2 border-dashed border-amber-600 bg-hover px-4 py-3 text-sm font-semibold text-ink transition-colors hover:bg-accent-soft disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          ⚠ Saltar login — {DEV_EMAIL} (modo pruebas)
-        </button>
+        <div className="flex w-full max-w-sm flex-col gap-2">
+          {[
+            { email: DEV_EMAIL, label: `⚠ Entrar como cajera — ${DEV_EMAIL}` },
+            { email: DEV_ADMIN_EMAIL, label: `⚠ Entrar como jefe — ${DEV_ADMIN_EMAIL}` },
+          ].map(option => (
+            <button
+              key={option.email}
+              onClick={async () => {
+                setLoading(true)
+                setError('')
+                try {
+                  await onLogin(option.email, DEV_PASSWORD)
+                } catch (err) {
+                  setError(err instanceof Error ? err.message : 'Error al saltar login.')
+                  setErrorKey(k => k + 1)
+                } finally {
+                  setLoading(false)
+                }
+              }}
+              disabled={loading}
+              className="w-full rounded-xl border-2 border-dashed border-amber-600 bg-hover px-4 py-3 text-sm font-semibold text-ink transition-colors hover:bg-accent-soft disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {option.label}
+            </button>
+          ))}
+          <p className="text-center text-[11px] text-subtle">Solo en modo pruebas</p>
+        </div>
       )}
 
       {version && (

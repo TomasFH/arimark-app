@@ -60,6 +60,9 @@ describe('withCashStatuses', () => {
     }).run()
     const [after] = withCashStatuses(db as never, [row({ closingCash: 210000, deliveredAmount: 160000 })])
     expect(after!.cashStatus).toEqual({ kind: 'ok', difference: 0 })
+    // Para auditar: queda cómo dio al cerrar.
+    expect(after!.cashCorrected).toBe(true)
+    expect(after!.originalCashStatus).toEqual({ kind: 'over', difference: -10000 })
   })
 
   it('una corrección de antes del sello ya está en la ficha y no se suma dos veces', () => {
@@ -69,6 +72,7 @@ describe('withCashStatuses', () => {
     }).run()
     const [result] = withCashStatuses(db as never, [row()])
     expect(result!.cashStatus).toEqual({ kind: 'ok', difference: 0 })
+    expect(result!.cashCorrected).toBeUndefined()
   })
 
   it('el margen se guarda también en un local de relleno, sin marcarlo para subir', () => {

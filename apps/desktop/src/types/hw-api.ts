@@ -1587,6 +1587,10 @@ export interface HistoryShiftRow {
   moneySnapshottedAt?: string | null
   /** ¿Dio bien? Con las correcciones de esta PC. Null = no se puede saber. */
   cashStatus?: ShiftCashStatus | null
+  /** true si el turno tiene correcciones posteriores al cierre. */
+  cashCorrected?: boolean
+  /** Cómo dio la caja al cerrar, antes de las correcciones. */
+  originalCashStatus?: ShiftCashStatus | null
 }
 
 export interface RemoteEmployeeValeRow {

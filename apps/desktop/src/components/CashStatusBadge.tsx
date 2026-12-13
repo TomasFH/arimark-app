@@ -12,6 +12,44 @@ const TONE: Record<ShiftCashStatus['kind'], string> = {
   over: 'border-warning/30 bg-warning-soft text-warning',
 }
 
+function sameStatus(a: ShiftCashStatus, b: ShiftCashStatus): boolean {
+  return a.kind === b.kind && a.difference === b.difference
+}
+
+/**
+ * Estado con su historia, para auditar: si una corrección lo cambió, muestra
+ * cómo dio al cerrar y cómo quedó («Sobró $10.000 → Corregido: ✓ Dio bien»).
+ * Si hubo correcciones que no lo cambiaron, solo marca «corregido».
+ */
+export function CashStatusWithHistory({
+  status,
+  original,
+  corrected = false,
+  size = 'sm',
+}: {
+  status: ShiftCashStatus
+  original?: ShiftCashStatus | null
+  corrected?: boolean
+  size?: 'sm' | 'md'
+}) {
+  const text = size === 'md' ? 'text-sm' : 'text-[11px]'
+  if (original && !sameStatus(original, status)) {
+    return (
+      <span className="inline-flex min-w-0 max-w-full flex-wrap items-center gap-x-1.5 gap-y-1" data-testid="cash-status-history">
+        <span className="opacity-70"><CashStatusBadge status={original} size={size} /></span>
+        <span className={`${text} text-muted`}>→ Corregido:</span>
+        <CashStatusBadge status={status} size={size} />
+      </span>
+    )
+  }
+  return (
+    <span className="inline-flex min-w-0 max-w-full flex-wrap items-center gap-x-1.5 gap-y-1">
+      <CashStatusBadge status={status} size={size} />
+      {corrected && <span className={`${text} text-muted`}>· corregido</span>}
+    </span>
+  )
+}
+
 export default function CashStatusBadge({
   status,
   size = 'sm',

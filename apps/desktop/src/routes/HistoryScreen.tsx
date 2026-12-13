@@ -26,7 +26,7 @@ import {
 } from '../lib/historyVisitReturn'
 import { clampHistoryRange, planHistoryFetch, type HistorySpan } from '../lib/historyRange'
 import { cashierHistoryWindow, civilYmd, closeAmountsForStatus, DEFAULT_CASH_MARGIN, displayedCashLeft, exceptionalDiscountLabel, injectHistoryLabel, isShiftCorrectable, isSobreAparte, shiftCashStatus, type ShiftCashStatus } from '@carniceria/shared'
-import CashStatusBadge from '../components/CashStatusBadge'
+import { CashStatusWithHistory } from '../components/CashStatusBadge'
 import type { HistoryShiftRow, HistoryShiftDetail, GetHistoryShiftsPayload, StoreRow, PartialDeliveryRow } from '../types/hw-api'
 import { SaleAmountHitLine, SaleAmountSearchField, useSaleAmountSearch } from '../components/SaleAmountSearch'
 import TalonControlModal from '../components/TalonControlModal'
@@ -246,9 +246,16 @@ export default function HistoryScreen({
   useEffect(() => {
     if (!detail?.shift.closedAt) return
     const status = detailCashStatus(detail, cashMargin)
+    // Si el detalle da distinto que la lista, es por una corrección que la lista
+    // no tenía: lo de antes queda como «cómo dio al cerrar».
     const patch = (rows: HistoryShiftRow[]) => rows.map(row => (
       row.id === detail.shift.id && !sameCashStatus(row.cashStatus ?? null, status)
-        ? { ...row, cashStatus: status }
+        ? {
+          ...row,
+          cashStatus: status,
+          cashCorrected: true,
+          originalCashStatus: row.originalCashStatus ?? row.cashStatus ?? null,
+        }
         : row
     ))
     listCache.current.shifts = patch(listCache.current.shifts)
@@ -404,6 +411,7 @@ export default function HistoryScreen({
               key={detail.shift.id}
               detail={detail}
               currentCashMargin={cashMargin}
+              listRow={shifts.find(row => row.id === detail.shift.id) ?? null}
               canCorrectClose={!limitedToRecentWeeks || isShiftCorrectable(detail.shift)}
               activeTab={detailTab}
               onActiveTab={setDetailTab}
@@ -518,7 +526,11 @@ function ShiftListItem({
       </div>
       {shift.cashStatus && (
         <div className="mt-1 min-w-0">
-          <CashStatusBadge status={shift.cashStatus} />
+          <CashStatusWithHistory
+            status={shift.cashStatus}
+            original={shift.originalCashStatus}
+            corrected={shift.cashCorrected}
+          />
         </div>
       )}
       <TalonListMark summary={shift.talonSummary ?? null} />
@@ -645,6 +657,7 @@ function saleCountLabel(count: number): string {
 function ShiftDetail({
   detail,
   currentCashMargin,
+  listRow,
   canCorrectClose,
   activeTab,
   onActiveTab,
@@ -656,6 +669,8 @@ function ShiftDetail({
   detail: HistoryShiftDetail
   /** Margen de hoy, para turnos cerrados sin margen guardado. */
   currentCashMargin: number
+  /** Fila de la lista: trae cómo dio al cerrar, antes de las correcciones. */
+  listRow: HistoryShiftRow | null
   /** La cajera no corrige cierres hasta la tanda B: si lo ve y no guarda, cree que corrigió. */
   canCorrectClose: boolean
   activeTab: HistoryDetailTab
@@ -742,7 +757,14 @@ function ShiftDetail({
         {shift.closedAt && (
           <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 border-t border-line pt-3">
             {cashStatus
-              ? <CashStatusBadge status={cashStatus} size="md" />
+              ? (
+                <CashStatusWithHistory
+                  status={cashStatus}
+                  original={listRow?.originalCashStatus}
+                  corrected={listRow?.cashCorrected}
+                  size="md"
+                />
+              )
               : <span className="text-xs text-muted">Caja sin anotar</span>}
             <button
               type="button"
