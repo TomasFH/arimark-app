@@ -10,12 +10,12 @@ Para un chat nuevo: «leé el HANDOFF y decime en qué quedamos».
 - **0.7.15 armada el 12/12 a la noche** e instalada en la PC de casa; el desarrollador la está pasando a Camarones. Instalador: `apps/desktop/release/Arimark App Setup 0.7.15.exe`. Migraciones locales nuevas `0080` y `0081` (se aplican solas). Reglas publicadas el 12/12. Trae: contador de billetes, Resumen con correcciones y «Sin saber el medio», «Ver cuenta» por local, saldo de deudas sin internet y subida única de movimientos. Detalle en `docs/NOVEDADES.md` y `docs/CAMBIOS_POR_VERSION.md`.
 - **Después de la 0.7.15 (para el próximo instalador):** el Historial muestra en su día los turnos que empiezan después de las 21 (antes usaba el día UTC y los escondía hasta el día siguiente).
 - **Lo que falta, en orden:**
-  1. Instalar la 0.7.15 en todas las PCs a la vez. **El celu no se actualizó:** tiene cambios de deudas sin publicar; hasta entonces, lo que cargue el celu en deudas puede contarse dos veces.
-  2. Oso en Camarones: con la 0.7.15 instalada y con internet, el desarrollador (como jefe) corrige las visitas del 11/12 y del 12/12. Pasos en el punto 4 de `docs/ANTES_DE_LA_1.0.md`. Plazo: hasta el domingo 20/12 (después la visita del 11/12 ya no se corrige). La verdad es el cuaderno: deuda **$996.053** al 12/12 (mirar el remito del pechito: puede ser $5.000 más). Hasta entonces nadie usa «Saldar deuda» con Oso allá.
-  3. Probar deudas sin internet en la PC de casa (no con TeamViewer abierto): «Saldar deuda» registra el pago, «Ajustar deuda» queda bloqueado, al volver internet el aviso se va solo.
-  4. Historial compacto con «Dio bien / Faltó / Sobró», donde «Dio bien» es dentro del margen de $1.000 (punto 2 de `docs/ANTES_DE_LA_1.0.md`, Opus). El margen va a pasar a un ajuste de los jefes en «Gestión de locales».
-  5. Tamaño de pantalla (primera semana de enero).
-  6. Stock.
+  1. Probar deudas sin internet en la PC de casa (no con TeamViewer abierto): «Saldar deuda» registra el pago, «Ajustar deuda» queda bloqueado, al volver internet el aviso se va solo.
+  2. Historial compacto con «Dio bien / Faltó / Sobró», donde «Dio bien» es dentro del margen de $1.000 (punto 2 de `docs/ANTES_DE_LA_1.0.md`, Opus). El margen va a pasar a un ajuste de los jefes en «Gestión de locales».
+  3. Tamaño de pantalla (primera semana de enero).
+  4. Stock.
+- **0.7.15 instalada en Camarones (12/12).** Oso resuelto: el desarrollador ajustó la deuda a mano a **$996.053** (igual al cuaderno). Las visitas del 11 y 12/12 no se corrigieron: el stock y los costos de esos días quedan corridos, aceptado. Si el saldo vuelve a desviarse, revisar.
+- **El celu no se usa:** nadie lo tiene salvo el desarrollador y no se le da soporte. No avisar sobre él ni contarlo como pendiente.
 - **Dónde está la línea nueva del Resumen:** pestaña Ventas → «Efectivo y tarjeta», debajo de «Tarjeta y billetera». En la pestaña principal solo se nota en «Vendió».
 - **Cómo funcionan las correcciones en el Resumen:** cada corrección guarda `money_delta_json` (cuánto movió). El Resumen suma solo las hechas después del sello de la ficha (`electron/summary/summaryCorrections.ts`), al final de `loadShifts`, después de guardar la caché. Las viejas sin el dato se rearman de la venta o el gasto (`electron/db/revisionMoneyDelta.ts`); las visitas corregidas no, y el Resumen avisa cuántas no entraron. «Cambiar forma de pago» se quitó: se anula y se carga de nuevo.
 - **Pruebas viejas que siguen debidas:** 0.7.13 en Camarones (copias «Falta PLU» unidas y «Otros»), talones de la 0.7.12/0.7.14 en el local, zoom por usuaria con dos cajeras, Pedidos en claro y en oscuro.
