@@ -52,6 +52,7 @@ import { applyRemoteProviderDebtEvent } from './providerSync'
 import { applyRemoteCustomerDebtEvent } from './customerDebtSync'
 import { notifyRenderer } from './notifyRenderer'
 import { saveDebtBalanceSnapshot } from './debtBalanceSnapshots'
+import { reconnectedRecently } from './connectionWatch'
 import { IPC } from '../ipc/channels'
 
 interface PairChild {
@@ -88,6 +89,8 @@ let running = false
 let customerScope: string | null = null
 
 const LISTEN_OPTIONS = { includeMetadataChanges: true } as const
+/** Después de volver internet, cuánto se le pregunta a la nube aunque el listener no haya contestado. */
+const RECONNECT_GRACE_MS = 30_000
 
 function snapshotFromCache(snap: QuerySnapshot<DocumentData>): boolean {
   // Un resultado sin metadatos (pruebas) se toma como del servidor.
@@ -258,7 +261,11 @@ function listenCheckpoints(
     ? query(col, where('storeId', '==', customerScope))
     : col
   return onSnapshot(target, LISTEN_OPTIONS, snap => {
-    parentFromCache[kind] = snapshotFromCache(snap)
+    const fromCache = snapshotFromCache(snap)
+    if (fromCache !== parentFromCache[kind]) {
+      log.info(fromCache ? '[debtBalanceLive] Saldos sin confirmar' : '[debtBalanceLive] Saldos confirmados por la nube', { kind })
+    }
+    parentFromCache[kind] = fromCache
     for (const d of snap.docs) {
       const data = d.data() as Record<string, unknown>
       const entityId = typeof data['entityId'] === 'string' ? data['entityId'] : ''
@@ -356,7 +363,7 @@ export function markDebtBalanceLiveOffline(): void {
  * ahora solo haría esperar hasta el tiempo límite.
  */
 export function isDebtBalanceLiveOffline(kind: DebtCheckpointKind): boolean {
-  return running && parentFromCache[kind]
+  return running && parentFromCache[kind] && !reconnectedRecently(RECONNECT_GRACE_MS)
 }
 
 /** Saldo de la nube de un par y si está confirmado. Null si el listener no lo tiene. */

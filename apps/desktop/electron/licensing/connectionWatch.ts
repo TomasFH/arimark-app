@@ -27,6 +27,7 @@ const DEFAULT_INTERVAL_MS = 3_000
 let deps: ConnectionWatchDeps | null = null
 let online = true
 let timer: ReturnType<typeof setInterval> | null = null
+let onlineSince: number | null = null
 
 function readOnline(): boolean {
   if (!deps) return true
@@ -53,6 +54,7 @@ export function stopConnectionWatch(): void {
   }
   deps = null
   online = true
+  onlineSince = null
 }
 
 /** Compara con la última lectura y avisa solo si cambió. */
@@ -62,6 +64,7 @@ export function tickConnectionWatch(): void {
   const now = readOnline()
   if (now === online) return
   online = now
+  onlineSince = now ? Date.now() : null
   log.info(now ? '[connectionWatch] Volvió internet' : '[connectionWatch] Se cortó internet')
   try {
     if (now) {
@@ -80,4 +83,13 @@ export function tickConnectionWatch(): void {
 /** Sin vigía (tests, antes de arrancar) cuenta como conectado. */
 export function isConnectionOnline(): boolean {
   return deps ? online : true
+}
+
+/**
+ * Volvió internet hace menos de `withinMs`. La nube tarda unos segundos en
+ * mandar su primera respuesta: mientras tanto conviene preguntarle directo
+ * en vez de dar por hecho que sigue cortada.
+ */
+export function reconnectedRecently(withinMs: number, now = Date.now()): boolean {
+  return deps != null && online && onlineSince != null && now - onlineSince < withinMs
 }

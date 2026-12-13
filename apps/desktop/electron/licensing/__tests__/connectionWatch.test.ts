@@ -9,6 +9,7 @@ vi.mock('electron-log', () => ({
 
 import {
   isConnectionOnline,
+  reconnectedRecently,
   startConnectionWatch,
   stopConnectionWatch,
   tickConnectionWatch,
@@ -99,5 +100,27 @@ describe('connectionWatch', () => {
     tickConnectionWatch()
     expect(isConnectionOnline()).toBe(true)
     expect(notify).not.toHaveBeenCalled()
+  })
+
+  it('recuerda por un rato que internet acaba de volver', () => {
+    vi.useFakeTimers()
+    online = false
+    start()
+    expect(reconnectedRecently(30_000)).toBe(false)
+    online = true
+    tickConnectionWatch()
+    expect(reconnectedRecently(30_000)).toBe(true)
+    vi.advanceTimersByTime(30_000)
+    expect(reconnectedRecently(30_000)).toBe(false)
+  })
+
+  it('al cortarse de nuevo deja de contar como recién vuelto', () => {
+    online = false
+    start()
+    online = true
+    tickConnectionWatch()
+    online = false
+    tickConnectionWatch()
+    expect(reconnectedRecently(30_000)).toBe(false)
   })
 })

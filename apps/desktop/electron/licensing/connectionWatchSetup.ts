@@ -1,8 +1,9 @@
 /**
  * Arranca el vigía de conexión con lo que hace la app en cada cambio:
  *  - se corta: los saldos en vivo pasan a «sin confirmar»;
- *  - vuelve: la nube reconecta ya (sin esperar sus reintentos espaciados) y
- *    la sesión abierta sin internet se revalida en el momento.
+ *  - vuelve: la nube reconecta ya (sin esperar sus reintentos espaciados),
+ *    la sesión abierta sin internet se revalida en el momento y las pantallas
+ *    con saldos vuelven a preguntar.
  */
 import { net } from 'electron'
 import { getFirestore, disableNetwork, enableNetwork } from 'firebase/firestore'
@@ -32,6 +33,8 @@ export function startAppConnectionWatch(): void {
       if (!isFirebaseAvailable()) return
       void tickOfflineSessionWatch()
       await reconnectFirestore()
+      // Las pantallas con un saldo «sin confirmar» vuelven a preguntar ya.
+      notifyRenderer(IPC.DEBT_SYNC_UPDATED)
     },
     notify: online => notifyRenderer(IPC.CONNECTION_CHANGED, { online }),
   })

@@ -53,6 +53,7 @@ vi.mock('../notifyRenderer', () => ({
 }))
 
 import { storeLiveFiadoBalance } from '@carniceria/shared'
+import { startConnectionWatch, stopConnectionWatch, tickConnectionWatch } from '../connectionWatch'
 import {
   getLiveCustomerPairs,
   getLiveDebtState,
@@ -287,6 +288,21 @@ describe('saldo en vivo confirmado o no', () => {
     // Al reconectar, la nube contesta del servidor y vuelve a confirmar.
     checkpoints?.({ docs: [providerCheckpoint], metadata: { fromCache: false } })
     expect(getLiveDebtState('provider', 'oso', 'camarones')?.confirmed).toBe(true)
+  })
+
+  it('recién vuelto internet, le pregunta a la nube aunque el listener no contestó', () => {
+    let windowsOnline = true
+    startConnectionWatch({ isOnline: () => windowsOnline, onOffline: vi.fn(), onOnline: vi.fn(), notify: vi.fn() })
+    startDebtBalanceLiveSync('tenant', { firestore: {} as never })
+    windowsOnline = false
+    tickConnectionWatch()
+    markDebtBalanceLiveOffline()
+    expect(isDebtBalanceLiveOffline('provider')).toBe(true)
+
+    windowsOnline = true
+    tickConnectionWatch()
+    expect(isDebtBalanceLiveOffline('provider')).toBe(false)
+    stopConnectionWatch()
   })
 
   it('el aviso de corte no hace nada con el saldo en vivo apagado', () => {
