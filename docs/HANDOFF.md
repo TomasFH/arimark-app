@@ -1,34 +1,26 @@
-# Handoff — 2026-12-11
+# Handoff — 2026-12-12
 
 Para seguir en Claude Code. No publica reglas ni arma instalador.
 
-## Seguir desde acá (2026-12-11 a la noche, manda sobre todo lo demás)
+## Seguir desde acá (2026-12-12 a la noche, manda sobre todo lo demás)
 
 Para un chat nuevo: «leé el HANDOFF y decime en qué quedamos».
 
-- **0.7.15 armada el 12/12 a la noche** (contador de billetes, Resumen con correcciones y «Sin saber el medio», «Ver cuenta» por local, saldo de deudas sin internet y subida única). Instalador: `apps/desktop/release/Arimark App Setup 0.7.15.exe`. **Migraciones locales nuevas: `0080` y `0081`** (se aplican solas). Reglas ya publicadas el 12/12. Instalar en todas las PCs a la vez; el celu tiene cambios de deudas que todavía no se publicaron. Después de instalar en Camarones, un jefe corrige lo de Oso con internet (punto 4 de `docs/ANTES_DE_LA_1.0.md`). Pendiente: probar deudas sin internet en la PC de casa.
-
-- **Rama `kretz-pesos-enteros`.** Versión **0.7.13** armada el 11/12 a la noche (Pedidos por día, «(N tickets)», unión de copias sin PLU + «Otros» en todos los locales, zoom por usuaria). Sin migraciones nuevas ni reglas. Instalador: `apps/desktop/release/Arimark App Setup 0.7.13.exe`. Se instala en Camarones esa misma noche para probar la unión de copias.
-- **Pruebas que debe el desarrollador:**
-  - en Camarones, con la 0.7.13: que las copias «Falta PLU» con gemelo de mismo nombre y precio desaparezcan (Carbón chico/grande/especial, Chicken finger, Corazón, Longaniza, Medallones, Morcilla Vasca, Pan rallado, Papas, Patitas…) y que «Otros» exista. Las de otro precio quedan para un jefe. Carré, Centro de entraña y Delantero(s) no son copias: los cargó una empleada, y Delantero está bien así;
-  - la 0.7.12 en el local (talones): la cajera escaneó 6 talones del 11/12 mañana y quedaron guardados como borrador;
-  - Pedidos nuevo, en su casa: `pnpm seed:orders:dev` (nuevo, solo base de dev) borra los pedidos del local de prueba y carga 19 repartidos en hoy, mañana, pasado, +4 y +8 días;
-  - zoom por usuaria: dos cajeras con zoom distinto, cambiar de una a otra.
-- **0.7.14 (instalador armado el 11/12, para instalar en Camarones):**
-  - Talones: cada guardado deja en `talon_controls.summary_json` un resumen con `inProgress: true`; sube a la nube solo al pausar o cerrar la ventana (`pause`), o al abrir otro control. El Historial muestra «En curso» y «Seguir controlando». Un borrador viejo sin resumen se completa al abrirlo; mientras tanto el Historial muestra solo cuántos talones lleva.
-  - Zoom: al entrar solo se anota la usuaria; la pantalla pide `APPLY_USER_ZOOM` al salir del ingreso, oculta un instante.
-  - Versión al pie del ingreso (`getAppInfo`).
-  - Pedidos: abre en Hoy, rueda en las fechas, el panel de detalle es una sola zona con scroll y altura acotada, «Cobrar» sin ↵.
-  - Errores de tipos ya existentes (no de estos cambios) en `bags.ts`, `BagsPanel.tsx` y dos pruebas; y la prueba de Vales deja dos avisos de promesa sin manejar.
-- Pedidos: arriba solo vencidos y 7 días; el resto en «Más adelante» (`OrdersLaterCalendar`). Falta verlo en claro y en oscuro.
-- **Zoom en la pantalla de ingreso:** fijo en 120 % (`LOGIN_ZOOM`); Ctrl +/− ahí no hace nada. Pedidos de prueba: botón «Cargar pedidos de la semana» en la herramienta dev (se quitó `seed:orders:dev`).
-- **Hecho el 12/12 (sin instalador todavía):** contador de billetes en Menú → Caja (con borrador por turno; avisa fuerte solo pasado el margen de $1.000) y Resumen con las correcciones de turnos cerrados + línea «Sin saber el medio».
-  - Cada corrección guarda `money_delta_json` (cuánto movió en la plata; migración local **0080**, que también crea `revision_week_pulls`). El Resumen suma solo las hechas después del sello de la ficha (`electron/summary/summaryCorrections.ts`), al final de `loadShifts`, después de guardar la caché. Las correcciones viejas sin el dato se rearman solas de la venta o el gasto (`electron/db/revisionMoneyDelta.ts`); las visitas corregidas no se rearman y el Resumen avisa cuántas no entraron.
-  - Las correcciones de la semana que todavía se puede corregir se piden a la nube cada vez que se mira esa semana (de a 30 turnos); pasado el plazo, una última vez.
-  - Se quitó «Cambiar forma de pago» (canal `CHANGE_CLOSED_SHIFT_SALE_METHOD`). Las `sale_method` viejas se siguen mostrando.
-  - **Hay que publicar reglas, entre turnos:** `shiftRevisions` acepta `moneyDelta` (mapa), deja agregarlo una vez a una corrección vieja, y acepta `sale_method` (las de la 0.7.12-14 no podían subir). Probadas en el emulador. Hasta publicarlas, las correcciones nuevas suben igual (con el dato); las viejas completadas no logran agregarlo en la nube y reintentan, así que otra PC no las ve en su Resumen.
-- **Orden para seguir (decidido el 11/12):** ~~1) contador de billetes~~; ~~2) «Sin saber el medio» en el Resumen~~; **3) deudas de proveedores (punto 4, Opus): máxima prioridad desde el 12/12 a la noche**; 4) historial compacto con «Dio bien / Faltó / Sobró», donde «Dio bien» es dentro del margen de $1.000 (punto 2, Opus); 5) tamaño de pantalla; 6) Stock.
-- **Oso en Camarones (12/12, comparado con el cuaderno):** el ajuste del 9/12 estaba bien. Lo que falla es la mercadería del 11/12: falta un renglón de pechito de $253.100 (el cuaderno tiene pechito dos veces; la app, una). Según el cuaderno, la deuda al 12/12 es **$996.053**. Un jefe corrige la visita del 11/12 y agrega ese renglón; se puede hasta la semana que viene. El cuaderno tiene un error de cuenta: 44,5 × $5.800 da $258.100, no $253.100; mirar el remito. El 12/12 la cajera pagó $4.000.000 así: una visita de «Asado $1» con $3.403.162 de deuda anterior, más un gasto «Otros» llamado «oso» por $596.837; la mercadería real ($1.339.792) no se cargó. Arreglo en tres pasos en el punto 4, a hacer en la PC de Camarones: desde otra PC, «Corregir visita» dice «No se encontró la visita». La PC de Camarones muestra $1.780.914 también con internet: el saldo en vivo no se prende para cajeras, la lectura a la nube falló («client is offline») y la app mostró sin aviso la suma local, que arrastra $1.780.914 del 22/10. La nube dice $0 y el cuaderno $996.053. **Desde el 12/12 a la noche, el punto 4 es máxima prioridad** (detalle y arreglo a planificar en el punto 4). El $1.780.914 que vio la cajera es el saldo sin internet: no sirve. Todo con internet, nunca ajustar sin conexión. Detalle en `docs/ANTES_DE_LA_1.0.md`, punto 4. Queda la tarea técnica del saldo compartido.
+- **Rama `kretz-pesos-enteros`, subida a GitHub** (último commit `8c28c7e`). Subir seguido a esta rama, nunca a main.
+- **0.7.15 armada el 12/12 a la noche** e instalada en la PC de casa; el desarrollador la está pasando a Camarones. Instalador: `apps/desktop/release/Arimark App Setup 0.7.15.exe`. Migraciones locales nuevas `0080` y `0081` (se aplican solas). Reglas publicadas el 12/12. Trae: contador de billetes, Resumen con correcciones y «Sin saber el medio», «Ver cuenta» por local, saldo de deudas sin internet y subida única de movimientos. Detalle en `docs/NOVEDADES.md` y `docs/CAMBIOS_POR_VERSION.md`.
+- **Después de la 0.7.15 (para el próximo instalador):** el Historial muestra en su día los turnos que empiezan después de las 21 (antes usaba el día UTC y los escondía hasta el día siguiente).
+- **Lo que falta, en orden:**
+  1. Instalar la 0.7.15 en todas las PCs a la vez. **El celu no se actualizó:** tiene cambios de deudas sin publicar; hasta entonces, lo que cargue el celu en deudas puede contarse dos veces.
+  2. Oso en Camarones: con la 0.7.15 instalada y con internet, el desarrollador (como jefe) corrige las visitas del 11/12 y del 12/12. Pasos en el punto 4 de `docs/ANTES_DE_LA_1.0.md`. Plazo: hasta el domingo 20/12 (después la visita del 11/12 ya no se corrige). La verdad es el cuaderno: deuda **$996.053** al 12/12 (mirar el remito del pechito: puede ser $5.000 más). Hasta entonces nadie usa «Saldar deuda» con Oso allá.
+  3. Probar deudas sin internet en la PC de casa (no con TeamViewer abierto): «Saldar deuda» registra el pago, «Ajustar deuda» queda bloqueado, al volver internet el aviso se va solo.
+  4. Historial compacto con «Dio bien / Faltó / Sobró», donde «Dio bien» es dentro del margen de $1.000 (punto 2 de `docs/ANTES_DE_LA_1.0.md`, Opus). El margen va a pasar a un ajuste de los jefes en «Gestión de locales».
+  5. Tamaño de pantalla (primera semana de enero).
+  6. Stock.
+- **Dónde está la línea nueva del Resumen:** pestaña Ventas → «Efectivo y tarjeta», debajo de «Tarjeta y billetera». En la pestaña principal solo se nota en «Vendió».
+- **Cómo funcionan las correcciones en el Resumen:** cada corrección guarda `money_delta_json` (cuánto movió). El Resumen suma solo las hechas después del sello de la ficha (`electron/summary/summaryCorrections.ts`), al final de `loadShifts`, después de guardar la caché. Las viejas sin el dato se rearman de la venta o el gasto (`electron/db/revisionMoneyDelta.ts`); las visitas corregidas no, y el Resumen avisa cuántas no entraron. «Cambiar forma de pago» se quitó: se anula y se carga de nuevo.
+- **Pruebas viejas que siguen debidas:** 0.7.13 en Camarones (copias «Falta PLU» unidas y «Otros»), talones de la 0.7.12/0.7.14 en el local, zoom por usuaria con dos cajeras, Pedidos en claro y en oscuro.
+- **Errores ya conocidos (no de estos cambios):** tipos en `bags.ts`, `BagsPanel.tsx` y dos pruebas; la prueba de Vales deja dos avisos de promesa sin manejar (la suite termina con código de error por eso).
+- **PowerShell:** el desarrollador habilitó scripts (`Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`); `pnpm` ya debería andar sin `.cmd`.
 - **Tamaño de pantalla:** primera semana de enero de 2027. Todo decidido en `docs/TAMANO_DE_PANTALLA.md`. El «Tamaño» también va por usuaria.
 - **No guardar en git** (son de otros chats o del desarrollador): `AGENTS.md`, `PLAN.md`, `docs/POST_1.0.md`, `docs/STOCK_DOMINIO_FUNCIONAL.md`, `docs/FAMILIAS_PROPUESTA.md`, y nada de `docs/privado/`.
 - **Ramas en pausa:** usan la migración 0078 y hay que renumerarlas si se retoman.
