@@ -134,3 +134,33 @@ describe('IngresosScreen — visita corregida', () => {
     expect(screen.getAllByTitle(/Antes: \$\s?100\.000/).length).toBeGreaterThan(0)
   })
 })
+
+describe('IngresosScreen — ver cuenta', () => {
+  it('pasa el local que se está mirando al abrir la cuenta', async () => {
+    const user = userEvent.setup()
+    const createdAt = new Date().toISOString()
+    const delivery = {
+      id: 'visita-1', createdAt, createdByName: 'Ana', storeId: 'store-cam', storeName: 'Camarones',
+      notes: null, lines: [vacio(8)], paid: 80_000, oldDebtSettled: 0, cashOut: 80_000, debt: 0, revision: null,
+    }
+    window.hw = {
+      getStores: vi.fn().mockResolvedValue({ ok: true, data: [{ id: 'store-sm', name: 'San Martín' }, { id: 'store-cam', name: 'Camarones' }] }),
+      listMerchWeek: vi.fn().mockResolvedValue({
+        ok: true,
+        data: { ...EMPTY_BOOK, providers: [{ providerId: 'oso', providerName: 'Oso', paid: 80_000, cashOut: 80_000, debt: 0, deliveries: [delivery] }] },
+      }),
+      getUiSettings: vi.fn().mockResolvedValue({ ok: true, data: { zoomFactor: 1, colorScheme: 'light' } }),
+      setUiSettings: vi.fn().mockResolvedValue({ ok: true }),
+      onUiSettingsChanged: vi.fn(() => () => undefined),
+    } as unknown as typeof window.hw
+    const onOpenAccount = vi.fn()
+    render(
+      <IngresosScreen onBack={vi.fn()} onLogout={vi.fn()} canPriceMediaRes={false} initialStoreId="store-sm" onOpenAccount={onOpenAccount} />,
+    )
+
+    await user.click(await screen.findByRole('button', { name: 'Local' }))
+    await user.click(screen.getByRole('option', { name: 'Camarones' }))
+    await user.click(await screen.findByRole('button', { name: 'Ver cuenta de Oso' }))
+    expect(onOpenAccount).toHaveBeenCalledWith({ providerId: 'oso', providerName: 'Oso', storeId: 'store-cam' })
+  })
+})

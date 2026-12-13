@@ -22,7 +22,7 @@ interface Props {
   onLogout: () => void
   onOpenVisit?: (visit: { id: string; createdAt: string }) => void
   /** Abre la cuenta de este proveedor al entrar desde Mercadería recibida. */
-  focusAccount?: { providerId: string; providerName: string } | null
+  focusAccount?: { providerId: string; providerName: string; storeId?: string } | null
   /**
    * El admin salda, registra y ajusta. La cajera solo mira la cuenta;
    * le paga al proveedor desde Gastos del turno.
@@ -130,7 +130,7 @@ export default function ProvidersScreen({ onBack, onLogout, onOpenVisit, focusAc
     const found = list.find(provider => provider.id === focusAccount.providerId)
     setModal({
       type: 'history',
-      initialStoreId: sessionStoreId,
+      initialStoreId: focusAccount.storeId ?? sessionStoreId,
       provider: found ?? {
         id: focusAccount.providerId,
         name: focusAccount.providerName,

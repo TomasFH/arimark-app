@@ -187,6 +187,39 @@ describe('ProvidersScreen — historial de Oso', () => {
     expect(within(tabs).getByRole('tab', { name: 'San Martín' })).toHaveAttribute('aria-selected', 'false')
   })
 
+  it('si en Mercadería se miraba otro local, la cuenta abre en ese local', async () => {
+    window.hw.getStores = vi.fn().mockResolvedValue({
+      ok: true,
+      data: [
+        { id: SAN_MARTIN, name: 'San Martín', archivedAt: null },
+        { id: CAMARONES, name: 'Camarones', archivedAt: null },
+      ],
+    })
+    window.hw.getProviderDebtHistory = vi.fn().mockResolvedValue({
+      ok: true,
+      data: {
+        openings: [],
+        events: [
+          { id: 'deuda-sm', type: 'debt', amount: 1000, storeId: SAN_MARTIN, storeName: 'San Martín', createdAt: '2026-11-26T11:00:00.000Z', createdByName: 'Ana', expenseId: null, notes: null },
+          { id: 'deuda-cam', type: 'debt', amount: 2000, storeId: CAMARONES, storeName: 'Camarones', createdAt: '2026-11-26T12:00:00.000Z', createdByName: 'Ana', expenseId: null, notes: null },
+        ],
+      },
+    })
+    render(
+      <ProvidersScreen
+        onBack={vi.fn()}
+        onLogout={vi.fn()}
+        canManageDebt={false}
+        sessionStoreId={SAN_MARTIN}
+        focusAccount={{ providerId: '6f736f', providerName: 'Oso', storeId: CAMARONES }}
+      />,
+    )
+
+    const tabs = await screen.findByRole('tablist', { name: 'Local del historial' })
+    expect(within(tabs).getByRole('tab', { name: 'Camarones' })).toHaveAttribute('aria-selected', 'true')
+    expect(within(tabs).getByRole('tab', { name: 'San Martín' })).toHaveAttribute('aria-selected', 'false')
+  })
+
   it('el admin desde el hub abre el historial en Todos', async () => {
     const user = userEvent.setup()
     window.hw.getStores = vi.fn().mockResolvedValue({

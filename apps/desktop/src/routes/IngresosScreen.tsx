@@ -36,7 +36,7 @@ interface Props {
   /** Abre la semana de esta visita y la deja desplegada. */
   focusVisit?: { id: string; createdAt: string } | null
   /** Abre la cuenta corriente de ese proveedor. */
-  onOpenAccount?: (account: { providerId: string; providerName: string }) => void
+  onOpenAccount?: (account: { providerId: string; providerName: string; storeId?: string }) => void
   /** Local del turno al entrar desde el POS. Sin valor, o si se abre una visita puntual, arranca en Todos. */
   initialStoreId?: string
 }
@@ -496,7 +496,7 @@ export default function IngresosScreen({ onBack, onLogout, canPriceMediaRes, foc
                               title={accountLabel}
                               onClick={event => {
                                 event.stopPropagation()
-                                onOpenAccount({ providerId, providerName })
+                                onOpenAccount({ providerId, providerName, storeId: storeIdFilter === 'all' ? undefined : storeIdFilter })
                               }}
                             >
                               {accountLabel}

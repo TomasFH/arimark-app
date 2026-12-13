@@ -67,7 +67,7 @@ type AppState =
       fromCashier?: ShiftInfo
       /** La cuenta se abrió desde Mercadería: volver conserva esa pantalla. */
       returnTo?: 'ingresos'
-      focusAccount?: { providerId: string; providerName: string }
+      focusAccount?: { providerId: string; providerName: string; storeId?: string }
       ingresosReturnTo?: 'providers' | 'history'
       ingresosFocusVisit?: { id: string; createdAt: string }
     }
