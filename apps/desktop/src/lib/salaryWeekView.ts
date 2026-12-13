@@ -30,14 +30,56 @@ export function snapshotToValeLines(items: SalaryValeSnapshotItem[] | null): Sal
 }
 
 /** Local pisa remoto si el mismo empleado tiene pago en los dos. */
+/** Todos los pagos de la semana, sin repetir: lo de esta PC le gana a la nube. */
+function unionSalaryPayments(local: SalaryPaymentRow[], remote: SalaryPaymentRow[]): SalaryPaymentRow[] {
+  const byId = new Map<string, SalaryPaymentRow>()
+  for (const p of remote) byId.set(p.id, p)
+  for (const p of local) byId.set(p.id, p)
+  return [...byId.values()]
+}
+
+/** El pago vigente de cada empleado. Los anulados no cuentan: la semana queda pendiente. */
 export function mergeSalaryPayments(
   local: SalaryPaymentRow[],
   remote: SalaryPaymentRow[],
 ): Map<string, SalaryPaymentRow> {
   const byEmp = new Map<string, SalaryPaymentRow>()
-  for (const p of remote) byEmp.set(p.employeeId, p)
-  for (const p of local) byEmp.set(p.employeeId, p)
+  for (const p of unionSalaryPayments(local, remote)) {
+    if (!p.voidedAt) byEmp.set(p.employeeId, p)
+  }
   return byEmp
+}
+
+/** Pagos anulados de cada empleado, del más nuevo al más viejo. */
+export function voidedSalaryPaymentsByEmployee(
+  local: SalaryPaymentRow[],
+  remote: SalaryPaymentRow[],
+): Map<string, SalaryPaymentRow[]> {
+  const byEmp = new Map<string, SalaryPaymentRow[]>()
+  for (const p of unionSalaryPayments(local, remote)) {
+    if (!p.voidedAt) continue
+    byEmp.set(p.employeeId, [...(byEmp.get(p.employeeId) ?? []), p])
+  }
+  for (const list of byEmp.values()) list.sort((a, b) => b.paidAt.localeCompare(a.paidAt))
+  return byEmp
+}
+
+/** «Anulado por Nombre: motivo». */
+export function salaryPaymentVoidText(payment: Pick<SalaryPaymentRow, 'voidedByName' | 'voidReason'>): string {
+  const who = payment.voidedByName?.trim()
+  const why = payment.voidReason?.trim()
+  return `Anulado${who ? ` por ${who}` : ''}${why ? `: ${why}` : ''}`
+}
+
+/** Los jefes anulan cualquier pago; la cajera, solo uno de su turno abierto. */
+export function canVoidSalaryPayment(
+  payment: Pick<SalaryPaymentRow, 'shiftId' | 'voidedAt'>,
+  isBoss: boolean,
+  openShiftId: string | null,
+): boolean {
+  if (payment.voidedAt) return false
+  if (isBoss) return true
+  return openShiftId != null && payment.shiftId === openShiftId
 }
 
 export function canPayCurrentSalaryWeek(

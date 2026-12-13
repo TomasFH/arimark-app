@@ -5,12 +5,13 @@
  *   PAY_WEEKLY_SALARY        — turno activo; inserta salary_payments + gasto (cashInHand)
  *   LIST_SALARY_PAYMENTS     — pagos locales de una semana (weekStart = lunes)
  *   GET_REMOTE_SALARY_WEEK   — pagos + vales de esa semana en Firestore (recorte, no colección entera)
+ *   (anular un pago: salaryVoid.handler.ts)
  */
 import { ipcMain } from 'electron'
 import { z } from 'zod'
 import { v4 as uuidv4 } from 'uuid'
 import log from 'electron-log'
-import { and, eq } from 'drizzle-orm'
+import { and, eq, isNull } from 'drizzle-orm'
 import { IPC } from './channels'
 import { getDb } from '../db/client'
 import { employees, expenses, salaryPayments } from '../db/schema'
@@ -84,12 +85,12 @@ function parseSnapshot(raw: string | null): SalaryValeSnapshotItem[] | null {
 }
 
 /** Completa quién registró cada pago con los perfiles que conoce esta PC. */
-function withRecorderNames(rows: SalaryPaymentRow[]): SalaryPaymentRow[] {
+export function withRecorderNames(rows: SalaryPaymentRow[]): SalaryPaymentRow[] {
   const names = userNamesById(rows.filter(row => !row.recordedByName).map(row => row.recordedBy))
   return rows.map(row => ({ ...row, recordedByName: row.recordedByName ?? names.get(row.recordedBy) ?? null }))
 }
 
-function toPaymentRow(row: typeof salaryPayments.$inferSelect): SalaryPaymentRow {
+export function toPaymentRow(row: typeof salaryPayments.$inferSelect): SalaryPaymentRow {
   return {
     id: row.id,
     employeeId: row.employeeId,
@@ -102,6 +103,9 @@ function toPaymentRow(row: typeof salaryPayments.$inferSelect): SalaryPaymentRow
     paidAt: row.paidAt,
     notes: row.notes,
     valesSnapshot: parseSnapshot(row.valesSnapshot),
+    voidedAt: row.voidedAt ?? null,
+    voidedByName: row.voidedByName ?? null,
+    voidReason: row.voidReason ?? null,
   }
 }
 
@@ -147,6 +151,7 @@ export function registerSalaryHandlers(): void {
         .where(and(
           eq(salaryPayments.employeeId, employeeId),
           eq(salaryPayments.weekStart, weekStart),
+          isNull(salaryPayments.voidedAt),
         ))
         .all()[0]
       if (alreadyPaid) {
@@ -188,6 +193,7 @@ export function registerSalaryHandlers(): void {
           recordedBy: session.userId,
           paidAt: now,
           syncedAt: null,
+          expenseId: netPaid > 0 ? expenseId : null,
         }).run()
 
         // Solo sale efectivo si el neto es > 0.

@@ -7,7 +7,7 @@
  * (el celu sigue subiendo hijos mientras el turno está abierto).
  */
 import log from 'electron-log'
-import { eq, and } from 'drizzle-orm'
+import { eq, and, isNull } from 'drizzle-orm'
 import { v4 as uuidv4 } from 'uuid'
 import { getDb } from '../db/client'
 import {
@@ -493,7 +493,11 @@ function insertSalaryRow(db: AppDb, shiftId: string, payment: MobileSalaryImport
   const existing = db.select({ id: salaryPayments.id }).from(salaryPayments).where(eq(salaryPayments.id, payment.id)).get()
   if (existing) return false
   const already = db.select({ id: salaryPayments.id }).from(salaryPayments)
-    .where(and(eq(salaryPayments.employeeId, payment.employeeId), eq(salaryPayments.weekStart, payment.weekStart)))
+    .where(and(
+      eq(salaryPayments.employeeId, payment.employeeId),
+      eq(salaryPayments.weekStart, payment.weekStart),
+      isNull(salaryPayments.voidedAt),
+    ))
     .get()
   if (already) return false
   const emp = db.select({ id: employees.id }).from(employees).where(eq(employees.id, payment.employeeId)).get()

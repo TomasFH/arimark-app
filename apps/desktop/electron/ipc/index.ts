@@ -44,6 +44,7 @@ import { registerEmployeesHandlers } from './employees.handler'
 import { registerAttendanceHandlers } from './attendance.handler'
 import { registerValesHandlers } from './vales.handler'
 import { registerSalaryHandlers } from './salary.handler'
+import { registerSalaryVoidHandlers } from './salaryVoid.handler'
 import { registerStockCountHandlers } from './stockCount.handler'
 import { registerRefreshHandlers } from './refresh.handler'
 import { registerUiSettingsHandlers } from './uiSettings.handler'
@@ -92,6 +93,7 @@ export function registerAllHandlers(manager: HardwareManager): void {
   registerAttendanceHandlers()
   registerValesHandlers()
   registerSalaryHandlers()
+  registerSalaryVoidHandlers()
   registerStockCountHandlers()
   registerRefreshHandlers()
   registerUiSettingsHandlers()

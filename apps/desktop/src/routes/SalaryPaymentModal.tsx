@@ -2,7 +2,7 @@
  * Liquidación semanal: sueldo − vales, pago en efectivo del turno, archivo por semana.
  * La nota es opcional (ej. “le pagué menos porque llegó tarde”).
  */
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import {
   addDaysYmd,
@@ -18,7 +18,7 @@ import type {
   SalaryPaymentRow,
   WeeklyValeSummary,
 } from '../types/hw-api'
-import { ModalCloseButton, ModalLayer } from '../components/ui'
+import { Button, ModalCloseButton, ModalLayer } from '../components/ui'
 import {
   getSalaryWeekRemoteCache,
   invalidateSalaryWeekRemoteCache,
@@ -27,8 +27,11 @@ import {
 } from '../lib/salaryWeekCache'
 import {
   canPayCurrentSalaryWeek,
+  canVoidSalaryPayment,
   mergeSalaryPayments,
   salaryPaymentRecordedText,
+  salaryPaymentVoidText,
+  voidedSalaryPaymentsByEmployee,
   snapshotToValeLines,
   valeInLocalWeek,
   type SalaryValeLine,
@@ -41,6 +44,8 @@ function normalize(s: string): string {
 interface Props {
   onClose: () => void
   onPaid?: () => void
+  /** Los jefes anulan cualquier pago; la cajera, solo los de su turno abierto. */
+  isBoss?: boolean
 }
 
 interface RowState {
@@ -48,10 +53,11 @@ interface RowState {
   summary: WeeklyValeSummary | null
   vales: SalaryValeLine[]
   payment: SalaryPaymentRow | null
+  voided: SalaryPaymentRow[]
   loadError: string | null
 }
 
-export default function SalaryPaymentModal({ onClose, onPaid }: Props) {
+export default function SalaryPaymentModal({ onClose, onPaid, isBoss = false }: Props) {
   const currentWeekStart = weekStartMondayLocalYmd()
   const [weekStart, setWeekStart] = useState(currentWeekStart)
   const weekEnd = addDaysYmd(weekStart, 6)
@@ -61,16 +67,22 @@ export default function SalaryPaymentModal({ onClose, onPaid }: Props) {
   const [filterText, setFilterText] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [hasShift, setHasShift] = useState(false)
+  const [openShiftId, setOpenShiftId] = useState<string | null>(null)
+  const hasShift = openShiftId != null
   const [notesByEmployee, setNotesByEmployee] = useState<Record<string, string>>({})
   const [payingId, setPayingId] = useState<string | null>(null)
   const [payError, setPayError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [expandedId, setExpandedId] = useState<string | null>(null)
+  const [voidingId, setVoidingId] = useState<string | null>(null)
+  const [voidReason, setVoidReason] = useState('')
+  const [voidError, setVoidError] = useState<string | null>(null)
+  const [voidNotice, setVoidNotice] = useState<string | null>(null)
+  const voidReasonRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     void window.hw.getUserOpenShift().then(r => {
-      setHasShift(Boolean(r.ok && r.data))
+      setOpenShiftId(r.ok && r.data ? r.data.shiftId : null)
     })
   }, [])
 
@@ -104,12 +116,14 @@ export default function SalaryPaymentModal({ onClose, onPaid }: Props) {
     const remotePayments = remote.payments
     const remoteVales: RemoteEmployeeValeRow[] = remote.vales.filter(v => valeInLocalWeek(v.paidAt, weekStart, weekEnd))
     const paymentsByEmp = mergeSalaryPayments(localPayments, remotePayments)
+    const voidedByEmp = voidedSalaryPaymentsByEmployee(localPayments, remotePayments)
 
-    const eligible = empRes.data.filter(e => e.weeklyWage > 0 || paymentsByEmp.has(e.id))
+    const eligible = empRes.data.filter(e => e.weeklyWage > 0 || paymentsByEmp.has(e.id) || voidedByEmp.has(e.id))
     const next: RowState[] = []
 
     for (const employee of eligible) {
       const payment = paymentsByEmp.get(employee.id) ?? null
+      const voided = voidedByEmp.get(employee.id) ?? []
       if (payment) {
         const snapVales = snapshotToValeLines(payment.valesSnapshot)
         next.push({
@@ -124,6 +138,7 @@ export default function SalaryPaymentModal({ onClose, onPaid }: Props) {
           },
           vales: snapVales.length > 0 ? snapVales : [],
           payment,
+          voided,
           loadError: null,
         })
         continue
@@ -140,6 +155,7 @@ export default function SalaryPaymentModal({ onClose, onPaid }: Props) {
           summary: null,
           vales: [],
           payment: null,
+          voided,
           loadError: sumRes.error ?? 'Error al cargar resumen.',
         })
         continue
@@ -185,6 +201,7 @@ export default function SalaryPaymentModal({ onClose, onPaid }: Props) {
         },
         vales,
         payment: null,
+        voided,
         loadError: null,
       })
     }
@@ -215,6 +232,40 @@ export default function SalaryPaymentModal({ onClose, onPaid }: Props) {
   const paying = payingId ? rows.find(r => r.employee.id === payingId) ?? null : null
   const isCurrentWeek = weekStart === currentWeekStart
   const canPayThisWeek = canPayCurrentSalaryWeek(weekStart, currentWeekStart, hasShift)
+
+  const voiding = voidingId ? rows.find(r => r.payment?.id === voidingId) ?? null : null
+
+  function closeVoid() {
+    if (saving) return
+    setVoidingId(null)
+    setVoidReason('')
+    setVoidError(null)
+  }
+
+  async function confirmVoid() {
+    if (!voiding?.payment || saving) return
+    if (voidReason.trim().length < 3) {
+      setVoidError('Escribí el motivo (por ejemplo, «pago de prueba»).')
+      voidReasonRef.current?.focus()
+      return
+    }
+    setSaving(true)
+    setVoidError(null)
+    const res = await window.hw.voidSalaryPayment({ id: voiding.payment.id, reason: voidReason.trim() })
+    setSaving(false)
+    if (!res.ok) {
+      setVoidError(res.error ?? 'No se pudo anular el pago.')
+      return
+    }
+    setVoidNotice(res.data.moneyBack
+      ? null
+      : 'Pago anulado. La plata se corrige desde la PC donde se abrió ese turno.')
+    setVoidingId(null)
+    setVoidReason('')
+    onPaid?.()
+    invalidateSalaryWeekRemoteCache(weekStart)
+    await load(true)
+  }
 
   async function confirmPay() {
     if (!paying || !paying.summary || paying.payment || saving) return
@@ -249,7 +300,7 @@ export default function SalaryPaymentModal({ onClose, onPaid }: Props) {
   return createPortal(
     <ModalLayer
       onClose={onClose}
-      enabled={!payingId}
+      enabled={!payingId && !voidingId}
       className="fixed inset-0 z-[70] flex items-center justify-center bg-overlay p-4"
     >
       <div className="flex flex-col bg-panel border border-line rounded-xl shadow-2xl w-full max-w-lg max-h-[90vh]">
@@ -302,6 +353,10 @@ export default function SalaryPaymentModal({ onClose, onPaid }: Props) {
             />
           )}
 
+          {voidNotice && (
+            <p className="text-[11px] text-muted">{voidNotice}</p>
+          )}
+
           {!loading && !isCurrentWeek && (
             <p className="text-[10px] text-muted">
               Semana anterior: solo consulta. El pago se registra en la semana en curso.
@@ -350,7 +405,7 @@ export default function SalaryPaymentModal({ onClose, onPaid }: Props) {
 
           {!loading &&
             filteredRows.map(row => {
-              const { employee, summary, vales, loadError, payment } = row
+              const { employee, summary, vales, loadError, payment, voided } = row
               const expanded = expandedId === employee.id
               return (
                 <div
@@ -443,10 +498,38 @@ export default function SalaryPaymentModal({ onClose, onPaid }: Props) {
                         </p>
                       )}
                       {payment && (
-                        <p className="text-[10px] text-subtle truncate" title={salaryPaymentRecordedText(payment)}>
-                          {salaryPaymentRecordedText(payment)}
-                        </p>
+                        <div className="flex items-center gap-2 min-w-0">
+                          <p className="min-w-0 flex-1 text-[10px] text-subtle truncate" title={salaryPaymentRecordedText(payment)}>
+                            {salaryPaymentRecordedText(payment)}
+                          </p>
+                          {canVoidSalaryPayment(payment, isBoss, openShiftId) && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setVoidError(null)
+                                setVoidReason('')
+                                setVoidingId(payment.id)
+                              }}
+                              className="shrink-0 rounded-md px-2 py-1 text-[11px] text-danger hover:bg-danger/10 transition-colors"
+                            >
+                              Anular pago
+                            </button>
+                          )}
+                        </div>
                       )}
+
+                      {voided.map(v => (
+                        <div key={v.id} className="min-w-0 text-[10px] text-subtle">
+                          <p className="truncate">
+                            <span className="line-through tabular-nums">Pago {formatARS(v.netPaid)}</span>
+                            {' · '}
+                            {salaryPaymentVoidText(v)}
+                          </p>
+                          <p className="truncate" title={salaryPaymentRecordedText(v)}>
+                            {salaryPaymentRecordedText(v)}
+                          </p>
+                        </div>
+                      ))}
 
                       {!payment && summary && canPayThisWeek && (
                         <div className="space-y-2 pt-1">
@@ -550,6 +633,63 @@ export default function SalaryPaymentModal({ onClose, onPaid }: Props) {
               >
                 {saving ? 'Pagando…' : 'Confirmar'}
               </button>
+            </div>
+          </div>
+        </ModalLayer>
+      )}
+      {voiding?.payment && (
+        <ModalLayer
+          onClose={closeVoid}
+          enabled={!saving}
+          className="absolute inset-0 z-10 flex items-center justify-center bg-black/60 p-4"
+        >
+          <div className="w-full max-w-sm rounded-xl border border-line bg-input p-4 space-y-3">
+            <div className="flex items-start gap-2 min-w-0">
+              <p className="min-w-0 flex-1 text-sm font-medium text-ink truncate" title={voiding.employee.name}>
+                ¿Anular el pago a {voiding.employee.name}?
+              </p>
+              <ModalCloseButton onClick={closeVoid} disabled={saving} />
+            </div>
+            <p className="text-xs text-muted">
+              {voiding.payment.netPaid > 0
+                ? `Vuelven ${formatARS(voiding.payment.netPaid)} a la caja de ese turno y la semana queda pendiente.`
+                : 'La semana queda pendiente.'}
+            </p>
+            <div className="space-y-1">
+              <label htmlFor="salary-void-reason" className="text-[11px] text-muted">Motivo</label>
+              <input
+                id="salary-void-reason"
+                ref={voidReasonRef}
+                type="text"
+                value={voidReason}
+                onChange={e => {
+                  setVoidReason(e.target.value.slice(0, 200))
+                  if (voidError) setVoidError(null)
+                }}
+                onKeyDown={e => {
+                  if (e.key === 'Enter') void confirmVoid()
+                }}
+                maxLength={200}
+                autoFocus
+                placeholder="Ej.: pago de prueba"
+                aria-invalid={voidError != null}
+                className={`w-full rounded-lg border bg-raised px-3 py-2 text-xs text-ink placeholder:text-subtle focus:outline-none ${
+                  voidError ? 'border-danger' : 'border-line focus:border-line-accent'
+                }`}
+              />
+            </div>
+            {voidError && <p className="text-xs text-danger">{voidError}</p>}
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={closeVoid}
+                className="shrink-0 rounded-lg px-3 py-2 text-sm text-muted hover:bg-hover hover:text-ink"
+              >
+                Cancelar
+              </button>
+              <Button variant="danger" onClick={() => void confirmVoid()} loading={saving}>
+                Anular pago
+              </Button>
             </div>
           </div>
         </ModalLayer>

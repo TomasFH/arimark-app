@@ -652,7 +652,7 @@ export default function App() {
 
       {state.screen === 'staff' && (
         <Page>
-          <StaffScreen onBack={handleReturnToAdminHub} />
+          <StaffScreen onBack={handleReturnToAdminHub} isBoss={state.session.role === 'admin'} />
         </Page>
       )}
 

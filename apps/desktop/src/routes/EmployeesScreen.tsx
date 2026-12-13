@@ -337,7 +337,7 @@ export default function EmployeesScreen({
       )}
 
       {showLiquidation && (
-        <SalaryPaymentModal onClose={() => setShowLiquidation(false)} />
+        <SalaryPaymentModal onClose={() => setShowLiquidation(false)} isBoss />
       )}
     </div>
   )

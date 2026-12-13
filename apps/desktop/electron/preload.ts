@@ -291,6 +291,7 @@ const hw: HwApi = {
   payWeeklySalary: payload => ipcRenderer.invoke(IPC.PAY_WEEKLY_SALARY, payload),
   listSalaryPayments: payload => ipcRenderer.invoke(IPC.LIST_SALARY_PAYMENTS, payload),
   getRemoteSalaryWeek: payload => ipcRenderer.invoke(IPC.GET_REMOTE_SALARY_WEEK, payload),
+  voidSalaryPayment: payload => ipcRenderer.invoke(IPC.VOID_SALARY_PAYMENT, payload),
 
   // Conteo de stock (Bloque E)
   createStockCount: payload => ipcRenderer.invoke(IPC.CREATE_STOCK_COUNT, payload),

@@ -340,6 +340,10 @@ export async function pushUnsyncedSalaryPayments(tenantId: string): Promise<void
         paidAt: row.paidAt,
         notes: row.notes ?? null,
         valesSnapshot: parseValeItemsJson(row.valesSnapshot),
+        // Solo si está anulado: subir un pago vigente no borra una anulación hecha desde otra PC.
+        ...(row.voidedAt
+          ? { voidedAt: row.voidedAt, voidedBy: row.voidedBy, voidedByName: row.voidedByName, voidReason: row.voidReason }
+          : {}),
         deleted: false,
       }, { merge: true })
 

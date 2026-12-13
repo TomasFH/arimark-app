@@ -1440,6 +1440,10 @@ export interface SalaryPaymentRow {
   paidAt: string
   notes: string | null
   valesSnapshot: SalaryValeSnapshotItem[] | null
+  /** Anulado: no cuenta como pago y la semana vuelve a pendiente. */
+  voidedAt?: string | null
+  voidedByName?: string | null
+  voidReason?: string | null
 }
 
 export interface PayWeeklySalaryPayload {
@@ -2608,6 +2612,12 @@ export interface HwApi {
   payWeeklySalary: (payload: PayWeeklySalaryPayload) => Promise<IpcResult<SalaryPaymentRow>>
   listSalaryPayments: (payload: ListSalaryPaymentsPayload) => Promise<IpcResult<SalaryPaymentRow[]>>
   getRemoteSalaryWeek: (payload: GetRemoteSalaryWeekPayload) => Promise<IpcResult<RemoteSalaryWeek>>
+  /**
+   * Anula un pago de sueldo con motivo. Los jefes siempre; la cajera solo en el
+   * turno abierto en que pagó. `moneyBack`: la plata volvió a la caja (o al
+   * turno cerrado, como corrección). False si se anuló solo el registro.
+   */
+  voidSalaryPayment: (payload: { id: string; reason: string }) => Promise<IpcResult<{ moneyBack: boolean }>>
 
   // ---- Conteo de stock (Bloque E) ----
   createStockCount: (payload: CreateStockCountPayload) => Promise<IpcResult<StockCountDetail>>

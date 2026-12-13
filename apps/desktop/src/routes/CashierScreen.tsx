@@ -1914,6 +1914,7 @@ export default function CashierScreen({
         <SalaryPaymentModal
           onClose={() => setShowSalaryModal(false)}
           onPaid={refreshBalance}
+          isBoss={session.role === 'admin'}
         />
       )}
 

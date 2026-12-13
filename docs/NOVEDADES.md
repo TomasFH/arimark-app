@@ -34,6 +34,7 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 ### Liquidación
 
 - **Se ve quién registró cada pago de sueldo.** Antes decía solo cuándo («Registrado 08/12/2026, 04:48 p. m.»). Ahora dice también quién: «… por Nombre».
+- **Se puede anular un pago de sueldo.** Antes, un pago hecho por error quedaba para siempre. Ahora, en la tarjeta del empleado, «Anular pago» pide un motivo. El pago queda tachado con quién lo anuló y por qué, y la semana vuelve a pendiente. La plata vuelve a la caja del turno en que se pagó. Los jefes pueden anular cualquier pago; la cajera, solo los de su turno abierto.
 
 ---
 

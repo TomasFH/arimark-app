@@ -924,9 +924,17 @@ export const salaryPayments = sqliteTable(
       .references(() => users.id),
     paidAt: text('paid_at').notNull(),
     syncedAt: text('synced_at'),
+    /** Gasto «Salario: …» que sacó la plata de la caja (null si el neto fue 0). */
+    expenseId: text('expense_id'),
+    /** Anulado: el pago queda a la vista, tachado, y la semana vuelve a pendiente. */
+    voidedAt: text('voided_at'),
+    voidedBy: text('voided_by'),
+    voidedByName: text('voided_by_name'),
+    voidReason: text('void_reason'),
   },
   table => [
-    uniqueIndex('idx_salary_payments_employee_week').on(table.employeeId, table.weekStart),
+    // Un solo pago vigente por empleado y semana; los anulados no cuentan.
+    uniqueIndex('idx_salary_payments_employee_week').on(table.employeeId, table.weekStart).where(sql`voided_at IS NULL`),
   ],
 )
 

@@ -7,6 +7,8 @@ import {
   query,
   where,
   getDocs,
+  doc,
+  updateDoc,
 } from 'firebase/firestore'
 import log from 'electron-log'
 import { getBusinessConfig } from '../businessConfig'
@@ -75,6 +77,9 @@ export async function fetchSalaryPaymentsByWeekStart(weekStart: string): Promise
         paidAt: typeof v.paidAt === 'string' ? v.paidAt : '',
         notes: typeof v.notes === 'string' ? v.notes : null,
         valesSnapshot: parseSnapshot(v.valesSnapshot),
+        voidedAt: typeof v.voidedAt === 'string' ? v.voidedAt : null,
+        voidedByName: typeof v.voidedByName === 'string' ? v.voidedByName : null,
+        voidReason: typeof v.voidReason === 'string' ? v.voidReason : null,
       })
     }
     return rows
@@ -131,4 +136,22 @@ export async function fetchValesInPaidAtRange(
     log.error('[salaryFirestore] Error al leer vales del recorte', { fromIso, toIso, err })
     return []
   }
+}
+
+export interface SalaryVoidFields {
+  voidedAt: string
+  voidedBy: string
+  voidedByName: string | null
+  voidReason: string
+}
+
+/**
+ * Anula en la nube un pago que esta PC no tiene (se hizo en otra). Solo el
+ * registro: la plata de ese turno se corrige desde la PC donde se abrió.
+ * Lanza si no hay conexión: quien llama avisa.
+ */
+export async function voidRemoteSalaryPayment(paymentId: string, fields: SalaryVoidFields): Promise<void> {
+  const config = getBusinessConfig()
+  const firestore = getFirestore(getFirebaseApp())
+  await updateDoc(doc(firestore, 'licenses', config.tenant_id, 'salaryPayments', paymentId), { ...fields })
 }

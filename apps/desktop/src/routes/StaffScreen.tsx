@@ -14,9 +14,11 @@ import type { CashierRow, EmployeeRow, EmployeeValeRow, StoreRow } from '../type
 
 interface Props {
   onBack: () => void
+  /** Los jefes anulan cualquier pago de sueldo. */
+  isBoss?: boolean
 }
 
-export default function StaffScreen({ onBack }: Props) {
+export default function StaffScreen({ onBack, isBoss = false }: Props) {
   const [cashiers, setCashiers] = useState<CashierRow[]>([])
   const [employees, setEmployees] = useState<EmployeeRow[]>([])
   const [stores, setStores] = useState<StoreRow[]>([])
@@ -232,7 +234,7 @@ export default function StaffScreen({ onBack }: Props) {
       )}
 
       {showLiquidation && (
-        <SalaryPaymentModal onClose={() => setShowLiquidation(false)} />
+        <SalaryPaymentModal onClose={() => setShowLiquidation(false)} isBoss={isBoss} />
       )}
     </>
   )

@@ -1324,4 +1324,49 @@ describe('migrations', () => {
     const delCols = sqlite.prepare('PRAGMA table_info(provider_debt_event_remote_deletes)').all() as { name: string; pk: number }[]
     expect(delCols.map(col => col.name)).toEqual(['event_id', 'created_at'])
   })
+  it('los pagos de sueldo se pueden anular y los viejos quedan unidos a su gasto (migración 0083)', async () => {
+    const journal = JSON.parse(fs.readFileSync(
+      path.resolve(__dirname, '../../../drizzle/meta/_journal.json'),
+      'utf8',
+    )) as { entries: { tag: string; when: number }[] }
+    const previous = journal.entries.find(entry => entry.tag === '0082_cash_margin')
+    const current = journal.entries.find(entry => entry.tag === '0083_salary_void')
+    expect(current?.when).toBeGreaterThan(previous!.when)
+    const initSqlJs = (await import('sql.js')).default
+    const sqlJsDir = path.dirname(require.resolve('sql.js'))
+    const SQL = await initSqlJs({ locateFile: (file: string) => path.resolve(sqlJsDir, file) })
+    const db = new SQL.Database()
+    const folder = path.resolve(__dirname, '../../../drizzle')
+    const runFile = (tag: string) => {
+      const sqlText = fs.readFileSync(path.join(folder, `${tag}.sql`), 'utf8')
+      for (const statement of sqlText.split('--> statement-breakpoint')) {
+        const trimmed = statement.trim()
+        if (trimmed) db.run(trimmed)
+      }
+    }
+    for (const entry of journal.entries) {
+      if (entry.tag === '0083_salary_void') break
+      runFile(entry.tag)
+    }
+    db.run('PRAGMA foreign_keys = OFF')
+    const paidAt = '2026-12-08T19:48:00.000Z'
+    db.run(`INSERT INTO expenses (id, store_id, shift_id, concept, amount, created_at, created_by)
+      VALUES ('gasto-otro', 's', 'turno', 'Hielo', 500, '${paidAt}', 'u'),
+             ('gasto-sueldo', 's', 'turno', 'Salario: Mauri', 53170, '${paidAt}', 'u')`)
+    db.run(`INSERT INTO salary_payments (id, employee_id, shift_id, amount, week_start, vales_deducted, net_paid,
+      recorded_by, paid_at) VALUES ('pago', 'mauri', 'turno', 53170, '2026-12-07', 0, 53170, 'u', '${paidAt}')`)
+
+    runFile('0083_salary_void')
+
+    expect(db.exec(`SELECT expense_id, voided_at FROM salary_payments WHERE id = 'pago'`)[0]!.values[0])
+      .toEqual(['gasto-sueldo', null])
+    // Anulado el primero, se puede pagar de nuevo la misma semana.
+    db.run(`UPDATE salary_payments SET voided_at = '2026-12-13T23:00:00.000Z' WHERE id = 'pago'`)
+    db.run(`INSERT INTO salary_payments (id, employee_id, shift_id, amount, week_start, vales_deducted, net_paid,
+      recorded_by, paid_at) VALUES ('pago-2', 'mauri', 'turno', 53170, '2026-12-07', 0, 53170, 'u', '${paidAt}')`)
+    expect(() => db.run(`INSERT INTO salary_payments (id, employee_id, shift_id, amount, week_start, vales_deducted,
+      net_paid, recorded_by, paid_at) VALUES ('pago-3', 'mauri', 'turno', 1, '2026-12-07', 0, 1, 'u', '${paidAt}')`))
+      .toThrow()
+    db.close()
+  })
 })

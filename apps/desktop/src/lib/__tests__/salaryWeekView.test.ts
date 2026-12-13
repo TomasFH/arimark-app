@@ -2,8 +2,11 @@ import { describe, it, expect, beforeEach } from 'vitest'
 import { setDisplayTimezone } from '../datetime'
 import {
   canPayCurrentSalaryWeek,
+  canVoidSalaryPayment,
   mergeSalaryPayments,
   salaryPaymentRecordedText,
+  salaryPaymentVoidText,
+  voidedSalaryPaymentsByEmployee,
   snapshotToValeLines,
   valeInLocalWeek,
 } from '../salaryWeekView'
@@ -28,6 +31,7 @@ function payment(partial: Partial<SalaryPaymentRow> & { employeeId: string }): S
     paidAt: partial.paidAt ?? '2026-07-27T15:00:00.000Z',
     notes: partial.notes ?? null,
     valesSnapshot: partial.valesSnapshot ?? null,
+    voidedAt: partial.voidedAt ?? null,
   }
 }
 
@@ -84,6 +88,42 @@ describe('mergeSalaryPayments', () => {
     const remote = [payment({ employeeId: 'b', id: 'only-remote' })]
     const merged = mergeSalaryPayments([], remote)
     expect(merged.get('b')?.id).toBe('only-remote')
+  })
+})
+
+describe('pagos anulados', () => {
+  it('un pago anulado no cuenta: la semana queda pendiente', () => {
+    const voided = payment({ employeeId: 'a', id: 'v', voidedAt: '2026-07-28T10:00:00.000Z' })
+    expect(mergeSalaryPayments([voided], []).has('a')).toBe(false)
+    expect(voidedSalaryPaymentsByEmployee([voided], []).get('a')?.map(p => p.id)).toEqual(['v'])
+  })
+
+  it('anulado en esta PC le gana a la copia vieja de la nube', () => {
+    const remote = payment({ employeeId: 'a', id: 'p' })
+    const local = payment({ employeeId: 'a', id: 'p', voidedAt: '2026-07-28T10:00:00.000Z' })
+    expect(mergeSalaryPayments([local], [remote]).has('a')).toBe(false)
+  })
+
+  it('anulado y pagado de nuevo: el vigente es el nuevo', () => {
+    const old = payment({ employeeId: 'a', id: 'old', voidedAt: '2026-07-28T10:00:00.000Z' })
+    const again = payment({ employeeId: 'a', id: 'new', paidAt: '2026-07-28T11:00:00.000Z' })
+    expect(mergeSalaryPayments([old, again], []).get('a')?.id).toBe('new')
+    expect(voidedSalaryPaymentsByEmployee([old, again], []).get('a')).toHaveLength(1)
+  })
+
+  it('texto: quién y por qué', () => {
+    expect(salaryPaymentVoidText({ voidedByName: 'Tomás', voidReason: 'pago de prueba' }))
+      .toBe('Anulado por Tomás: pago de prueba')
+    expect(salaryPaymentVoidText({ voidedByName: null, voidReason: null })).toBe('Anulado')
+  })
+
+  it('los jefes anulan cualquiera; la cajera solo en su turno abierto', () => {
+    const p = payment({ employeeId: 'a', shiftId: 's1' })
+    expect(canVoidSalaryPayment(p, true, null)).toBe(true)
+    expect(canVoidSalaryPayment(p, false, 's1')).toBe(true)
+    expect(canVoidSalaryPayment(p, false, 's2')).toBe(false)
+    expect(canVoidSalaryPayment(p, false, null)).toBe(false)
+    expect(canVoidSalaryPayment({ ...p, voidedAt: 'x' }, true, null)).toBe(false)
   })
 })
 

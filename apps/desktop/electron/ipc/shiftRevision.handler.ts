@@ -41,6 +41,8 @@ import { formatARS } from '../../src/lib/datetime'
 import type { IpcResult } from '../../src/types/hw-api'
 
 type Db = ReturnType<typeof getDb>
+/** Lo que recibe el callback de `db.transaction`. */
+export type DbTx = Parameters<Parameters<Db['transaction']>[0]>[0]
 type ShiftRow = typeof shifts.$inferSelect
 
 const reasonSchema = z.string().trim().min(SHIFT_REVISION_REASON_MIN).max(SHIFT_REVISION_REASON_MAX)
@@ -154,6 +156,44 @@ export function scheduleRevisionPushes(opts: { expenses?: boolean; debts?: boole
 
 function expenseLabel(row: { concept: string | null; amount: number }): string {
   return `${row.concept?.trim() || 'Gasto'} · ${formatARS(row.amount)}`
+}
+
+/**
+ * Anula un gasto de un turno cerrado y anota la corrección. Va dentro de una
+ * transacción. `alsoInside` hace lo demás que tenga que cambiar junto (por
+ * ejemplo, devolver el pago a un proveedor), antes de medir la plata.
+ */
+export function voidExpenseInClosedShift(
+  tx: DbTx,
+  input: {
+    shift: ShiftRow
+    expense: { id: string; concept: string | null; amount: number }
+    reason: string
+    session: ActiveSession
+    at: string
+  },
+  alsoInside?: () => void,
+): void {
+  const moneyBefore = shiftMoneyFigures(tx, input.shift.id)
+  tx.update(expenses).set({
+    voidedAt: input.at,
+    voidedBy: input.session.userId,
+    voidedByName: sessionAuthorName(getDb(), input.session),
+    voidedReason: input.reason,
+    syncedAt: null,
+  }).where(eq(expenses.id, input.expense.id)).run()
+  alsoInside?.()
+  recordShiftRevision(tx, {
+    shift: input.shift,
+    kind: 'void_expense',
+    reason: input.reason,
+    beforeText: expenseLabel(input.expense),
+    afterText: 'Anulado',
+    refId: input.expense.id,
+    session: input.session,
+    at: input.at,
+    moneyBefore,
+  })
 }
 
 export function registerShiftRevisionHandlers(): void {
@@ -372,42 +412,24 @@ export function registerShiftRevisionHandlers(): void {
         isNull(providerDebtEvents.correctsIntakeId),
       )).all()
       const at = new Date().toISOString()
-      const authorName = sessionAuthorName(db, session)
       db.transaction(tx => {
-        const moneyBefore = shiftMoneyFigures(tx, found.shift.id)
-        tx.update(expenses).set({
-          voidedAt: at,
-          voidedBy: session.userId,
-          voidedByName: authorName,
-          voidedReason: parsed.data.reason,
-          syncedAt: null,
-        }).where(eq(expenses.id, expense.id)).run()
-        for (const ev of debtRows) {
-          tx.insert(providerDebtEvents).values({
-            id: uuidv4(),
-            storeId: ev.storeId,
-            providerId: ev.providerId,
-            provider: ev.provider,
-            type: ev.type === 'payment' ? 'debt' : 'payment',
-            amount: ev.amount,
-            expenseId: expense.id,
-            shiftId: session.shiftId,
-            createdAt: at,
-            createdBy: session.userId,
-            notes: `Gasto anulado al corregir el turno: ${parsed.data.reason}`.slice(0, 500),
-            syncedAt: null,
-          }).run()
-        }
-        recordShiftRevision(tx, {
-          shift: found.shift,
-          kind: 'void_expense',
-          reason: parsed.data.reason,
-          beforeText: expenseLabel(expense),
-          afterText: 'Anulado',
-          refId: expense.id,
-          session,
-          at,
-          moneyBefore,
+        voidExpenseInClosedShift(tx, { shift: found.shift, expense, reason: parsed.data.reason, session, at }, () => {
+          for (const ev of debtRows) {
+            tx.insert(providerDebtEvents).values({
+              id: uuidv4(),
+              storeId: ev.storeId,
+              providerId: ev.providerId,
+              provider: ev.provider,
+              type: ev.type === 'payment' ? 'debt' : 'payment',
+              amount: ev.amount,
+              expenseId: expense.id,
+              shiftId: session.shiftId,
+              createdAt: at,
+              createdBy: session.userId,
+              notes: `Gasto anulado al corregir el turno: ${parsed.data.reason}`.slice(0, 500),
+              syncedAt: null,
+            }).run()
+          }
         })
       })
       invalidateSummaryWeek(db, found.shift.storeId, found.shift.startedAt)

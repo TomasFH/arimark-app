@@ -226,6 +226,7 @@ export const IPC = {
   PAY_WEEKLY_SALARY: 'ipc:pay-weekly-salary',
   LIST_SALARY_PAYMENTS: 'ipc:list-salary-payments',
   GET_REMOTE_SALARY_WEEK: 'ipc:get-remote-salary-week',
+  VOID_SALARY_PAYMENT: 'ipc:void-salary-payment',
 
   // Conteo de stock (Bloque E)
   CREATE_STOCK_COUNT: 'ipc:create-stock-count',
