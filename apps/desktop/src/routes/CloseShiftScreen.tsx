@@ -10,7 +10,7 @@
  *  5. Al confirmar → pantalla de resumen final con botón "Finalizar".
  */
 import { useEffect, useRef, useState } from 'react'
-import { billLinesTotal } from '@carniceria/shared'
+import { billLinesTotal, DEFAULT_CASH_MARGIN, shiftCashStatusText, type ShiftCashStatus } from '@carniceria/shared'
 import NumericInput from '../components/NumericInput'
 import BillCountGrid from '../components/BillCountGrid'
 import { Button, Modal } from '../components/ui'
@@ -28,6 +28,13 @@ import { ventaCountLabel } from '../lib/shiftSaleTally'
 import type { BillLine, ShiftSummary } from '../types/hw-api'
 
 const BILL_MODE_KEY = 'close-shift-bill-mode'
+
+/** Gris con tilde si dio bien; rojo si faltó; ámbar si sobró (como en el Historial). */
+const LIVE_STATUS_TONE: Record<ShiftCashStatus['kind'], string> = {
+  ok: 'text-muted',
+  short: 'text-danger',
+  over: 'text-warning',
+}
 const isProdEnv = import.meta.env['VITE_APP_ENV'] === 'production'
 
 function loadBillMode(): BillMode {
@@ -85,7 +92,7 @@ export default function CloseShiftScreen({ onConfirmed, onCancel }: Props) {
   } | null>(null)
   const [draftStockCount, setDraftStockCount] = useState(false)
   /** Margen de la caja: dentro de él, el resumen dice «Dio bien». */
-  const [cashMargin, setCashMargin] = useState<number | undefined>(undefined)
+  const [cashMargin, setCashMargin] = useState(DEFAULT_CASH_MARGIN)
   useEffect(() => {
     void window.hw.getCashMargin?.().then(r => { if (r.ok) setCashMargin(r.data.margin) })
   }, [])
@@ -190,6 +197,11 @@ export default function CloseShiftScreen({ onConfirmed, onCancel }: Props) {
 
   /** Diferencia: lo declarado que queda, contra el efectivo esperado menos la entrega. */
   const diff = declaredLeft === null ? 0 : declaredLeft - expectedRegister
+  /** Lo mismo que el Historial: dentro del margen «Dio bien» (diff positivo = sobró). */
+  const liveDifference = -Math.round(diff)
+  const liveStatus: ShiftCashStatus = Math.abs(liveDifference) <= cashMargin
+    ? { kind: 'ok', difference: liveDifference }
+    : { kind: liveDifference > 0 ? 'short' : 'over', difference: liveDifference }
 
   function matchingBills(forceSkip: boolean): BillLine[] | undefined {
     if (forceSkip || declaredLeft === null) return undefined
@@ -515,10 +527,8 @@ export default function CloseShiftScreen({ onConfirmed, onCancel }: Props) {
             {summary && declaredLeft !== null && (
               <div className="flex items-baseline justify-between gap-3 rounded-lg bg-raised px-4 py-2.5 text-sm">
                 <span className="text-muted">Esperado {fmt(expectedRegister)}</span>
-                <span className={`font-semibold tabular-nums ${
-                  diff === 0 ? 'text-success' : diff > 0 ? 'text-ink' : 'text-danger'
-                }`}>
-                  {diff === 0 ? 'Caja cuadrada' : diff > 0 ? `Sobrante ${fmt(diff)}` : `Faltante ${fmt(Math.abs(diff))}`}
+                <span className={`font-semibold tabular-nums ${LIVE_STATUS_TONE[liveStatus.kind]}`}>
+                  {liveStatus.kind === 'ok' && '✓ '}{shiftCashStatusText(liveStatus, fmt)}
                 </span>
               </div>
             )}
@@ -662,10 +672,10 @@ export default function CloseShiftScreen({ onConfirmed, onCancel }: Props) {
               </div>
             )}
             {declaredLeft !== null && (
-              <div className={`flex justify-between border-t border-line pt-2 ${diff === 0 ? 'text-success' : diff > 0 ? 'text-ink' : 'text-danger'}`}>
-                <span>{diff === 0 ? 'Caja cuadrada' : diff > 0 ? 'Sobrante' : 'Faltante'}</span>
+              <div className={`flex justify-between border-t border-line pt-2 ${LIVE_STATUS_TONE[liveStatus.kind]}`}>
+                <span>Caja</span>
                 <span className="font-semibold tabular-nums">
-                  {diff === 0 ? '✓' : fmt(Math.abs(diff))}
+                  {liveStatus.kind === 'ok' && '✓ '}{shiftCashStatusText(liveStatus, fmt)}
                 </span>
               </div>
             )}

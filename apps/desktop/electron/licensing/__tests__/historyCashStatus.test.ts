@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { eq } from 'drizzle-orm'
 import { createInMemoryDb } from '../../db/__tests__/helpers/inMemoryDb'
 import { shiftRevisions, stores } from '../../db/schema'
 import type { HistoryShiftRow } from '../../../src/types/hw-api'
@@ -68,6 +69,15 @@ describe('withCashStatuses', () => {
     }).run()
     const [result] = withCashStatuses(db as never, [row()])
     expect(result!.cashStatus).toEqual({ kind: 'ok', difference: 0 })
+  })
+
+  it('el margen se guarda también en un local de relleno, sin marcarlo para subir', () => {
+    db.insert(stores).values({ id: 'boot', name: 'Relleno', createdAt: '2026-01-01T00:00:00.000Z', syncedAt: 'bootstrap' }).run()
+    db.delete(stores).where(eq(stores.id, STORE)).run()
+    setCashMargin(db as never, 2000, 'Jefe', '2026-12-13T10:00:00.000Z')
+    expect(currentCashMargin(db as never)).toBe(2000)
+    const boot = db.select().from(stores).where(eq(stores.id, 'boot')).get()
+    expect(boot?.syncedAt).toBe('bootstrap')
   })
 
   it('un turno abierto o sin ficha no tiene estado', () => {

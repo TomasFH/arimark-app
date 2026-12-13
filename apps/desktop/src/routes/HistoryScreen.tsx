@@ -25,7 +25,7 @@ import {
   type HistoryVisitReturnState,
 } from '../lib/historyVisitReturn'
 import { clampHistoryRange, planHistoryFetch, type HistorySpan } from '../lib/historyRange'
-import { cashierHistoryWindow, civilYmd, closeAmountsForStatus, DEFAULT_CASH_MARGIN, displayedCashLeft, exceptionalDiscountLabel, injectHistoryLabel, isShiftCorrectable, isSobreAparte, shiftCashStatus } from '@carniceria/shared'
+import { cashierHistoryWindow, civilYmd, closeAmountsForStatus, DEFAULT_CASH_MARGIN, displayedCashLeft, exceptionalDiscountLabel, injectHistoryLabel, isShiftCorrectable, isSobreAparte, shiftCashStatus, type ShiftCashStatus } from '@carniceria/shared'
 import CashStatusBadge from '../components/CashStatusBadge'
 import type { HistoryShiftRow, HistoryShiftDetail, GetHistoryShiftsPayload, StoreRow, PartialDeliveryRow } from '../types/hw-api'
 import { SaleAmountHitLine, SaleAmountSearchField, useSaleAmountSearch } from '../components/SaleAmountSearch'
@@ -240,6 +240,23 @@ export default function HistoryScreen({
     setDetail(r.data)
     setDetailError(null)
   }
+
+  // El detalle trae la cuenta al día (con correcciones de esta u otra PC):
+  // la fila de la lista toma ese estado, así no quedan distintos.
+  useEffect(() => {
+    if (!detail?.shift.closedAt) return
+    const status = detailCashStatus(detail, cashMargin)
+    const patch = (rows: HistoryShiftRow[]) => rows.map(row => (
+      row.id === detail.shift.id && !sameCashStatus(row.cashStatus ?? null, status)
+        ? { ...row, cashStatus: status }
+        : row
+    ))
+    listCache.current.shifts = patch(listCache.current.shifts)
+    setShifts(prev => {
+      const next = patch(prev)
+      return next.some((row, i) => row !== prev[i]) ? next : prev
+    })
+  }, [detail, cashMargin])
 
   return (
     <div className="flex flex-col flex-1 h-full bg-app text-ink overflow-hidden">
@@ -661,14 +678,7 @@ function ShiftDetail({
   const showCloseCorrection = Boolean(shift.closedAt) && canCorrectClose
   // «Quedó en la caja» ya está junto a «Corregir cierre»: no se repite.
   const drawer = drawerFacts(summary, shift, !showCloseCorrection)
-  // Misma cuenta que la pantalla de cierre: el esperado ya trae las correcciones.
-  const closeAmounts = closeAmountsForStatus(shift)
-  const cashStatus = shift.closedAt
-    ? shiftCashStatus(
-      { cashLeft: closeAmounts.cashLeft, withdrawn: closeAmounts.withdrawn, expectedCash: summary.cashInHand },
-      shift.cashMargin ?? currentCashMargin,
-    )
-    : null
+  const cashStatus = shift.closedAt ? detailCashStatus(detail, currentCashMargin) : null
   // Turno abierto: no hay estado, el detalle se ve entero.
   const [showMore, setShowMore] = useState(!shift.closedAt)
   // Turno cerrado de esta semana o la anterior: se corrige desde cada pestaña.
@@ -1192,6 +1202,20 @@ function ShiftDetail({
       {activeTab === 'vales' && <ValeList vales={vales} />}
     </div>
   )
+}
+
+/** Misma cuenta que la pantalla de cierre: el esperado del detalle ya trae las correcciones. */
+function detailCashStatus(detail: HistoryShiftDetail, currentMargin: number): ShiftCashStatus | null {
+  const amounts = closeAmountsForStatus(detail.shift)
+  return shiftCashStatus(
+    { cashLeft: amounts.cashLeft, withdrawn: amounts.withdrawn, expectedCash: detail.summary.cashInHand },
+    detail.shift.cashMargin ?? currentMargin,
+  )
+}
+
+function sameCashStatus(a: ShiftCashStatus | null, b: ShiftCashStatus | null): boolean {
+  if (!a || !b) return a === b
+  return a.kind === b.kind && a.difference === b.difference
 }
 
 function collectionFacts(summary: HistoryShiftDetail['summary']): FactItem[] {

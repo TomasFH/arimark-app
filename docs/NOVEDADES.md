@@ -18,7 +18,7 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 
 ### Cierre de caja
 
-- **El resumen del cierre usa el margen.** Antes decía «Faltante» o «Sobrante» por cualquier diferencia, aunque fueran $50. Ahora, dentro del margen, dice «Dio bien» con el número al lado; si se pasa, «Faltó» o «Sobró».
+- **El cierre usa el margen.** Antes decía «Faltante» o «Sobrante» por cualquier diferencia, aunque fueran $50. Ahora, mientras la cajera escribe lo que queda y en el resumen final, dentro del margen dice «✓ Dio bien» con el número al lado; si se pasa, «Faltó» (en rojo) o «Sobró» (en ámbar).
 
 ### Locales (solo los jefes)
 

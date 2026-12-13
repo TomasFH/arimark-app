@@ -49,7 +49,8 @@ export function currentCashMargin(db: AppDb): number {
 
 /**
  * Pone el margen en todos los locales y los deja para subir. El relleno de
- * arranque de un local no se toca: subirlo publicaría un local que no existe.
+ * arranque de un local guarda el margen pero no se marca para subir:
+ * subirlo publicaría un local que no existe. Si después se publica, lleva el margen.
  */
 export function setCashMargin(db: AppDb, margin: number, actorName: string, now: string): void {
   const value = normalizeCashMargin(margin)
@@ -60,7 +61,7 @@ export function setCashMargin(db: AppDb, margin: number, actorName: string, now:
       cashMarginUpdatedAt: now,
       cashMarginUpdatedBy: actorName,
       cashMarginPending: true,
-    }).where(notBootstrap).run()
+    }).run()
     // Se suben en el próximo envío de locales; una restauración pendiente conserva su marca.
     tx.update(stores).set({ syncedAt: null }).where(and(
       notBootstrap,

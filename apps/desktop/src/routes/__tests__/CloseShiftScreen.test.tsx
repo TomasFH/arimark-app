@@ -81,7 +81,7 @@ describe('CloseShiftScreen — monto que queda', () => {
 
     await screen.findByRole('heading', { name: 'Cerrar caja' })
     await user.type(screen.getByLabelText('Queda en la caja'), '0')
-    expect(screen.getByText('Faltante $30.000')).toBeInTheDocument()
+    expect(screen.getByText('Faltó $30.000')).toBeInTheDocument()
     expect(screen.getByText('Esperado $30.000')).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Cerrar caja' }))
@@ -151,7 +151,7 @@ describe('CloseShiftScreen — monto que queda', () => {
     await user.type(delivery, '5000')
 
     expect(screen.getByText('Esperado $25.000')).toBeInTheDocument()
-    expect(screen.getByText('Faltante $5.000')).toBeInTheDocument()
+    expect(screen.getByText('Faltó $5.000')).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Cerrar caja' }))
     await user.click(await screen.findByRole('button', { name: 'Cerrar turno' }))
