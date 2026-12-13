@@ -15,6 +15,7 @@ import { IPC } from './channels'
 import { getDb } from '../db/client'
 import { employees, expenses, salaryPayments } from '../db/schema'
 import { getActiveSession } from '../activeSession'
+import { userNameById, userNamesById } from '../db/userNames'
 import { getBusinessConfig } from '../businessConfig'
 import { weekStartMondayLocalYmd } from '../../src/lib/datetime'
 import { pushUnsyncedExpenses } from '../licensing/expenseSync'
@@ -80,6 +81,12 @@ function parseSnapshot(raw: string | null): SalaryValeSnapshotItem[] | null {
   } catch {
     return null
   }
+}
+
+/** Completa quién registró cada pago con los perfiles que conoce esta PC. */
+function withRecorderNames(rows: SalaryPaymentRow[]): SalaryPaymentRow[] {
+  const names = userNamesById(rows.filter(row => !row.recordedByName).map(row => row.recordedBy))
+  return rows.map(row => ({ ...row, recordedByName: row.recordedByName ?? names.get(row.recordedBy) ?? null }))
 }
 
 function toPaymentRow(row: typeof salaryPayments.$inferSelect): SalaryPaymentRow {
@@ -230,6 +237,7 @@ export function registerSalaryHandlers(): void {
           valesDeducted,
           netPaid,
           recordedBy: session.userId,
+          recordedByName: userNameById(session.userId),
           paidAt: now,
           notes: note,
           valesSnapshot: snapshotItems,
@@ -256,7 +264,7 @@ export function registerSalaryHandlers(): void {
       const rows = db.select().from(salaryPayments)
         .where(eq(salaryPayments.weekStart, parsed.data.weekStart))
         .all()
-      return { ok: true, data: rows.map(toPaymentRow) }
+      return { ok: true, data: withRecorderNames(rows.map(toPaymentRow)) }
     } catch (err) {
       log.error('[ipc:list-salary-payments] Error inesperado', err)
       return { ok: false, error: 'Error al listar pagos de salario.' }
@@ -284,7 +292,7 @@ export function registerSalaryHandlers(): void {
           fetchSalaryPaymentsByWeekStart(weekStart),
           fetchValesInPaidAtRange(bounds.from, bounds.to),
         ])
-        return { ok: true, data: { payments, vales } }
+        return { ok: true, data: { payments: withRecorderNames(payments), vales } }
       } catch (err) {
         log.error('[ipc:get-remote-salary-week] Error inesperado', err)
         return { ok: false, error: 'Error al leer la liquidación remota.' }

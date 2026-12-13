@@ -285,6 +285,11 @@ export const IPC = {
   SCALE_DETECT: 'ipc:scale-detect',
   SYSTEL_SYNC_CATALOG: 'ipc:systel-sync-catalog',
 
+  /** Hay o no internet en la PC (lo que dice Windows). */
+  GET_CONNECTION_STATE: 'ipc:get-connection-state',
+  /** Cambió la conexión de la PC (push main → renderer, `{ online }`). */
+  CONNECTION_CHANGED: 'ipc:connection-changed',
+
   /** Sync de fiados / clientes especiales listo en SQLite (push main → renderer). */
   DEBT_SYNC_UPDATED: 'ipc:debt-sync-updated',
   SPECIAL_CUSTOMER_SYNC_UPDATED: 'ipc:special-customer-sync-updated',

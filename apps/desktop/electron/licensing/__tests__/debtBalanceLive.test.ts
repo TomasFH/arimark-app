@@ -57,6 +57,7 @@ import {
   getLiveCustomerPairs,
   getLiveDebtState,
   isDebtBalanceLiveOffline,
+  markDebtBalanceLiveOffline,
   startDebtBalanceLiveSync,
   stopDebtBalanceLiveSync,
 } from '../debtBalanceLive'
@@ -269,6 +270,28 @@ describe('saldo en vivo confirmado o no', () => {
     const onError = call?.[3] as ((err: unknown) => void) | undefined
     onError?.(new Error('client is offline'))
     expect(getLiveDebtState('provider', 'oso', 'camarones')?.confirmed).toBe(false)
+  })
+
+  it('si Windows avisa el corte, queda sin confirmar aunque la nube todavía no lo note', () => {
+    startDebtBalanceLiveSync('tenant', { firestore: {} as never })
+    const checkpoints = callbacks.get('licenses/tenant/providerDebtCheckpoints')
+    checkpoints?.({ docs: [providerCheckpoint], metadata: { fromCache: false } })
+    callbacks.get(eventsKey())?.({ docs: [payment], metadata: { fromCache: false } })
+    expect(getLiveDebtState('provider', 'oso', 'camarones')?.confirmed).toBe(true)
+
+    markDebtBalanceLiveOffline()
+    expect(getLiveDebtState('provider', 'oso', 'camarones')).toEqual({ balance: 0, confirmed: false })
+    expect(isDebtBalanceLiveOffline('provider')).toBe(true)
+    expect(isDebtBalanceLiveOffline('customer')).toBe(true)
+
+    // Al reconectar, la nube contesta del servidor y vuelve a confirmar.
+    checkpoints?.({ docs: [providerCheckpoint], metadata: { fromCache: false } })
+    expect(getLiveDebtState('provider', 'oso', 'camarones')?.confirmed).toBe(true)
+  })
+
+  it('el aviso de corte no hace nada con el saldo en vivo apagado', () => {
+    markDebtBalanceLiveOffline()
+    expect(isDebtBalanceLiveOffline('provider')).toBe(false)
   })
 
   it('para una cajera, de fiados escucha solo su local', () => {

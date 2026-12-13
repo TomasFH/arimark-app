@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useState, useCallback, useRef } from 'react'
 import { DevBanner } from './components/SandboxBanner'
-import { OfflineSessionBanner } from './components/OfflineSessionBanner'
+import { NoInternetBanner, OfflineSessionBanner } from './components/OfflineSessionBanner'
+import { useConnectionOnline } from './lib/useConnectionOnline'
 import LoginScreen from './routes/LoginScreen'
 import StorePickerScreen from './routes/StorePickerScreen'
 import ActivationScreen from './routes/ActivationScreen'
@@ -76,6 +77,7 @@ type AppState =
 
 export default function App() {
   const [state, setState] = useState<AppState>({ screen: 'loading' })
+  const connectionOnline = useConnectionOnline()
 
   // El título de la ventana sale del nombre del negocio de config/business.json.
   const businessName = 'initStatus' in state ? state.initStatus.businessName : null
@@ -492,6 +494,9 @@ export default function App() {
     if (initStatus) setState({ screen: 'login', initStatus })
   }
 
+  const offlineSessionShown = ('session' in state && state.session.offlineSession === true) ||
+    (state.screen === 'store-picker' && state.partialSession.offlineSession === true)
+
   const countdownMinutes = Math.floor(inactivityCountdown / 60)
   const countdownSeconds = inactivityCountdown % 60
   const countdownDisplay = `${String(countdownMinutes).padStart(2, '0')}:${String(countdownSeconds).padStart(2, '0')}`
@@ -500,10 +505,8 @@ export default function App() {
     <div className="flex h-screen flex-col overflow-hidden">
       <AppToastHost />
       <DevBanner />
-      {(('session' in state && state.session.offlineSession) ||
-        (state.screen === 'store-picker' && state.partialSession.offlineSession)) && (
-        <OfflineSessionBanner />
-      )}
+      {offlineSessionShown && <OfflineSessionBanner />}
+      {!connectionOnline && !offlineSessionShown && <NoInternetBanner />}
 
       <div
         className={`flex min-h-0 flex-1 flex-col overflow-hidden ${zoomPending ? 'invisible' : zoomRevealed ? 'animate-page-enter' : ''}`}

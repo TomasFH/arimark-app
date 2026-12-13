@@ -3,6 +3,7 @@ import { setDisplayTimezone } from '../datetime'
 import {
   canPayCurrentSalaryWeek,
   mergeSalaryPayments,
+  salaryPaymentRecordedText,
   snapshotToValeLines,
   valeInLocalWeek,
 } from '../salaryWeekView'
@@ -92,5 +93,19 @@ describe('canPayCurrentSalaryWeek', () => {
     expect(canPayCurrentSalaryWeek('2026-07-20', '2026-07-27', true)).toBe(false)
     expect(canPayCurrentSalaryWeek('2026-08-03', '2026-07-27', true)).toBe(false)
     expect(canPayCurrentSalaryWeek('2026-07-27', '2026-07-27', false)).toBe(false)
+  })
+})
+
+describe('salaryPaymentRecordedText', () => {
+  it('dice cuándo y quién registró el pago', () => {
+    const text = salaryPaymentRecordedText({ paidAt: '2026-12-08T19:48:00.000Z', recordedByName: 'Tomas Holgado' })
+    expect(text).toMatch(/^Registrado 08\/12\/2026/)
+    expect(text).toMatch(/ por Tomas Holgado$/)
+  })
+
+  it('sin nombre, solo la fecha', () => {
+    const text = salaryPaymentRecordedText({ paidAt: '2026-12-08T19:48:00.000Z', recordedByName: null })
+    expect(text).toMatch(/^Registrado 08\/12\/2026/)
+    expect(text).not.toContain(' por ')
   })
 })

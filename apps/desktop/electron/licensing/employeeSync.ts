@@ -26,6 +26,7 @@ import { eq, isNull } from 'drizzle-orm'
 import { getDb } from '../db/client'
 import { attendance, employeeVales, salaryPayments, employees, shifts } from '../db/schema'
 import { getFirebaseApp, isFirebaseAvailable } from './firebase'
+import { userNameById } from '../db/userNames'
 
 function storeIdForShift(shiftId: string | null): string | null {
   if (!shiftId) return null
@@ -335,6 +336,7 @@ export async function pushUnsyncedSalaryPayments(tenantId: string): Promise<void
         valesDeducted: row.valesDeducted,
         netPaid: row.netPaid,
         recordedBy: row.recordedBy,
+        recordedByName: userNameById(row.recordedBy),
         paidAt: row.paidAt,
         notes: row.notes ?? null,
         valesSnapshot: parseValeItemsJson(row.valesSnapshot),

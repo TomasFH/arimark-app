@@ -3,7 +3,7 @@
  * El pago en sí lo valida el handler IPC; acá solo se decide qué mostrar y si la UI ofrece Pagar.
  */
 import type { SalaryPaymentRow, SalaryValeSnapshotItem } from '../types/hw-api'
-import { utcToLocalYmd } from './datetime'
+import { toLocalDateTime, utcToLocalYmd } from './datetime'
 
 export interface SalaryValeLine {
   id: string
@@ -46,4 +46,11 @@ export function canPayCurrentSalaryWeek(
   hasOpenShift: boolean,
 ): boolean {
   return hasOpenShift && weekStart === currentWeekStart
+}
+
+/** «Registrado 08/12/2026, 04:48 p. m. por Nombre». Sin nombre, solo la fecha. */
+export function salaryPaymentRecordedText(payment: Pick<SalaryPaymentRow, 'paidAt' | 'recordedByName'>): string {
+  const when = `Registrado ${toLocalDateTime(payment.paidAt)}`
+  const who = payment.recordedByName?.trim()
+  return who ? `${when} por ${who}` : when
 }

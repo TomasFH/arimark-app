@@ -339,6 +339,19 @@ export function isDebtBalanceLiveRunning(): boolean {
 }
 
 /**
+ * Windows avisó que la PC se quedó sin internet. La conexión con la nube
+ * puede tardar minutos en notarlo y, mientras tanto, daría por confirmado un
+ * saldo viejo. Pasa todo a «sin confirmar» ya. Vuelve a confirmarse solo
+ * cuando la nube contesta de nuevo (el listener manda `fromCache: false`).
+ */
+export function markDebtBalanceLiveOffline(): void {
+  if (!running) return
+  parentFromCache.provider = true
+  parentFromCache.customer = true
+  notifyDebtsChanged()
+}
+
+/**
  * El saldo en vivo está prendido pero sin conexión con la nube: preguntar
  * ahora solo haría esperar hasta el tiempo límite.
  */

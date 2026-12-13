@@ -1435,6 +1435,8 @@ export interface SalaryPaymentRow {
   valesDeducted: number
   netPaid: number
   recordedBy: string
+  /** Quién lo registró. Null si no se sabe (pago viejo de una PC que no la conoce). */
+  recordedByName?: string | null
   paidAt: string
   notes: string | null
   valesSnapshot: SalaryValeSnapshotItem[] | null
@@ -2178,6 +2180,12 @@ export interface HwApi {
 
   /** La cuenta se deshabilitó o el hash ya no vale. Volver al login. */
   onOfflineSessionRevoked: (cb: () => void) => () => void
+
+  /** Si la PC tiene internet ahora (lo que dice Windows). */
+  getConnectionState: () => Promise<IpcResult<{ online: boolean }>>
+
+  /** Se cortó o volvió internet (main → renderer). */
+  onConnectionChanged: (cb: (online: boolean) => void) => () => void
 
   /** Fiados remotos aplicados en SQLite (main → renderer). */
   onDebtSyncUpdated: (cb: () => void) => () => void

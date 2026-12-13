@@ -39,6 +39,7 @@ import { registerDevCashStatusSampleHandler } from './devCashStatusSample'
 import { registerSystelToolHandlers } from './systelTool.handler'
 import { registerProvidersHandlers } from './providers.handler'
 import { registerStoreConnectionHandlers } from './storeConnection.handler'
+import { registerConnectionHandlers } from './connection.handler'
 import { registerEmployeesHandlers } from './employees.handler'
 import { registerAttendanceHandlers } from './attendance.handler'
 import { registerValesHandlers } from './vales.handler'
@@ -86,6 +87,7 @@ export function registerAllHandlers(manager: HardwareManager): void {
   registerStoresHandlers()
   registerProvidersHandlers()
   registerStoreConnectionHandlers()
+  registerConnectionHandlers()
   registerEmployeesHandlers()
   registerAttendanceHandlers()
   registerValesHandlers()

@@ -5,6 +5,7 @@ import path from 'path'
 import log from 'electron-log'
 import { registerAllHandlers } from './ipc/index'
 import { attachQuitConfirm } from './ipc/appQuit.handler'
+import { startAppConnectionWatch } from './licensing/connectionWatchSetup'
 import { applyInitialZoom, applyWindowChrome, hookZoomShortcuts, readSettings, windowBackgroundForScheme } from './ipc/uiSettings.handler'
 import { initHardwareManager, getHardwareManager } from './hardware/hardwareManager'
 import { loadBusinessConfig } from './businessConfig'
@@ -212,6 +213,8 @@ app.whenReady().then(async () => {
   //    los códigos de barras del ticket físico (ver PLAN.md → Modelo de flujo de datos).
   const manager = await initHardwareManager()
   registerAllHandlers(manager)
+  // Internet de la PC: avisa cortes y vueltas al instante (saldos, sesión, cartel).
+  startAppConnectionWatch()
 
   await manager.start()
 

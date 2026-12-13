@@ -71,6 +71,7 @@ export async function fetchSalaryPaymentsByWeekStart(weekStart: string): Promise
         valesDeducted: typeof v.valesDeducted === 'number' ? v.valesDeducted : 0,
         netPaid: typeof v.netPaid === 'number' ? v.netPaid : 0,
         recordedBy: typeof v.recordedBy === 'string' ? v.recordedBy : '',
+        recordedByName: typeof v.recordedByName === 'string' && v.recordedByName.trim() ? v.recordedByName : null,
         paidAt: typeof v.paidAt === 'string' ? v.paidAt : '',
         notes: typeof v.notes === 'string' ? v.notes : null,
         valesSnapshot: parseSnapshot(v.valesSnapshot),

@@ -28,6 +28,7 @@ import {
 import {
   canPayCurrentSalaryWeek,
   mergeSalaryPayments,
+  salaryPaymentRecordedText,
   snapshotToValeLines,
   valeInLocalWeek,
   type SalaryValeLine,
@@ -442,8 +443,8 @@ export default function SalaryPaymentModal({ onClose, onPaid }: Props) {
                         </p>
                       )}
                       {payment && (
-                        <p className="text-[10px] text-subtle truncate" title={toLocalDateTime(payment.paidAt)}>
-                          Registrado {toLocalDateTime(payment.paidAt)}
+                        <p className="text-[10px] text-subtle truncate" title={salaryPaymentRecordedText(payment)}>
+                          {salaryPaymentRecordedText(payment)}
                         </p>
                       )}
 

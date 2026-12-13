@@ -26,6 +26,15 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 
 - **Margen de la caja.** Nuevo: arriba de la lista de locales, «Margen de la caja (todos los locales): $1.000 · Cambiar». Es el mismo para todos los locales. Cambiarlo no cambia los turnos ya cerrados.
 
+### Internet
+
+- **Aviso cuando se corta internet.** Antes solo había aviso si se entraba a la app sin internet; si se cortaba con la app abierta, no se enteraba nadie. Ahora aparece arriba la franja amarilla «Sin internet. Lo que cargues se guarda y se sube cuando vuelva.», y se va sola cuando vuelve.
+- **Los saldos de proveedores y fiados se acomodan solos al volver internet.** Antes la app tardaba en darse cuenta del corte (podía mostrar como confirmado un saldo viejo) y, al volver internet, podía quedar un rato largo en «Saldo sin confirmar» con «Ajustar deuda» bloqueado. Ahora pasa a «sin confirmar» apenas se corta y vuelve a confirmarse apenas vuelve.
+
+### Liquidación
+
+- **Se ve quién registró cada pago de sueldo.** Antes decía solo cuándo («Registrado 08/12/2026, 04:48 p. m.»). Ahora dice también quién: «… por Nombre».
+
 ---
 
 ## 0.7.15 — instalador armado el 12 de diciembre de 2026

@@ -48,6 +48,7 @@ import { ipcMain } from 'electron'
 import { getDb } from '../../db/client'
 import { getActiveSession } from '../../activeSession'
 import { registerSalaryHandlers } from '../salary.handler'
+import { fetchSalaryPaymentsByWeekStart } from '../../licensing/salaryFirestore'
 
 type HandlerFn = (_event: unknown, payload?: unknown) => unknown
 
@@ -263,6 +264,20 @@ describe('salary.handler', () => {
       expect(res.data[0]?.netPaid).toBe(100000)
     })
 
+    it('dice quién registró el pago', () => {
+      getHandler('ipc:pay-weekly-salary')(null, {
+        employeeId: EMP_ID,
+        weekStart: WEEK,
+        amount: 100000,
+        valesDeducted: 0,
+      })
+      const res = getHandler('ipc:list-salary-payments')(null, { weekStart: WEEK }) as {
+        ok: boolean
+        data: Array<{ recordedByName?: string | null }>
+      }
+      expect(res.data[0]?.recordedByName).toBe('Cajera')
+    })
+
     it('rechaza payload malformado', () => {
       const res = getHandler('ipc:list-salary-payments')(null, { weekStart: 'lunes' }) as {
         ok: boolean
@@ -282,6 +297,37 @@ describe('salary.handler', () => {
       expect(res.ok).toBe(true)
       expect(res.data.payments).toEqual([])
       expect(res.data.vales).toEqual([])
+    })
+
+    it('completa quién registró un pago de otra PC', async () => {
+      const remote = (id: string, recordedBy: string, recordedByName: string | null) => ({
+        id,
+        employeeId: id,
+        shiftId: 'otra',
+        amount: 1,
+        weekStart: WEEK,
+        valesDeducted: 0,
+        netPaid: 1,
+        recordedBy,
+        recordedByName,
+        paidAt: '2026-07-28T12:00:00.000Z',
+        notes: null,
+        valesSnapshot: null,
+      })
+      vi.mocked(fetchSalaryPaymentsByWeekStart).mockResolvedValueOnce([
+        remote('a', 'user-999', 'Jefe de la nube'),
+        remote('b', 'user-001', null),
+        remote('c', 'nadie', null),
+      ])
+      const res = await getHandler('ipc:get-remote-salary-week')(null, { weekStart: WEEK }) as {
+        ok: boolean
+        data: { payments: Array<{ id: string; recordedByName?: string | null }> }
+      }
+      expect(res.data.payments.map(p => [p.id, p.recordedByName])).toEqual([
+        ['a', 'Jefe de la nube'],
+        ['b', 'Cajera'],
+        ['c', null],
+      ])
     })
   })
 })

@@ -110,6 +110,14 @@ const hw: HwApi = {
     return () => ipcRenderer.removeListener(IPC.OFFLINE_SESSION_REVOKED, listener)
   },
 
+  getConnectionState: () => ipcRenderer.invoke(IPC.GET_CONNECTION_STATE),
+
+  onConnectionChanged: cb => {
+    const listener = (_event: Electron.IpcRendererEvent, data: { online: boolean }) => cb(data.online)
+    ipcRenderer.on(IPC.CONNECTION_CHANGED, listener)
+    return () => ipcRenderer.removeListener(IPC.CONNECTION_CHANGED, listener)
+  },
+
   onDebtSyncUpdated: cb => {
     const listener = () => cb()
     ipcRenderer.on(IPC.DEBT_SYNC_UPDATED, listener)
