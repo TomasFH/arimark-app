@@ -23,7 +23,7 @@ Orden acordado el 2026-12-12 (a la noche): **primero el 4 (deudas de proveedores
   - Las cajeras también ven el estado (ya ven los números de la caja).
   - La cuenta es la de la pantalla de cierre (apertura + efectivo + señas + cobros de fiado + ingresos − gastos). Revisado en el código: la ficha sellada da lo mismo, así que el estado coincide con lo que vio la cajera. La cuenta del Resumen de la nota de `POST_1.0.md` era otra.
   - El margen de los jefes se guarda en la ficha de cada local (`stores`), igual en todos: se lee con los locales, sin lecturas nuevas y sin cambiar reglas. El turno guarda el suyo al cerrar; los turnos viejos usan el de hoy.
-- **«Quedó en la caja» aparece dos veces** en el detalle de un turno cerrado: dejar una.
+- **«Quedó en la caja» aparece dos veces:** arreglado en `2caf49b`. Si se puede corregir el cierre, aparece solo al lado de «Corregir cierre»; si no, en las cuentas de la caja.
 
 ## Tamaño de pantalla (primera semana de enero)
 
