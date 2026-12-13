@@ -8,6 +8,12 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 
 ## En preparación
 
+(nada todavía)
+
+---
+
+## 0.7.15 — instalador armado el 12 de diciembre de 2026
+
 ### Mercadería recibida
 
 - **«Ver cuenta» abre en el local que se está mirando.** Antes, si en Mercadería recibida se cambiaba a otro local (por ejemplo de San Martín a Camarones) y se tocaba «Ver cuenta de…», la cuenta se abría siempre en el local de la cajera. Ahora se abre en el local que estaba elegido en la pantalla. Si estaba en «Todos los locales», sigue abriendo en el local de la cajera.

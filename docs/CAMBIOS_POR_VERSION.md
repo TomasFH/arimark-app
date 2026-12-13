@@ -6,6 +6,29 @@ Empezó con la 0.7.12. Para versiones anteriores, ver Novedades.
 
 ---
 
+## 0.7.15 — 12 de diciembre de 2026
+
+**Nuevo**
+- Contador de billetes en Menú → Caja, con borrador durante el turno.
+- Resumen → Ventas: línea «Sin saber el medio».
+- Deudas: aviso «Saldo sin confirmar: falta internet».
+
+**Cambió**
+- El Resumen suma las correcciones hechas después de cerrar un turno.
+- «Ver cuenta» abre en el local que se está mirando.
+- Sin internet, «Saldar deuda» registra el pago; «Ajustar deuda» espera a que vuelva la conexión.
+- «Ajustar deuda» avisa si un local no se conecta hace más de media hora.
+- En el Menú de la caja dice «Saldar deuda».
+
+**Se quitó**
+- «Cambiar forma de pago» en el Historial: se anula la venta y se carga de nuevo.
+
+**Arreglado**
+- El saldo de una deuda ya no aparece inflado cuando falla internet.
+- Lo cargado sin internet suma al saldo apenas sube, y nada se cuenta dos veces.
+- Borrar un gasto con deuda sin internet se borra en la nube cuando vuelve la conexión.
+- Una conexión mala ya no cierra la sesión de la cajera.
+
 ## 0.7.14 — 11 de diciembre de 2026
 
 **Nuevo**

@@ -6,6 +6,8 @@ Para seguir en Claude Code. No publica reglas ni arma instalador.
 
 Para un chat nuevo: «leé el HANDOFF y decime en qué quedamos».
 
+- **0.7.15 armada el 12/12 a la noche** (contador de billetes, Resumen con correcciones y «Sin saber el medio», «Ver cuenta» por local, saldo de deudas sin internet y subida única). Instalador: `apps/desktop/release/Arimark App Setup 0.7.15.exe`. **Migraciones locales nuevas: `0080` y `0081`** (se aplican solas). Reglas ya publicadas el 12/12. Instalar en todas las PCs a la vez; el celu tiene cambios de deudas que todavía no se publicaron. Después de instalar en Camarones, un jefe corrige lo de Oso con internet (punto 4 de `docs/ANTES_DE_LA_1.0.md`). Pendiente: probar deudas sin internet en la PC de casa.
+
 - **Rama `kretz-pesos-enteros`.** Versión **0.7.13** armada el 11/12 a la noche (Pedidos por día, «(N tickets)», unión de copias sin PLU + «Otros» en todos los locales, zoom por usuaria). Sin migraciones nuevas ni reglas. Instalador: `apps/desktop/release/Arimark App Setup 0.7.13.exe`. Se instala en Camarones esa misma noche para probar la unión de copias.
 - **Pruebas que debe el desarrollador:**
   - en Camarones, con la 0.7.13: que las copias «Falta PLU» con gemelo de mismo nombre y precio desaparezcan (Carbón chico/grande/especial, Chicken finger, Corazón, Longaniza, Medallones, Morcilla Vasca, Pan rallado, Papas, Patitas…) y que «Otros» exista. Las de otro precio quedan para un jefe. Carré, Centro de entraña y Delantero(s) no son copias: los cargó una empleada, y Delantero está bien así;
