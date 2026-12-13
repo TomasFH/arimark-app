@@ -2,16 +2,16 @@
 
 Para seguir en Claude Code. No publica reglas ni arma instalador.
 
-## Seguir desde acá (2026-12-12 a la noche, manda sobre todo lo demás)
+## Seguir desde acá (2026-12-13 a la noche, manda sobre todo lo demás)
 
 Para un chat nuevo: «leé el HANDOFF y decime en qué quedamos».
 
-- **Rama `kretz-pesos-enteros`, subida a GitHub** (último commit `8c28c7e`). Subir seguido a esta rama, nunca a main.
+- **Rama `kretz-pesos-enteros`, subida a GitHub** (subida al 13/12 a la noche). Subir seguido a esta rama, nunca a main.
 - **0.7.15 armada el 12/12 a la noche** e instalada en la PC de casa; el desarrollador la está pasando a Camarones. Instalador: `apps/desktop/release/Arimark App Setup 0.7.15.exe`. Migraciones locales nuevas `0080` y `0081` (se aplican solas). Reglas publicadas el 12/12. Trae: contador de billetes, Resumen con correcciones y «Sin saber el medio», «Ver cuenta» por local, saldo de deudas sin internet y subida única de movimientos. Detalle en `docs/NOVEDADES.md` y `docs/CAMBIOS_POR_VERSION.md`.
 - **Después de la 0.7.15 (para el próximo instalador):** el Historial muestra en su día los turnos que empiezan después de las 21 (antes usaba el día UTC y los escondía hasta el día siguiente).
 - **Lo que falta, en orden:**
   1. Probar deudas sin internet en la PC de casa (no con TeamViewer abierto): «Saldar deuda» registra el pago, «Ajustar deuda» queda bloqueado, al volver internet el aviso se va solo.
-  2. Historial compacto: **hecho el 13/12 y probado en modo pruebas** (claro y oscuro bien). Falta probarlo en `dev:prod` y armar el instalador 0.7.16 (migración `0082`, sin reglas). Incluye «antes → Corregido» en la lista y el detalle, el margen en la pantalla de cierre, el botón «Cargar turnos cerrados» del panel de pruebas y el botón para entrar como jefe en modo pruebas. Lo que queda por mirar, en el punto 2 de `docs/ANTES_DE_LA_1.0.md`. Migración `0082`. Sin cambiar reglas. Piezas: `packages/shared/src/shiftCashStatus.ts` (la cuenta), `electron/db/cashMargin.ts` y `ipc/cashMargin.handler.ts` (el margen), `electron/licensing/historyCashStatus.ts` (estado de la lista con correcciones), `CashMarginSetting` en «Gestión de locales», `CashStatusBadge` y el detalle con «Ver detalle» en `HistoryScreen`.
+  2. Historial compacto: **hecho el 13/12 y probado en modo pruebas** (claro y oscuro bien). Falta probarlo en `dev:prod` y armar el instalador 0.7.16 (migración `0082`, sin reglas). Incluye «antes → Corregido» en la lista y el detalle, el margen en la pantalla de cierre, el botón «Cargar turnos cerrados» del panel de pruebas y el botón para entrar como jefe en modo pruebas. Lo que queda por mirar, en el punto 2 de `docs/ANTES_DE_LA_1.0.md`. **También del 13/12, probado en la PC de casa:** en turnos abiertos en otra PC no aparece ninguna corrección (`openedHere`, de `shifts.openedLocally`) y lo dice en una línea; «Corregir cierre» pasó al título «Caja» y se sacó «Se retiró» del detalle (era «Entregó»). Corregir desde cualquier PC quedó en `POST_1.0.md`. Migración `0082`. Sin cambiar reglas. Piezas: `packages/shared/src/shiftCashStatus.ts` (la cuenta), `electron/db/cashMargin.ts` y `ipc/cashMargin.handler.ts` (el margen), `electron/licensing/historyCashStatus.ts` (estado de la lista con correcciones), `CashMarginSetting` en «Gestión de locales», `CashStatusBadge` y el detalle con «Ver detalle» en `HistoryScreen`.
   3. Tamaño de pantalla (primera semana de enero).
   4. Stock.
 - **0.7.15 instalada en Camarones (12/12).** Oso resuelto: el desarrollador ajustó la deuda a mano a **$996.053** (igual al cuaderno). Las visitas del 11 y 12/12 no se corrigieron: el stock y los costos de esos días quedan corridos, aceptado. Si el saldo vuelve a desviarse, revisar.
@@ -22,7 +22,7 @@ Para un chat nuevo: «leé el HANDOFF y decime en qué quedamos».
 - **Errores ya conocidos (no de estos cambios):** tipos en `bags.ts`, `BagsPanel.tsx` y dos pruebas; la prueba de Vales deja dos avisos de promesa sin manejar (la suite termina con código de error por eso).
 - **PowerShell:** el desarrollador habilitó scripts (`Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`); `pnpm` ya debería andar sin `.cmd`.
 - **Tamaño de pantalla:** primera semana de enero de 2027. Todo decidido en `docs/TAMANO_DE_PANTALLA.md`. El «Tamaño» también va por usuaria.
-- **No guardar en git** (son de otros chats o del desarrollador): `AGENTS.md`, `PLAN.md`, `docs/POST_1.0.md`, `docs/STOCK_DOMINIO_FUNCIONAL.md`, `docs/FAMILIAS_PROPUESTA.md`, y nada de `docs/privado/`.
+- **No guardar en git:** nada de `docs/privado/`. El 13/12 el desarrollador pidió guardar el resto de los docs (`AGENTS.md`, `PLAN.md`, `POST_1.0.md`, `STOCK_DOMINIO_FUNCIONAL.md`, `FAMILIAS_PROPUESTA.md`).
 - **Ramas en pausa:** usan la migración 0078 y hay que renumerarlas si se retoman.
 
 ## Estado al 2026-12-01 (manda sobre lo de abajo)
