@@ -306,7 +306,7 @@ export default function SalaryPaymentModal({ onClose, onPaid, isBoss = false }: 
       <div className="flex flex-col bg-panel border border-line rounded-xl shadow-2xl w-full max-w-lg max-h-[90vh]">
         <div className="flex items-center justify-between gap-2 min-w-0 border-b border-line px-5 py-3">
           <div className="min-w-0 flex-1">
-            <h2 className="text-sm font-bold text-ink truncate">Liquidación semanal</h2>
+            <h2 className="text-sm font-bold text-ink truncate">Pagar sueldos</h2>
             <p className="text-[10px] text-muted mt-0.5 truncate" title={weekLabel}>
               Semana {weekLabel} · lun–dom
             </p>

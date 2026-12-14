@@ -119,7 +119,7 @@ export default function EmployeesScreen({
             className="shrink-0 px-3 py-2 rounded-lg border border-line text-xs text-ink hover:bg-hover hover:text-ink transition-colors"
             title="Sueldo menos vales de la semana"
           >
-            Liquidación
+            Pagar sueldos
           </button>
         )}
         <button

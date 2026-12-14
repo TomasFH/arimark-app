@@ -8,7 +8,9 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 
 ## En preparación
 
-Nada todavía.
+### Sueldos
+
+- **«Liquidación» pasa a llamarse «Pagar sueldos».** Es la misma pantalla: cambia solo el nombre, en el Menú de la caja y en Personal.
 
 ---
 

@@ -158,7 +158,7 @@ export default function StaffScreen({ onBack, isBoss = false }: Props) {
             onClick={() => setShowLiquidation(true)}
             title="Sueldo menos vales de la semana"
           >
-            Liquidación
+            Pagar sueldos
           </Button>
         )}
       </div>

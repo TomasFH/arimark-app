@@ -1735,7 +1735,7 @@ export default function CashierScreen({
                       />
                       <ListRow
                         dense
-                        title="Liquidación"
+                        title="Pagar sueldos"
                         leading={menuLeading(<IconPayroll />)}
                         onClick={() => { setShowSalaryModal(true); closeMenu() }}
                       />
