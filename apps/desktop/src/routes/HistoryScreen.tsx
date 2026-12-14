@@ -4,7 +4,7 @@
  * Panel izquierdo: lista de turnos (abiertos y cerrados) con filtro por rango de fechas.
  * Panel derecho: detalle completo del turno seleccionado.
  */
-import { ItemPriceNote, SaleNotesLine, SalePriceChangedTag, saleHasPriceFlag } from '../components/SalePriceInfo'
+import { ItemPriceNote, SaleNotesLine, SalePriceChangedTag, SaleSurchargeLine, saleHasPriceFlag } from '../components/SalePriceInfo'
 import { useState, useEffect, useCallback, useRef } from 'react'
 import CashHandoverAuditCard from '../components/CashHandoverAuditCard'
 import { Button } from '../components/ui'
@@ -25,7 +25,7 @@ import {
   type HistoryVisitReturnState,
 } from '../lib/historyVisitReturn'
 import { clampHistoryRange, planHistoryFetch, type HistorySpan } from '../lib/historyRange'
-import { cashierHistoryWindow, civilYmd, closeAmountsForStatus, DEFAULT_CASH_MARGIN, displayedCashLeft, exceptionalDiscountLabel, injectHistoryLabel, isShiftCorrectable, isSobreAparte, shiftCashStatus, type ShiftCashStatus } from '@carniceria/shared'
+import { cashierHistoryWindow, civilYmd, closeAmountsForStatus, DEFAULT_CASH_MARGIN, displayedCashLeft, exceptionalDiscountLabel, injectHistoryLabel, surchargeLabel, isShiftCorrectable, isSobreAparte, shiftCashStatus, type ShiftCashStatus } from '@carniceria/shared'
 import { CashStatusWithHistory } from '../components/CashStatusBadge'
 import type { HistoryShiftRow, HistoryShiftDetail, GetHistoryShiftsPayload, StoreRow, PartialDeliveryRow } from '../types/hw-api'
 import { SaleAmountHitLine, SaleAmountSearchField, useSaleAmountSearch } from '../components/SaleAmountSearch'
@@ -968,7 +968,9 @@ function ShiftDetail({
             const amountHit = amountSearch.hitBySale.get(sale.id)
             const apartLabel = sale.discountException
               ? exceptionalDiscountLabel(sale.discountPercent ?? 0)
-              : null
+              : (sale.surchargeAmount ?? 0) > 0
+                ? surchargeLabel(sale.surchargePercent ?? 0)
+                : null
             const discountAmount = sale.discountAmount ?? 0
             const listPrice = discountAmount > 0 ? sale.total + discountAmount : null
             const slices = (sale.payments ?? []).filter(pay => pay.amount > 0)
@@ -1058,6 +1060,7 @@ function ShiftDetail({
                       <ItemPriceNote item={item} />
                     </div>
                   ))}
+                  <SaleSurchargeLine amount={sale.surchargeAmount} percent={sale.surchargePercent} />
                 </div>
               )}
               {sale.notes && <div className="mt-1.5"><SaleNotesLine notes={sale.notes} /></div>}

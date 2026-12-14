@@ -2,10 +2,12 @@ import { useEffect, useRef, useState } from 'react'
 import {
   cashDiscountPreconditions,
   quoteCashDiscount,
+  saleSurchargeAmount,
   type CashDiscountRule,
 } from '@carniceria/shared'
 import NumericInput from './NumericInput'
 import BagsPanel from './BagsPanel'
+import SurchargeControl from './SurchargeControl'
 import { parseNumericInput, formatIntegerWithDots } from '../lib/numericInput'
 import { formatARS } from '../lib/datetime'
 import type { ProductRow, SalePaymentPayload } from '../types/hw-api'
@@ -52,11 +54,12 @@ interface Props {
     notes?: string,
     discountPercent?: number,
     discountException?: boolean,
+    surchargePercent?: number,
   ) => void
-  /** Llamado cuando la cajera elige cobro diferido (fiado). */
-  onFiado?: () => void
-  /** Cobra la venta entera a cuenta de un proveedor: baja lo que se le debe. */
-  onProviderAccount?: () => void
+  /** Llamado cuando la cajera elige cobro diferido (fiado). Lleva el recargo tildado, si hay. */
+  onFiado?: (surchargePercent?: number) => void
+  /** Cobra la venta entera a cuenta de un proveedor: baja lo que se le debe. Lleva el recargo, si hay. */
+  onProviderAccount?: (surchargePercent?: number) => void
   onClose: () => void
   /** Medio ya elegido al abrir (F1–F3 y F9 desde la venta). No confirma solo. */
   initialMethod?: PaymentMethod
@@ -151,6 +154,15 @@ export default function PaymentModal({
   const [applyPercentText, setApplyPercentText] = useState(() => String(rule.percent))
   const [exceptionPercentText, setExceptionPercentText] = useState(() => String(rule.percent))
 
+  /** Recargo de esta venta. Con recargo no hay descuento: es una cosa o la otra. */
+  const [surchargeOn, setSurchargeOn] = useState(false)
+  const [surchargePercentText, setSurchargePercentText] = useState('')
+  const [surchargeMissing, setSurchargeMissing] = useState(false)
+  const surchargeRef = useRef<HTMLInputElement>(null)
+  const surchargePercent = surchargeOn ? percentFromText(surchargePercentText) : 0
+  const surchargeAmount = saleSurchargeAmount({ itemTotal, depositAmount, percent: surchargePercent })
+  const discountAllowed = !surchargeOn
+
   const preconditionsOk = cashDiscountPreconditions({
     rule,
     itemTotal,
@@ -177,8 +189,10 @@ export default function PaymentModal({
         cashAmount: splitCashAmount,
       })
     : null
-  const showApplyControl = (mode === 'cash-detail' && preconditionsOk) || (splitQuote?.eligible === true)
-  const showExceptionControl = !showApplyControl && !(mode === 'single' && preconditionsOk)
+  const showApplyControl = discountAllowed
+    && ((mode === 'cash-detail' && preconditionsOk) || (splitQuote?.eligible === true))
+  const showExceptionControl = discountAllowed
+    && !showApplyControl && !(mode === 'single' && preconditionsOk)
   const showPercentField =
     (showApplyControl && applyDiscount) || (showExceptionControl && exceptionDiscount)
 
@@ -222,8 +236,10 @@ export default function PaymentModal({
     depositDigitalAmount,
     remainderIncludesCash: true,
   })
-  const chargeTotal = quote.amountDue
-  const discountHint = quote.eligible
+  const chargeTotal = quote.amountDue + surchargeAmount
+  const discountHint = !discountAllowed
+    ? null
+    : quote.eligible
     ? {
         lead: `${showApplyControl ? 'Desc. efectivo' : 'Descuento'}: ${quote.discountPercent}% sobre ${formatARS(quote.discountBase)}`,
         discounted: quote.discountedTotal,
@@ -255,9 +271,35 @@ export default function PaymentModal({
     setExceptionDiscount(checked)
   }
 
+  function handleSurchargeToggle(checked: boolean) {
+    setSurchargeOn(checked)
+    setSurchargeMissing(false)
+    if (!checked) return
+    setExceptionDiscount(false)
+    requestAnimationFrame(() => surchargeRef.current?.focus())
+  }
+
+  function handleSurchargePercentChange(value: string) {
+    setSurchargePercentText(clampPercentText(value))
+    setSurchargeMissing(false)
+  }
+
+  /** Casilla tildada sin %: no se cobra, se marca el campo y se explica. */
+  function surchargeBlocked(): boolean {
+    if (!surchargeOn || surchargePercent > 0) return false
+    setSurchargeMissing(true)
+    surchargeRef.current?.focus()
+    return true
+  }
+
   function confirmWithNotes(payments: SalePaymentPayload[]) {
+    if (surchargeBlocked()) return
     const trimmed = notes.trim()
     const note = trimmed || undefined
+    if (surchargePercent > 0) {
+      onConfirm(payments, note, undefined, undefined, surchargePercent)
+      return
+    }
     if (showApplyControl && remainderCash && applyDiscount) {
       onConfirm(payments, note, applyPercent)
       return
@@ -440,6 +482,24 @@ export default function PaymentModal({
 
   const confirmLabel = `Confirmar cobro · ${formatARS(chargeTotal)}`
 
+  // En crédito el recargo es casi siempre: la casilla se ve más.
+  const surchargeProminent = mode === 'credit-detail'
+    || (mode === 'split' && rows.some(r => r.method === 'credit'))
+  // Con un descuento tildado no se ofrece recargo: es una cosa o la otra.
+  const discountChecked = (showApplyControl && applyDiscount) || (showExceptionControl && exceptionDiscount)
+  const surchargeControl = (
+    <SurchargeControl
+      ref={surchargeRef}
+      checked={surchargeOn}
+      onToggle={handleSurchargeToggle}
+      percentText={surchargePercentText}
+      onPercentChange={handleSurchargePercentChange}
+      amount={surchargeAmount}
+      prominent={surchargeProminent}
+      missing={surchargeMissing}
+    />
+  )
+
   const footer = (() => {
     if (mode === 'single') {
       return (
@@ -448,14 +508,21 @@ export default function PaymentModal({
           {onProviderAccount && (
             <Button
               variant="ghost"
-              onClick={onProviderAccount}
+              onClick={() => {
+                if (!surchargeBlocked()) onProviderAccount(surchargePercent || undefined)
+              }}
               title="El proveedor se lleva la mercadería y baja lo que se le debe"
             >
               A cuenta de proveedor
             </Button>
           )}
           {onFiado && (
-            <Button variant="ghost" onClick={onFiado} title="El cliente se lleva la mercadería y paga después">
+            <Button
+              variant="ghost"
+              onClick={() => {
+                if (!surchargeBlocked()) onFiado(surchargePercent || undefined)
+              }}
+              title="El cliente se lleva la mercadería y paga después">
               Fiado
             </Button>
           )}
@@ -530,8 +597,12 @@ export default function PaymentModal({
         </div>
       )}
     >
+      {surchargeProminent && (
+        <div className="mb-3">{surchargeControl}</div>
+      )}
+      <div className="mb-2 flex min-w-0 flex-wrap items-start gap-x-5 gap-y-1">
       {(showApplyControl || showExceptionControl) && (
-        <label className="mb-2 flex cursor-pointer select-none items-center gap-2">
+        <label className="flex cursor-pointer select-none items-center gap-2">
           <input
             type="checkbox"
             checked={showApplyControl ? applyDiscount : exceptionDiscount}
@@ -549,6 +620,8 @@ export default function PaymentModal({
           </span>
         </label>
       )}
+      {!surchargeProminent && !discountChecked && surchargeControl}
+      </div>
       {showPercentField && (
         <div className="mb-3 flex items-center gap-2 min-w-0">
           <label

@@ -24,6 +24,7 @@ import {
   quoteCashDiscount,
   remainderIncludesCash,
   resolveCashDiscountRule,
+  saleSurchargeAmount,
   saleTotalFromQuote,
   salePriceFlag,
   weekdayInTimeZone,
@@ -93,6 +94,11 @@ const createSaleSchema = z
     discountPercent: z.number().int().min(0).max(100).optional(),
     /** Tilde de descuento excepcional: aplica el % aunque no haya mínimo ni efectivo. */
     discountException: z.boolean().optional(),
+    /**
+     * Recargo de esta venta, en %. Va en cualquier medio, fiado o proveedor.
+     * Nunca junto con un descuento: con recargo no se descuenta nada.
+     */
+    surchargePercent: z.number().int().min(1).max(100).optional(),
     /** Totales de ticket escaneados. Cada línea con `ticketNo` tiene que apuntar a uno. */
     tickets: z.array(saleTicketSchema).max(30).optional(),
   })
@@ -105,12 +111,17 @@ const createSaleSchema = z
     { message: 'Los tickets de la venta no coinciden con sus productos.' },
   )
   .refine(
+    data => data.surchargePercent === undefined || (data.discountException !== true && !data.discountPercent),
+    { message: 'Recargo o descuento: los dos juntos no.' },
+  )
+  .refine(
     data => {
       // En ventas fiado el pago es diferido: no se valida la suma
       if (data.isDebt) return true
       const itemTotal = Math.round(data.items.reduce((sum, i) => sum + i.subtotal, 0))
       const credit = Math.round(data.depositCredit ?? 0)
-      const net = itemTotal - credit
+      const surcharge = saleSurchargeAmount({ itemTotal, depositAmount: credit, percent: data.surchargePercent ?? 0 })
+      const net = itemTotal - credit + surcharge
       if (net === 0) return data.payments.length === 0
       if (data.payments.length === 0) return false
       const paymentTotal = Math.round(data.payments.reduce((sum, p) => sum + p.amount, 0))
@@ -156,6 +167,7 @@ export function registerSaleHandlers(): void {
       depositCredit,
       discountPercent: saleDiscountPercent,
       discountException: saleDiscountException,
+      surchargePercent: saleSurchargePercent,
       tickets,
     } = parsed.data
     const itemTotal = Math.round(items.reduce((sum, i) => sum + i.subtotal, 0) * 100) / 100
@@ -249,8 +261,18 @@ export function registerSaleHandlers(): void {
     if (saleDiscountPercent !== undefined) {
       rule = normalizeCashDiscountRule(rule.minAmount, saleDiscountPercent)
     }
+    // Con recargo no hay descuento: es una cosa o la otra.
+    if (saleSurchargePercent !== undefined) {
+      rule = normalizeCashDiscountRule(rule.minAmount, 0)
+    }
+    const surchargeAmount = saleSurchargeAmount({
+      itemTotal,
+      depositAmount,
+      percent: saleSurchargePercent ?? 0,
+    })
+    const surchargePercent = surchargeAmount > 0 ? saleSurchargePercent ?? 0 : 0
 
-    const discountException = saleDiscountException === true && isDebt !== true
+    const discountException = saleDiscountException === true && isDebt !== true && surchargeAmount === 0
     const cashPaid = payments
       .filter(p => p.paymentMethod === 'cash')
       .reduce((sum, p) => sum + p.amount, 0)
@@ -268,21 +290,23 @@ export function registerSaleHandlers(): void {
       force: discountException,
     })
 
+    const amountDue = quote.amountDue + surchargeAmount
     if (!isDebt) {
       const paymentTotal = Math.round(payments.reduce((sum, p) => sum + p.amount, 0))
-      if (quote.amountDue === 0) {
+      if (amountDue === 0) {
         if (payments.length !== 0) {
           return { ok: false, error: 'La suma de pagos no coincide con el total de la venta.', code: 'INVALID_PAYLOAD' }
         }
-      } else if (Math.abs(paymentTotal - quote.amountDue) >= 0.5) {
+      } else if (Math.abs(paymentTotal - amountDue) >= 0.5) {
         return { ok: false, error: 'La suma de pagos no coincide con el total de la venta.', code: 'INVALID_PAYLOAD' }
       }
     }
 
     // La seña va adentro del total: es parte de lo que valió la venta.
-    const total = isDebt
+    // El recargo va adentro del total, también en el fiado: la deuda lo incluye.
+    const total = (isDebt
       ? itemTotal
-      : saleTotalFromQuote(quote, itemTotal)
+      : saleTotalFromQuote(quote, itemTotal)) + surchargeAmount
     // Fiado de un pedido: si la seña ya cubre todo, no queda nada para fiar.
     if (isDebt && itemTotal - depositAmount <= 0) {
       return { ok: false, error: 'La seña ya cubre todo el pedido: no queda nada para fiar.', code: 'NOTHING_TO_FIAR' }
@@ -326,6 +350,8 @@ export function registerSaleHandlers(): void {
             discountAmount,
             discountPercent,
             discountException,
+            surchargeAmount,
+            surchargePercent,
             ticketsJson: tickets && tickets.length > 0 ? JSON.stringify(tickets) : null,
             createdAt: now,
             createdBy: session.userId,
@@ -462,6 +488,8 @@ export function registerSaleHandlers(): void {
           discountException: sales.discountException,
           discountPercent: sales.discountPercent,
           discountAmount: sales.discountAmount,
+          surchargeAmount: sales.surchargeAmount,
+          surchargePercent: sales.surchargePercent,
           notes: sales.notes,
           ticketsJson: sales.ticketsJson,
           createdAt: sales.createdAt,
@@ -595,6 +623,8 @@ export function registerSaleHandlers(): void {
           discountException: s.discountException,
           discountPercent: s.discountPercent,
           discountAmount: s.discountAmount,
+          surchargeAmount: s.surchargeAmount,
+          surchargePercent: s.surchargePercent,
           notes: s.notes ?? null,
           items: itemsBySale.get(s.id) ?? [],
           tickets: parseSaleTickets(s.ticketsJson),

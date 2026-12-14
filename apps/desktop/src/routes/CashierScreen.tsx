@@ -36,7 +36,7 @@ import type { SaleItemDraft, SaleItemPayload, SalePaymentPayload, ShiftInfo, Ses
 import { formatARS, formatKg } from '../lib/datetime'
 import { applyColorScheme, type ColorScheme } from '../lib/theme'
 import { useBarcodeScanner } from '../lib/useBarcodeScanner'
-import { argentinaMidnightIso, readScaleCode, normalizeCashDiscountRule, parseCashDiscountSchedule, resolveCashDiscountRule, weekdayInTimeZone, type CashDiscountBlock } from '@carniceria/shared'
+import { argentinaMidnightIso, readScaleCode, normalizeCashDiscountRule, saleSurchargeAmount, parseCashDiscountSchedule, resolveCashDiscountRule, weekdayInTimeZone, type CashDiscountBlock } from '@carniceria/shared'
 import { applySpecialUnitPrice, assignCatalogProduct, buildItemFromBarcode, linkSaleCut, readScaleTicket, resolveScannedItem, type OpenPriceRequest } from '../lib/barcodeItem'
 import { addBagToCart, collapseDuplicateBags, removeBagQuantity } from '../lib/bags'
 import { useCatalogSyncReload } from '../lib/useCatalogSyncReload'
@@ -805,6 +805,13 @@ export default function CashierScreen({
   const pendingCatalog = cart.some(item => !item.productId)
   /** Monto neto a cobrar ahora: descuenta la seña del pedido activo */
   const cartNetTotal = Math.max(0, cartTotal - (activeOrder?.depositAmount ?? 0))
+  /** Recargo tildado en el cobro que sigue en el fiado o a cuenta de proveedor. */
+  const [pendingSurchargePercent, setPendingSurchargePercent] = useState<number | undefined>(undefined)
+  const pendingSurchargeAmount = saleSurchargeAmount({
+    itemTotal: cartTotal,
+    depositAmount: activeOrder?.depositAmount ?? 0,
+    percent: pendingSurchargePercent ?? 0,
+  })
   const hasManualItems = cart.some(item => item.manualEntry)
 
   const addItem = useCallback((item: SaleItemDraft) => {
@@ -987,6 +994,7 @@ export default function CashierScreen({
     notes?: string,
     discountPercent?: number,
     discountException?: boolean,
+    surchargePercent?: number,
   ) {
     if (cart.length === 0) {
       setError('Agregá al menos un producto antes de confirmar.')
@@ -1010,6 +1018,7 @@ export default function CashierScreen({
         depositCredit: activeOrder?.depositAmount && activeOrder.depositAmount > 0 ? activeOrder.depositAmount : undefined,
         discountPercent,
         discountException,
+        surchargePercent,
         tickets: saleTicketsFromCart(),
       })
       if (!result.ok) {
@@ -1042,7 +1051,8 @@ export default function CashierScreen({
     setShowPaymentModal(true)
   }
 
-  const handleOpenProviderAccount = useCallback(() => {
+  const handleOpenProviderAccount = useCallback((surchargePercent?: number) => {
+    setPendingSurchargePercent(surchargePercent)
     setShowPaymentModal(false)
     setShowProviderAccount(true)
   }, [])
@@ -1050,10 +1060,17 @@ export default function CashierScreen({
   /** La venta entera, a cuenta del proveedor elegido. */
   async function handleConfirmProviderAccount(providerId: string) {
     setShowProviderAccount(false)
-    await handleConfirmSale([{ paymentMethod: 'provider', amount: cartTotal, providerId }])
+    await handleConfirmSale(
+      [{ paymentMethod: 'provider', amount: cartTotal + pendingSurchargeAmount, providerId }],
+      undefined,
+      undefined,
+      undefined,
+      pendingSurchargePercent,
+    )
   }
 
-  const handleOpenFiado = useCallback(() => {
+  const handleOpenFiado = useCallback((surchargePercent?: number) => {
+    setPendingSurchargePercent(surchargePercent)
     setShowPaymentModal(false)
     setDebtError(null)
     setShowDebtModal(true)
@@ -1092,6 +1109,7 @@ export default function CashierScreen({
         notes: payload.notes,
         orderId: activeOrder?.orderId,
         depositCredit: activeOrder?.depositAmount && activeOrder.depositAmount > 0 ? activeOrder.depositAmount : undefined,
+        surchargePercent: pendingSurchargePercent,
         tickets: saleTicketsFromCart(),
       })
       if (!saleResult.ok) {
@@ -1863,7 +1881,7 @@ export default function CashierScreen({
 
       {showProviderAccount && cart.length > 0 && (
         <ProviderAccountModal
-          total={cartTotal}
+          total={cartTotal + pendingSurchargeAmount}
           loading={loading}
           onConfirm={providerId => void handleConfirmProviderAccount(providerId)}
           onClose={() => setShowProviderAccount(false)}
@@ -1872,7 +1890,7 @@ export default function CashierScreen({
 
       {showDebtModal && cart.length > 0 && (
         <DebtModal
-          total={cartNetTotal}
+          total={cartNetTotal + pendingSurchargeAmount}
           depositAmount={activeOrder?.depositAmount ?? 0}
           onConfirm={handleConfirmFiado}
           onClose={handleCloseDebtModal}

@@ -407,6 +407,10 @@ export const sales = sqliteTable(
     discountPercent: integer('discount_percent').notNull().default(0),
     /** True solo si el tilde de descuento excepcional estuvo activo en el cobro. */
     discountException: integer('discount_exception', { mode: 'boolean' }).notNull().default(false),
+    /** Recargo de esta venta (pesos), ya sumado en `total`. 0 si no hubo. Nunca junto con descuento. */
+    surchargeAmount: integer('surcharge_amount').notNull().default(0),
+    /** % de recargo elegido en el cobro. 0 si no hubo. */
+    surchargePercent: integer('surcharge_percent').notNull().default(0),
     /**
      * Totales de ticket escaneados al cobrar (JSON de `SaleTicketRecord[]`).
      * Null = no se escaneó ningún total, o venta de antes del 0078.

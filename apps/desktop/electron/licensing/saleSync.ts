@@ -93,6 +93,8 @@ export async function pushUnsyncedSales(tenantId: string): Promise<void> {
         discountAmount: sale.discountAmount ?? 0,
         discountPercent: sale.discountPercent ?? 0,
         discountException: sale.discountException === true,
+        surchargeAmount: sale.surchargeAmount ?? 0,
+        surchargePercent: sale.surchargePercent ?? 0,
         tickets: parseSaleTickets(sale.ticketsJson),
         createdAt: sale.createdAt,
         createdBy: sale.createdBy,

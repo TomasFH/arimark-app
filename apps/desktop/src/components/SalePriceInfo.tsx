@@ -53,3 +53,14 @@ export function SaleNotesLine({ notes }: { notes?: string | null }) {
   if (!text) return null
   return <p className="break-words text-xs text-muted">Nota de la cajera: <span className="text-ink">{text}</span></p>
 }
+
+/** Renglón del recargo debajo de los productos: productos + recargo = total. */
+export function SaleSurchargeLine({ amount, percent }: { amount?: number; percent?: number }) {
+  if (!amount || amount <= 0) return null
+  return (
+    <div className="flex justify-between text-xs text-muted">
+      <span className="min-w-0 flex-1 truncate">Recargo{percent ? ` ${percent}%` : ''}</span>
+      <span className="ml-2 shrink-0 tabular-nums text-ink">+{formatARS(amount)}</span>
+    </div>
+  )
+}

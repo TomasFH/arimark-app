@@ -5,9 +5,9 @@
  * - ShiftSalesTable (default): la planilla. Cada venta confirmada se puede
  *   anular, con una ventana que pide confirmación.
  */
-import { ItemPriceNote, SaleNotesLine, SalePriceChangedTag, saleHasPriceFlag } from '../components/SalePriceInfo'
+import { ItemPriceNote, SaleNotesLine, SalePriceChangedTag, SaleSurchargeLine, saleHasPriceFlag } from '../components/SalePriceInfo'
 import { Fragment, useState } from 'react'
-import { exceptionalDiscountLabel } from '@carniceria/shared'
+import { exceptionalDiscountLabel, surchargeLabel } from '@carniceria/shared'
 import type { ShiftSaleRow } from '../types/hw-api'
 import { cancelSaleNotice } from '../lib/cancelSaleNotice'
 import { formatARS, formatKg } from '../lib/datetime'
@@ -162,7 +162,9 @@ export default function ShiftSalesTable({ sales, error, onReload, onCancelled }:
             const isOpen = expanded.has(s.id)
             const apartLabel = s.discountException
               ? exceptionalDiscountLabel(s.discountPercent ?? 0)
-              : null
+              : (s.surchargeAmount ?? 0) > 0
+                ? surchargeLabel(s.surchargePercent ?? 0)
+                : null
             const listPrice = s.discountAmount > 0 ? s.total + s.discountAmount : null
 
             return (
@@ -275,6 +277,7 @@ export default function ShiftSalesTable({ sales, error, onReload, onCancelled }:
                           </li>
                         ))}
                       </ul>
+                      <SaleSurchargeLine amount={s.surchargeAmount} percent={s.surchargePercent} />
                       {s.notes && <div className="mt-1.5"><SaleNotesLine notes={s.notes} /></div>}
                     </td>
                   </tr>

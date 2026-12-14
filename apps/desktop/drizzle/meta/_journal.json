@@ -589,6 +589,13 @@
       "when": 1797208300000,
       "tag": "0083_salary_void",
       "breakpoints": true
+    },
+    {
+      "idx": 84,
+      "version": "6",
+      "when": 1797226929382,
+      "tag": "0084_sale_surcharge",
+      "breakpoints": true
     }
   ]
 }

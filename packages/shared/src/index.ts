@@ -201,6 +201,7 @@ export {
   toggleDayInDiscountSchedule,
   updateDiscountBlockSlot,
 } from './cashDiscount'
+export { normalizeSurchargePercent, saleSurchargeAmount, surchargeLabel } from './saleSurcharge'
 export type {
   ButcherValeDiscountQuote,
   ButcherValeDiscountRule,

@@ -8,7 +8,14 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 
 ## En preparación
 
-Nada todavía.
+### Cobrar
+
+- **Recargo en una venta.** Antes, para cobrar un recargo había que cargar el monto extra con el PLU 999 «Otros». Ahora, en la pantalla de cobro, hay una casilla chica «Recargo»: se tilda, se escribe el % y el total sube solo. Sirve con cualquier medio de pago, en el cobro dividido, en el fiado (también si paga una parte y el resto queda debiendo) y a cuenta de proveedor. En crédito la casilla se ve más grande, arriba de las cuotas, pero hay que tildarla igual. Si se tilda y no se escribe el %, la app no cobra y marca el campo en rojo.
+- **Recargo o descuento, no los dos.** Con el recargo tildado no aparece el descuento, y con un descuento tildado no aparece el recargo.
+
+### Historial y ventas del turno
+
+- **Se ve el recargo de cada venta.** Al lado de la venta dice «recargo 10%», y debajo de los productos, «Recargo 10% +$…». El Resumen lo suma en «Vendió», sin línea aparte.
 
 ---
 

@@ -23,7 +23,7 @@ import {
   digitalAmountFromDeposit,
   depositPaymentsToJson,
 } from '../lib/depositPayments'
-import { argentinaCivilDay, argentinaEndOfDayIso, argentinaMidnightIso, buildCashHandoverAudit, coerceInjectReason, isSobreAparte, parseBillLines, parseMerchLinesFromUnknown, parseSaleTickets, parseTalonSummary, sobreAparteShown, type SaleLineSource, type SalePriceFlag, type SalePriceOrigin } from '@carniceria/shared'
+import { argentinaCivilDay, argentinaEndOfDayIso, argentinaMidnightIso, buildCashHandoverAudit, coerceInjectReason, isSobreAparte, normalizeSurchargePercent, parseBillLines, parseMerchLinesFromUnknown, parseSaleTickets, parseTalonSummary, sobreAparteShown, type SaleLineSource, type SalePriceFlag, type SalePriceOrigin } from '@carniceria/shared'
 import { historyListRowFromFicha } from './historyListRow'
 import { parsePartialDeliveries } from '../db/partialDeliveries'
 import { historyVisitLinesFromSnapshots, unpaidArrivalFromIntake } from './historyVisitLines'
@@ -114,6 +114,8 @@ interface FsSale {
   discountException?: boolean
   discountPercent?: number
   discountAmount?: number
+  surchargeAmount?: number
+  surchargePercent?: number
   notes?: string | null
   items?: FsSaleItem[]
   tickets?: unknown
@@ -216,6 +218,10 @@ function saleToHistoryRow(s: FsSale): HistorySaleRow {
     discountPercent: typeof s.discountPercent === 'number' && Number.isFinite(s.discountPercent)
       ? Math.min(100, Math.max(0, Math.round(s.discountPercent)))
       : 0,
+    surchargeAmount: typeof s.surchargeAmount === 'number' && Number.isFinite(s.surchargeAmount)
+      ? Math.max(0, Math.round(s.surchargeAmount))
+      : 0,
+    surchargePercent: normalizeSurchargePercent(s.surchargePercent),
     customerName: null,
     notes: typeof s.notes === 'string' ? s.notes : null,
     items: (s.items ?? []).map(i => ({

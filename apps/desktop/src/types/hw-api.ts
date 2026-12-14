@@ -643,6 +643,8 @@ export interface CreateSalePayload {
    * Aplica el porcentaje aunque no se cumplan mínimo y efectivo.
    */
   discountException?: boolean
+  /** Recargo de esta venta en % (1–100). Nunca junto con descuento. */
+  surchargePercent?: number
   /** Totales de ticket escaneados al cobrar. */
   tickets?: SaleTicketRecord[]
 }
@@ -700,6 +702,9 @@ export interface ShiftSaleRow {
   discountPercent?: number
   /** Pesos descontados. 0 si la venta se cobró al precio de lista. */
   discountAmount: number
+  /** Pesos de recargo, ya sumados en `total`. 0 si no hubo. */
+  surchargeAmount?: number
+  surchargePercent?: number
   /** Notas que escribió la cajera al cobrar. */
   notes?: string | null
   items: ShiftSaleItem[]
@@ -1656,6 +1661,9 @@ export interface HistorySaleRow {
   /** True solo si el tilde de excepción estuvo activo. El descuento de la regla no lo marca. */
   discountException?: boolean
   discountPercent?: number
+  /** Pesos de recargo, ya sumados en `total`. 0 si no hubo. */
+  surchargeAmount?: number
+  surchargePercent?: number
   /** Notas que escribió la cajera al cobrar. */
   notes?: string | null
   items: HistorySaleItem[]
