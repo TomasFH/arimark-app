@@ -21,9 +21,12 @@ Para un chat nuevo: «leé el HANDOFF y decime en qué quedamos».
   - Por qué existía «no guardar en git» `AGENTS.md`, `PLAN.md`, etc.: esos archivos **siempre estuvieron en git** (decenas de commits). La regla se escribió el 11/12 (`3bab4db`) porque tenían cambios a medio hacer de otros chats (stock pausado, familias) y un chat no debía guardar trabajo ajeno. No era por privacidad. Lo único privado es `docs/privado/`. Subirlos el 13/12 no trae problema.
 - **Lo que falta, en orden:**
   1. Probar deudas sin internet en la PC de casa (no con TeamViewer abierto): «Saldar deuda» registra el pago, «Ajustar deuda» queda bloqueado, al volver internet el aviso se va solo.
-  2. Historial compacto: **hecho el 13/12 y probado en modo pruebas** (claro y oscuro bien). Falta probarlo en `dev:prod` y armar el instalador 0.8.0 (migración `0082`, sin reglas). Incluye «antes → Corregido» en la lista y el detalle, el margen en la pantalla de cierre, el botón «Cargar turnos cerrados» del panel de pruebas y el botón para entrar como jefe en modo pruebas. Lo que queda por mirar, en el punto 2 de `docs/ANTES_DE_LA_1.0.md`. **También del 13/12, probado en la PC de casa:** en turnos abiertos en otra PC no aparece ninguna corrección (`openedHere`, de `shifts.openedLocally`) y lo dice en una línea; «Corregir cierre» pasó al título «Caja» y se sacó «Se retiró» del detalle (era «Entregó»). Corregir desde cualquier PC quedó en `POST_1.0.md`. Migración `0082`. Sin cambiar reglas. Piezas: `packages/shared/src/shiftCashStatus.ts` (la cuenta), `electron/db/cashMargin.ts` y `ipc/cashMargin.handler.ts` (el margen), `electron/licensing/historyCashStatus.ts` (estado de la lista con correcciones), `CashMarginSetting` en «Gestión de locales», `CashStatusBadge` y el detalle con «Ver detalle» en `HistoryScreen`.
-  3. Tamaño de pantalla (primera semana de enero).
-  4. Stock.
+  2. Tamaño de pantalla: uno de estos días (ya no espera a enero). **Meta: la 1.0 para la primera semana de enero de 2027.**
+  3. Tanda de rediseño (con propuestas antes de codear): «Caja cerrada» y la ventana de Vales. Detalle en `docs/ANTES_DE_LA_1.0.md`.
+  4. Mercadería recibida: mostrar los kilos de cada media res.
+  5. Stock.
+  - Reportes de errores a la nube: pasó a `docs/POST_1.0.md`.
+  - Descuento de vales de empleados: ya existe desde la 0.7.11 (Menú → Descuentos → «Vales de empleados»; viene en 0). El 14/12 el desarrollador creía que faltaba.
 - **0.7.15 instalada en Camarones (12/12).** Oso resuelto: el desarrollador ajustó la deuda a mano a **$996.053** (igual al cuaderno). Las visitas del 11 y 12/12 no se corrigieron: el stock y los costos de esos días quedan corridos, aceptado. Si el saldo vuelve a desviarse, revisar.
 - **El celu no se usa:** nadie lo tiene salvo el desarrollador y no se le da soporte. No avisar sobre él ni contarlo como pendiente.
 - **Dónde está la línea nueva del Resumen:** pestaña Ventas → «Efectivo y tarjeta», debajo de «Tarjeta y billetera». En la pestaña principal solo se nota en «Vendió».
@@ -31,7 +34,7 @@ Para un chat nuevo: «leé el HANDOFF y decime en qué quedamos».
 - **Pruebas viejas que siguen debidas:** 0.7.13 en Camarones (copias «Falta PLU» unidas y «Otros»), talones de la 0.7.12/0.7.14 en el local, zoom por usuaria con dos cajeras, Pedidos en claro y en oscuro.
 - **Errores ya conocidos (no de estos cambios):** tipos en `bags.ts`, `BagsPanel.tsx` y dos pruebas; la prueba de Vales deja dos avisos de promesa sin manejar (la suite termina con código de error por eso).
 - **PowerShell:** el desarrollador habilitó scripts (`Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`); `pnpm` ya debería andar sin `.cmd`.
-- **Tamaño de pantalla:** primera semana de enero de 2027. Todo decidido en `docs/TAMANO_DE_PANTALLA.md`. El «Tamaño» también va por usuaria.
+- **Tamaño de pantalla:** uno de estos días, antes de la 1.0. Todo decidido en `docs/TAMANO_DE_PANTALLA.md`. El «Tamaño» también va por usuaria.
 - **No guardar en git:** nada de `docs/privado/`. El 13/12 el desarrollador pidió guardar el resto de los docs (`AGENTS.md`, `PLAN.md`, `POST_1.0.md`, `STOCK_DOMINIO_FUNCIONAL.md`, `FAMILIAS_PROPUESTA.md`).
 - **Ramas en pausa:** usan la migración 0078 y hay que renumerarlas si se retoman.
 

@@ -120,6 +120,38 @@ La 1.0 es la PC. El celu queda para después de la 1.0, y quizás para más adel
   - El total que la app cobra es la **suma de los renglones ya truncados**, y la balanza trunca el total **una sola vez**. Por eso pueden diferir hasta ~$1 por renglón, siempre para abajo. Ejemplo real del 8/12: renglones $10.400,0 + $103.499,9 + $264.497,4; la app cobró $378.396 y el ticket dice $378.397,30. Los centavos ya no viajan en el código, así que no hay forma de calzarlos exactos sumando.
   - El único número que coincide exacto con el papel es el del **código de barras del total** (`20` + `999` + importe), que hoy la app ignora a propósito. Al hacer el control, leerlo y comparar con un margen de unos pocos pesos (el desarrollador propuso hasta $10).
 
+## Reportes de errores a la nube (con Opus; pasado de antes de la 1.0 el 2026-12-14)
+
+Idea del 2026-12-12. Que la app avise sola qué falló y qué se estaba haciendo, sin depender de que las cajeras lo cuenten. Los reportes los ve solo el desarrollador; ni las cajeras ni los jefes los ven.
+
+**Qué hay hoy.** Si una pantalla se rompe, aparece «Esta pantalla no se pudo mostrar» con Volver y Reintentar, pero abajo muestra el error técnico (en inglés). El error queda solo en el registro de esa PC. No cubre los errores al guardar, los del proceso principal ni la ventana entera que se cae.
+
+**Lo que ve la cajera.**
+- Un mensaje simple («Algo salió mal. Reintentá») y un código corto para dictar por teléfono. Sin texto técnico. Solo si la causa se puede explicar sin jerga, se dice cuál es.
+- El código tiene dos partes, por ejemplo `CAJA-12 · K7P3`: el **tipo** de error (el desarrollador le anota en el código una «posible causa», y esa lista crece con cada error real) y el **suceso** puntual (para buscarlo en la nube). Sin letras que se confundan (O/0, I/1).
+- Si se cae la ventana entera, se vuelve a cargar sola.
+
+**Qué se guarda de cada error.** Versión de la app, PC, local, usuaria, pantalla, el rastro de las últimas acciones (pantallas abiertas, botones tocados, sin contraseñas ni datos de clientes), y el horario: primera y última vez, y las horas de cada vez, con un tope.
+
+**Graves y leves (decidido el 2026-12-12).**
+- **Grave:** la cajera vio el cartel de error o la ventana se recargó. Se sube al instante; sin internet, apenas vuelve. Prioridad máxima.
+- **Leve:** falló algo por detrás y la cajera no se enteró. Queda en la PC y se sube todo junto al cerrar el turno. Si no hubo cierre (PC de casa, corte de luz, app cerrada a la fuerza), al abrir la app la próxima vez.
+- La clasificación es automática; nadie la decide a mano.
+- **Errores que se repiten:** no cambian de categoría solos, porque puede ser algo serio o un aviso que quedó informando a cada rato. Se destacan con una marca y el contador, para que se vean de un vistazo al consultar, y el desarrollador decide qué es.
+- **El mismo error en varias PCs o locales** también se destaca, aunque pase pocas veces en cada una: suele indicar una falla de la app y no de una PC puntual.
+
+**Cuidar la cuota gratis.** El mismo error en la misma PC se junta en un solo reporte con contador («pasó 37 veces»), con tope por día. Los leves suben en un solo envío. Las PCs solo pueden escribir reportes, nunca leerlos. Las lecturas son solo las del desarrollador al consultar.
+
+**No son errores:** quedarse sin internet o sin balanza. Ya tienen su aviso y no van a los reportes.
+
+**Para que se entienda dónde falló.** En el instalador el código va comprimido y el «dónde» llega ilegible. En cada versión hay que guardar aparte (nunca en el instalador ni en GitHub público) el archivo que lo traduce.
+
+**Hecho por nosotros, sobre Firestore.** No se usa un servicio de afuera tipo Sentry: ya tenemos la nube, la subida que espera internet y las reglas, y así se controla qué se guarda.
+
+**Consultarlos:** solo el desarrollador. Falta decidir cómo (pantalla oculta de desarrollador o un comando).
+
+**Antes, de paso: limpiar los avisos de balanza.** Las balanzas ya andan bien. Sacar los avisos y registros que miran a cada momento si hay una balanza conectada, y dejar solo los que hagan falta de verdad.
+
 ## Deuda técnica del código (anotada 2026-11-29)
 
 No la ve la cajera. Hace más fácil que un error nuevo pase sin aviso. En orden de prioridad:

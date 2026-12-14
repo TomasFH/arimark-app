@@ -2,6 +2,8 @@
 
 Lo que falta hacer antes de la 1.0. Lo de después está en `docs/POST_1.0.md`. **Lo que se termina se borra de esta lista:** al desarrollador no le interesa repasar lo hecho, salvo que lo pida.
 
+**Meta: la 1.0 lista para la primera semana de enero de 2027** (decidido el 2026-12-14). El tamaño de pantalla ya no espera a enero: va uno de estos días.
+
 Orden acordado el 2026-12-12 (a la noche): **primero el 4 (deudas de proveedores), máxima prioridad**, y después el 2, el tamaño de pantalla y Stock. El caso de Oso mostró que, con internet inestable, la caja puede mostrar una deuda equivocada en millones sin avisar.
 
 ## 2. Historial compacto (mejor experiencia para los jefes)
@@ -13,10 +15,9 @@ Orden acordado el 2026-12-12 (a la noche): **primero el 4 (deudas de proveedores
   - El margen se guarda en cada turno al cerrar, para que cambiarlo no cambie los turnos viejos.
   - **El estado tiene que contar las correcciones** (ventas olvidadas, ventas o gastos anulados, cierre corregido). Si no, cargar la venta olvidada nunca le saca el «Sobró» al turno. La ficha sellada no se toca: se calcula con las correcciones encima.
   - La plata «Sin saber el medio» no entra en el efectivo esperado, pero se muestra al lado de la diferencia (ver `docs/CONTROL_DE_TALONES.md`, parte 3).
-  - Los tres estados («Dio bien», «Faltó», «Sobró», con el número al lado) y la revisión pendiente también están en `docs/POST_1.0.md`. Antes de mostrar colores, comprobar que la cuenta da igual que la pantalla de cierre en los 5 turnos con diferencias grandes.
+  - Los tres estados («Dio bien», «Faltó», «Sobró», con el número al lado) y la revisión pendiente también están en `docs/POST_1.0.md`.
 - **Más compacto.** Lo que muestra hoy el detalle está bien. Va un resumen corto, y lo de hoy se despliega con «ver detalle» o en una ventana.
-- **Hecho en código el 2026-12-13, falta probar en la app y armar instalador.** Migración local `0082` (margen en `stores` y en `shifts`). Sin cambiar reglas: el margen viaja en la ficha del local y en la del turno (ninguno está entre las claves de plata). Lo que falta mirar al probar:
-  - Que el estado coincida con lo que vio la cajera al cerrar, en los turnos con diferencias grandes de Camarones.
+- **Va en la 0.8.0.** El 2026-12-14 el desarrollador confirmó que el estado da bien. Migración local `0082` (margen en `stores` y en `shifts`). Sin cambiar reglas. A tener en cuenta:
   - La lista suma solo las correcciones que la PC ya tiene (no lee de la nube para eso). Una corrección hecha en otra PC se ve en el detalle, pero en la lista recién cuando esta PC la baja (por ejemplo, al mirar el Resumen de esa semana).
 - **Decidido el 2026-12-12:**
   - Arriba del detalle: fecha, turno, cajera, horario, total vendido y el estado de la caja con el número. «Cómo se cobró» y las cuentas de la caja van en «Ver detalle», desplegable en el mismo lugar. Las pestañas siguen igual.
@@ -37,18 +38,33 @@ No es urgente. Es diseño y experiencia: arrancar **proponiendo varios diseños*
 - **Fiados: volver de «Ver todos en Fiados» no tiene que reiniciar el Resumen.** Hoy, al volver, el Resumen arranca de cero (local, período y pestaña). Tiene que quedar como estaba.
 - **Ventas: «Ventas por hora» muestra una barra de desplazamiento abajo que casi no se mueve.** Las barras se pasan apenas del ancho. No tiene que aparecer: que las 24 horas entren en el ancho, o que el desplazamiento solo aparezca si de verdad hace falta.
 
-## Tamaño de pantalla (primera semana de enero)
+## Tamaño de pantalla (uno de estos días, antes de la 1.0)
 
 - Que las cajeras lean grande sin usar el zoom y sin que se rompan las pantallas. Todo lo decidido está en `docs/TAMANO_DE_PANTALLA.md`.
 
-## Una de las últimas: rediseño del resumen «Caja cerrada» (sin prioridad)
+## Tanda de rediseño (antes de la 1.0)
 
-Anotado el 2026-12-13. Es solo diseño: si no llega, pasa a `docs/POST_1.0.md`.
+Anotado el 2026-12-14. Una sesión dedicada a rediseñar algunas pantallas. Cada punto es una tarea aparte (no mezclar uno con otro), pero van juntos en esta tanda. En todos, el agente **propone varios diseños** al desarrollador antes de tocar código, y se revisa en claro y en oscuro.
+
+### Resumen «Caja cerrada»
+
+Anotado el 2026-12-13.
 
 - **Qué molesta:** son unas 25 líneas iguales, una abajo de la otra, en una columna angosta centrada (parece hecha para celular). Todo pesa lo mismo, así que no se ve qué importa.
 - **Qué se queda:** toda la información está bien; no se saca nada. Que la cajera no lea cada número es aceptable: lo que importa es si la caja dio bien. Si algo no cuadra, ahí se mira el detalle.
 - **Qué se busca:** que se note lo importante (el estado de la caja y los números del cierre) y lo demás quede de apoyo, aprovechando el ancho de la pantalla de la PC.
-- **Cómo arrancar:** el agente **propone varios diseños** al desarrollador antes de codear (recap en `src/lib/closeShiftRecap.ts`, pantalla en `CloseShiftScreen`). Revisar en claro y en oscuro.
+- **Dónde:** recap en `src/lib/closeShiftRecap.ts`, pantalla en `CloseShiftScreen`.
+
+### Ventana de Vales
+
+- **Qué se queda:** la columna de la izquierda (elegir el empleado).
+- **Qué molesta:** el centro se siente muy plano y los vales se apilan uno abajo del otro. Como hay pocos vales por semana hoy no se rompe, pero con muchos escalaría mal.
+- **Qué se busca:** otra forma de consultar los vales de la semana, que aguante muchos sin romperse.
+- **Dónde:** `src/routes/ValesModal.tsx`.
+
+## Mercadería recibida: los kilos de cada media res
+
+Anotado el 2026-12-14. En Mercadería recibida, una visita de medias reses muestra solo la cantidad y los kilos totales («Media res · 4 u · 412 kg»). A los jefes les importa mucho el peso de cada una. Hoy eso se ve en el Resumen (pestaña Mercadería, cada visita con los kilos de cada media separados por «·», de `visit.pieces`), pero también tiene que verse acá, en la fila del producto. Pantalla: `src/routes/IngresosScreen.tsx`.
 
 ## 4. Deudas de proveedores: el caso de Oso y dos fallas del saldo (con Opus)
 
@@ -101,35 +117,3 @@ Anotado el 2026-12-13. Es solo diseño: si no llega, pasa a `docs/POST_1.0.md`.
 3. **(Hecho en código el 12/12, sin commit: ahora usa el último saldo confirmado y avisa.)** Menor: mientras la caja no recibió el saldo de la nube (al abrir o sin internet), muestra la suma de lo que tiene esta PC, que puede estar incompleta. Se corrige sola al conectarse.
 
 No hace falta cambiar reglas de la nube.
-
-## Reportes de errores a la nube (de las últimas tareas, con Opus)
-
-Idea del 2026-12-12. Que la app avise sola qué falló y qué se estaba haciendo, sin depender de que las cajeras lo cuenten. Los reportes los ve solo el desarrollador; ni las cajeras ni los jefes los ven.
-
-**Qué hay hoy.** Si una pantalla se rompe, aparece «Esta pantalla no se pudo mostrar» con Volver y Reintentar, pero abajo muestra el error técnico (en inglés). El error queda solo en el registro de esa PC. No cubre los errores al guardar, los del proceso principal ni la ventana entera que se cae.
-
-**Lo que ve la cajera.**
-- Un mensaje simple («Algo salió mal. Reintentá») y un código corto para dictar por teléfono. Sin texto técnico. Solo si la causa se puede explicar sin jerga, se dice cuál es.
-- El código tiene dos partes, por ejemplo `CAJA-12 · K7P3`: el **tipo** de error (el desarrollador le anota en el código una «posible causa», y esa lista crece con cada error real) y el **suceso** puntual (para buscarlo en la nube). Sin letras que se confundan (O/0, I/1).
-- Si se cae la ventana entera, se vuelve a cargar sola.
-
-**Qué se guarda de cada error.** Versión de la app, PC, local, usuaria, pantalla, el rastro de las últimas acciones (pantallas abiertas, botones tocados, sin contraseñas ni datos de clientes), y el horario: primera y última vez, y las horas de cada vez, con un tope.
-
-**Graves y leves (decidido el 2026-12-12).**
-- **Grave:** la cajera vio el cartel de error o la ventana se recargó. Se sube al instante; sin internet, apenas vuelve. Prioridad máxima.
-- **Leve:** falló algo por detrás y la cajera no se enteró. Queda en la PC y se sube todo junto al cerrar el turno. Si no hubo cierre (PC de casa, corte de luz, app cerrada a la fuerza), al abrir la app la próxima vez.
-- La clasificación es automática; nadie la decide a mano.
-- **Errores que se repiten:** no cambian de categoría solos, porque puede ser algo serio o un aviso que quedó informando a cada rato. Se destacan con una marca y el contador, para que se vean de un vistazo al consultar, y el desarrollador decide qué es.
-- **El mismo error en varias PCs o locales** también se destaca, aunque pase pocas veces en cada una: suele indicar una falla de la app y no de una PC puntual.
-
-**Cuidar la cuota gratis.** El mismo error en la misma PC se junta en un solo reporte con contador («pasó 37 veces»), con tope por día. Los leves suben en un solo envío. Las PCs solo pueden escribir reportes, nunca leerlos. Las lecturas son solo las del desarrollador al consultar.
-
-**No son errores:** quedarse sin internet o sin balanza. Ya tienen su aviso y no van a los reportes.
-
-**Para que se entienda dónde falló.** En el instalador el código va comprimido y el «dónde» llega ilegible. En cada versión hay que guardar aparte (nunca en el instalador ni en GitHub público) el archivo que lo traduce.
-
-**Hecho por nosotros, sobre Firestore.** No se usa un servicio de afuera tipo Sentry: ya tenemos la nube, la subida que espera internet y las reglas, y así se controla qué se guarda.
-
-**Consultarlos:** solo el desarrollador. Falta decidir cómo (pantalla oculta de desarrollador o un comando).
-
-**Antes, de paso: limpiar los avisos de balanza.** Las balanzas ya andan bien. Sacar los avisos y registros que miran a cada momento si hay una balanza conectada, y dejar solo los que hagan falta de verdad.
