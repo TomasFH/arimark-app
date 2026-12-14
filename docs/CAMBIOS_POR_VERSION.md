@@ -6,6 +6,33 @@ Empezó con la 0.7.12. Para versiones anteriores, ver Novedades.
 
 ---
 
+## 0.8.0 — 13 de diciembre de 2026
+
+**Nuevo**
+- Historial: cada turno cerrado dice «Dio bien», «Faltó $…» o «Sobró $…».
+- Historial: después de una corrección se ve cómo dio al cerrar y cómo quedó.
+- Locales: margen de la caja para todos los locales (arranca en $1.000).
+- Franja «Sin internet» cuando se corta la conexión con la app abierta.
+- Liquidación: «Anular pago», con motivo.
+- Liquidación: dice quién registró cada pago.
+
+**Cambió**
+- El cierre de caja dice «Dio bien» dentro del margen, en vez de «Faltante» o «Sobrante».
+- Detalle del turno más corto: lo demás, en «Ver detalle».
+- «Corregir cierre» va al lado del título «Caja».
+- Un turno se corrige solo desde la PC donde se abrió.
+
+**Se quitó**
+- «Se retiró» del detalle del turno (repetía lo entregado).
+
+**Arreglado**
+- Los turnos que empiezan después de las 21 aparecen en su día en el Historial.
+- «Quedó en la caja» aparece una sola vez.
+- Un turno de otra PC ya no muestra correcciones que daban error.
+- Al volver internet, los saldos de deudas se confirman enseguida.
+
+---
+
 ## 0.7.15 — 12 de diciembre de 2026
 
 **Nuevo**
