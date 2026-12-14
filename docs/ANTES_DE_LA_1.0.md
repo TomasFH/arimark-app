@@ -123,7 +123,7 @@ Anotado el 2026-12-14. En Mercadería recibida, una visita de medias reses muest
 
 ## Balance semanal de la carnicería (cuándo, sin decidir)
 
-Anotado el 2026-12-14. El desarrollador tiene un balance semanal bastante limpio de esta semana (lo que hay en la carnicería al arrancar el lunes 14/12). Quiere pasar esos datos a la app para trabajar con ellos y ver qué se puede sacar. Falta decidir cuándo (esta semana, en otra sesión) y cómo entran. Antes de diseñar, ver qué ya existe (conteo de stock, `docs/STOCK_DOMINIO_FUNCIONAL.md`) y pedirle el balance.
+Anotado el 2026-12-14. El desarrollador tiene un balance semanal bastante limpio de esta semana (lo que hay en la carnicería al arrancar el lunes 14/12). Quiere pasar esos datos a la app para trabajar con ellos y ver qué se puede sacar. Va esta semana, en otra sesión (decidido el 2026-12-14). Falta decidir cómo entran. Antes de diseñar, ver qué ya existe (conteo de stock, `docs/STOCK_DOMINIO_FUNCIONAL.md`) y pedirle el balance.
 
 ## Esconder «Clientes especiales»
 

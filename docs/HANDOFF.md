@@ -24,7 +24,7 @@ Para un chat nuevo: «leé el HANDOFF y decime en qué quedamos».
   2. Tamaño de pantalla: uno de estos días (ya no espera a enero). **Meta: la 1.0 para la primera semana de enero de 2027.**
   3. Tanda de rediseño (con propuestas antes de codear, por prioridad): Resumen (Mercadería, Gastos, Fiados), Proveedores, Entre locales y Vales; después Pagar sueldos, Cebo y «Caja cerrada»; al final Historial, Empleados, Gestión de locales, Registrar pedido y el fondo de las ventanas. Lista completa y criterios en `docs/ANTES_DE_LA_1.0.md`.
   4. Mercadería recibida: mostrar los kilos de cada media res.
-  5. Balance semanal: el desarrollador tiene uno limpio de la semana del 14/12 y quiere pasarlo a la app. Falta decidir cuándo.
+  5. Balance semanal: el desarrollador tiene uno limpio de la semana del 14/12 y quiere pasarlo a la app. Va esta semana, en otra sesión: pedirle el balance al arrancar.
   6. Esconder «Clientes especiales».
   7. Stock (y probar Conteo de stock e Historial de conteos).
   - Reportes de errores a la nube: pasó a `docs/POST_1.0.md`.
