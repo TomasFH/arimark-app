@@ -6,6 +6,18 @@ Empezó con la 0.7.12. Para versiones anteriores, ver Novedades.
 
 ---
 
+## 0.8.1 — 14 de diciembre de 2026
+
+**Nuevo**
+- Cobro: casilla «Recargo» en %, con cualquier medio de pago, en el fiado y a cuenta de proveedor.
+- En crédito, la casilla del recargo se ve más grande, arriba de las cuotas.
+- Historial y ventas del turno muestran el recargo de cada venta.
+
+**Cambió**
+- Recargo y descuento no van juntos en la misma venta.
+
+---
+
 ## 0.8.0 — 13 de diciembre de 2026
 
 **Nuevo**
