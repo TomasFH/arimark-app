@@ -25,6 +25,18 @@ Orden acordado el 2026-12-12 (a la noche): **primero el 4 (deudas de proveedores
   - El margen de los jefes se guarda en la ficha de cada local (`stores`), igual en todos: se lee con los locales, sin lecturas nuevas y sin cambiar reglas. El turno guarda el suyo al cerrar; los turnos viejos usan el de hoy.
 - **«Quedó en la caja» aparece dos veces:** arreglado en `2caf49b`. Si se puede corregir el cierre, aparece solo al lado de «Corregir cierre»; si no, en las cuentas de la caja.
 
+## Resumen de los jefes: Gastos, Mercadería, Fiados y Ventas (diseño, anotado 2026-12-14)
+
+No es urgente. Es diseño y experiencia: arrancar **proponiendo varios diseños** antes de programar (Resumen en `src/routes/SummaryScreen.tsx` y `src/routes/summary/`). Revisar en claro y en oscuro.
+
+- **Gastos.** El detalle tiene que verse de entrada, sin tocar «Ver detalle de gastos». El diseño está bien, pero se siente muy simple. Se busca algo con más vida, sin sumar colores. Traer propuestas.
+- **Mercadería.** Lo mismo que en Gastos: propuestas de rediseño.
+- **Fiados: los números tienen que estar de entrada.** Hoy al abrir se ven «Fiado nuevo» y «Cobros del período» armados con los turnos cerrados que ya tiene la PC. «Ver fiado del período» los vuelve a pedir a la nube, con todos los movimientos del período (incluidos los cobros sin turno). Por eso los números cambian al tocarlo y puede desaparecer la línea «Hay cobros sin turno…». El botón existe para ahorrar lecturas de la nube, pero confunde. Buscar cómo mostrar un solo número de entrada, sin gastar muchas lecturas (ver la memoria «Firestore Spark óptimo»). Caso visto: Camarones, semana del 7 al 13/12.
+- **Fiados: aclarar «Deuda de ahora».** Es lo que deben hoy los clientes por fiados (todo lo acumulado, no solo el período). Se confunde con lo que el local le debe a los proveedores. Buscar un nombre que no deje dudas (por ejemplo «Los clientes deben hoy»).
+- **Fiados: «Los que más deben» se queda.** Gusta así. Revisar que esté al día.
+- **Fiados: volver de «Ver todos en Fiados» no tiene que reiniciar el Resumen.** Hoy, al volver, el Resumen arranca de cero (local, período y pestaña). Tiene que quedar como estaba.
+- **Ventas: «Ventas por hora» muestra una barra de desplazamiento abajo que casi no se mueve.** Las barras se pasan apenas del ancho. No tiene que aparecer: que las 24 horas entren en el ancho, o que el desplazamiento solo aparezca si de verdad hace falta.
+
 ## Tamaño de pantalla (primera semana de enero)
 
 - Que las cajeras lean grande sin usar el zoom y sin que se rompan las pantallas. Todo lo decidido está en `docs/TAMANO_DE_PANTALLA.md`.
