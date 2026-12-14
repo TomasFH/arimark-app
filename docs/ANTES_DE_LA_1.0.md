@@ -26,27 +26,66 @@ Orden acordado el 2026-12-12 (a la noche): **primero el 4 (deudas de proveedores
   - El margen de los jefes se guarda en la ficha de cada local (`stores`), igual en todos: se lee con los locales, sin lecturas nuevas y sin cambiar reglas. El turno guarda el suyo al cerrar; los turnos viejos usan el de hoy.
 - **«Quedó en la caja» aparece dos veces:** arreglado en `2caf49b`. Si se puede corregir el cierre, aparece solo al lado de «Corregir cierre»; si no, en las cuentas de la caja.
 
-## Resumen de los jefes: Gastos, Mercadería, Fiados y Ventas (diseño, anotado 2026-12-14)
-
-No es urgente. Es diseño y experiencia: arrancar **proponiendo varios diseños** antes de programar (Resumen en `src/routes/SummaryScreen.tsx` y `src/routes/summary/`). Revisar en claro y en oscuro.
-
-- **Gastos.** El detalle tiene que verse de entrada, sin tocar «Ver detalle de gastos». El diseño está bien, pero se siente muy simple. Se busca algo con más vida, sin sumar colores. Traer propuestas.
-- **Mercadería.** Lo mismo que en Gastos: propuestas de rediseño.
-- **Fiados: los números tienen que estar de entrada.** Hoy al abrir se ven «Fiado nuevo» y «Cobros del período» armados con los turnos cerrados que ya tiene la PC. «Ver fiado del período» los vuelve a pedir a la nube, con todos los movimientos del período (incluidos los cobros sin turno). Por eso los números cambian al tocarlo y puede desaparecer la línea «Hay cobros sin turno…». El botón existe para ahorrar lecturas de la nube, pero confunde. Buscar cómo mostrar un solo número de entrada, sin gastar muchas lecturas (ver la memoria «Firestore Spark óptimo»). Caso visto: Camarones, semana del 7 al 13/12.
-- **Fiados: aclarar «Deuda de ahora».** Es lo que deben hoy los clientes por fiados (todo lo acumulado, no solo el período). Se confunde con lo que el local le debe a los proveedores. Buscar un nombre que no deje dudas (por ejemplo «Los clientes deben hoy»).
-- **Fiados: «Los que más deben» se queda.** Gusta así. Revisar que esté al día.
-- **Fiados: volver de «Ver todos en Fiados» no tiene que reiniciar el Resumen.** Hoy, al volver, el Resumen arranca de cero (local, período y pestaña). Tiene que quedar como estaba.
-- **Ventas: «Ventas por hora» muestra una barra de desplazamiento abajo que casi no se mueve.** Las barras se pasan apenas del ancho. No tiene que aparecer: que las 24 horas entren en el ancho, o que el desplazamiento solo aparezca si de verdad hace falta.
-
 ## Tamaño de pantalla (uno de estos días, antes de la 1.0)
 
 - Que las cajeras lean grande sin usar el zoom y sin que se rompan las pantallas. Todo lo decidido está en `docs/TAMANO_DE_PANTALLA.md`.
 
 ## Tanda de rediseño (antes de la 1.0)
 
-Anotado el 2026-12-14. Una sesión dedicada a rediseñar algunas pantallas. Cada punto es una tarea aparte (no mezclar uno con otro), pero van juntos en esta tanda. En todos, el agente **propone varios diseños** al desarrollador antes de tocar código, y se revisa en claro y en oscuro.
+Anotado el 2026-12-13 y el 2026-12-14. Una sesión (o varias) dedicada a rediseñar pantallas. Cada punto es una tarea aparte (no mezclar uno con otro), pero van juntos en esta tanda. En todos, el agente **propone varios diseños** al desarrollador antes de tocar código, y se revisa en claro y en oscuro.
 
-### Resumen «Caja cerrada»
+**Criterios para toda la tanda** (lo que molesta se repite en varias pantallas):
+- Es una app de escritorio. Nada de una columna angosta centrada como si fuera de celular: el celu tiene su propio diseño y no reusa el de la PC.
+- Usar el ancho sin rellenarlo de espacio vacío. El modelo que gusta es Pedidos y Fiados: lista y un panel al costado para ver el detalle, sin abrir ventanas nuevas.
+- Los registros no se apilan dentro de una ventana hasta estirarla o llenarla de desplazamiento. Tiene que aguantar muchos registros.
+- Sin sumar colores: lo llamativo sale del diseño, no del color.
+- Tarjetas del mismo tamaño cuando van juntas.
+
+**Ya aprobadas, no se tocan:** Fiados y Pedidos (de los jefes), Catálogo, Control de talones, Descuentos, Ajustes, Ingreso de efectivo, Entrega parcial, y en el Resumen las pestañas Resumen y Ventas. Mercadería recibida está bien (lo de las medias reses es una tarea aparte, más abajo).
+
+**Falta mirar antes de opinar:** Conteo de stock (parece aceptable, hay que probarlo más) e Historial de conteos (nunca se probó, está vacío).
+
+### Prioridad alta
+
+#### Resumen de los jefes: Mercadería, después Gastos, después Fiados
+
+Pantallas: `src/routes/SummaryScreen.tsx` y `src/routes/summary/`.
+
+- **Mercadería (la primera).** Hay varias tarjetas, cada una de un tamaño distinto (Medias reses, Delantero, Pollo, Pendiente entre locales, Detalle de transferencias). No convence para nada.
+- **Gastos.** El detalle tiene que verse de entrada, sin tocar «Ver detalle de gastos». Se siente muy simple. Se busca algo con más vida, sin sumar colores.
+- **Fiados (menos prioridad, es aceptable).** Muestra lo que tiene que mostrar, pero podría usar mejor el espacio y verse más llamativo con el diseño, no con colores.
+- **Fiados: los números tienen que estar de entrada.** Hoy al abrir se ven «Fiado nuevo» y «Cobros del período» armados con los turnos cerrados que ya tiene la PC. «Ver fiado del período» los vuelve a pedir a la nube, con todos los movimientos del período (incluidos los cobros sin turno). Por eso los números cambian al tocarlo y puede desaparecer la línea «Hay cobros sin turno…». El botón existe para ahorrar lecturas de la nube, pero confunde. Buscar cómo mostrar un solo número de entrada, sin gastar muchas lecturas (ver la memoria «Firestore Spark óptimo»). Caso visto: Camarones, semana del 7 al 13/12.
+- **Fiados: aclarar «Deuda de ahora».** Es lo que deben hoy los clientes por fiados (todo lo acumulado, no solo el período). Se confunde con lo que el local le debe a los proveedores. Buscar un nombre que no deje dudas (por ejemplo «Los clientes deben hoy»).
+- **Fiados: «Los que más deben» se queda.** Gusta así. Revisar que esté al día.
+- **Fiados: volver de «Ver todos en Fiados» no tiene que reiniciar el Resumen.** Hoy, al volver, el Resumen arranca de cero (local, período y pestaña). Tiene que quedar como estaba.
+- **Ventas: «Ventas por hora» muestra una barra de desplazamiento abajo que casi no se mueve.** Las barras se pasan apenas del ancho. No tiene que aparecer: que las 24 horas entren en el ancho, o que el desplazamiento solo aparezca si de verdad hace falta.
+
+#### Proveedores (de los jefes)
+
+- Para llenar la pantalla, rellena con espacio vacío. Se busca algo parecido a Pedidos o Fiados: mejor uso del espacio y un panel al costado para ver el detalle sin entrar en ventanas nuevas.
+
+#### Entre locales (de los jefes y de la caja)
+
+- No gusta para nada: es sencillo y la información se muestra en la misma sección y la estira (lo mismo que pasa con el cebo).
+
+#### Ventana de Vales (caja)
+
+- **Qué se queda:** la columna de la izquierda (elegir el empleado) y arriba el nombre del empleado con sueldo, vales sacados y neto.
+- **Qué molesta:** lo de abajo. «Vales de la semana» es plano y apila los vales uno abajo del otro; con muchos escalaría mal. Y la parte chica donde se carga el vale nuevo (con productos o adelanto en efectivo), sobre todo «con productos».
+- **Qué se busca:** otra forma de consultar los vales de la semana y de cargar uno nuevo.
+- **Dónde:** `src/routes/ValesModal.tsx`.
+
+### Prioridad media
+
+#### Pagar sueldos (caja)
+
+- No está mal, pero centra el contenido en la pantalla en vez de usar el ancho de escritorio.
+
+#### Cebo (caja)
+
+- Poco para mejorar, pero pasa lo mismo que con Vales: los registros se apilan en la ventana, que se estira o se llena de desplazamiento.
+
+#### Resumen «Caja cerrada»
 
 Anotado el 2026-12-13.
 
@@ -55,16 +94,40 @@ Anotado el 2026-12-13.
 - **Qué se busca:** que se note lo importante (el estado de la caja y los números del cierre) y lo demás quede de apoyo, aprovechando el ancho de la pantalla de la PC.
 - **Dónde:** recap en `src/lib/closeShiftRecap.ts`, pantalla en `CloseShiftScreen`.
 
-### Ventana de Vales
+### Prioridad baja
 
-- **Qué se queda:** la columna de la izquierda (elegir el empleado).
-- **Qué molesta:** el centro se siente muy plano y los vales se apilan uno abajo del otro. Como hay pocos vales por semana hoy no se rompe, pero con muchos escalaría mal.
-- **Qué se busca:** otra forma de consultar los vales de la semana, que aguante muchos sin romperse.
-- **Dónde:** `src/routes/ValesModal.tsx`.
+#### Historial de turnos (de los jefes)
+
+- **La parte de arriba del detalle del turno** no termina de convencer, aunque ya se rediseñó.
+- Las pestañas de abajo (Ventas, Gastos, Ingresos, Fiados, Señas…) muestran bien lo que tienen que mostrar, pero cada una tiene un estilo un poco distinto. Lo ideal es que compartan un mismo estilo. No es seguro; son aceptables.
+
+#### Empleados (de los jefes)
+
+- Hoy hay 3 cajeras y 5 carniceros. Ver cómo se ve con muchos más.
+
+#### Gestión de locales (de los jefes)
+
+- Aceptable. No queda claro que «Margen de la caja» tenga que estar ahí.
+
+#### Registrar pedido (caja)
+
+- Que la ventana no se quede en el centro: que se abra más a los costados para mostrar mejor la información y no tener que desplazarse tanto.
+
+#### Fondo de las ventanas (sin decidir)
+
+- Hay ventanas con un gris de fondo distinto al de otras (por ejemplo, Saldar deuda contra Ingreso de efectivo o Entrega parcial). Se siente raro, pero las dos se ven bien. Proponer si se unifican o no.
 
 ## Mercadería recibida: los kilos de cada media res
 
 Anotado el 2026-12-14. En Mercadería recibida, una visita de medias reses muestra solo la cantidad y los kilos totales («Media res · 4 u · 412 kg»). A los jefes les importa mucho el peso de cada una. Hoy eso se ve en el Resumen (pestaña Mercadería, cada visita con los kilos de cada media separados por «·», de `visit.pieces`), pero también tiene que verse acá, en la fila del producto. Pantalla: `src/routes/IngresosScreen.tsx`.
+
+## Balance semanal de la carnicería (cuándo, sin decidir)
+
+Anotado el 2026-12-14. El desarrollador tiene un balance semanal bastante limpio de esta semana (lo que hay en la carnicería al arrancar el lunes 14/12). Quiere pasar esos datos a la app para trabajar con ellos y ver qué se puede sacar. Falta decidir cuándo (esta semana, en otra sesión) y cómo entran. Antes de diseñar, ver qué ya existe (conteo de stock, `docs/STOCK_DOMINIO_FUNCIONAL.md`) y pedirle el balance.
+
+## Esconder «Clientes especiales»
+
+Anotado el 2026-12-14. No se usa. Esconderlo (en el panel de los jefes y en la caja) hasta que se le encuentre un uso. No borrar el código ni los datos.
 
 ## 4. Deudas de proveedores: el caso de Oso y dos fallas del saldo (con Opus)
 
