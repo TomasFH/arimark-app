@@ -306,28 +306,25 @@ export function SummaryMerchandisePanel({
         {chickenRows.length === 0 ? (
           <p className="text-sm text-muted">No hay pollo en este período.</p>
         ) : (
-          <div>
-            <div className="grid grid-cols-[4.5rem_minmax(0,1.2fr)_minmax(0,1fr)_auto_auto] gap-2 px-1 text-xs font-medium text-muted">
+          <div className="grid gap-x-4 grid-cols-[auto_minmax(0,1fr)_auto_auto_auto]">
+            <div className={cx(CEBO_ROW, 'px-1 text-xs font-medium text-muted')}>
               <span>Fecha</span>
               <span>Proveedor</span>
               <span>Local</span>
               <span className="text-right">Cajones</span>
               <span className="text-right">Kilos brutos</span>
             </div>
-            <ul>
+            <ul className={CEBO_ROW}>
               {chickenRows.map(visit => {
                 const label = `${visit.ymd.slice(8, 10)}/${visit.ymd.slice(5, 7)}`
                 const storeLabel = visit.storeName?.trim() ?? ''
                 return (
-                  <li
-                    key={visit.id}
-                    className="grid grid-cols-[4.5rem_minmax(0,1.2fr)_minmax(0,1fr)_auto_auto] items-center gap-2 border-t border-line px-1 py-2"
-                  >
+                  <li key={visit.id} className={cx(CEBO_ROW, 'items-center border-t border-line px-1 py-2')}>
                     <span className="text-sm font-medium text-ink">{label}</span>
                     <span className="min-w-0 truncate text-sm text-ink" title={visit.providerName}>
                       {visit.providerName}
                     </span>
-                    <span className="min-w-0 truncate text-sm text-muted" title={storeLabel}>
+                    <span className="text-sm text-muted" title={storeLabel}>
                       {storeLabel}
                     </span>
                     <span className="text-right text-sm tabular-nums text-ink">{visit.crates}</span>

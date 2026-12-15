@@ -115,7 +115,7 @@ export function SummaryGlance({
         )}
       </article>
       <div className="flex h-full min-w-0 flex-col rounded-xl border border-line bg-panel px-4 py-4">
-        <p className="truncate text-xs font-medium text-muted">Deuda de ahora</p>
+        <p className="truncate text-xs font-medium text-muted">Total de fiados</p>
         <p className="mt-3 truncate text-3xl font-semibold tabular-nums tracking-tight text-ink" title={debtText}>{debtText}</p>
       </div>
       <button

@@ -224,6 +224,9 @@ function GroupTile({ icon, label, description, options, expanded, onToggle }: Gr
   )
 }
 
+/** «Clientes especiales» no se usa: escondido hasta que se le encuentre un uso (el código y los datos siguen). */
+const SHOW_SPECIAL_CUSTOMERS_TILE = false
+
 export default function AdminHubScreen({
   initStatus,
   onGoToAdminPanel,
@@ -296,7 +299,9 @@ export default function AdminHubScreen({
             <SectionLabel>Operación</SectionLabel>
             <div className="grid grid-cols-2 gap-2">
               <Tile icon={ICONS.ledger} label="Fiados" description="Deudas, cobros y cuentas corrientes" onClick={onGoToDebts} />
-              <Tile icon={ICONS.person} label="Clientes especiales" description="Precios acordados por cliente" onClick={onGoToSpecialCustomers} />
+              {SHOW_SPECIAL_CUSTOMERS_TILE && (
+                <Tile icon={ICONS.person} label="Clientes especiales" description="Precios acordados por cliente" onClick={onGoToSpecialCustomers} />
+              )}
               <Tile icon={ICONS.package} label="Pedidos" description="Gestionar pedidos del local" onClick={onGoToOrders} />
               <Tile icon={ICONS.truck} label="Proveedores" description="Deuda combinada entre locales" onClick={onGoToProviders} />
               <Tile icon={ICONS.transfer} label="Entre locales" description="Mercadería que pasa de un local a otro" onClick={onGoToTransfers} />

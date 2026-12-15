@@ -79,7 +79,7 @@ export function SummaryFiadoPanel({
           </div>
           {note && <p className="border-b border-line py-2 text-sm text-ink">{note}</p>}
           <div className="border-b border-line py-2">
-            <MoneyRow label="Deuda de ahora" amount={debtNow} empty="pendiente" />
+            <MoneyRow label="Total de fiados" amount={debtNow} empty="pendiente" />
           </div>
         </div>
       </section>

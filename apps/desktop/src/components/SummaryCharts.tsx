@@ -49,7 +49,7 @@ export function SaleSplitChart({
 export function SoldDayBars({ bars, caption = 'Vendido por día' }: { bars: SoldDayBar[]; caption?: string }) {
   const known = bars.flatMap(bar => (bar.amount != null && bar.amount > 0 ? [bar.amount] : []))
   const max = Math.max(1, ...known)
-  const wide = bars.length > 10
+  const wide = bars.length > 24
   return (
     <div className={wide ? 'overflow-x-auto pb-1' : undefined}>
       <div

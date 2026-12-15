@@ -6,6 +6,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import {
   formatMerchCostUnit,
+  formatKg3,
   formatMerchVisitQty,
   formatWeekRangeLabel,
   isAdminPricedPieceLine,
@@ -75,6 +76,14 @@ function visitLineChanges(delivery: MerchWeekDelivery): MerchVisitLineChange[] {
 }
 
 /** Renglón como era antes de la corrección: gris y tachado. */
+/** Medias reses y piezas: además del total, el peso de cada una (lo que más miran los jefes). */
+function visitQtyWithPieces(line: MerchIntakeLineSnapshot): string {
+  if (line.template === 'pieces_weight' && line.weightsKg.length > 1 && line.weightsKg.length === line.count) {
+    return `${line.count} u · ${line.weightsKg.map(kg => formatKg3(kg)).join(' · ')}`
+  }
+  return formatMerchVisitQty(line)
+}
+
 function StruckVisitLine({ line }: { line: MerchIntakeLineSnapshot }) {
   const qty = formatMerchVisitQty(line) || '—'
   const unit = unitPriceText(line)
@@ -535,7 +544,7 @@ export default function IngresosScreen({ onBack, onLogout, canPriceMediaRes, foc
                                 return <StruckVisitLine key={`antes-${change.before.id}`} line={change.before} />
                               }
                               const line = change.line
-                              const qty = formatMerchVisitQty(line)
+                              const qty = visitQtyWithPieces(line)
                               const unit = unitPriceText(line)
                               const subtotal = priceText(line.costTotal)
                               return (

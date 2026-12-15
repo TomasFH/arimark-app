@@ -405,13 +405,13 @@ describe('SummaryScreen', () => {
     await openSummaryTab('Fiados')
     expect(await screen.findByText('Cobros del período')).toBeInTheDocument()
     expect(screen.getByText('Cobros del período').parentElement?.textContent?.replace(/\D/g, '')).toBe('20000')
-    expect(screen.getByText('Deuda de ahora').parentElement?.textContent?.replace(/\D/g, '')).toBe('77000')
+    expect(screen.getByText('Total de fiados').parentElement?.textContent?.replace(/\D/g, '')).toBe('77000')
     expect(screen.getByText('Hay cobros sin turno. No entran en efectivo ni en tarjeta.')).toBeInTheDocument()
     expect(screen.queryByText(/ya están en efectivo/i)).not.toBeInTheDocument()
     expect(screen.queryByText(/efectivo o tarjeta/i)).not.toBeInTheDocument()
 
     await choosePeriod(user, 'today')
-    expect(screen.getByText('Deuda de ahora').parentElement?.textContent?.replace(/\D/g, '')).toBe('77000')
+    expect(screen.getByText('Total de fiados').parentElement?.textContent?.replace(/\D/g, '')).toBe('77000')
   })
 
   it('la fila de deuda de ahora pasa de pendiente al aviso de la caché', async () => {
@@ -425,13 +425,13 @@ describe('SummaryScreen', () => {
       data: { debtNow: payload.storeId === 'norte' ? 7_000 : null },
     }))
     render(<SummaryScreen onBack={vi.fn()} />)
-    const row = await screen.findByText('Deuda de ahora')
+    const row = await screen.findByText('Total de fiados')
     expect(row.parentElement?.textContent).toMatch(/pendiente/)
     expect(window.hw.getAdminFiadoNow).not.toHaveBeenCalled()
     const callsBefore = vi.mocked(window.hw.getAdminSummary).mock.calls.length
     listeners[0]?.()
     await waitFor(() => {
-      expect(screen.getByText('Deuda de ahora').parentElement?.textContent?.replace(/\D/g, '')).toBe('7000')
+      expect(screen.getByText('Total de fiados').parentElement?.textContent?.replace(/\D/g, '')).toBe('7000')
     })
     expect(window.hw.getAdminSummary).toHaveBeenCalledTimes(callsBefore)
   })

@@ -8,6 +8,14 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 
 ## En preparación
 
+### Resumen y Mercadería
+
+- **«Clientes especiales» ya no aparece en el panel de los jefes.** Antes había un botón que no se usa. Ahora está escondido (no se borró nada; se puede volver a mostrar).
+- **«Deuda de ahora» pasa a llamarse «Total de fiados».** Antes se confundía con lo que el local le debe a los proveedores. Ahora el nombre dice que es lo que deben los clientes por fiados.
+- **Pollo: el nombre del local ya no se corta.** Antes aparecía «Arimark Cam…» y las columnas no coincidían con sus títulos. Ahora se lee entero y todo queda alineado.
+- **«Ventas por hora» ya no tiene la barra de desplazamiento.** Antes las 24 horas se pasaban un poco del ancho. Ahora entran todas.
+- **Mercadería recibida muestra el peso de cada media res.** Antes decía solo «4 u · 412 kg». Ahora, al abrir la visita, aparece el kilo de cada una.
+
 ### Sebo y huesos
 
 - **Los huesos se anotan aparte.** Antes, en «Sebo» se cargaban solo los kilos de sebo. Ahora hay dos casilleros: «Sebo (kg)» y «Huesos (kg)». Se puede llenar uno solo o los dos. Si los dos quedan vacíos, la app no guarda y los marca en rojo.

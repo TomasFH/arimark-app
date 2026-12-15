@@ -55,10 +55,8 @@ Pantallas: `src/routes/SummaryScreen.tsx` y `src/routes/summary/`.
 - **Gastos.** El detalle tiene que verse de entrada, sin tocar «Ver detalle de gastos». Se siente muy simple. Se busca algo con más vida, sin sumar colores.
 - **Fiados (menos prioridad, es aceptable).** Muestra lo que tiene que mostrar, pero podría usar mejor el espacio y verse más llamativo con el diseño, no con colores.
 - **Fiados: los números tienen que estar de entrada.** Hoy al abrir se ven «Fiado nuevo» y «Cobros del período» armados con los turnos cerrados que ya tiene la PC. «Ver fiado del período» los vuelve a pedir a la nube, con todos los movimientos del período (incluidos los cobros sin turno). Por eso los números cambian al tocarlo y puede desaparecer la línea «Hay cobros sin turno…». El botón existe para ahorrar lecturas de la nube, pero confunde. Buscar cómo mostrar un solo número de entrada, sin gastar muchas lecturas (ver la memoria «Firestore Spark óptimo»). Caso visto: Camarones, semana del 7 al 13/12.
-- **Fiados: aclarar «Deuda de ahora».** Es lo que deben hoy los clientes por fiados (todo lo acumulado, no solo el período). Se confunde con lo que el local le debe a los proveedores. Buscar un nombre que no deje dudas (por ejemplo «Los clientes deben hoy»).
 - **Fiados: «Los que más deben» se queda.** Gusta así. Revisar que esté al día.
 - **Fiados: volver de «Ver todos en Fiados» no tiene que reiniciar el Resumen.** Hoy, al volver, el Resumen arranca de cero (local, período y pestaña). Tiene que quedar como estaba.
-- **Ventas: «Ventas por hora» muestra una barra de desplazamiento abajo que casi no se mueve.** Las barras se pasan apenas del ancho. No tiene que aparecer: que las 24 horas entren en el ancho, o que el desplazamiento solo aparezca si de verdad hace falta.
 
 #### Proveedores (de los jefes)
 
@@ -117,17 +115,17 @@ Anotado el 2026-12-13.
 
 - Hay ventanas con un gris de fondo distinto al de otras (por ejemplo, Saldar deuda contra Ingreso de efectivo o Entrega parcial). Se siente raro, pero las dos se ven bien. Proponer si se unifican o no.
 
-## Mercadería recibida: los kilos de cada media res
-
-Anotado el 2026-12-14. En Mercadería recibida, una visita de medias reses muestra solo la cantidad y los kilos totales («Media res · 4 u · 412 kg»). A los jefes les importa mucho el peso de cada una. Hoy eso se ve en el Resumen (pestaña Mercadería, cada visita con los kilos de cada media separados por «·», de `visit.pieces`), pero también tiene que verse acá, en la fila del producto. Pantalla: `src/routes/IngresosScreen.tsx`.
-
 ## Balance semanal de la carnicería (cuándo, sin decidir)
 
 Anotado el 2026-12-14. El desarrollador tiene un balance semanal bastante limpio de esta semana (lo que hay en la carnicería al arrancar el lunes 14/12). Quiere pasar esos datos a la app para trabajar con ellos y ver qué se puede sacar. Va esta semana, en otra sesión (decidido el 2026-12-14). Falta decidir cómo entran. Antes de diseñar, ver qué ya existe (conteo de stock, `docs/STOCK_DOMINIO_FUNCIONAL.md`) y pedirle el balance.
 
-## Esconder «Clientes especiales»
+## Separar Chorizo Rosca de Chorizo común
 
-Anotado el 2026-12-14. No se usa. Esconderlo (en el panel de los jefes y en la caja) hasta que se le encuentre un uso. No borrar el código ni los datos.
+Anotado el 2026-12-14, al cargar el balance semanal del 14/12. Hoy «Chorizo Rosca» se carga como Chorizo Parrillero (mismo PLU y precio que el común): mismo producto, solo más grande. Pasó con Morcilla/Morcilla Vasca también. Igual que se hizo con Bola/Cuadrada (mismo precio, PLU distinto para el stock), separar el Rosca con su propio PLU antes de la 1.0, para que el conteo distinga cuánto queda de cada uno.
+
+## Catálogo: menos clics para editar precios en tanda
+
+Anotado el 2026-12-15. Hoy, para editar precios en tanda (por ejemplo «+10%» a muchos productos a la vez), el camino es: Menú → Catálogo → «Editar precios y números» → abre Administración → Productos → ahí hay que ir de nuevo a los tres puntitos → «Editar precios». El botón «Editar precios y números» del menú debería abrir directo esa edición en tanda, sin el paso extra de los tres puntitos.
 
 ## 4. Deudas de proveedores: el caso de Oso y dos fallas del saldo (con Opus)
 
