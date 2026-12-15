@@ -57,12 +57,17 @@ export interface SummaryCeboRow {
   entries: CeboEntry[]
 }
 
-/** Ancho fijo para los kilos: así el título y cada fila quedan en la misma columna. */
+/**
+ * Columnas de la tabla: el título y las filas las comparten (subgrid),
+ * así cada columna toma el ancho de su texto más largo y todo queda alineado.
+ */
 function ceboGridCols(showStore: boolean): string {
   return showStore
-    ? 'grid-cols-[4.5rem_minmax(0,1fr)_7rem_7rem]'
-    : 'grid-cols-[minmax(0,1fr)_7rem_7rem]'
+    ? 'grid-cols-[auto_minmax(0,1fr)_auto_auto]'
+    : 'grid-cols-[minmax(0,1fr)_auto_auto]'
 }
+
+const CEBO_ROW = 'col-span-full grid grid-cols-subgrid'
 
 /** 0 kg se muestra como «—»: en esa entrega no hubo de ese tipo. */
 function ceboKgText(kg: number): string {
@@ -347,14 +352,14 @@ export function SummaryMerchandisePanel({
         {ceboEmpty ? (
           <p className="text-sm text-muted">No hay sebo ni huesos en este período.</p>
         ) : (
-          <div>
-            <div className={cx('grid gap-x-4 px-1 text-xs font-medium text-muted', ceboGridCols(showStore))}>
+          <div className={cx('grid gap-x-4', ceboGridCols(showStore))}>
+            <div className={cx(CEBO_ROW, 'px-1 text-xs font-medium text-muted')}>
               <span>Día</span>
               {showStore && <span>Local</span>}
               <span className="text-right">Sebo</span>
               <span className="text-right">Huesos</span>
             </div>
-            <ul>
+            <ul className={CEBO_ROW}>
               {ceboDeliveries.map(entry => {
                 const open = openCebo === entry.id
                 const ymd = civilYmd(new Date(entry.createdAt))
@@ -364,14 +369,14 @@ export function SummaryMerchandisePanel({
                   ? `Cobrado ${formatARS(entry.amount)} · ${PAYMENT_LABELS[entry.paymentMethod]}`
                   : null
                 return (
-                  <li key={entry.id} className="border-t border-line">
+                  <li key={entry.id} className={cx(CEBO_ROW, 'border-t border-line')}>
                     <button
                       type="button"
                       aria-expanded={open}
                       onClick={() => setOpenCebo(open ? null : entry.id)}
                       className={cx(
-                        'grid w-full items-center gap-x-4 px-1 py-2 text-left hover:bg-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
-                        ceboGridCols(showStore),
+                        CEBO_ROW,
+                        'items-center px-1 py-2 text-left hover:bg-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
                       )}
                     >
                       <span className="text-sm font-medium text-ink">{label}</span>
@@ -382,7 +387,7 @@ export function SummaryMerchandisePanel({
                       <span className="text-right text-sm tabular-nums text-ink">{ceboKgText(entry.bonesKg)}</span>
                     </button>
                     {open && (
-                      <div className="min-w-0 space-y-1 px-1 pb-2">
+                      <div className="col-span-full min-w-0 space-y-1 px-1 pb-2">
                         <p className="truncate text-sm text-muted" title={loaded}>{loaded}</p>
                         {charged && <p className="truncate text-sm text-ink" title={charged}>{charged}</p>}
                         {entry.notes && <p className="truncate text-sm text-muted" title={entry.notes}>{entry.notes}</p>}
@@ -394,7 +399,7 @@ export function SummaryMerchandisePanel({
               {showStore && cebo.filter(row => row.entries.length > 0).length > 1 && cebo
                 .filter(row => row.entries.length > 0)
                 .map(row => (
-                  <li key={`total-${row.storeId}`} className={`grid ${ceboGridCols(true)} items-center gap-x-4 border-t border-line px-1 py-2`}>
+                  <li key={`total-${row.storeId}`} className={cx(CEBO_ROW, 'items-center border-t border-line px-1 py-2')}>
                     <span className="text-sm text-muted">Total</span>
                     <span className="min-w-0 truncate text-sm text-muted" title={row.storeName}>{row.storeName}</span>
                     <span className="text-right text-sm tabular-nums text-muted">{formatKg3(row.seboKg)}</span>
