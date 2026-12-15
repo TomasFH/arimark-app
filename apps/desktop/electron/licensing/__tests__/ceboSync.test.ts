@@ -118,6 +118,7 @@ describe('ceboSync', () => {
           bonesKg: 4.2,
           notes: 'Balde',
           shiftId: 'shift-001',
+          createdByName: 'Cajera Test',
           deleted: false,
         }),
         { merge: true },
@@ -184,6 +185,17 @@ describe('ceboSync', () => {
       expect(byId.get('viejo')).toMatchObject({ quantityKg: 6, bonesKg: 0 })
       expect(byId.has('vacio')).toBe(false)
       expect(byId.has('borrado')).toBe(false)
+    })
+
+    it('una cajera que esta PC no conoce queda con su nombre', async () => {
+      mockGetDocs.mockResolvedValueOnce({
+        docs: [remote('de-otra-pc', { quantityKg: 3, createdBy: 'user-otra', createdByName: 'Marta' })],
+      })
+
+      await pullCeboForStoreWeek(TENANT, 'store-001', START, END)
+
+      const marta = db.select().from(users).all().find(user => user.id === 'user-otra')
+      expect(marta?.name).toBe('Marta')
     })
 
     it('no pisa una entrega local que todavía no subió', async () => {

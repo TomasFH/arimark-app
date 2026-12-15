@@ -1866,8 +1866,21 @@ export interface AdminSummaryResult {
   expenses: SummaryExpenseInput[]
   warning: string | null
   fiado: SummaryFiadoSlice
-  /** Sebo y huesos entregados en el período, en kilos. */
-  cebo?: { seboKg: number; bonesKg: number }
+  /** Sebo y huesos entregados en el período, en kilos, con cada entrega. */
+  cebo?: {
+    seboKg: number
+    bonesKg: number
+    entries: Array<{
+      id: string
+      createdAt: string
+      seboKg: number
+      bonesKg: number
+      notes: string | null
+      createdByName: string | null
+      amount: number | null
+      paymentMethod: 'cash' | 'debit' | 'wallet' | 'credit' | null
+    }>
+  }
 }
 
 export interface GetHistoryShiftsPayload {

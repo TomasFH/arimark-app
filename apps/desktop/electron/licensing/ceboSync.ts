@@ -8,6 +8,8 @@ import log from 'electron-log'
 import { eq, isNull } from 'drizzle-orm'
 import { getDb } from '../db/client'
 import { ceboEntries } from '../db/schema'
+import { knownUserNames } from '../lib/sessionAuthor'
+import { ensureUserStub } from './syncUserStub'
 import { getFirebaseApp, isFirebaseAvailable } from './firebase'
 
 /** Kilos de un documento: los anteriores a los huesos no traen `bonesKg` y valen 0. */
@@ -26,6 +28,8 @@ export async function pushUnsyncedCebo(tenantId: string): Promise<void> {
   const app = getFirebaseApp()
   const firestore = getFirestore(app)
   const now = new Date().toISOString()
+  // El nombre viaja para que otra PC muestre quién cargó, aunque no conozca a esa cajera.
+  const names = knownUserNames(db, pending.flatMap(row => [row.createdBy, row.updatedBy ?? '']))
 
   for (const row of pending) {
     try {
@@ -39,8 +43,10 @@ export async function pushUnsyncedCebo(tenantId: string): Promise<void> {
         notes: row.notes ?? null,
         saleId: row.saleId ?? null,
         createdBy: row.createdBy,
+        createdByName: names.get(row.createdBy) ?? null,
         createdAt: row.createdAt,
         updatedBy: row.updatedBy ?? null,
+        updatedByName: row.updatedBy ? (names.get(row.updatedBy) ?? null) : null,
         updatedAt: row.updatedAt ?? null,
         deleted: false,
       }, { merge: true })
@@ -99,6 +105,11 @@ export async function pullCeboForStoreWeek(
       syncedAt: ceboEntries.syncedAt,
     }).from(ceboEntries).where(eq(ceboEntries.id, id)).get()
     if (existing && existing.syncedAt === null) continue
+
+    const text = (key: string): string | null => (typeof data[key] === 'string' ? data[key] as string : null)
+    ensureUserStub(createdBy, storeId, text('createdByName'))
+    const updatedBy = text('updatedBy')
+    if (updatedBy) ensureUserStub(updatedBy, storeId, text('updatedByName'))
 
     const now = new Date().toISOString()
     const linkedSaleId = typeof data['saleId'] === 'string' && data['saleId'].length > 0

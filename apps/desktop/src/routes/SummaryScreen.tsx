@@ -210,6 +210,7 @@ export default function SummaryScreen({ onBack, onLogout, onOpenDebts }: Props) 
           storeName: item.store.name,
           seboKg: item.result.data.cebo?.seboKg ?? 0,
           bonesKg: item.result.data.cebo?.bonesKg ?? 0,
+          entries: item.result.data.cebo?.entries ?? [],
         })
         for (const shift of item.result.data.shifts) {
           shifts.push({ ...shift, storeName: item.store.name, storeId: item.store.id })

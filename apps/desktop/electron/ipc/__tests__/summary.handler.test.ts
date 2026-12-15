@@ -170,7 +170,8 @@ describe('summary.handler', () => {
     const res = await getHandler()(null, { storeId: STORE_ID, startIso: week.startIso, endIso: week.endIso })
 
     expect(res.ok).toBe(true)
-    expect(res.data?.cebo).toEqual({ seboKg: 8, bonesKg: 2.5 })
+    expect(res.data?.cebo).toMatchObject({ seboKg: 8, bonesKg: 2.5 })
+    expect(res.data?.cebo.entries.map(entry => entry.id)).toEqual(['sebo-1'])
   })
 
   it('rechaza un payload malformado', async () => {

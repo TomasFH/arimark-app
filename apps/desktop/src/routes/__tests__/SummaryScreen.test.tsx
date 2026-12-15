@@ -276,6 +276,47 @@ describe('SummaryScreen', () => {
     expect(screen.queryByText(/promedio/i)).not.toBeInTheDocument()
   })
 
+  it('Mercadería muestra cada entrega de sebo y huesos y al tocarla su detalle', async () => {
+    window.hw.getAdminSummary = vi.fn().mockImplementation(async (payload: { storeId: string }) => ({
+      ok: true,
+      data: {
+        shifts: [],
+        visits: [],
+        warning: null,
+        cebo: payload.storeId === 'norte'
+          ? {
+              seboKg: 12,
+              bonesKg: 4,
+              entries: [
+                {
+                  id: 'e1', createdAt: '2026-12-14T15:00:00.000Z', seboKg: 12, bonesKg: 0,
+                  notes: null, createdByName: 'Ana', amount: null, paymentMethod: null,
+                },
+                {
+                  id: 'e2', createdAt: '2026-12-16T15:00:00.000Z', seboKg: 0, bonesKg: 4,
+                  notes: 'Se lo llevó Juan', createdByName: 'Bea', amount: 5000, paymentMethod: 'cash',
+                },
+              ],
+            }
+          : { seboKg: 0, bonesKg: 0, entries: [] },
+      },
+    }))
+    const user = userEvent.setup()
+    render(<SummaryScreen onBack={vi.fn()} />)
+    await waitFor(() => expect(window.hw.getAdminSummary).toHaveBeenCalled())
+    await openSummaryTab('Mercadería')
+
+    const section = (await screen.findByRole('heading', { name: 'Sebo y huesos' })).closest('section')!
+    expect(within(section).getByText('16/12')).toBeInTheDocument()
+    expect(within(section).queryByText('Se lo llevó Juan')).not.toBeInTheDocument()
+
+    await user.click(within(section).getByText('16/12'))
+
+    expect(within(section).getByText('Se lo llevó Juan')).toBeInTheDocument()
+    expect(within(section).getByText(/Cargó Bea/)).toBeInTheDocument()
+    expect(within(section).getByText(/Cobrado/)).toBeInTheDocument()
+  })
+
   it('un día sin ficha no es una barra en cero y la caja incompleta no cerró bien', async () => {
     const week = mondayWeekRange(0)
     const iso = (offset: number) => new Date(`${addDaysYmd(week.startYmd, offset)}T12:00:00.000-03:00`).toISOString()

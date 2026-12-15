@@ -16,8 +16,11 @@ import {
   type SummaryMoneyView,
 } from '@carniceria/shared'
 import { cx } from '../../components/ui'
-import { formatARS } from '../../lib/datetime'
-import type { StoreTransferRow } from '../../types/hw-api'
+import { formatARS, toLocalTime } from '../../lib/datetime'
+import { PAYMENT_LABELS } from '../../lib/paymentMethod'
+import type { AdminSummaryResult, StoreTransferRow } from '../../types/hw-api'
+
+type CeboEntry = NonNullable<AdminSummaryResult['cebo']>['entries'][number]
 
 function mediaResPriceText(cost: number | null | undefined): string {
   return cost != null && cost > 0 ? formatARS(cost) : 'sin precio'
@@ -51,6 +54,12 @@ export interface SummaryCeboRow {
   storeName: string
   seboKg: number
   bonesKg: number
+  entries: CeboEntry[]
+}
+
+/** 0 kg se muestra como «—»: en esa entrega no hubo de ese tipo. */
+function ceboKgText(kg: number): string {
+  return kg > 0 ? formatKg3(kg) : '—'
 }
 
 function boxClass(kind: string): string {
@@ -132,6 +141,10 @@ export function SummaryMerchandisePanel({
     { seboKg: 0, bonesKg: 0 },
   )
   const ceboEmpty = ceboTotals.seboKg <= 0 && ceboTotals.bonesKg <= 0
+  const ceboDeliveries = cebo
+    .flatMap(row => row.entries.map(entry => ({ ...entry, storeName: row.storeName })))
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+  const [openCebo, setOpenCebo] = useState<string | null>(null)
   return (
     <div className="grid items-start gap-4 [grid-template-columns:repeat(auto-fit,minmax(320px,1fr))]">
       <section className="min-w-0 space-y-3 rounded-xl border border-line bg-panel p-4">
@@ -316,32 +329,71 @@ export function SummaryMerchandisePanel({
       </section>
 
       <section className="min-w-0 space-y-3 rounded-xl border border-line bg-panel p-4">
-        <h2 className="text-sm font-semibold text-ink">Sebo y huesos</h2>
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
+          <h2 className="shrink-0 text-sm font-semibold text-ink">Sebo y huesos</h2>
+          {!ceboEmpty && (
+            <p className="min-w-0 truncate text-sm font-semibold text-ink">
+              {`Sebo ${formatKg3(ceboTotals.seboKg)} · Huesos ${formatKg3(ceboTotals.bonesKg)}`}
+            </p>
+          )}
+        </div>
         {ceboEmpty ? (
           <p className="text-sm text-muted">No hay sebo ni huesos en este período.</p>
         ) : (
           <div>
-            <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] gap-x-4 gap-y-2 px-1 text-xs font-medium text-muted">
-              <span>{showStore ? 'Local' : ''}</span>
+            <div className={cx('grid gap-x-4 px-1 text-xs font-medium text-muted', showStore ? 'grid-cols-[4.5rem_minmax(0,1fr)_auto_auto]' : 'grid-cols-[4.5rem_minmax(0,1fr)_minmax(0,1fr)]')}>
+              <span>Día</span>
+              {showStore && <span>Local</span>}
               <span className="text-right">Sebo</span>
               <span className="text-right">Huesos</span>
             </div>
             <ul>
-              {showStore && cebo.length > 1 && cebo.map(row => (
-                <li
-                  key={row.storeId}
-                  className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-4 border-t border-line px-1 py-2"
-                >
-                  <span className="min-w-0 truncate text-sm text-ink" title={row.storeName}>{row.storeName}</span>
-                  <span className="text-right text-sm tabular-nums text-ink">{formatKg3(row.seboKg)}</span>
-                  <span className="text-right text-sm tabular-nums text-ink">{formatKg3(row.bonesKg)}</span>
-                </li>
-              ))}
-              <li className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-4 border-t border-line px-1 py-2">
-                <span className="text-sm font-semibold text-ink">Total</span>
-                <span className="text-right text-sm font-semibold tabular-nums text-ink">{formatKg3(ceboTotals.seboKg)}</span>
-                <span className="text-right text-sm font-semibold tabular-nums text-ink">{formatKg3(ceboTotals.bonesKg)}</span>
-              </li>
+              {ceboDeliveries.map(entry => {
+                const open = openCebo === entry.id
+                const ymd = civilYmd(new Date(entry.createdAt))
+                const label = `${ymd.slice(8, 10)}/${ymd.slice(5, 7)}`
+                const loaded = `${entry.createdByName ? `Cargó ${entry.createdByName}` : 'Cargado'} · ${toLocalTime(entry.createdAt)}`
+                const charged = entry.amount != null && entry.paymentMethod
+                  ? `Cobrado ${formatARS(entry.amount)} · ${PAYMENT_LABELS[entry.paymentMethod]}`
+                  : null
+                return (
+                  <li key={entry.id} className="border-t border-line">
+                    <button
+                      type="button"
+                      aria-expanded={open}
+                      onClick={() => setOpenCebo(open ? null : entry.id)}
+                      className={cx(
+                        'grid w-full items-center gap-x-4 px-1 py-2 text-left hover:bg-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
+                        showStore ? 'grid-cols-[4.5rem_minmax(0,1fr)_auto_auto]' : 'grid-cols-[4.5rem_minmax(0,1fr)_minmax(0,1fr)]',
+                      )}
+                    >
+                      <span className="text-sm font-medium text-ink">{label}</span>
+                      {showStore && (
+                        <span className="min-w-0 truncate text-sm text-muted" title={entry.storeName}>{entry.storeName}</span>
+                      )}
+                      <span className="text-right text-sm tabular-nums text-ink">{ceboKgText(entry.seboKg)}</span>
+                      <span className="text-right text-sm tabular-nums text-ink">{ceboKgText(entry.bonesKg)}</span>
+                    </button>
+                    {open && (
+                      <div className="min-w-0 space-y-1 px-1 pb-2">
+                        <p className="truncate text-sm text-muted" title={loaded}>{loaded}</p>
+                        {charged && <p className="truncate text-sm text-ink" title={charged}>{charged}</p>}
+                        {entry.notes && <p className="truncate text-sm text-muted" title={entry.notes}>{entry.notes}</p>}
+                      </div>
+                    )}
+                  </li>
+                )
+              })}
+              {showStore && cebo.filter(row => row.entries.length > 0).length > 1 && cebo
+                .filter(row => row.entries.length > 0)
+                .map(row => (
+                  <li key={`total-${row.storeId}`} className="grid grid-cols-[4.5rem_minmax(0,1fr)_auto_auto] items-center gap-x-4 border-t border-line px-1 py-2">
+                    <span className="text-sm text-muted">Total</span>
+                    <span className="min-w-0 truncate text-sm text-muted" title={row.storeName}>{row.storeName}</span>
+                    <span className="text-right text-sm tabular-nums text-muted">{formatKg3(row.seboKg)}</span>
+                    <span className="text-right text-sm tabular-nums text-muted">{formatKg3(row.bonesKg)}</span>
+                  </li>
+                ))}
             </ul>
           </div>
         )}
