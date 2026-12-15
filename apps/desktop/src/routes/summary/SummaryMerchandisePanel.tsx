@@ -57,6 +57,13 @@ export interface SummaryCeboRow {
   entries: CeboEntry[]
 }
 
+/** Ancho fijo para los kilos: así el título y cada fila quedan en la misma columna. */
+function ceboGridCols(showStore: boolean): string {
+  return showStore
+    ? 'grid-cols-[4.5rem_minmax(0,1fr)_7rem_7rem]'
+    : 'grid-cols-[minmax(0,1fr)_7rem_7rem]'
+}
+
 /** 0 kg se muestra como «—»: en esa entrega no hubo de ese tipo. */
 function ceboKgText(kg: number): string {
   return kg > 0 ? formatKg3(kg) : '—'
@@ -341,7 +348,7 @@ export function SummaryMerchandisePanel({
           <p className="text-sm text-muted">No hay sebo ni huesos en este período.</p>
         ) : (
           <div>
-            <div className={cx('grid gap-x-4 px-1 text-xs font-medium text-muted', showStore ? 'grid-cols-[4.5rem_minmax(0,1fr)_auto_auto]' : 'grid-cols-[4.5rem_minmax(0,1fr)_minmax(0,1fr)]')}>
+            <div className={cx('grid gap-x-4 px-1 text-xs font-medium text-muted', ceboGridCols(showStore))}>
               <span>Día</span>
               {showStore && <span>Local</span>}
               <span className="text-right">Sebo</span>
@@ -364,7 +371,7 @@ export function SummaryMerchandisePanel({
                       onClick={() => setOpenCebo(open ? null : entry.id)}
                       className={cx(
                         'grid w-full items-center gap-x-4 px-1 py-2 text-left hover:bg-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
-                        showStore ? 'grid-cols-[4.5rem_minmax(0,1fr)_auto_auto]' : 'grid-cols-[4.5rem_minmax(0,1fr)_minmax(0,1fr)]',
+                        ceboGridCols(showStore),
                       )}
                     >
                       <span className="text-sm font-medium text-ink">{label}</span>
@@ -387,7 +394,7 @@ export function SummaryMerchandisePanel({
               {showStore && cebo.filter(row => row.entries.length > 0).length > 1 && cebo
                 .filter(row => row.entries.length > 0)
                 .map(row => (
-                  <li key={`total-${row.storeId}`} className="grid grid-cols-[4.5rem_minmax(0,1fr)_auto_auto] items-center gap-x-4 border-t border-line px-1 py-2">
+                  <li key={`total-${row.storeId}`} className={`grid ${ceboGridCols(true)} items-center gap-x-4 border-t border-line px-1 py-2`}>
                     <span className="text-sm text-muted">Total</span>
                     <span className="min-w-0 truncate text-sm text-muted" title={row.storeName}>{row.storeName}</span>
                     <span className="text-right text-sm tabular-nums text-muted">{formatKg3(row.seboKg)}</span>
