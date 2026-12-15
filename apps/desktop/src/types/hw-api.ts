@@ -1866,6 +1866,8 @@ export interface AdminSummaryResult {
   expenses: SummaryExpenseInput[]
   warning: string | null
   fiado: SummaryFiadoSlice
+  /** Sebo y huesos entregados en el período, en kilos. */
+  cebo?: { seboKg: number; bonesKg: number }
 }
 
 export interface GetHistoryShiftsPayload {
@@ -2388,7 +2390,9 @@ export interface HwApi {
 
   listShiftCebo: (payload?: { weekOffset?: number }) => Promise<IpcResult<Array<{
     id: string
+    /** Kilos de sebo (0 si fue solo huesos). */
     quantityKg: number
+    bonesKg: number
     notes: string | null
     createdById: string
     createdByName: string
@@ -2401,6 +2405,7 @@ export interface HwApi {
   }>>>
   registerCebo: (payload: {
     quantityKg: number
+    bonesKg: number
     notes?: string
     amount?: number
     paymentMethod?: 'cash' | 'debit' | 'wallet' | 'credit'
@@ -2408,6 +2413,7 @@ export interface HwApi {
   updateCebo: (payload: {
     id: string
     quantityKg: number
+    bonesKg: number
     notes?: string
     amount?: number
     paymentMethod?: 'cash' | 'debit' | 'wallet' | 'credit'

@@ -98,10 +98,85 @@ describe('cebo.handler', () => {
     expect(db.select().from(sales).all()).toHaveLength(0)
   })
 
-  it('rechaza kg <= 0', () => {
-    const result = getHandler('ipc:register-cebo')(null, { quantityKg: 0 }) as { ok: boolean; code: string }
-    expect(result.ok).toBe(false)
+  it('rechaza una entrega sin kilos de sebo ni de huesos', () => {
+    const empty = getHandler('ipc:register-cebo')(null, { quantityKg: 0 }) as { ok: boolean; code: string }
+    expect(empty.ok).toBe(false)
+    expect(empty.code).toBe('INVALID_PAYLOAD')
+    const both = getHandler('ipc:register-cebo')(null, { quantityKg: 0, bonesKg: 0 }) as { ok: boolean; code: string }
+    expect(both.code).toBe('INVALID_PAYLOAD')
+    const negative = getHandler('ipc:register-cebo')(null, { quantityKg: 2, bonesKg: -1 }) as { ok: boolean; code: string }
+    expect(negative.code).toBe('INVALID_PAYLOAD')
+    expect(db.select().from(ceboEntries).all()).toHaveLength(0)
+  })
+
+  it('registra sebo y huesos por separado', async () => {
+    const result = getHandler('ipc:register-cebo')(null, { quantityKg: 10, bonesKg: 4.5 }) as { ok: boolean }
+    expect(result.ok).toBe(true)
+    expect(db.select().from(ceboEntries).all()[0]).toMatchObject({ quantityKg: 10, bonesKg: 4.5 })
+    const list = await getHandler('ipc:list-shift-cebo')(null) as {
+      ok: boolean
+      data: Array<{ quantityKg: number; bonesKg: number }>
+    }
+    expect(list.data[0]).toMatchObject({ quantityKg: 10, bonesKg: 4.5 })
+  })
+
+  it('registra una entrega de solo huesos', () => {
+    const result = getHandler('ipc:register-cebo')(null, { quantityKg: 0, bonesKg: 7 }) as { ok: boolean }
+    expect(result.ok).toBe(true)
+    expect(db.select().from(ceboEntries).all()[0]).toMatchObject({ quantityKg: 0, bonesKg: 7 })
+  })
+
+  it('sin huesos en el pedido quedan en 0', () => {
+    getHandler('ipc:register-cebo')(null, { quantityKg: 3 })
+    expect(db.select().from(ceboEntries).all()[0]?.bonesKg).toBe(0)
+  })
+
+  it('al editar pide los huesos para no borrarlos sin querer', () => {
+    const created = getHandler('ipc:register-cebo')(null, { quantityKg: 2, bonesKg: 5 }) as {
+      ok: boolean
+      data: { id: string }
+    }
+    const result = getHandler('ipc:update-cebo')(null, { id: created.data.id, quantityKg: 3 }) as {
+      ok: boolean
+      code: string
+    }
     expect(result.code).toBe('INVALID_PAYLOAD')
+    expect(db.select().from(ceboEntries).all()[0]?.bonesKg).toBe(5)
+  })
+
+  it('el cobro cuenta los kilos de sebo y de huesos juntos', () => {
+    const created = getHandler('ipc:register-cebo')(null, {
+      quantityKg: 6,
+      bonesKg: 4,
+      amount: 10000,
+      paymentMethod: 'cash',
+    }) as { ok: boolean; data: { id: string } }
+    expect(created.ok).toBe(true)
+    const item = db.select().from(saleItems).all()[0]
+    expect(item?.quantity).toBe(10)
+    expect(item?.unitPrice).toBe(1000)
+    expect(item?.subtotal).toBe(10000)
+
+    const updated = getHandler('ipc:update-cebo')(null, {
+      id: created.data.id,
+      quantityKg: 0,
+      bonesKg: 8,
+    }) as { ok: boolean }
+    expect(updated.ok).toBe(true)
+    expect(db.select().from(saleItems).all()[0]?.quantity).toBe(8)
+    expect(db.select().from(salePayments).all()[0]?.amount).toBe(10000)
+  })
+
+  it('cobra una entrega de solo huesos', () => {
+    const result = getHandler('ipc:register-cebo')(null, {
+      quantityKg: 0,
+      bonesKg: 5,
+      amount: 3000,
+      paymentMethod: 'debit',
+    }) as { ok: boolean }
+    expect(result.ok).toBe(true)
+    expect(db.select().from(saleItems).all()[0]?.quantity).toBe(5)
+    expect(confirmedCashTotal()).toBe(0)
   })
 
   it('lista el turno y marca canEdit del autor', async () => {
@@ -134,7 +209,7 @@ describe('cebo.handler', () => {
       createdBy: 'user-002',
       createdAt: now,
     }).run()
-    const result = getHandler('ipc:update-cebo')(null, { id: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeee01', quantityKg: 4 }) as {
+    const result = getHandler('ipc:update-cebo')(null, { id: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeee01', quantityKg: 4, bonesKg: 0 }) as {
       ok: boolean
       code: string
     }
@@ -149,6 +224,7 @@ describe('cebo.handler', () => {
       storeId: 'store-001',
       shiftId: 'shift-001',
       quantityKg: 3,
+      bonesKg: 0,
       notes: 'viejo',
       createdBy: 'user-002',
       createdAt: now,
@@ -157,6 +233,7 @@ describe('cebo.handler', () => {
     const result = getHandler('ipc:update-cebo')(null, {
       id: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeee01',
       quantityKg: 4.5,
+      bonesKg: 0,
       notes: 'corregido',
     }) as { ok: boolean }
     expect(result.ok).toBe(true)
@@ -175,6 +252,7 @@ describe('cebo.handler', () => {
     const result = getHandler('ipc:update-cebo')(null, {
       id: created.data.id,
       quantityKg: 2.5,
+      bonesKg: 0,
       notes: 'bolsa corregida',
     }) as { ok: boolean }
     expect(result.ok).toBe(true)
@@ -185,7 +263,7 @@ describe('cebo.handler', () => {
   })
 
   it('rechaza UUID malformado al editar', () => {
-    const result = getHandler('ipc:update-cebo')(null, { id: 'no-es-uuid', quantityKg: 1 }) as {
+    const result = getHandler('ipc:update-cebo')(null, { id: 'no-es-uuid', quantityKg: 1, bonesKg: 0 }) as {
       ok: boolean
       code: string
     }
@@ -197,6 +275,7 @@ describe('cebo.handler', () => {
     const result = getHandler('ipc:update-cebo')(null, {
       id: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeee99',
       quantityKg: 1,
+      bonesKg: 0,
     }) as { ok: boolean; code: string }
     expect(result.ok).toBe(false)
     expect(result.code).toBe('NOT_FOUND')
@@ -272,7 +351,7 @@ describe('cebo.handler', () => {
     expect(item?.subtotal).toBe(10000)
 
     const product = db.select().from(products).where(eq(products.id, SEBO_PRODUCT_ID)).get()
-    expect(product?.name).toBe('Sebo')
+    expect(product?.name).toBe('Sebo y huesos')
     expect(product?.active).toBe(false)
     expect(product?.pluNumber).toBeNull()
 
@@ -353,6 +432,7 @@ describe('cebo.handler', () => {
     const result = getHandler('ipc:update-cebo')(null, {
       id: created.data.id,
       quantityKg: 1.5,
+      bonesKg: 0,
       amount: 3000,
       paymentMethod: 'cash',
     }) as { ok: boolean; code: string }
@@ -372,6 +452,7 @@ describe('cebo.handler', () => {
     const updated = getHandler('ipc:update-cebo')(null, {
       id: created.data.id,
       quantityKg: 3,
+      bonesKg: 0,
       notes: 'corregido',
     }) as { ok: boolean }
     expect(updated.ok).toBe(true)
@@ -390,6 +471,7 @@ describe('cebo.handler', () => {
     const updated = getHandler('ipc:update-cebo')(null, {
       id: created.data.id,
       quantityKg: 1.5,
+      bonesKg: 0,
       amount: 4000,
       paymentMethod: 'credit',
     }) as { ok: boolean }
@@ -418,6 +500,7 @@ describe('cebo.handler', () => {
     const again = getHandler('ipc:update-cebo')(null, {
       id: created.data.id,
       quantityKg: 1,
+      bonesKg: 0,
       amount: 2500,
       paymentMethod: 'cash',
     }) as { ok: boolean }

@@ -60,6 +60,7 @@ import {
 } from './summaryWeekCache'
 import { getLiveCustomerPairs } from '../licensing/debtBalanceLive'
 import { loadStoreFiado } from './loadStoreFiado'
+import { loadSummaryCebo, type SummaryCeboTotals } from './summaryCebo'
 
 type AppDb = ReturnType<typeof getDb>
 type ShiftRow = typeof shifts.$inferSelect
@@ -74,6 +75,7 @@ export interface AdminSummaryData {
   expenses: SummaryExpenseInput[]
   warning: string | null
   fiado: SummaryFiadoSlice
+  cebo: SummaryCeboTotals
 }
 
 function partsFrom(row: {
@@ -746,6 +748,7 @@ export async function loadAdminSummary(input: {
   const now = input.now ?? new Date()
   const shifts = await loadShifts(db, input.storeId, input.startIso, input.endIso, now)
   const visitResult = await loadVisits(db, input.storeId, input.startIso, input.endIso, now)
+  const cebo = await loadSummaryCebo(db, input.storeId, input.startIso, input.endIso, now)
   const expenseLines = readExpenseLines(db, shifts.map(shift => shift.id))
   const booked = loadStoreFiado(db, input.storeId, input.startIso, input.endIso)
   const fiado: SummaryFiadoSlice = {
@@ -761,6 +764,7 @@ export async function loadAdminSummary(input: {
     expenses: expenseLines,
     warning: visitResult.warning,
     fiado,
+    cebo,
   }
 }
 

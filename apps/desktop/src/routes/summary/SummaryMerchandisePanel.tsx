@@ -46,6 +46,13 @@ function pieceHeading(
   return `${base} · promedio ${formatKg3(average)}`
 }
 
+export interface SummaryCeboRow {
+  storeId: string
+  storeName: string
+  seboKg: number
+  bonesKg: number
+}
+
 function boxClass(kind: string): string {
   if (kind === 'matched') return 'text-success'
   if (kind === 'difference') return 'text-danger'
@@ -75,6 +82,7 @@ export function SummaryMerchandisePanel({
   chicken,
   delantero,
   chickenRows,
+  cebo,
   showBoxes,
   money,
   showStore,
@@ -100,6 +108,7 @@ export function SummaryMerchandisePanel({
   chicken: { crates: number; grossKg: number }
   delantero: MediaResVisit[]
   chickenRows: ChickenVisit[]
+  cebo: SummaryCeboRow[]
   showBoxes: boolean
   money: SummaryMoneyView
   showStore: boolean
@@ -118,6 +127,11 @@ export function SummaryMerchandisePanel({
   const pieceDays = groupMediaResByDay(delantero)
   const pieceTotals = mediaResTotals(delantero)
   const pieceAverage = mediaResAverageKg(delantero)
+  const ceboTotals = cebo.reduce(
+    (sum, row) => ({ seboKg: sum.seboKg + row.seboKg, bonesKg: sum.bonesKg + row.bonesKg }),
+    { seboKg: 0, bonesKg: 0 },
+  )
+  const ceboEmpty = ceboTotals.seboKg <= 0 && ceboTotals.bonesKg <= 0
   return (
     <div className="grid items-start gap-4 [grid-template-columns:repeat(auto-fit,minmax(320px,1fr))]">
       <section className="min-w-0 space-y-3 rounded-xl border border-line bg-panel p-4">
@@ -296,6 +310,38 @@ export function SummaryMerchandisePanel({
                   </li>
                 )
               })}
+            </ul>
+          </div>
+        )}
+      </section>
+
+      <section className="min-w-0 space-y-3 rounded-xl border border-line bg-panel p-4">
+        <h2 className="text-sm font-semibold text-ink">Sebo y huesos</h2>
+        {ceboEmpty ? (
+          <p className="text-sm text-muted">No hay sebo ni huesos en este período.</p>
+        ) : (
+          <div>
+            <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] gap-x-4 gap-y-2 px-1 text-xs font-medium text-muted">
+              <span>{showStore ? 'Local' : ''}</span>
+              <span className="text-right">Sebo</span>
+              <span className="text-right">Huesos</span>
+            </div>
+            <ul>
+              {showStore && cebo.length > 1 && cebo.map(row => (
+                <li
+                  key={row.storeId}
+                  className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-4 border-t border-line px-1 py-2"
+                >
+                  <span className="min-w-0 truncate text-sm text-ink" title={row.storeName}>{row.storeName}</span>
+                  <span className="text-right text-sm tabular-nums text-ink">{formatKg3(row.seboKg)}</span>
+                  <span className="text-right text-sm tabular-nums text-ink">{formatKg3(row.bonesKg)}</span>
+                </li>
+              ))}
+              <li className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-4 border-t border-line px-1 py-2">
+                <span className="text-sm font-semibold text-ink">Total</span>
+                <span className="text-right text-sm font-semibold tabular-nums text-ink">{formatKg3(ceboTotals.seboKg)}</span>
+                <span className="text-right text-sm font-semibold tabular-nums text-ink">{formatKg3(ceboTotals.bonesKg)}</span>
+              </li>
             </ul>
           </div>
         )}

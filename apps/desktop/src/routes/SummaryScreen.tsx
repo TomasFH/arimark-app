@@ -53,7 +53,7 @@ import { SummaryExpensesPanel } from './summary/SummaryExpensesPanel'
 import { SUMMARY_TOP_DEBTORS, SummaryFiadoPanel, type SummaryDebtor } from './summary/SummaryFiadoPanel'
 import { accountKey, owes } from '../lib/debtsBoard'
 import { SummaryGlance } from './summary/SummaryGlance'
-import { SummaryMerchandisePanel } from './summary/SummaryMerchandisePanel'
+import { SummaryMerchandisePanel, type SummaryCeboRow } from './summary/SummaryMerchandisePanel'
 import { SummaryNav, type SummarySectionId } from './summary/SummaryNav'
 import { SummaryPeriodPicker } from './summary/SummaryPeriodPicker'
 import { SummarySalesPanel } from './summary/SummarySalesPanel'
@@ -88,6 +88,7 @@ export default function SummaryScreen({ onBack, onLogout, onOpenDebts }: Props) 
   const [settled, setSettled] = useState<SummaryPeriodPick>(pick)
   const [refreshToken, setRefreshToken] = useState(0)
   const [data, setData] = useState<AdminSummaryResult | null>(null)
+  const [ceboByStore, setCeboByStore] = useState<SummaryCeboRow[]>([])
   const [loadedExpenses, setLoadedExpenses] = useState<SummaryExpenseInput[] | null>(null)
   const [expenseLoading, setExpenseLoading] = useState(false)
   const [expenseError, setExpenseError] = useState<string | null>(null)
@@ -201,8 +202,15 @@ export default function SummaryScreen({ onBack, onLogout, onOpenDebts }: Props) 
       const purchases: SummaryPurchaseIntake[] = []
       const expenseLines: AdminSummaryResult['expenses'] = []
       const slices: SummaryFiadoSlice[] = []
+      const ceboRows: SummaryCeboRow[] = []
       for (const item of loaded) {
         if (!item.result.ok) continue
+        ceboRows.push({
+          storeId: item.store.id,
+          storeName: item.store.name,
+          seboKg: item.result.data.cebo?.seboKg ?? 0,
+          bonesKg: item.result.data.cebo?.bonesKg ?? 0,
+        })
         for (const shift of item.result.data.shifts) {
           shifts.push({ ...shift, storeName: item.store.name, storeId: item.store.id })
         }
@@ -218,6 +226,7 @@ export default function SummaryScreen({ onBack, onLogout, onOpenDebts }: Props) 
         slices.push(item.result.data.fiado ?? EMPTY_FIADO)
       }
       setData({ shifts, visits, delantero, chicken, purchases, expenses: expenseLines, warning: null, fiado: combineFiadoSlices(slices) })
+      setCeboByStore(ceboRows)
       setOpenDay(null)
       setLoading(false)
     }).catch(() => {
@@ -710,6 +719,7 @@ export default function SummaryScreen({ onBack, onLogout, onOpenDebts }: Props) 
                   chicken={chicken}
                   delantero={shownDelantero}
                   chickenRows={shownChicken}
+                  cebo={previewOn ? [] : ceboByStore}
                   showBoxes={SHOW_SUMMARY_BOXES}
                   money={money}
                   showStore={showStore}

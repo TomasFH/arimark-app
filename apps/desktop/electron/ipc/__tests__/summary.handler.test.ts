@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { createInMemoryDb } from '../../db/__tests__/helpers/inMemoryDb'
 import {
+  ceboEntries,
   customers,
   debtEvents,
   merchandiseIntakeLines,
@@ -153,6 +154,23 @@ describe('summary.handler', () => {
     db.insert(stores).values({ id: STORE_ID, name: 'Centro', address: 'Calle 1', createdAt: now }).run()
     db.insert(stores).values({ id: OTHER_STORE, name: 'Norte', address: 'Calle 2', createdAt: now }).run()
     db.insert(users).values({ id: USER_ID, storeId: STORE_ID, name: 'Ana', active: true, createdAt: now }).run()
+  })
+
+  it('trae el sebo y los huesos del local en el período', async () => {
+    const week = mondayWeekRange(0)
+    db.insert(shifts).values({
+      id: 'turno-sebo', storeId: STORE_ID, userId: USER_ID,
+      shiftType: 'morning', startedAt: week.startIso, openingCash: 0, source: 'desktop',
+    }).run()
+    db.insert(ceboEntries).values([
+      { id: 'sebo-1', storeId: STORE_ID, shiftId: 'turno-sebo', quantityKg: 8, bonesKg: 2.5, createdBy: USER_ID, createdAt: week.startIso },
+      { id: 'sebo-2', storeId: OTHER_STORE, shiftId: 'turno-sebo', quantityKg: 40, bonesKg: 40, createdBy: USER_ID, createdAt: week.startIso },
+    ]).run()
+
+    const res = await getHandler()(null, { storeId: STORE_ID, startIso: week.startIso, endIso: week.endIso })
+
+    expect(res.ok).toBe(true)
+    expect(res.data?.cebo).toEqual({ seboKg: 8, bonesKg: 2.5 })
   })
 
   it('rechaza un payload malformado', async () => {

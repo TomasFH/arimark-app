@@ -227,6 +227,7 @@ describe('migrations', () => {
         'updated_at',
         'synced_at',
         'sale_id',
+        'bones_kg',
       ]))
     })
 
@@ -1367,6 +1368,47 @@ describe('migrations', () => {
     expect(() => db.run(`INSERT INTO salary_payments (id, employee_id, shift_id, amount, week_start, vales_deducted,
       net_paid, recorded_by, paid_at) VALUES ('pago-3', 'mauri', 'turno', 1, '2026-12-07', 0, 1, 'u', '${paidAt}')`))
       .toThrow()
+    db.close()
+  })
+
+  it('el sebo viejo queda con 0 kg de huesos y la venta pasa a «Sebo y huesos» (migración 0085)', async () => {
+    const journal = JSON.parse(fs.readFileSync(
+      path.resolve(__dirname, '../../../drizzle/meta/_journal.json'),
+      'utf8',
+    )) as { entries: { tag: string; when: number }[] }
+    const previous = journal.entries.find(entry => entry.tag === '0084_sale_surcharge')
+    const current = journal.entries.find(entry => entry.tag === '0085_cebo_bones')
+    expect(current?.when).toBeGreaterThan(previous!.when)
+    const initSqlJs = (await import('sql.js')).default
+    const sqlJsDir = path.dirname(require.resolve('sql.js'))
+    const SQL = await initSqlJs({ locateFile: (file: string) => path.resolve(sqlJsDir, file) })
+    const db = new SQL.Database()
+    const folder = path.resolve(__dirname, '../../../drizzle')
+    const runFile = (tag: string) => {
+      const sqlText = fs.readFileSync(path.join(folder, `${tag}.sql`), 'utf8')
+      for (const statement of sqlText.split('--> statement-breakpoint')) {
+        const trimmed = statement.trim()
+        if (trimmed) db.run(trimmed)
+      }
+    }
+    for (const entry of journal.entries) {
+      if (entry.tag === '0085_cebo_bones') break
+      runFile(entry.tag)
+    }
+    db.run('PRAGMA foreign_keys = OFF')
+    db.run(`INSERT INTO cebo_entries (id, store_id, shift_id, quantity_kg, created_by, created_at)
+      VALUES ('sebo-viejo', 's', 'turno', 12.5, 'u', '2026-12-10T12:00:00.000Z')`)
+    db.run(`INSERT INTO products (id, name, category, unit, active, created_at)
+      VALUES ('00000000-0000-4000-8000-0000000005eb', 'Sebo', 'other', 'kg', 0, '2026-11-01T12:00:00.000Z')`)
+
+    runFile('0085_cebo_bones')
+
+    expect(db.exec(`SELECT quantity_kg, bones_kg FROM cebo_entries WHERE id = 'sebo-viejo'`)[0]!.values[0])
+      .toEqual([12.5, 0])
+    expect(db.exec(`SELECT name FROM products WHERE id = '00000000-0000-4000-8000-0000000005eb'`)[0]!.values[0])
+      .toEqual(['Sebo y huesos'])
+    const pulls = db.exec('PRAGMA table_info(cebo_week_pulls)')[0]!.values.map(row => row[1])
+    expect(pulls).toEqual(['store_id', 'week_start_iso', 'pulled_at'])
     db.close()
   })
 })

@@ -1,7 +1,8 @@
 /**
- * Venta mínima confirmada para un cobro de sebo.
- * El importe cargado es el total: no aplica el descuento de efectivo del local,
- * porque la cajera anota la plata que entró.
+ * Venta mínima confirmada para un cobro de sebo y huesos.
+ * El importe cargado es el total de la entrega (sebo + huesos): no aplica el
+ * descuento de efectivo del local, porque la cajera anota la plata que entró.
+ * El renglón lleva los kilos de los dos juntos.
  * No toca sale.handler: otro flujo puede estar editándolo en paralelo.
  */
 import { v4 as uuidv4 } from 'uuid'
@@ -24,7 +25,7 @@ function ensureSeboProduct(tx: Tx, now: string): void {
   if (existing) return
   tx.insert(products).values({
     id: SEBO_PRODUCT_ID,
-    name: 'Sebo',
+    name: 'Sebo y huesos',
     category: 'other',
     unit: 'kg',
     pluNumber: null,
@@ -39,7 +40,7 @@ export function insertConfirmedSeboSale(
     storeId: string
     shiftId: string
     userId: string
-    quantityKg: number
+    totalKg: number
     amount: number
     paymentMethod: SeboPaymentMethod
     now: string
@@ -70,8 +71,8 @@ export function insertConfirmedSeboSale(
     id: uuidv4(),
     saleId,
     productId: SEBO_PRODUCT_ID,
-    quantity: input.quantityKg,
-    unitPrice: input.amount / input.quantityKg,
+    quantity: input.totalKg,
+    unitPrice: input.amount / input.totalKg,
     subtotal: input.amount,
     notes: null,
     syncedAt: null,
@@ -91,8 +92,8 @@ export function insertConfirmedSeboSale(
   return saleId
 }
 
-/** Alinea los kilos del ítem con la entrega. El importe cobrado no cambia. */
-export function syncSeboSaleQuantity(tx: Tx, saleId: string, quantityKg: number): void {
+/** Alinea los kilos del ítem con la entrega (sebo + huesos). El importe cobrado no cambia. */
+export function syncSeboSaleQuantity(tx: Tx, saleId: string, totalKg: number): void {
   const sale = tx
     .select({ total: sales.total, status: sales.status })
     .from(sales)
@@ -106,7 +107,7 @@ export function syncSeboSaleQuantity(tx: Tx, saleId: string, quantityKg: number)
     .get()
   const amount = payment?.amount ?? sale.total
   tx.update(saleItems).set({
-    quantity: quantityKg,
-    unitPrice: amount / quantityKg,
+    quantity: totalKg,
+    unitPrice: amount / totalKg,
   }).where(eq(saleItems.saleId, saleId)).run()
 }

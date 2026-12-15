@@ -8,6 +8,12 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 
 ## En preparación
 
+### Sebo y huesos
+
+- **Los huesos se anotan aparte.** Antes, en «Sebo» se cargaban solo los kilos de sebo. Ahora hay dos casilleros: «Sebo (kg)» y «Huesos (kg)». Se puede llenar uno solo o los dos. Si los dos quedan vacíos, la app no guarda y los marca en rojo.
+- **El importe es por toda la entrega.** Si el que se lleva el sebo y los huesos paga algo, se anota un solo importe por los dos. En las ventas del turno aparece como «Sebo y huesos».
+- **Los jefes ven cuánto sebo y huesos salió.** Antes el sebo cargado no se veía en ningún lado fuera de esa ventana. Ahora, en el Resumen, pestaña Mercadería, hay un recuadro «Sebo y huesos» con los kilos de cada uno en el período elegido. Con «Todos los locales» se ve cada local y el total.
+
 ### Sueldos
 
 - **«Liquidación» pasa a llamarse «Pagar sueldos».** Es la misma pantalla: cambia solo el nombre, en el Menú de la caja y en Personal.

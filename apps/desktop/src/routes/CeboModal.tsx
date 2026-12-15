@@ -1,8 +1,8 @@
 /**
- * Registro de sebo del turno: kilos, nota e importe opcional.
- * Sin importe no mueve caja. Con importe queda una venta.
+ * Registro de sebo y huesos del turno: kilos de cada uno, nota e importe opcional.
+ * El importe es por toda la entrega. Sin importe no mueve caja. Con importe queda una venta.
  */
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import DecimalInput from '../components/DecimalInput'
 import NumericInput from '../components/NumericInput'
 import { parseDecimalInput, parseNumericInput } from '../lib/numericInput'
@@ -18,6 +18,7 @@ const METHODS: PaymentMethod[] = ['cash', 'debit', 'wallet', 'credit']
 interface CeboRow {
   id: string
   quantityKg: number
+  bonesKg: number
   notes: string | null
   createdByName: string
   createdAt: string
@@ -34,10 +35,27 @@ interface Props {
 
 const fieldClass =
   'w-full rounded-xl border border-line bg-input px-3 py-2 text-sm text-ink placeholder:text-subtle focus:outline-none focus:border-line-accent'
+const kgFieldClass = (invalid: boolean) =>
+  invalid ? `${fieldClass} border-danger focus:border-danger` : fieldClass
+
+/** «Sebo 10 kg · Huesos 4,5 kg»; lo que vino en 0 no se muestra. */
+function deliveryKgLabel(row: Pick<CeboRow, 'quantityKg' | 'bonesKg'>): string {
+  const parts: string[] = []
+  if (row.quantityKg > 0) parts.push(`Sebo ${formatKg(row.quantityKg)}`)
+  if (row.bonesKg > 0) parts.push(`Huesos ${formatKg(row.bonesKg)}`)
+  return parts.join(' · ')
+}
+
+function kgToInput(kg: number): string {
+  return kg > 0 ? String(kg).replace('.', ',') : ''
+}
 
 export default function CeboModal({ onClose }: Props) {
   const [rows, setRows] = useState<CeboRow[]>([])
   const [kgRaw, setKgRaw] = useState('')
+  const [bonesRaw, setBonesRaw] = useState('')
+  const [kgMissing, setKgMissing] = useState(false)
+  const seboInputRef = useRef<HTMLInputElement>(null)
   const [notes, setNotes] = useState('')
   const [amountRaw, setAmountRaw] = useState('')
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod | null>(null)
@@ -57,6 +75,8 @@ export default function CeboModal({ onClose }: Props) {
     setListLoading(true)
     setEditingId(null)
     setKgRaw('')
+    setBonesRaw('')
+    setKgMissing(false)
     setNotes('')
     setAmountRaw('')
     setPaymentMethod(null)
@@ -80,7 +100,9 @@ export default function CeboModal({ onClose }: Props) {
 
   function startEdit(row: CeboRow) {
     setEditingId(row.id)
-    setKgRaw(String(row.quantityKg).replace('.', ','))
+    setKgRaw(kgToInput(row.quantityKg))
+    setBonesRaw(kgToInput(row.bonesKg))
+    setKgMissing(false)
     setNotes(row.notes ?? '')
     setAmountRaw('')
     setPaymentMethod(null)
@@ -90,15 +112,20 @@ export default function CeboModal({ onClose }: Props) {
   function resetForm() {
     setEditingId(null)
     setKgRaw('')
+    setBonesRaw('')
+    setKgMissing(false)
     setNotes('')
     setAmountRaw('')
     setPaymentMethod(null)
   }
 
   async function handleSubmit() {
-    const kg = parseDecimalInput(kgRaw)
-    if (kg === null || kg <= 0) {
-      setError('Ingresá los kilos (mayor a 0).')
+    const kg = kgRaw.trim() === '' ? 0 : parseDecimalInput(kgRaw)
+    const bonesKg = bonesRaw.trim() === '' ? 0 : parseDecimalInput(bonesRaw)
+    if (kg === null || bonesKg === null || kg < 0 || bonesKg < 0 || kg + bonesKg <= 0) {
+      setKgMissing(true)
+      setError('Anotá los kilos de sebo, de huesos o de los dos.')
+      seboInputRef.current?.focus()
       return
     }
 
@@ -128,6 +155,7 @@ export default function CeboModal({ onClose }: Props) {
     setError(null)
     const payload = {
       quantityKg: kg,
+      bonesKg,
       notes: notes.trim() || undefined,
       ...(amount != null && method ? { amount, paymentMethod: method } : {}),
     }
@@ -184,7 +212,7 @@ export default function CeboModal({ onClose }: Props) {
       )}
     >
       <p className="mb-4 text-sm text-muted">
-        Anotá los kilos y, si hace falta, una nota. No mueve stock. El importe es opcional: sin importe queda solo la entrega y no entra plata a la caja. Con importe queda como venta: el efectivo suma a la caja y un medio digital no.
+        No mueve stock. El importe es opcional y es por toda la entrega: el efectivo suma a la caja, un medio digital no.
       </p>
 
       <div className="mb-4 flex min-w-0 items-center gap-2">
@@ -207,21 +235,22 @@ export default function CeboModal({ onClose }: Props) {
 
       <ul className="mb-4 max-h-48 space-y-2 overflow-y-auto">
         {!listLoading && rows.length === 0 && (
-          <li className="py-2 text-center text-sm text-muted">Sin sebo esta semana.</li>
+          <li className="py-2 text-center text-sm text-muted">Sin sebo ni huesos esta semana.</li>
         )}
         {rows.map(row => {
           const loaded = `Cargó ${row.createdByName} · ${toLocalTime(row.createdAt)}`
           const edited = row.updatedAt && row.updatedByName
             ? `Editó ${row.updatedByName} · ${toLocalTime(row.updatedAt)}`
             : null
+          const kgLabel = deliveryKgLabel(row)
           const charged = row.amount != null && row.paymentMethod
             ? `${formatARS(row.amount)} · ${PAYMENT_LABELS[row.paymentMethod]}`
             : null
           return (
             <li key={row.id} className="flex min-w-0 items-center gap-2 rounded-xl border border-line bg-raised px-3 py-2">
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium text-ink" title={formatKg(row.quantityKg)}>
-                  {formatKg(row.quantityKg)}
+                <p className="truncate text-sm font-medium text-ink" title={kgLabel}>
+                  {kgLabel}
                 </p>
                 {charged && (
                   <p className="truncate text-xs text-ink" title={charged}>{charged}</p>
@@ -246,16 +275,34 @@ export default function CeboModal({ onClose }: Props) {
 
       {canRegister || editingId ? (
         <>
-          <div className="mb-3 space-y-1">
-            <label className="text-sm text-muted">{editingId ? 'Kilos (edición)' : 'Kilos'}</label>
-            <DecimalInput
-              value={kgRaw}
-              onChange={v => { setKgRaw(v); setError(null) }}
-              maxDecimals={3}
-              weightMode
-              placeholder="0,000"
-              className={fieldClass}
-            />
+          <div className="mb-3 grid grid-cols-2 gap-3">
+            <div className="min-w-0 space-y-1">
+              <label className="text-sm text-muted" htmlFor="sebo-kg">Sebo (kg)</label>
+              <DecimalInput
+                id="sebo-kg"
+                ref={seboInputRef}
+                value={kgRaw}
+                onChange={v => { setKgRaw(v); setKgMissing(false); setError(null) }}
+                maxDecimals={3}
+                weightMode
+                placeholder="0,000"
+                aria-invalid={kgMissing || undefined}
+                className={kgFieldClass(kgMissing)}
+              />
+            </div>
+            <div className="min-w-0 space-y-1">
+              <label className="text-sm text-muted" htmlFor="huesos-kg">Huesos (kg)</label>
+              <DecimalInput
+                id="huesos-kg"
+                value={bonesRaw}
+                onChange={v => { setBonesRaw(v); setKgMissing(false); setError(null) }}
+                maxDecimals={3}
+                weightMode
+                placeholder="0,000"
+                aria-invalid={kgMissing || undefined}
+                className={kgFieldClass(kgMissing)}
+              />
+            </div>
           </div>
           <div className="mb-3 space-y-1">
             <label className="text-sm text-muted">Nota (opcional)</label>
@@ -308,7 +355,7 @@ export default function CeboModal({ onClose }: Props) {
           ) : null}
         </>
       ) : (
-        <p className="text-xs text-muted">Para anotar sebo, volvé a la semana actual.</p>
+        <p className="text-xs text-muted">Para anotar sebo o huesos, volvé a la semana actual.</p>
       )}
 
       {error && <p className="mt-3 text-sm text-danger">{error}</p>}

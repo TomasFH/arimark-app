@@ -22,6 +22,7 @@ const paymentMethodSchema = z.enum(['cash', 'debit', 'wallet', 'credit'])
 export interface CeboEntryRow {
   id: string
   quantityKg: number
+  bonesKg: number
   notes: string | null
   createdById: string
   createdByName: string
@@ -37,26 +38,52 @@ const listSchema = z.object({
   weekOffset: z.number().int().min(-104).max(0).optional(),
 })
 
-const registerSchema = z.object({
-  quantityKg: z.number().positive().max(9_999),
+const kgSchema = z.number().min(0).max(9_999)
+
+const entryFields = {
+  quantityKg: kgSchema,
   notes: z.string().max(CEBO_NOTES_MAX).optional(),
   amount: z.number().int().positive().max(999_999_999).optional(),
   paymentMethod: paymentMethodSchema.optional(),
-}).refine(
-  data => (data.amount == null) === (data.paymentMethod == null),
-  { message: 'El importe y el medio de pago van juntos.' },
-)
+}
 
+interface EntryKgAndMoney {
+  quantityKg: number
+  bonesKg: number
+  amount?: number
+  paymentMethod?: SeboPaymentMethod
+}
+
+const HAS_SOME_KG = {
+  check: (data: EntryKgAndMoney) => data.quantityKg > 0 || data.bonesKg > 0,
+  message: 'Faltan los kilos de sebo o de huesos.',
+}
+
+const AMOUNT_WITH_METHOD = {
+  check: (data: EntryKgAndMoney) => (data.amount == null) === (data.paymentMethod == null),
+  message: 'El importe y el medio de pago van juntos.',
+}
+
+const registerSchema = z.object({
+  ...entryFields,
+  bonesKg: kgSchema.default(0),
+})
+  .refine(HAS_SOME_KG.check, { message: HAS_SOME_KG.message })
+  .refine(AMOUNT_WITH_METHOD.check, { message: AMOUNT_WITH_METHOD.message })
+
+// Al editar, los huesos son obligatorios: si faltaran se borrarían sin querer.
 const updateSchema = z.object({
   id: z.string().uuid(),
-  quantityKg: z.number().positive().max(9_999),
-  notes: z.string().max(CEBO_NOTES_MAX).optional(),
-  amount: z.number().int().positive().max(999_999_999).optional(),
-  paymentMethod: paymentMethodSchema.optional(),
-}).refine(
-  data => (data.amount == null) === (data.paymentMethod == null),
-  { message: 'El importe y el medio de pago van juntos.' },
-)
+  ...entryFields,
+  bonesKg: kgSchema,
+})
+  .refine(HAS_SOME_KG.check, { message: HAS_SOME_KG.message })
+  .refine(AMOUNT_WITH_METHOD.check, { message: AMOUNT_WITH_METHOD.message })
+
+/** Kilos del renglón de la venta: sebo + huesos, en gramos enteros. */
+function deliveryTotalKg(quantityKg: number, bonesKg: number): number {
+  return Math.round((quantityKg + bonesKg) * 1000) / 1000
+}
 
 function canEditCebo(
   role: 'cashier' | 'admin',
@@ -108,6 +135,7 @@ export function registerCeboHandlers(): void {
         .select({
           id: ceboEntries.id,
           quantityKg: ceboEntries.quantityKg,
+          bonesKg: ceboEntries.bonesKg,
           notes: ceboEntries.notes,
           createdBy: ceboEntries.createdBy,
           createdAt: ceboEntries.createdAt,
@@ -138,6 +166,7 @@ export function registerCeboHandlers(): void {
         return {
           id: r.id,
           quantityKg: r.quantityKg,
+          bonesKg: r.bonesKg,
           notes: r.notes,
           createdById: r.createdBy,
           createdByName: nameMap.get(r.createdBy) ?? r.createdBy,
@@ -184,6 +213,7 @@ export function registerCeboHandlers(): void {
     const id = uuidv4()
     const now = new Date().toISOString()
     const notes = parsed.data.notes?.trim() || null
+    const { quantityKg, bonesKg } = parsed.data
     const amount = parsed.data.amount
     const paymentMethod = parsed.data.paymentMethod
     const shiftId = session.shiftId
@@ -197,7 +227,7 @@ export function registerCeboHandlers(): void {
             storeId: session.storeId,
             shiftId,
             userId: session.userId,
-            quantityKg: parsed.data.quantityKg,
+            totalKg: deliveryTotalKg(quantityKg, bonesKg),
             amount,
             paymentMethod,
             now,
@@ -207,7 +237,8 @@ export function registerCeboHandlers(): void {
           id,
           storeId: session.storeId,
           shiftId,
-          quantityKg: parsed.data.quantityKg,
+          quantityKg,
+          bonesKg,
           notes,
           createdBy: session.userId,
           createdAt: now,
@@ -227,7 +258,8 @@ export function registerCeboHandlers(): void {
 
       log.info('[ipc:register-cebo] Sebo registrado', {
         id,
-        quantityKg: parsed.data.quantityKg,
+        quantityKg,
+        bonesKg,
         amount: amount ?? null,
         paymentMethod: paymentMethod ?? null,
         saleId,
@@ -261,6 +293,8 @@ export function registerCeboHandlers(): void {
         return { ok: false, error: 'Solo podés editar el sebo que cargaste.', code: 'FORBIDDEN' }
       }
 
+      const { quantityKg, bonesKg } = parsed.data
+      const totalKg = deliveryTotalKg(quantityKg, bonesKg)
       const amount = parsed.data.amount
       const paymentMethod = parsed.data.paymentMethod
       let confirmedSale = false
@@ -282,17 +316,18 @@ export function registerCeboHandlers(): void {
             storeId: session.storeId,
             shiftId,
             userId: session.userId,
-            quantityKg: parsed.data.quantityKg,
+            totalKg,
             amount,
             paymentMethod,
             now,
           })
           createdSale = true
         } else if (existing.saleId && confirmedSale) {
-          syncSeboSaleQuantity(tx, existing.saleId, parsed.data.quantityKg)
+          syncSeboSaleQuantity(tx, existing.saleId, totalKg)
         }
         tx.update(ceboEntries).set({
-          quantityKg: parsed.data.quantityKg,
+          quantityKg,
+          bonesKg,
           notes: parsed.data.notes?.trim() || null,
           updatedBy: session.userId,
           updatedAt: now,

@@ -6,10 +6,11 @@ import { createInMemoryDb } from '../../db/__tests__/helpers/inMemoryDb'
 import { stores, users, shifts, ceboEntries } from '../../db/schema'
 import { isNull, isNotNull } from 'drizzle-orm'
 
-const { mockSetDoc, mockUpdateDoc, mockDoc } = vi.hoisted(() => ({
+const { mockSetDoc, mockUpdateDoc, mockDoc, mockGetDocs } = vi.hoisted(() => ({
   mockSetDoc: vi.fn().mockResolvedValue(undefined),
   mockUpdateDoc: vi.fn().mockResolvedValue(undefined),
   mockDoc: vi.fn(),
+  mockGetDocs: vi.fn().mockResolvedValue({ docs: [] }),
 }))
 
 vi.mock('firebase/firestore', () => ({
@@ -20,7 +21,7 @@ vi.mock('firebase/firestore', () => ({
   collection: vi.fn(),
   query: vi.fn(),
   where: vi.fn(),
-  getDocs: vi.fn().mockResolvedValue({ docs: [] }),
+  getDocs: mockGetDocs,
 }))
 
 vi.mock('../firebase', () => ({
@@ -38,7 +39,7 @@ vi.mock('../../db/client', () => ({
 
 import { getDb } from '../../db/client'
 import { isFirebaseAvailable } from '../firebase'
-import { pushUnsyncedCebo, markCeboDeletedInFirestore } from '../ceboSync'
+import { pushUnsyncedCebo, pullCeboForStoreWeek, markCeboDeletedInFirestore } from '../ceboSync'
 
 const TENANT = 'test-tenant'
 
@@ -82,6 +83,7 @@ describe('ceboSync', () => {
         storeId: 'store-001',
         shiftId: 'shift-001',
         quantityKg: 12.5,
+        bonesKg: 4.2,
         notes: 'Balde',
         createdBy: 'user-001',
         createdAt: now,
@@ -113,6 +115,7 @@ describe('ceboSync', () => {
         expect.objectContaining({
           id: 'cebo-pending',
           quantityKg: 12.5,
+          bonesKg: 4.2,
           notes: 'Balde',
           shiftId: 'shift-001',
           deleted: false,
@@ -140,6 +143,65 @@ describe('ceboSync', () => {
 
       await pushUnsyncedCebo(TENANT)
       expect(mockSetDoc).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('pullCeboForStoreWeek', () => {
+    const START = '2026-12-14T03:00:00.000Z'
+    const END = '2026-12-21T03:00:00.000Z'
+
+    function remote(id: string, data: Record<string, unknown>) {
+      return {
+        id,
+        data: () => ({
+          id,
+          storeId: 'store-001',
+          shiftId: 'shift-001',
+          createdBy: 'user-001',
+          createdAt: '2026-12-15T12:00:00.000Z',
+          ...data,
+        }),
+      }
+    }
+
+    it('baja sebo con huesos, solo huesos y los viejos sin huesos', async () => {
+      mockGetDocs.mockResolvedValueOnce({
+        docs: [
+          remote('con-huesos', { quantityKg: 10, bonesKg: 3.5 }),
+          remote('solo-huesos', { quantityKg: 0, bonesKg: 8 }),
+          remote('viejo', { quantityKg: 6 }),
+          remote('vacio', { quantityKg: 0, bonesKg: 0 }),
+          remote('borrado', { quantityKg: 2, deleted: true }),
+        ],
+      })
+
+      const count = await pullCeboForStoreWeek(TENANT, 'store-001', START, END)
+
+      expect(count).toBe(3)
+      const byId = new Map(db.select().from(ceboEntries).all().map(row => [row.id, row]))
+      expect(byId.get('con-huesos')).toMatchObject({ quantityKg: 10, bonesKg: 3.5 })
+      expect(byId.get('solo-huesos')).toMatchObject({ quantityKg: 0, bonesKg: 8 })
+      expect(byId.get('viejo')).toMatchObject({ quantityKg: 6, bonesKg: 0 })
+      expect(byId.has('vacio')).toBe(false)
+      expect(byId.has('borrado')).toBe(false)
+    })
+
+    it('no pisa una entrega local que todavía no subió', async () => {
+      db.insert(ceboEntries).values({
+        id: 'pendiente',
+        storeId: 'store-001',
+        shiftId: 'shift-001',
+        quantityKg: 1,
+        bonesKg: 2,
+        createdBy: 'user-001',
+        createdAt: '2026-12-15T12:00:00.000Z',
+        syncedAt: null,
+      }).run()
+      mockGetDocs.mockResolvedValueOnce({ docs: [remote('pendiente', { quantityKg: 9, bonesKg: 9 })] })
+
+      await pullCeboForStoreWeek(TENANT, 'store-001', START, END)
+
+      expect(db.select().from(ceboEntries).all()[0]).toMatchObject({ quantityKg: 1, bonesKg: 2 })
     })
   })
 

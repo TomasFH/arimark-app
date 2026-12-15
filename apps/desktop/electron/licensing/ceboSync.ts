@@ -10,6 +10,12 @@ import { getDb } from '../db/client'
 import { ceboEntries } from '../db/schema'
 import { getFirebaseApp, isFirebaseAvailable } from './firebase'
 
+/** Kilos de un documento: los anteriores a los huesos no traen `bonesKg` y valen 0. */
+function readKg(value: unknown): number {
+  const kg = Number(value)
+  return Number.isFinite(kg) && kg > 0 ? kg : 0
+}
+
 export async function pushUnsyncedCebo(tenantId: string): Promise<void> {
   if (!isFirebaseAvailable()) return
 
@@ -29,6 +35,7 @@ export async function pushUnsyncedCebo(tenantId: string): Promise<void> {
         storeId: row.storeId,
         shiftId: row.shiftId,
         quantityKg: row.quantityKg,
+        bonesKg: row.bonesKg,
         notes: row.notes ?? null,
         saleId: row.saleId ?? null,
         createdBy: row.createdBy,
@@ -77,8 +84,9 @@ export async function pullCeboForStoreWeek(
   for (const d of snap.docs) {
     const data = d.data() as Record<string, unknown>
     if (data['deleted'] === true) continue
-    const kg = Number(data['quantityKg'])
-    if (!Number.isFinite(kg) || kg <= 0) continue
+    const kg = readKg(data['quantityKg'])
+    const bonesKg = readKg(data['bonesKg'])
+    if (kg + bonesKg <= 0) continue
     const shiftId = typeof data['shiftId'] === 'string' ? data['shiftId'] : ''
     if (!shiftId) continue
     const id = typeof data['id'] === 'string' ? data['id'] : d.id
@@ -101,6 +109,7 @@ export async function pullCeboForStoreWeek(
       storeId,
       shiftId,
       quantityKg: kg,
+      bonesKg,
       notes: typeof data['notes'] === 'string' ? data['notes'] : null,
       createdBy,
       createdAt,
@@ -112,6 +121,7 @@ export async function pullCeboForStoreWeek(
       target: ceboEntries.id,
       set: {
         quantityKg: kg,
+        bonesKg,
         notes: typeof data['notes'] === 'string' ? data['notes'] : null,
         updatedBy: typeof data['updatedBy'] === 'string' ? data['updatedBy'] : null,
         updatedAt: typeof data['updatedAt'] === 'string' ? data['updatedAt'] : null,

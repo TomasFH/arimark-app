@@ -1033,7 +1033,9 @@ export const ceboEntries = sqliteTable(
     shiftId: text('shift_id')
       .notNull()
       .references(() => shifts.id),
+    /** Kilos de sebo. Puede ser 0 si la entrega fue solo de huesos. */
     quantityKg: real('quantity_kg').notNull(),
+    bonesKg: real('bones_kg').notNull().default(0),
     notes: text('notes'),
     createdBy: text('created_by')
       .notNull()
@@ -1047,6 +1049,21 @@ export const ceboEntries = sqliteTable(
   table => [
     index('idx_cebo_shift').on(table.shiftId, table.createdAt),
     index('idx_cebo_store_created').on(table.storeId, table.createdAt),
+  ],
+)
+
+/** Semanas de sebo ya bajadas de la nube para el Resumen (como `merch_week_pulls`). */
+export const ceboWeekPulls = sqliteTable(
+  'cebo_week_pulls',
+  {
+    storeId: text('store_id')
+      .notNull()
+      .references(() => stores.id),
+    weekStartIso: text('week_start_iso').notNull(),
+    pulledAt: text('pulled_at').notNull(),
+  },
+  table => [
+    primaryKey({ columns: [table.storeId, table.weekStartIso] }),
   ],
 )
 

@@ -7,7 +7,7 @@
 import { and, eq, gte, lt } from 'drizzle-orm'
 import { mondayWeekContaining, soldHoursJson, type SummaryShiftCard } from '@carniceria/shared'
 import { getDb } from '../db/client'
-import { merchWeekPulls, summaryShiftCache, summaryWeekPulls } from '../db/schema'
+import { ceboWeekPulls, merchWeekPulls, summaryShiftCache, summaryWeekPulls } from '../db/schema'
 import type { RemoteSummaryShift } from '../licensing/summaryRemote'
 
 type AppDb = ReturnType<typeof getDb>
@@ -32,6 +32,22 @@ export function merchWeekIsMarked(db: AppDb, storeId: string, weekStartIso: stri
     eq(merchWeekPulls.weekStartIso, weekStartIso),
   )).get()
   return pulledAfterWeekEnd(row?.pulledAt, weekEndIso)
+}
+
+/** Igual, para el sebo y los huesos de la semana. */
+export function ceboWeekIsMarked(db: AppDb, storeId: string, weekStartIso: string, weekEndIso: string): boolean {
+  const row = db.select({ pulledAt: ceboWeekPulls.pulledAt }).from(ceboWeekPulls).where(and(
+    eq(ceboWeekPulls.storeId, storeId),
+    eq(ceboWeekPulls.weekStartIso, weekStartIso),
+  )).get()
+  return pulledAfterWeekEnd(row?.pulledAt, weekEndIso)
+}
+
+export function markCeboWeek(db: AppDb, storeId: string, weekStartIso: string, pulledAt: string): void {
+  db.insert(ceboWeekPulls).values({ storeId, weekStartIso, pulledAt }).onConflictDoUpdate({
+    target: [ceboWeekPulls.storeId, ceboWeekPulls.weekStartIso],
+    set: { pulledAt },
+  }).run()
 }
 
 export function readCachedSummaryWeek(
