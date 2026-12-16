@@ -26,7 +26,7 @@ import ScreenErrorBoundary from './components/ScreenErrorBoundary'
 import { Button, Modal } from './components/ui'
 import { AppToastHost } from './components/ui/AppToast'
 import type { InitStatus, SessionInfo, ShiftInfo, StoreRow, SaleItemDraft, DepositPayment } from './types/hw-api'
-import { historyStaysMounted, ingresosBackTarget, ingresosStaysMounted, providersStaysMounted } from './lib/ingresosReturn'
+import { historyStaysMounted, ingresosBackTarget, ingresosStaysMounted, providersStaysMounted, summaryStaysMounted } from './lib/ingresosReturn'
 import { preferredStoreIdFrom, readLastStoreId, writeLastStoreId } from './lib/lastStore'
 import { resetOrderCreateDraft } from './lib/orderCreateDraft'
 import { resetOrderChargeDrafts } from './lib/orderChargeDraft'
@@ -751,20 +751,22 @@ export default function App() {
         </div>
       )}
 
-      {state.screen === 'summary' && (
-        <Page>
-          <SummaryScreen
-            onBack={handleReturnToAdminHub}
-            onLogout={handleLogout}
-            onOpenDebts={storeId => setState({
-              screen: 'debts',
-              session: state.session,
-              initStatus: state.initStatus,
-              fromSummary: true,
-              initialStoreId: storeId,
-            })}
-          />
-        </Page>
+      {summaryStaysMounted(state.screen, state.screen === 'debts' ? state.fromSummary : undefined) && (state.screen === 'summary' || state.screen === 'debts') && (
+        <div className={state.screen === 'summary' ? 'contents' : 'hidden'} aria-hidden={state.screen !== 'summary'}>
+          <Page>
+            <SummaryScreen
+              onBack={handleReturnToAdminHub}
+              onLogout={handleLogout}
+              onOpenDebts={storeId => setState({
+                screen: 'debts',
+                session: state.session,
+                initStatus: state.initStatus,
+                fromSummary: true,
+                initialStoreId: storeId,
+              })}
+            />
+          </Page>
+        </div>
       )}
 
       {ingresosStaysMounted(state.screen, state.screen === 'providers' ? state.returnTo : undefined) && (state.screen === 'ingresos' || state.screen === 'providers') && (

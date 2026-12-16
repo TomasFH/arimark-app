@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { historyStaysMounted, ingresosBackTarget, ingresosStaysMounted, providersStaysMounted } from '../ingresosReturn'
+import { historyStaysMounted, ingresosBackTarget, ingresosStaysMounted, providersStaysMounted, summaryStaysMounted } from '../ingresosReturn'
 
 describe('ingresosBackTarget', () => {
   it('desde Consultas, Ver visita vuelve al historial y no al POS', () => {
@@ -59,5 +59,18 @@ describe('ingresosStaysMounted', () => {
     expect(ingresosStaysMounted('providers')).toBe(false)
     expect(ingresosStaysMounted('providers', 'history')).toBe(false)
     expect(ingresosStaysMounted('history')).toBe(false)
+  })
+})
+
+describe('summaryStaysMounted', () => {
+  it('sigue montado en el resumen y en los fiados abiertos desde él', () => {
+    expect(summaryStaysMounted('summary')).toBe(true)
+    expect(summaryStaysMounted('debts', true)).toBe(true)
+  })
+
+  it('se desmonta si fiados no se abrió desde el resumen', () => {
+    expect(summaryStaysMounted('debts')).toBe(false)
+    expect(summaryStaysMounted('debts', false)).toBe(false)
+    expect(summaryStaysMounted('admin')).toBe(false)
   })
 })

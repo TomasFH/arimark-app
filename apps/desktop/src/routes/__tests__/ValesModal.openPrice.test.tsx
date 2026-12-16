@@ -67,6 +67,8 @@ function installHw() {
       },
     }),
     getStoreOpenShift: vi.fn().mockResolvedValue({ ok: true, data: null }),
+    // Sin regla de descuento cargada: el modal no muestra descuento.
+    getCashDiscountRule: vi.fn().mockResolvedValue({ ok: false, error: 'sin regla' }),
   }
   window.hw = new Proxy({} as Record<PropertyKey, unknown>, {
     get(_target, prop) {

@@ -11,7 +11,7 @@ type BagLine = {
 }
 
 /** Línea del botón de bolsas. Sin dato = de antes de guardar el origen. */
-function isButtonLine(item: BagLine): boolean {
+function isButtonLine(item: Pick<BagLine, 'scaleSource'>): boolean {
   return item.scaleSource === undefined || item.scaleSource === 'bag_button'
 }
 
@@ -52,7 +52,7 @@ export function addBagToCart<T extends BagLine & { localId: string }>(
   const isSameButtonBag = (item: T) => item.productId === product.id && isButtonLine(item)
   const firstIndex = items.findIndex(isSameButtonBag)
   if (firstIndex < 0) {
-    return [...items, { ...addition, localId } as T]
+    return [...items, { ...addition, localId } as unknown as T]
   }
 
   let qty = addition.weightKg
@@ -148,7 +148,10 @@ export function removeBagQuantity<T extends BagLine>(
   return next
 }
 
-export function bagQuantityInCart(items: readonly BagLine[], productId: string): number {
+export function bagQuantityInCart(
+  items: readonly Pick<BagLine, 'productId' | 'weightKg' | 'scaleSource'>[],
+  productId: string,
+): number {
   return items.reduce((sum, item) => (
     item.productId === productId && isButtonLine(item) ? sum + item.weightKg : sum
   ), 0)

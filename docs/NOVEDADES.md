@@ -14,6 +14,7 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 - **«Deuda de ahora» pasa a llamarse «Total de fiados».** Antes se confundía con lo que el local le debe a los proveedores. Ahora el nombre dice que es lo que deben los clientes por fiados.
 - **Pollo: el nombre del local ya no se corta.** Antes aparecía «Arimark Cam…» y las columnas no coincidían con sus títulos. Ahora se lee entero y todo queda alineado.
 - **«Ventas por hora» ya no tiene la barra de desplazamiento.** Antes las 24 horas se pasaban un poco del ancho. Ahora entran todas.
+- **Volver de Fiados deja el Resumen como estaba.** Antes, al tocar «Ver todos en Fiados» y volver, el Resumen arrancaba de cero (local, período y pestaña). Ahora queda donde se dejó.
 - **Mercadería recibida muestra el peso de cada media res.** Antes decía solo «4 u · 412 kg». Ahora, al abrir la visita, aparece el kilo de cada una.
 
 ### Sebo y huesos

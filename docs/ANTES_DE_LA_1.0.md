@@ -56,7 +56,7 @@ Pantallas: `src/routes/SummaryScreen.tsx` y `src/routes/summary/`.
 - **Fiados (menos prioridad, es aceptable).** Muestra lo que tiene que mostrar, pero podría usar mejor el espacio y verse más llamativo con el diseño, no con colores.
 - **Fiados: los números tienen que estar de entrada.** Hoy al abrir se ven «Fiado nuevo» y «Cobros del período» armados con los turnos cerrados que ya tiene la PC. «Ver fiado del período» los vuelve a pedir a la nube, con todos los movimientos del período (incluidos los cobros sin turno). Por eso los números cambian al tocarlo y puede desaparecer la línea «Hay cobros sin turno…». El botón existe para ahorrar lecturas de la nube, pero confunde. Buscar cómo mostrar un solo número de entrada, sin gastar muchas lecturas (ver la memoria «Firestore Spark óptimo»). Caso visto: Camarones, semana del 7 al 13/12.
 - **Fiados: «Los que más deben» se queda.** Gusta así. Revisar que esté al día.
-- **Fiados: volver de «Ver todos en Fiados» no tiene que reiniciar el Resumen.** Hoy, al volver, el Resumen arranca de cero (local, período y pestaña). Tiene que quedar como estaba.
+- ✅ **Fiados: volver de «Ver todos en Fiados» no tiene que reiniciar el Resumen.** Hecho el 2026-12-16 (sin instalar): el Resumen queda abierto de fondo mientras se miran los Fiados, como el Historial con las visitas. Lo que se cambie en Fiados no se ve en el Resumen hasta cambiar de período o volver a entrar.
 
 #### Proveedores (de los jefes)
 

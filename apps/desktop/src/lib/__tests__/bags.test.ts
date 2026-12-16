@@ -45,7 +45,7 @@ describe('addBagToCart', () => {
   })
 
   it('suma en el mismo renglón y deja otro tipo aparte', () => {
-    const once = addBagToCart([], bag, 1, 'nuevo')
+    const once = addBagToCart<ReturnType<typeof line>>([], bag, 1, 'nuevo')
     expect(once).toHaveLength(1)
     expect(once[0]?.weightKg).toBe(1)
 

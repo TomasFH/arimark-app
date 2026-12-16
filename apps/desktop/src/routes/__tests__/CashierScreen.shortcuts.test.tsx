@@ -102,7 +102,7 @@ async function openCashier(items: SaleItemDraft[] = []) {
   return hw
 }
 
-function pressAlt(key: string, code: string, target: EventTarget = document) {
+function pressAlt(key: string, code: string, target: Element | Document | Window = document) {
   return fireEvent.keyDown(target, { key, code, altKey: true })
 }
 

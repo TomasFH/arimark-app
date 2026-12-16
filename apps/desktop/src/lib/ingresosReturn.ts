@@ -31,3 +31,8 @@ export function providersStaysMounted(screen: string, returnTo?: string): boolea
 export function ingresosStaysMounted(screen: string, returnTo?: string): boolean {
   return screen === 'ingresos' || (screen === 'providers' && returnTo === 'ingresos')
 }
+
+/** El Resumen sigue montado mientras se miran los Fiados abiertos desde ahí, para no perder el local, el período ni la pestaña. */
+export function summaryStaysMounted(screen: string, fromSummary?: boolean): boolean {
+  return screen === 'summary' || (screen === 'debts' && fromSummary === true)
+}

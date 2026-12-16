@@ -47,7 +47,7 @@ function installHw() {
   return { getAllProducts, createSale }
 }
 
-function pressCtrlF(target: EventTarget = document) {
+function pressCtrlF(target: Element | Document | Window = document) {
   return fireEvent.keyDown(target, { key: 'f', ctrlKey: true, code: 'KeyF' })
 }
 
