@@ -45,6 +45,10 @@ Anotado el 2026-12-13 y el 2026-12-14. Una sesión (o varias) dedicada a redise�
 
 **Falta mirar antes de opinar:** Conteo de stock (parece aceptable, hay que probarlo más) e Historial de conteos (nunca se probó, está vacío).
 
+### Balanzas: revisar la configuración desde la app (pedido 2026-12-16)
+
+- Antes de la 1.0, probar con una Kretz enchufada (por TeamViewer) la receta de `docs/BALANZAS_CONFIGURAR_DESDE_LA_APP.md`: primero solo lecturas, después un cambio por vez con ticket de prueba. Puede que no entre en la app hasta después de la 1.0; lo importante es saber si anda.
+
 ### Prioridad alta
 
 #### Resumen de los jefes: Mercadería, después Gastos, después Fiados
