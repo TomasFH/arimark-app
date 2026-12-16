@@ -17,7 +17,8 @@ Esto reemplaza la decisión vieja de `docs/SYSTEL_ESTADO.md` («la app no cambia
 
 «Multiprotocolo para la comunicación con balanzas REPORT NX», versión **R30 – junio 2023**, 40 páginas. Es el mismo documento que se usó en junio para los PLU (lo cita `SESION_CAMPO_2026-06-15_KRETZ_PLU.md`) y que después no estaba en ningún lado.
 
-- **Texto completo guardado en `docs/hardware/kretz/KRETZ_R30_MULTIPROTOCOLO_REPORT_NX.txt`.** Sale de pdfcoffee.com (el PDF pide captcha; la página trae el texto). Las tablas quedan aplanadas: ante la duda, ver el original en pdfcoffee.com o Scribd.
+- **PDF original en `docs/hardware/kretz/Kretz R30 Multiprotocolo REPORT NX (junio 2023).pdf`** (lo bajó el desarrollador el 16/12). Para las tablas, mirar este.
+- **Texto completo en `docs/hardware/kretz/KRETZ_R30_MULTIPROTOCOLO_REPORT_NX.txt`**, sacado de la página de pdfcoffee.com. Sirve para buscar rápido; las tablas quedan aplanadas. En esta PC Claude no puede ver las páginas del PDF (falta poppler): lee el texto.
 - En internet no hay ningún proyecto abierto que hable con la Kretz o la Systel (búsqueda del 16/12). Con los dos manuales no hace falta.
 
 ### Historia, para no repetirla
