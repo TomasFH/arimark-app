@@ -6,6 +6,28 @@ Empezó con la 0.7.12. Para versiones anteriores, ver Novedades.
 
 ---
 
+## 0.8.2 — 16 de diciembre de 2026
+
+**Nuevo**
+- Sebo: casillero aparte para los huesos («Sebo (kg)» y «Huesos (kg)»), con un solo importe por la entrega.
+- Resumen → Mercadería: recuadro «Sebo y huesos» con cada entrega y su detalle.
+- Mercadería recibida: el peso de cada media res al abrir la visita.
+
+**Cambió**
+- «Liquidación» pasa a llamarse «Pagar sueldos».
+- Resumen: «Deuda de ahora» pasa a llamarse «Total de fiados».
+- La venta de sebo aparece como «Sebo y huesos».
+
+**Se quitó**
+- «Clientes especiales» del panel de los jefes (escondido, no borrado).
+
+**Arreglado**
+- Volver de Fiados ya no reinicia el Resumen.
+- Pollo: el nombre del local ya no se corta y las columnas quedan alineadas.
+- «Ventas por hora» ya no tiene barra de desplazamiento.
+
+---
+
 ## 0.8.1 — 14 de diciembre de 2026
 
 **Nuevo**

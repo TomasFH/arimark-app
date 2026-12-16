@@ -8,6 +8,12 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 
 ## En preparación
 
+Nada todavía.
+
+---
+
+## 0.8.2 — instalador armado el 16 de diciembre de 2026
+
 ### Resumen y Mercadería
 
 - **«Clientes especiales» ya no aparece en el panel de los jefes.** Antes había un botón que no se usa. Ahora está escondido (no se borró nada; se puede volver a mostrar).
