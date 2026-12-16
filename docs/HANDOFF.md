@@ -25,6 +25,7 @@ Para un chat nuevo: «leé el HANDOFF y decime en qué quedamos».
   - **Las pruebas sin internet se hacen en la PC de casa, no en el local** (el desarrollador no se anima en el local). Va a traer tickets reales para simular un turno.
   - **Las copias de la base y del registro de la PC del local se sacan por TeamViewer**: no hace falta ir.
   - **Sueldos:** las cajeras tienen que usar «Pagar sueldos» salvo que algo lo impida. El 13/12 pagaron con Vales porque los vales no estaban al día.
+- **Prioridad de las tareas grandes (decidido el 16/12):** primero **Stock**, desde el jueves 17/12. Después, **configurar las balanzas desde la app** (`docs/BALANZAS_CONFIGURAR_DESDE_LA_APP.md`). Las dos, en lo posible, antes de la 1.0.
 - **Lo que falta, en orden:**
   1. Probar deudas sin internet en la PC de casa (no con TeamViewer abierto): «Saldar deuda» registra el pago, «Ajustar deuda» queda bloqueado, al volver internet el aviso se va solo.
   2. Tamaño de pantalla: uno de estos días (ya no espera a enero). **Meta: la 1.0 para la primera semana de enero de 2027.**
