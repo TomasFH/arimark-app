@@ -19,7 +19,7 @@ Lo mismo que ya hace la Kretz, nada más:
 1. **Mandar los productos (PLUs) a la balanza** con nombre y precio.
 2. **Cobrar en la caja el ticket que imprime la balanza.**
 
-El prefijo de la etiqueta lo cambia el operador en el programa oficial de Systel. La app no cambia la configuración de la balanza.
+El prefijo de la etiqueta lo cambia el operador en el programa oficial de Systel. La app no cambia la configuración de la balanza. *(16/12: era para ir por partes. El objetivo a futuro es que la app configure la balanza sola: `docs/BALANZAS_CONFIGURAR_DESDE_LA_APP.md`.)*
 
 ## La balanza
 
