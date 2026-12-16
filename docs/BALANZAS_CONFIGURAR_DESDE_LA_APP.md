@@ -56,6 +56,16 @@ Tablas: 01 entidades, 02 largo de campos, 03 departamentos, 04 familias, 05 PLU,
 | Estado de la impresora | `1550` | temperatura, si hay papel, cabezal abierto, tickets y metros impresos |
 | Borrar los PLU que sobran | `3005` (ya en la app) | `4005` borra **todos** |
 
+### El texto de arriba del ticket (pedido del desarrollador, 16/12)
+
+En la Kretz se puede cambiar lo que sale arriba del ticket. Lo más probable es que sea el comercio (`2015`): nombre de 34 letras y dirección de 46, más el número de logo. Hay que mandarlo y después elegir ese comercio con `1020`. Otros textos que se pueden cambiar:
+- `2018`, mensaje publicitario: hasta 100 letras (el manual da de ejemplo «Gracias por su compra»), con efecto, imagen y sonido. `2019` lo asigna a un horario (`2017`).
+- `2012`, texto fijo de 32 letras, que usan las etiquetas y las pantallas.
+- `2006`, texto libre (receta): renglones de 50 letras.
+- `2011`, diseño de papel: en un ticket, el largo indica el alto del encabezado. Los diseños 1 a 20 son de fábrica: no tocarlos.
+
+En la prueba, confirmar cuál de estos es el texto de arriba: cambiar el comercio e imprimir un ticket. En la Systel no se sabe todavía: buscarlo en su manual (el encabezado de fábrica «NOMBRE COMERCIO» aparece al leer la configuración con la función 39).
+
 ### Ojo, antes de probar
 
 - **No hay comando para leer cómo está configurado** el código de barras ni el impresor: solo para cambiarlo. Antes de tocar nada, sacar foto de iTegra (Configurar equipos, Parámetros por equipo, Código de barras) y de la configuración en la balanza.
