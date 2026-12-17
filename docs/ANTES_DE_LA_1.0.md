@@ -76,6 +76,7 @@ Pantalla: Menú de la caja → Mercadería recibida (`src/routes/IngresosScreen.
   - Nombres de columnas que no se presten a confusión (por ejemplo, «Se pagó», «A deuda vieja», «Deuda de la visita» y «Deuda total del proveedor»), o menos columnas y el desglose en el detalle de la visita.
   - La deuda total «después de esa visita» es un saldo en el tiempo: ver si se puede guardar o calcular sin lecturas nuevas a la nube (el saldo ya existe en «Ver cuenta de …»). Cuidado con el caso de Oso (punto 4): el saldo de la caja puede estar desactualizado sin internet; si no se sabe seguro, decirlo.
   - Qué mostrar en la fila del día, donde se mezclan varios proveedores (ahí la deuda total por proveedor no suma).
+  - **Por dónde va el desarrollador (2026-12-17, sin decidir):** una columna más con la **deuda total del proveedor después de esa visita**, guardada al cargar la visita (si no hay internet, «sin confirmar»). El panel al costado con el desglose queda en duda: solo si la fila no alcanza.
 
 #### Proveedores (de los jefes)
 
