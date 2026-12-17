@@ -41,7 +41,7 @@ Anotado el 2026-12-13 y el 2026-12-14. Una sesión (o varias) dedicada a redise�
 - Sin sumar colores: lo llamativo sale del diseño, no del color.
 - Tarjetas del mismo tamaño cuando van juntas.
 
-**Ya aprobadas, no se tocan:** Fiados y Pedidos (de los jefes), Catálogo, Control de talones, Descuentos, Ajustes, Ingreso de efectivo, Entrega parcial, y en el Resumen las pestañas Resumen y Ventas. Mercadería recibida está bien (lo de las medias reses es una tarea aparte, más abajo).
+**Ya aprobadas, no se tocan:** Fiados y Pedidos (de los jefes), Catálogo, Control de talones, Descuentos, Ajustes, Ingreso de efectivo, Entrega parcial, y en el Resumen las pestañas Resumen y Ventas. Mercadería recibida está bien de diseño (lo de las medias reses es una tarea aparte, más abajo), pero sus columnas de plata confunden: ver «Mercadería recibida: Pagado y Quedó debiendo» en Prioridad alta.
 
 **Falta mirar antes de opinar:** Conteo de stock (parece aceptable, hay que probarlo más) e Historial de conteos (nunca se probó, está vacío).
 
@@ -61,6 +61,21 @@ Pantallas: `src/routes/SummaryScreen.tsx` y `src/routes/summary/`.
 - **Fiados: los números tienen que estar de entrada.** Hoy al abrir se ven «Fiado nuevo» y «Cobros del período» armados con los turnos cerrados que ya tiene la PC. «Ver fiado del período» los vuelve a pedir a la nube, con todos los movimientos del período (incluidos los cobros sin turno). Por eso los números cambian al tocarlo y puede desaparecer la línea «Hay cobros sin turno…». El botón existe para ahorrar lecturas de la nube, pero confunde. Buscar cómo mostrar un solo número de entrada, sin gastar muchas lecturas (ver la memoria «Firestore Spark óptimo»). Caso visto: Camarones, semana del 7 al 13/12.
 - **Fiados: «Los que más deben» se queda.** Gusta así. Revisar que esté al día.
 - ✅ **Fiados: volver de «Ver todos en Fiados» no tiene que reiniciar el Resumen.** Hecho el 2026-12-16 (sin instalar): el Resumen queda abierto de fondo mientras se miran los Fiados, como el Historial con las visitas. Lo que se cambie en Fiados no se ve en el Resumen hasta cambiar de período o volver a entrar.
+
+#### Mercadería recibida: Pagado y Quedó debiendo (pedido 2026-12-17)
+
+Pantalla: Menú de la caja → Mercadería recibida (`src/routes/IngresosScreen.tsx`).
+
+- **El caso (Camarones, jueves 17/12, Guido):** trajo $1.187.300 de mercadería y la cajera le pagó $1.300.000. Esa plata salda la visita de hoy y una parte de la deuda vieja, pero no toda. La pantalla muestra «Mercadería recibida $1.187.300 · Pagado $1.187.300 · Quedó debiendo $0».
+- **Por qué confunde:**
+  - «Pagado» no es lo que se pagó ($1.300.000). Es solo la parte que cubre la mercadería de esa visita: el código le resta lo que fue a la deuda vieja (`visitMerchandisePaid(paid, oldDebtSettled)`). Los $112.700 que fueron a la deuda vieja no se ven en la fila.
+  - «Quedó debiendo $0» se lee como «Guido no tiene deuda», pero es solo lo que quedó sin pagar de esa visita. La deuda total con Guido sigue abierta y no aparece.
+  - Lo mismo pasa en la fila del día (suma de las visitas).
+- **Lo que tiene que quedar claro en cada visita:** cuánto entró, cuánto se pagó de verdad, cuánto de eso fue a deuda vieja y con cuánta deuda total quedó el proveedor después de esa visita.
+- **A resolver al diseñar** (proponer varias opciones, como en toda la tanda):
+  - Nombres de columnas que no se presten a confusión (por ejemplo, «Se pagó», «A deuda vieja», «Deuda de la visita» y «Deuda total del proveedor»), o menos columnas y el desglose en el detalle de la visita.
+  - La deuda total «después de esa visita» es un saldo en el tiempo: ver si se puede guardar o calcular sin lecturas nuevas a la nube (el saldo ya existe en «Ver cuenta de …»). Cuidado con el caso de Oso (punto 4): el saldo de la caja puede estar desactualizado sin internet; si no se sabe seguro, decirlo.
+  - Qué mostrar en la fila del día, donde se mezclan varios proveedores (ahí la deuda total por proveedor no suma).
 
 #### Proveedores (de los jefes)
 
