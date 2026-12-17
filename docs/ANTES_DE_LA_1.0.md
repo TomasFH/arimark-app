@@ -76,7 +76,11 @@ Pantalla: Menú de la caja → Mercadería recibida (`src/routes/IngresosScreen.
   - Nombres de columnas que no se presten a confusión (por ejemplo, «Se pagó», «A deuda vieja», «Deuda de la visita» y «Deuda total del proveedor»), o menos columnas y el desglose en el detalle de la visita.
   - La deuda total «después de esa visita» es un saldo en el tiempo: ver si se puede guardar o calcular sin lecturas nuevas a la nube (el saldo ya existe en «Ver cuenta de …»). Cuidado con el caso de Oso (punto 4): el saldo de la caja puede estar desactualizado sin internet; si no se sabe seguro, decirlo.
   - Qué mostrar en la fila del día, donde se mezclan varios proveedores (ahí la deuda total por proveedor no suma).
-  - **Por dónde va el desarrollador (2026-12-17, sin decidir):** una columna más con la **deuda total del proveedor después de esa visita**, guardada al cargar la visita (si no hay internet, «sin confirmar»). El panel al costado con el desglose queda en duda: solo si la fila no alcanza.
+  - **Por dónde va el desarrollador (2026-12-17, sin decidir):** seguir la cuenta que hace la cajera: deuda vieja + lo que entró − lo que pagó = lo que queda. Ejemplo de Guido: $2.440.692 + $1.187.300 − $1.300.000 = $2.327.992.
+    - Fila de cada visita (al expandir el día): **Deuda anterior · Entró · Se pagó · Deuda que queda**. Las deudas se guardan al cargar la visita; sin internet, «sin confirmar».
+    - Fila del día: solo Entró y Se pagó (se pueden sumar entre proveedores; la deuda no).
+    - Historial de movimientos del proveedor: hoy un pago de $1.300.000 sale como dos «Abono» ($1.187.300 y $112.700) y confunde. Mostrarlo como un solo abono, juntando los dos registros solo al mostrarlos (sin cambiar cómo se guarda la plata).
+    - «Ver cuenta de …» desde Mercadería recibida tiene que abrir el historial de movimientos ahí mismo, sin pasar a Proveedores (hoy, al cerrarlo, queda en Proveedores y hay que volver).
 
 #### Proveedores (de los jefes)
 
