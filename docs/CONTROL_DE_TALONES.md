@@ -109,6 +109,10 @@ Pedido del desarrollador el 2026-12-10. Incluye sus respuestas del mismo día. A
 **Quedó pendiente:**
 - ~~La línea «Sin saber el medio» en el Resumen.~~ Hecho el 12/12: cada corrección de un turno cerrado guarda cuánto movió en la plata, y el Resumen lo suma encima de la ficha sellada, sin reescribirla. Lo cargado sin saber el medio va en su línea. «Cambiar forma de pago» se quitó: se anula la venta y se carga de nuevo.
 - **El celu** muestra «Sin saber el medio» como un medio desconocido; queda para cuando se trabaje el celu.
+- **Venta de varios tickets en amarillo (revisado en el código el 2026-12-17).** Al probar el control, un talón de una venta de 2 tickets salió amarillo con «Coincide con una parte de los productos de esa venta: dos tickets cobrados juntos», y la cajera no tiene cómo saber si es esa venta: no puede sumar de memoria los productos.
+  - **Así funciona, no es un error:** ese aviso sale solo cuando la venta **no tiene los totales escaneados** al cobrar (la cajera escaneó los productos pero no el total de cada ticket). La app ve la venta como un solo bloque de productos y busca cuáles suman el talón; por eso es amarillo. Cuando el talón de la otra parte aparece, también sale amarillo («parte»).
+  - **Con los totales escaneados** (parte 2), cada ticket es aparte: el talón coincide en verde por el código del total o por el monto exacto de su ticket, y el otro ticket queda esperando su talón («Ventas sin talón»). Ahí no sale el aviso de «una parte».
+  - **Propuesta, sin decidir:** que el amarillo de «una parte» diga qué productos forman ese talón (resaltados en la lista de la venta) y cuánto falta: «Este talón serían Asado y Vacío ($40.500). Falta otro talón de $10.000». Y que el texto aclare la causa: «La venta no tiene los totales escaneados». Para eso, `matchTalones` tiene que devolver los productos elegidos de la parte (hoy solo devuelve la venta).
 
 Se abre «Controlar talones» para un turno, desde el Menú de la caja o desde el Historial. Es una ventana que escucha al lector. Lo que se escanea ahí no va al carrito.
 
