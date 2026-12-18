@@ -80,7 +80,6 @@ Pantalla: Menú de la caja → Mercadería recibida (`src/routes/IngresosScreen.
     - Fila de cada visita (al expandir el día): **Deuda anterior · Entró · Se pagó · Deuda que queda**. Las deudas se guardan al cargar la visita; sin internet, «sin confirmar».
     - Fila del día: solo Entró y Se pagó (se pueden sumar entre proveedores; la deuda no).
     - Historial de movimientos del proveedor: hoy un pago de $1.300.000 sale como dos «Abono» ($1.187.300 y $112.700) y confunde. Mostrarlo como un solo abono, juntando los dos registros solo al mostrarlos (sin cambiar cómo se guarda la plata).
-    - «Ver cuenta de …» desde Mercadería recibida tiene que abrir el historial de movimientos ahí mismo, sin pasar a Proveedores (hoy, al cerrarlo, queda en Proveedores y hay que volver).
 
 #### Proveedores (de los jefes)
 

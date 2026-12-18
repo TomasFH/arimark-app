@@ -27,11 +27,6 @@ export function providersStaysMounted(screen: string, returnTo?: string): boolea
   return screen === 'providers' || (screen === 'ingresos' && returnTo === 'providers')
 }
 
-/** Mercadería sigue montada mientras se mira la cuenta del proveedor, para no perder la semana ni el scroll. */
-export function ingresosStaysMounted(screen: string, returnTo?: string): boolean {
-  return screen === 'ingresos' || (screen === 'providers' && returnTo === 'ingresos')
-}
-
 /** El Resumen sigue montado mientras se miran los Fiados abiertos desde ahí, para no perder el local, el período ni la pestaña. */
 export function summaryStaysMounted(screen: string, fromSummary?: boolean): boolean {
   return screen === 'summary' || (screen === 'debts' && fromSummary === true)

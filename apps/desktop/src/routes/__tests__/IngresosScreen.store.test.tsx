@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { resolveMerchVisitLine } from '@carniceria/shared'
 import IngresosScreen from '../IngresosScreen'
@@ -136,7 +136,7 @@ describe('IngresosScreen — visita corregida', () => {
 })
 
 describe('IngresosScreen — ver cuenta', () => {
-  it('pasa el local que se está mirando al abrir la cuenta', async () => {
+  it('abre la cuenta ahí mismo, en el local que se está mirando, y al cerrarla sigue en Mercadería', async () => {
     const user = userEvent.setup()
     const createdAt = new Date().toISOString()
     const delivery = {
@@ -149,18 +149,36 @@ describe('IngresosScreen — ver cuenta', () => {
         ok: true,
         data: { ...EMPTY_BOOK, providers: [{ providerId: 'oso', providerName: 'Oso', paid: 80_000, cashOut: 80_000, debt: 0, deliveries: [delivery] }] },
       }),
+      getProviderDebtHistory: vi.fn().mockResolvedValue({
+        ok: true,
+        data: {
+          openings: [],
+          events: [
+            { id: 'd-cam', type: 'debt', amount: 5000, storeId: 'store-cam', storeName: 'Camarones', createdAt, createdByName: 'Ana', expenseId: null, notes: null },
+            { id: 'd-sm', type: 'debt', amount: 7000, storeId: 'store-sm', storeName: 'San Martín', createdAt, createdByName: 'Ana', expenseId: null, notes: null },
+          ],
+        },
+      }),
+      getStoreLastSeen: vi.fn().mockResolvedValue({ ok: true, data: { lastSeenAt: null } }),
       getUiSettings: vi.fn().mockResolvedValue({ ok: true, data: { zoomFactor: 1, colorScheme: 'light' } }),
       setUiSettings: vi.fn().mockResolvedValue({ ok: true }),
       onUiSettingsChanged: vi.fn(() => () => undefined),
     } as unknown as typeof window.hw
-    const onOpenAccount = vi.fn()
     render(
-      <IngresosScreen onBack={vi.fn()} onLogout={vi.fn()} canPriceMediaRes={false} initialStoreId="store-sm" onOpenAccount={onOpenAccount} />,
+      <IngresosScreen onBack={vi.fn()} onLogout={vi.fn()} canPriceMediaRes={false} initialStoreId="store-sm" />,
     )
 
     await user.click(await screen.findByRole('button', { name: 'Local' }))
     await user.click(screen.getByRole('option', { name: 'Camarones' }))
     await user.click(await screen.findByRole('button', { name: 'Ver cuenta de Oso' }))
-    expect(onOpenAccount).toHaveBeenCalledWith({ providerId: 'oso', providerName: 'Oso', storeId: 'store-cam' })
+
+    expect(window.hw.getProviderDebtHistory).toHaveBeenCalledWith({ providerId: 'oso' })
+    const tabs = await screen.findByRole('tablist', { name: 'Local del historial' })
+    expect(within(tabs).getByRole('tab', { name: 'Camarones' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.queryByRole('button', { name: 'Saldar deuda' })).not.toBeInTheDocument()
+
+    await user.click(screen.getAllByRole('button', { name: 'Cerrar' })[0])
+    expect(screen.queryByRole('tablist', { name: 'Local del historial' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Ver cuenta de Oso' })).toBeInTheDocument()
   })
 })

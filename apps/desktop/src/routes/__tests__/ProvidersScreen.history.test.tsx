@@ -2,6 +2,9 @@ import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import ProvidersScreen from '../ProvidersScreen'
+import ProviderDebtHistoryModal from '../../components/ProviderDebtHistoryModal'
+
+const OSO = { id: '6f736f', name: 'Oso', total: 0, perStore: [], confirmed: true }
 
 const CAMARONES = 'a497ca07-3777-4855-be66-b6e47950886b'
 const SAN_MARTIN = 'b5a1e2c0-1111-4222-8333-444455556666'
@@ -76,12 +79,7 @@ describe('ProvidersScreen — historial de Oso', () => {
       },
     })
     render(
-      <ProvidersScreen
-        onBack={vi.fn()}
-        onLogout={vi.fn()}
-        canManageDebt={false}
-        focusAccount={{ providerId: '6f736f', providerName: 'Oso' }}
-      />,
+      <ProviderDebtHistoryModal provider={OSO} canManageDebt={false} onClose={vi.fn()} />,
     )
 
     expect(await screen.findByText('Saldo actual (total)')).toBeInTheDocument()
@@ -119,12 +117,7 @@ describe('ProvidersScreen — historial de Oso', () => {
       },
     })
     render(
-      <ProvidersScreen
-        onBack={vi.fn()}
-        onLogout={vi.fn()}
-        canManageDebt={false}
-        focusAccount={{ providerId: '6f736f', providerName: 'Oso' }}
-      />,
+      <ProviderDebtHistoryModal provider={OSO} canManageDebt={false} onClose={vi.fn()} />,
     )
     expect(await screen.findByText('Saldo anterior al 26/11')).toBeInTheDocument()
   })
@@ -169,13 +162,7 @@ describe('ProvidersScreen — historial de Oso', () => {
       },
     })
     render(
-      <ProvidersScreen
-        onBack={vi.fn()}
-        onLogout={vi.fn()}
-        canManageDebt={false}
-        sessionStoreId={SAN_MARTIN}
-        focusAccount={{ providerId: '6f736f', providerName: 'Oso' }}
-      />,
+      <ProviderDebtHistoryModal provider={OSO} initialStoreId={SAN_MARTIN} canManageDebt={false} onClose={vi.fn()} />,
     )
 
     const tabs = await screen.findByRole('tablist', { name: 'Local del historial' })
@@ -207,13 +194,7 @@ describe('ProvidersScreen — historial de Oso', () => {
       },
     })
     render(
-      <ProvidersScreen
-        onBack={vi.fn()}
-        onLogout={vi.fn()}
-        canManageDebt={false}
-        sessionStoreId={SAN_MARTIN}
-        focusAccount={{ providerId: '6f736f', providerName: 'Oso', storeId: CAMARONES }}
-      />,
+      <ProviderDebtHistoryModal provider={OSO} initialStoreId={CAMARONES} canManageDebt={false} onClose={vi.fn()} />,
     )
 
     const tabs = await screen.findByRole('tablist', { name: 'Local del historial' })
@@ -230,7 +211,7 @@ describe('ProvidersScreen — historial de Oso', () => {
         { id: CAMARONES, name: 'Camarones', archivedAt: null },
       ],
     })
-    render(<ProvidersScreen onBack={vi.fn()} onLogout={vi.fn()} sessionStoreId={CAMARONES} />)
+    render(<ProvidersScreen onBack={vi.fn()} onLogout={vi.fn()} />)
     await user.click(await screen.findByRole('button', { name: 'Más acciones' }))
     await user.click(screen.getByRole('menuitem', { name: 'Historial' }))
 
@@ -254,7 +235,7 @@ describe('ProvidersScreen — historial de Oso', () => {
       },
     })
     render(
-      <ProvidersScreen onBack={vi.fn()} onLogout={vi.fn()} focusAccount={{ providerId: '6f736f', providerName: 'Oso' }} />,
+      <ProviderDebtHistoryModal provider={OSO} onClose={vi.fn()} />,
     )
     expect(await screen.findByText(/No se puede ajustar ni compensar hasta que vuelva/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Saldar deuda' })).toBeEnabled()
@@ -279,7 +260,7 @@ describe('ProvidersScreen — historial de Oso', () => {
       },
     })
     render(
-      <ProvidersScreen onBack={vi.fn()} onLogout={vi.fn()} focusAccount={{ providerId: '6f736f', providerName: 'Oso' }} />,
+      <ProviderDebtHistoryModal provider={OSO} onClose={vi.fn()} />,
     )
     await user.click(await screen.findByRole('button', { name: 'Ajustar deuda' }))
     await user.click(screen.getByRole('button', { name: 'Cero' }))
@@ -307,7 +288,7 @@ describe('ProvidersScreen — historial de Oso', () => {
       },
     })
     render(
-      <ProvidersScreen onBack={vi.fn()} onLogout={vi.fn()} focusAccount={{ providerId: '6f736f', providerName: 'Oso' }} />,
+      <ProviderDebtHistoryModal provider={OSO} onClose={vi.fn()} />,
     )
     await user.click(await screen.findByRole('button', { name: 'Ajustar deuda' }))
     expect(await screen.findByText(/Camarones se conectó por última vez el .*Puede tener pagos sin subir/)).toBeInTheDocument()
@@ -332,7 +313,7 @@ describe('ProvidersScreen — historial de Oso', () => {
       },
     })
     render(
-      <ProvidersScreen onBack={vi.fn()} onLogout={vi.fn()} focusAccount={{ providerId: '6f736f', providerName: 'Oso' }} />,
+      <ProviderDebtHistoryModal provider={OSO} onClose={vi.fn()} />,
     )
     await user.click(await screen.findByRole('button', { name: 'Ajustar deuda' }))
     await vi.waitFor(() => expect(window.hw.getStoreLastSeen).toHaveBeenCalled())

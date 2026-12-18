@@ -8,6 +8,10 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 
 ## En preparación
 
+### Mercadería recibida
+
+- **«Ver cuenta de …» se abre ahí mismo.** Antes, los jefes pasaban a la pantalla de Proveedores y, al cerrar la cuenta, quedaban ahí y tenían que volver a Mercadería recibida. Ahora la cuenta se abre encima de Mercadería recibida y, al cerrarla, todo sigue como estaba (la semana, el local y lo abierto). Desde la cuenta, «Ver visita» lleva a esa visita en la misma pantalla.
+
 ### Catálogo
 
 - **«Editar precios y números» abre directo la edición de precios.** Antes, desde el Menú de la caja → Catálogo, ese botón abría la lista de productos y había que volver a tocar los tres puntitos → «Editar precios». Ahora abre directo la edición de varios precios a la vez. Para ordenar los números, se sale de «Editar precios» y se pasa a «Mapa», como siempre.

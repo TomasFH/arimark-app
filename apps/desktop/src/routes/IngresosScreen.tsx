@@ -23,6 +23,7 @@ import HistoryStoreSelect from '../components/HistoryStoreSelect'
 import NumericInput from '../components/NumericInput'
 import { Button } from '../components/ui'
 import VisitRevisionNote, { VisitRevisionBadge } from '../components/VisitRevisionNote'
+import ProviderDebtHistoryModal from '../components/ProviderDebtHistoryModal'
 import { formatARS, toVisitDayLabel, toVisitTime, utcToLocalYmd } from '../lib/datetime'
 import { formatNumericInputValue, parseNumericInput } from '../lib/numericInput'
 import type { MerchWeekBookResult, StoreRow } from '../types/hw-api'
@@ -36,8 +37,12 @@ interface Props {
   canPriceMediaRes: boolean
   /** Abre la semana de esta visita y la deja desplegada. */
   focusVisit?: { id: string; createdAt: string } | null
-  /** Abre la cuenta corriente de ese proveedor. */
-  onOpenAccount?: (account: { providerId: string; providerName: string; storeId?: string }) => void
+  /** Los jefes saldan, registran y ajustan desde la cuenta del proveedor. La cajera solo la mira. */
+  canManageDebt?: boolean
+  /** Local de la sesión: la cuenta del proveedor abre en esa pestaña si se miran todos los locales. */
+  sessionStoreId?: string
+  /** «Ver visita» desde la cuenta del proveedor: enfoca esa visita en esta misma pantalla. */
+  onFocusVisit?: (visit: { id: string; createdAt: string }) => void
   /** Local del turno al entrar desde el POS. Sin valor, o si se abre una visita puntual, arranca en Todos. */
   initialStoreId?: string
 }
@@ -234,7 +239,7 @@ function MediaResPaidEditor({
   )
 }
 
-export default function IngresosScreen({ onBack, onLogout, canPriceMediaRes, focusVisit = null, onOpenAccount, initialStoreId }: Props) {
+export default function IngresosScreen({ onBack, onLogout, canPriceMediaRes, focusVisit = null, canManageDebt = false, sessionStoreId, onFocusVisit, initialStoreId }: Props) {
   const [weekOffset, setWeekOffset] = useState(() => focusVisit ? weekOffsetFor(focusVisit.createdAt) : 0)
   const [storeIdFilter, setStoreIdFilter] = useState(() => focusVisit ? 'all' : (initialStoreId ?? 'all'))
   const focusVisitId = focusVisit?.id ?? null
@@ -247,14 +252,19 @@ export default function IngresosScreen({ onBack, onLogout, canPriceMediaRes, foc
   const [openKeys, setOpenKeys] = useState<Set<string>>(() => new Set(focusVisit ? [focusVisit.id] : []))
   const [openDays, setOpenDays] = useState<Set<string>>(() => new Set())
   const [revision, setRevision] = useState(0)
+  /** Cuenta del proveedor abierta encima de esta pantalla (sin pasar a Proveedores). */
+  const [account, setAccount] = useState<{ providerId: string; providerName: string; storeId?: string } | null>(null)
 
   const week = mondayWeekRange(weekOffset)
   const weekTitle = formatWeekRangeLabel(week.startYmd, week.endInclusiveYmd)
 
   useEffect(() => {
-    if (focusVisitId && focusVisitId !== seenFocusVisitId.current) setStoreIdFilter('all')
+    if (focusVisit && focusVisitId !== seenFocusVisitId.current) {
+      setStoreIdFilter('all')
+      setWeekOffset(weekOffsetFor(focusVisit.createdAt))
+    }
     seenFocusVisitId.current = focusVisitId
-  }, [focusVisitId])
+  }, [focusVisit, focusVisitId])
 
   useEffect(() => {
     void window.hw.getStores().then(result => {
@@ -498,14 +508,14 @@ export default function IngresosScreen({ onBack, onLogout, canPriceMediaRes, foc
                             <p className="min-w-0 flex-1 truncate text-sm font-semibold text-ink" title={providerName}>{providerName}</p>
                             {delivery.revision && <VisitRevisionBadge revision={delivery.revision} />}
                           </div>
-                          {providerId && onOpenAccount && (
+                          {providerId && (
                             <button
                               type="button"
                               className="mt-0.5 block max-w-full truncate text-left text-xs text-accent hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
                               title={accountLabel}
                               onClick={event => {
                                 event.stopPropagation()
-                                onOpenAccount({ providerId, providerName, storeId: storeIdFilter === 'all' ? undefined : storeIdFilter })
+                                setAccount({ providerId, providerName, storeId: storeIdFilter === 'all' ? sessionStoreId : storeIdFilter })
                               }}
                             >
                               {accountLabel}
@@ -582,6 +592,20 @@ export default function IngresosScreen({ onBack, onLogout, canPriceMediaRes, foc
           )}
         </div>
       </div>
+
+      {account && (
+        <ProviderDebtHistoryModal
+          provider={{ id: account.providerId, name: account.providerName, total: 0, perStore: [], confirmed: true }}
+          initialStoreId={account.storeId}
+          canManageDebt={canManageDebt}
+          onClose={() => setAccount(null)}
+          onSettled={() => setRevision(value => value + 1)}
+          onOpenVisit={onFocusVisit ? visit => {
+            setAccount(null)
+            onFocusVisit(visit)
+          } : undefined}
+        />
+      )}
     </div>
   )
 }

@@ -26,7 +26,7 @@ import ScreenErrorBoundary from './components/ScreenErrorBoundary'
 import { Button, Modal } from './components/ui'
 import { AppToastHost } from './components/ui/AppToast'
 import type { InitStatus, SessionInfo, ShiftInfo, StoreRow, SaleItemDraft, DepositPayment } from './types/hw-api'
-import { historyStaysMounted, ingresosBackTarget, ingresosStaysMounted, providersStaysMounted, summaryStaysMounted } from './lib/ingresosReturn'
+import { historyStaysMounted, ingresosBackTarget, providersStaysMounted, summaryStaysMounted } from './lib/ingresosReturn'
 import { preferredStoreIdFrom, readLastStoreId, writeLastStoreId } from './lib/lastStore'
 import { resetOrderCreateDraft } from './lib/orderCreateDraft'
 import { resetOrderChargeDrafts } from './lib/orderChargeDraft'
@@ -61,17 +61,7 @@ type AppState =
   | { screen: 'history'; session: SessionInfo; initStatus: InitStatus; fromCashier?: ShiftInfo; resumeAfterVisit?: boolean }
   | { screen: 'summary'; session: SessionInfo; initStatus: InitStatus }
   | { screen: 'ingresos'; session: SessionInfo; initStatus: InitStatus; fromCashier?: ShiftInfo; focusVisit?: { id: string; createdAt: string }; returnTo?: 'providers' | 'history' }
-  | {
-      screen: 'providers'
-      session: SessionInfo
-      initStatus: InitStatus
-      fromCashier?: ShiftInfo
-      /** La cuenta se abrió desde Mercadería: volver conserva esa pantalla. */
-      returnTo?: 'ingresos'
-      focusAccount?: { providerId: string; providerName: string; storeId?: string }
-      ingresosReturnTo?: 'providers' | 'history'
-      ingresosFocusVisit?: { id: string; createdAt: string }
-    }
+  | { screen: 'providers'; session: SessionInfo; initStatus: InitStatus; fromCashier?: ShiftInfo }
   | { screen: 'transfers'; session: SessionInfo; initStatus: InitStatus; fromCashier?: ShiftInfo }
   | { screen: 'stock-counts'; session: SessionInfo; initStatus: InitStatus }
 
@@ -770,52 +760,39 @@ export default function App() {
         </div>
       )}
 
-      {ingresosStaysMounted(state.screen, state.screen === 'providers' ? state.returnTo : undefined) && (state.screen === 'ingresos' || state.screen === 'providers') && (
-        <div className={state.screen === 'ingresos' ? 'contents' : 'hidden'} aria-hidden={state.screen !== 'ingresos'}>
-          <Page>
-            <IngresosScreen
-              canPriceMediaRes={state.session.role === 'admin'}
-              initialStoreId={state.fromCashier?.storeId}
-              focusVisit={state.screen === 'ingresos' ? state.focusVisit ?? null : state.ingresosFocusVisit ?? null}
-              onLogout={handleLogout}
-              onOpenAccount={account => {
-                if (state.screen !== 'ingresos') return
+      {state.screen === 'ingresos' && (
+        <Page>
+          <IngresosScreen
+            canPriceMediaRes={state.session.role === 'admin'}
+            canManageDebt={state.session.role === 'admin'}
+            sessionStoreId={state.session.storeId}
+            initialStoreId={state.fromCashier?.storeId}
+            focusVisit={state.focusVisit ?? null}
+            onLogout={handleLogout}
+            onFocusVisit={visit => setState({ ...state, focusVisit: visit })}
+            onBack={() => {
+              const target = ingresosBackTarget({
+                returnTo: state.returnTo,
+                fromCashier: state.fromCashier != null,
+              })
+              if (target === 'history') {
                 setState({
-                  screen: 'providers',
+                  screen: 'history',
                   session: state.session,
                   initStatus: state.initStatus,
                   fromCashier: state.fromCashier,
-                  returnTo: 'ingresos',
-                  focusAccount: account,
-                  ingresosReturnTo: state.returnTo,
-                  ingresosFocusVisit: state.focusVisit,
+                  resumeAfterVisit: true,
                 })
-              }}
-              onBack={() => {
-                if (state.screen !== 'ingresos') return
-                const target = ingresosBackTarget({
-                  returnTo: state.returnTo,
-                  fromCashier: state.fromCashier != null,
-                })
-                if (target === 'history') {
-                  setState({
-                    screen: 'history',
-                    session: state.session,
-                    initStatus: state.initStatus,
-                    fromCashier: state.fromCashier,
-                    resumeAfterVisit: true,
-                  })
-                } else if (target === 'providers') {
-                  setState({ screen: 'providers', session: state.session, initStatus: state.initStatus })
-                } else if (target === 'cashier' && state.fromCashier) {
-                  setState({ screen: 'cashier', session: state.session, shift: state.fromCashier, initStatus: state.initStatus })
-                } else {
-                  handleReturnToAdminHub()
-                }
-              }}
-            />
-          </Page>
-        </div>
+              } else if (target === 'providers') {
+                setState({ screen: 'providers', session: state.session, initStatus: state.initStatus })
+              } else if (target === 'cashier' && state.fromCashier) {
+                setState({ screen: 'cashier', session: state.session, shift: state.fromCashier, initStatus: state.initStatus })
+              } else {
+                handleReturnToAdminHub()
+              }
+            }}
+          />
+        </Page>
       )}
 
       {providersStaysMounted(state.screen, state.screen === 'ingresos' ? state.returnTo : undefined) && (state.screen === 'providers' || state.screen === 'ingresos') && (
@@ -823,23 +800,8 @@ export default function App() {
           <Page>
             <ProvidersScreen
               canManageDebt={state.session.role === 'admin'}
-              sessionStoreId={state.session.storeId}
-              onBack={() => {
-                if (state.screen === 'providers' && state.returnTo === 'ingresos') {
-                  setState({
-                    screen: 'ingresos',
-                    session: state.session,
-                    initStatus: state.initStatus,
-                    fromCashier: state.fromCashier,
-                    returnTo: state.ingresosReturnTo,
-                    focusVisit: state.ingresosFocusVisit,
-                  })
-                  return
-                }
-                handleReturnToAdminHub()
-              }}
+              onBack={handleReturnToAdminHub}
               onLogout={handleLogout}
-              focusAccount={state.screen === 'providers' ? state.focusAccount ?? null : null}
               onOpenVisit={visit => {
                 if (state.screen !== 'providers' && state.screen !== 'ingresos') return
                 setState({
