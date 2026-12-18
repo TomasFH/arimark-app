@@ -143,6 +143,14 @@ Anotado el 2026-12-13.
 
 Anotado el 2026-12-14. El desarrollador tiene un balance semanal bastante limpio de esta semana (lo que hay en la carnicería al arrancar el lunes 14/12). Quiere pasar esos datos a la app para trabajar con ellos y ver qué se puede sacar. Va esta semana, en otra sesión (decidido el 2026-12-14). Falta decidir cómo entran. Antes de diseñar, ver qué ya existe (conteo de stock, `docs/STOCK_DOMINIO_FUNCIONAL.md`) y pedirle el balance.
 
+## Caja: dejar un carrito en espera (idea del 2026-12-17, sin analizar)
+
+Planteado por el desarrollador, para analizar después; no codear todavía. Una clienta con una compra grande (muchos precios especiales cargados a mano) pide que la esperen, y hoy la cajera tiene que vaciar el carrito para atender a la siguiente. La idea es poder dejar ese carrito en espera, sin perder nada, cobrar a otras y retomarlo.
+
+- Temor: que las cajeras acumulen pestañas sin darse cuenta. Por eso, mejor algo acotado que pestañas libres.
+- Propuesta inicial para charlar: un solo lugar de espera (como mucho dos). Botón «Poner en espera» junto al carrito; arriba de la caja queda una franja chica «En espera: $45.300 · 12 productos · hace 5 min · Retomar». Si ya hay uno en espera, no deja poner otro sin retomarlo o descartarlo. Se guarda en la PC (sin lecturas de la nube) y sobrevive a cerrar la app. Al cerrar el turno con un carrito en espera, avisa.
+- Ya existe algo parecido: Registrar pedido y después pasarlo a la caja. Sirve, pero es para retirar más tarde y ensucia Pedidos con esperas de cinco minutos.
+
 ## Separar Chorizo Rosca de Chorizo común
 
 Anotado el 2026-12-14, al cargar el balance semanal del 14/12. Hoy «Chorizo Rosca» se carga como Chorizo Parrillero (mismo PLU y precio que el común): mismo producto, solo más grande. Pasó con Morcilla/Morcilla Vasca también. Igual que se hizo con Bola/Cuadrada (mismo precio, PLU distinto para el stock), separar el Rosca con su propio PLU antes de la 1.0, para que el conteo distinga cuánto queda de cada uno.
