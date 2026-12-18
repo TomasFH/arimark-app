@@ -102,6 +102,38 @@ describe('Control de talones', () => {
     expect(hw.finishTalonControl).not.toHaveBeenCalled()
   })
 
+  it('un talón sin venta se explica con motivo, queda aparte con quién y se puede quitar', async () => {
+    const hw = setup([saleRow('v1', [{ subtotal: 5000 }])])
+    hw.saveTalonControl.mockImplementation(async (payload: { entries: Array<{ id: string; explained?: unknown }> }) => ({
+      ok: true,
+      data: { explainedBy: Object.fromEntries(payload.entries.filter(item => item.explained).map(item => [item.id, 'Ana'])) },
+    }))
+    await screen.findByText(/Escaneá el total de cada talón/)
+    typeManual('7000')
+    const red = await screen.findByRole('region', { name: 'Talones sin venta' })
+
+    fireEvent.click(within(red).getByRole('button', { name: 'Explicar' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('Elegí un motivo.')
+    expect(screen.getByRole('radiogroup', { name: 'Motivo' })).toHaveAttribute('aria-invalid', 'true')
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Ticket anulado' }))
+    fireEvent.change(screen.getByPlaceholderText(/lo anuló el carnicero/), { target: { value: 'Lo anuló Mauri' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+
+    const explained = await screen.findByRole('region', { name: 'Talones explicados' })
+    await waitFor(() => expect(explained).toHaveTextContent('Ticket anulado · Lo anuló Mauri · Ana'))
+    expect(screen.queryByRole('region', { name: 'Talones sin venta' })).not.toBeInTheDocument()
+    expect(hw.saveTalonControl).toHaveBeenLastCalledWith(expect.objectContaining({
+      counts: expect.objectContaining({ noSale: 0, explained: 1 }),
+      entries: [expect.objectContaining({ amount: 7000, explained: expect.objectContaining({ reason: 'cancelled', note: 'Lo anuló Mauri' }) })],
+    }))
+
+    fireEvent.click(within(explained).getByRole('button', { name: 'Quitar explicación' }))
+    expect(await screen.findByRole('region', { name: 'Talones sin venta' })).toHaveTextContent(/7\.000/)
+    expect(screen.queryByRole('region', { name: 'Talones explicados' })).not.toBeInTheDocument()
+  })
+
   it('un control empezado sigue donde quedó, sin tocar ningún botón', async () => {
     const hw = {
       getHistoryShiftDetail: vi.fn().mockResolvedValue({

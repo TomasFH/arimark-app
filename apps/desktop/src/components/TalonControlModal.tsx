@@ -15,9 +15,11 @@ import {
   readScaleCode,
   shiftTalonViews,
   talonEntryFromCode,
+  TALON_EXPLAIN_LABELS,
   type SaleTicketView,
   type TalonControlSummary,
   type TalonEntry,
+  type TalonExplainReason,
 } from '@carniceria/shared'
 import { Button, Modal } from './ui'
 import NumericInput from './NumericInput'
@@ -55,6 +57,7 @@ function progressOf(list: readonly TalonEntry[], views: readonly SaleTicketView[
       doubtful: built.doubtful,
       noSale: built.noSale,
       salesWithoutTalon: built.salesWithoutTalon,
+      ...(built.explained ? { explained: built.explained } : {}),
     },
     problems: built.problems,
   }
@@ -161,6 +164,11 @@ export default function TalonControlModal({
   const [manualMissing, setManualMissing] = useState(false)
   const manualRef = useRef<HTMLInputElement>(null)
   const [forgottenAmount, setForgottenAmount] = useState<number | null>(null)
+  /** Talón sin venta que se está explicando (ventana chica del motivo). */
+  const [explaining, setExplaining] = useState<TalonEntry | null>(null)
+  const [explainReason, setExplainReason] = useState<TalonExplainReason | null>(null)
+  const [explainNote, setExplainNote] = useState('')
+  const [explainMissing, setExplainMissing] = useState(false)
   const [finishing, setFinishing] = useState(false)
   /** Hubo talones o respuestas nuevas desde que se abrió o se terminó. */
   const changedRef = useRef(false)
@@ -262,20 +270,22 @@ export default function TalonControlModal({
     let green = 0
     let yellow = 0
     let red = 0
+    let explained = 0
     for (const entry of entries) {
       const state = matching.results[entry.id]?.state ?? 'red'
       if (state === 'green') green += 1
       else if (state === 'yellow') yellow += 1
+      else if (state === 'explained') explained += 1
       else red += 1
     }
-    return { green, yellow, red, withoutTalon: matching.withoutTalon.length }
+    return { green, yellow, red, explained, withoutTalon: matching.withoutTalon.length }
   }, [entries, matching])
   /** Estado de cada ticket que ya tiene talón. */
   const viewStates = useMemo(() => {
     const map = new Map<string, 'green' | 'yellow'>()
     for (const entry of entries) {
       const result = matching.results[entry.id]
-      if (!result || result.state === 'red') continue
+      if (!result || result.state === 'red' || result.state === 'explained') continue
       // Un ticket partido en dos talones: si alguno es dudoso, el ticket se ve dudoso.
       if (result.state === 'yellow' || !map.has(result.viewKey)) map.set(result.viewKey, result.state)
     }
@@ -307,7 +317,7 @@ export default function TalonControlModal({
   }, [ticketsBySale, viewStates, leftoverKeys])
   const focusedEntry = focusId ? entries.find(entry => entry.id === focusId) ?? null : null
   const focusedResult = focusedEntry ? matching.results[focusedEntry.id] ?? { state: 'red' as const } : null
-  const focusTarget: { saleId: string | null; state: 'green' | 'yellow' | 'red' } | null = focusedResult
+  const focusTarget: { saleId: string | null; state: 'green' | 'yellow' | 'red' } | null = focusedResult && focusedResult.state !== 'explained'
     ? focusedResult.state === 'red'
       ? { saleId: null, state: 'red' }
       : { saleId: viewByKey.get(focusedResult.viewKey)?.saleId ?? null, state: focusedResult.state }
@@ -374,9 +384,55 @@ export default function TalonControlModal({
     if (!shiftId) return
     changedRef.current = true
     void window.hw.saveTalonControl({ shiftId, entries: next, ...progressOf(next, views) }).then(result => {
-      if (!result.ok) setError(result.error ?? 'No se pudo guardar el control. Volvé a intentar.')
-      else setError('')
+      if (!result.ok) {
+        setError(result.error ?? 'No se pudo guardar el control. Volvé a intentar.')
+        return
+      }
+      setError('')
+      // El nombre de quien explicó lo pone el proceso principal.
+      const names = result.data?.explainedBy ?? {}
+      if (Object.keys(names).length === 0) return
+      setEntries(current => current.map(item => (
+        item.explained && !item.explained.byName && names[item.id]
+          ? { ...item, explained: { ...item.explained, byName: names[item.id] } }
+          : item
+      )))
     })
+  }
+
+  function openExplain(entry: TalonEntry) {
+    setExplaining(entry)
+    setExplainReason(null)
+    setExplainNote('')
+    setExplainMissing(false)
+  }
+
+  /** Guarda la explicación de un talón sin venta, o la quita (vuelve a «sin venta»). */
+  function applyExplanation(entryId: string, explained: TalonEntry['explained']) {
+    const next = entries.map(item => (item.id === entryId ? { ...item, explained } : item))
+    if (phase === 'final') {
+      setEntries(next)
+      void finish(next)
+    } else {
+      persist(next)
+    }
+  }
+
+  function saveExplanation() {
+    if (!explaining) return
+    if (!explainReason) {
+      setExplainMissing(true)
+      return
+    }
+    const note = explainNote.trim()
+    applyExplanation(explaining.id, { reason: explainReason, note: note || null, at: new Date().toISOString() })
+    setFlash({ tone: 'info', text: `El talón de ${formatARS(explaining.amount)} quedó explicado: ${TALON_EXPLAIN_LABELS[explainReason]}.` })
+    setExplaining(null)
+  }
+
+  function removeExplanation(entry: TalonEntry) {
+    applyExplanation(entry.id, null)
+    setFlash({ tone: 'info', text: `El talón de ${formatARS(entry.amount)} volvió a «Talones sin venta».` })
   }
 
   /** Pausar o cerrar: lo revisado sube al turno como «en curso». */
@@ -459,7 +515,7 @@ export default function TalonControlModal({
 
   useBarcodeScanner({
     onScan: handleScan,
-    disabled: !detail || phase === 'loading' || phase === 'final' || forgottenAmount != null || finishing,
+    disabled: !detail || phase === 'loading' || phase === 'final' || forgottenAmount != null || finishing || explaining != null,
   })
 
   function addManual() {
@@ -501,7 +557,7 @@ export default function TalonControlModal({
 
   // S / N contestan el amarillo. Enter no hace nada.
   useEffect(() => {
-    if (phase !== 'scan' || !focusedYellow || question || forgottenAmount != null) return
+    if (phase !== 'scan' || !focusedYellow || question || forgottenAmount != null || explaining) return
     function onKey(event: KeyboardEvent) {
       const target = event.target as HTMLElement | null
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT')) return
@@ -547,6 +603,7 @@ export default function TalonControlModal({
 
   const redEntries = entries.filter(entry => (matching.results[entry.id]?.state ?? 'red') === 'red')
   const yellowEntries = entries.filter(entry => matching.results[entry.id]?.state === 'yellow')
+  const explainedEntries = entries.filter(entry => entry.explained)
 
   return (
     <>
@@ -557,7 +614,7 @@ export default function TalonControlModal({
         size="xl"
         frame="workspace"
         closeOnOverlay={false}
-        closeOnEscape={!question && forgottenAmount == null}
+        closeOnEscape={!question && forgottenAmount == null && !explaining}
         footer={
           <div className="flex w-full flex-wrap items-center justify-end gap-2">
             {phase === 'scan' && (
@@ -677,11 +734,16 @@ export default function TalonControlModal({
                             Ninguna venta de ese monto · escaneado a las {toLocalTime(entry.scannedAt)}{entry.code == null ? ' · escrito a mano' : ''}
                           </span>
                           {focused && <LastTag tone="danger" />}
+                          <Button size="sm" variant="ghost" onKeyDown={blockEnter} onClick={() => openExplain(entry)}>Explicar</Button>
                         </li>
                       )
                     })}
                   </ul>
                 </section>
+              )}
+
+              {explainedEntries.length > 0 && (
+                <ExplainedList entries={explainedEntries} onRemove={removeExplanation} />
               )}
 
               <section className="space-y-1.5" aria-label="Ventas del turno">
@@ -832,6 +894,7 @@ export default function TalonControlModal({
                       <li key={entry.id} className="flex min-w-0 items-center gap-3 px-3 py-2 text-sm">
                         <span className="w-24 shrink-0 font-mono tabular-nums text-ink">{formatARS(entry.amount)}</span>
                         <span className="min-w-0 flex-1 text-xs text-muted">Escaneado a las {toLocalTime(entry.scannedAt)}</span>
+                        <Button size="sm" variant="ghost" onClick={() => openExplain(entry)}>Explicar</Button>
                         {correctable && (
                           <Button size="sm" variant="secondary" onClick={() => setForgottenAmount(entry.amount)}>
                             Cargar como venta olvidada
@@ -841,6 +904,10 @@ export default function TalonControlModal({
                     ))}
                   </ul>
                 </section>
+              )}
+
+              {explainedEntries.length > 0 && (
+                <ExplainedList entries={explainedEntries} onRemove={removeExplanation} />
               )}
 
               {yellowEntries.length > 0 && (
@@ -911,6 +978,64 @@ export default function TalonControlModal({
         </Modal>
       )}
 
+      {explaining && (
+        <Modal
+          open
+          onClose={() => setExplaining(null)}
+          title={`Explicar el talón de ${formatARS(explaining.amount)}`}
+          size="sm"
+          closeOnOverlay={false}
+          footer={
+            <div className="flex w-full flex-wrap justify-end gap-2">
+              <Button variant="secondary" onClick={() => setExplaining(null)}>Cancelar</Button>
+              <Button onClick={saveExplanation}>Guardar</Button>
+            </div>
+          }
+        >
+          <div className="space-y-3">
+            <fieldset className="space-y-1.5">
+              <legend className="mb-1 text-xs text-muted">¿Por qué no tiene venta?</legend>
+              <div
+                className={`flex flex-wrap gap-2 rounded-lg ${explainMissing ? 'p-1 ring-2 ring-danger' : ''}`}
+                role="radiogroup"
+                aria-label="Motivo"
+                aria-invalid={explainMissing}
+              >
+                {(Object.keys(TALON_EXPLAIN_LABELS) as TalonExplainReason[]).map(reason => {
+                  const selected = explainReason === reason
+                  return (
+                    <button
+                      key={reason}
+                      type="button"
+                      role="radio"
+                      aria-checked={selected}
+                      onClick={() => { setExplainReason(reason); setExplainMissing(false) }}
+                      className={`rounded-full border px-3 py-1.5 text-sm font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 ${
+                        selected ? 'border-accent bg-accent text-ink' : 'border-line bg-raised text-ink hover:bg-hover'
+                      }`}
+                    >
+                      {TALON_EXPLAIN_LABELS[reason]}
+                    </button>
+                  )
+                })}
+              </div>
+              {explainMissing && <p className="text-xs text-danger" role="alert">Elegí un motivo.</p>}
+            </fieldset>
+            <label className="block space-y-1">
+              <span className="text-xs text-muted">Nota (opcional)</span>
+              <input
+                type="text"
+                value={explainNote}
+                maxLength={200}
+                onChange={event => setExplainNote(event.target.value)}
+                placeholder="Por ejemplo: lo anuló el carnicero"
+                className="w-full rounded-lg border border-line bg-panel px-3 py-2 text-sm text-ink placeholder:text-muted focus:outline-none focus:border-line-accent"
+              />
+            </label>
+          </div>
+        </Modal>
+      )}
+
       {forgottenAmount != null && shiftId && (
         <ShiftCorrectionModal
           action="add_sale"
@@ -922,6 +1047,32 @@ export default function TalonControlModal({
         />
       )}
     </>
+  )
+}
+
+/** Talones sin venta que se explicaron: quedan a la vista, con el motivo y quién. */
+function ExplainedList({ entries, onRemove }: { entries: readonly TalonEntry[]; onRemove: (entry: TalonEntry) => void }) {
+  return (
+    <section className="space-y-1.5" aria-label="Talones explicados">
+      <h3 className="text-xs font-semibold text-muted">Explicados ({entries.length})</h3>
+      <ul className="divide-y divide-line rounded-lg border border-line">
+        {entries.map(entry => {
+          const explained = entry.explained!
+          const detailText = [
+            TALON_EXPLAIN_LABELS[explained.reason],
+            explained.note,
+            explained.byName ? `${explained.byName}, ${toLocalTime(explained.at)}` : toLocalTime(explained.at),
+          ].filter(Boolean).join(' · ')
+          return (
+            <li key={entry.id} className="flex min-w-0 items-center gap-3 px-3 py-2 text-sm">
+              <span className="w-24 shrink-0 font-mono tabular-nums text-ink">{formatARS(entry.amount)}</span>
+              <span className="min-w-0 flex-1 truncate text-xs text-muted" title={detailText}>{detailText}</span>
+              <Button size="sm" variant="ghost" onKeyDown={blockEnter} onClick={() => onRemove(entry)}>Quitar explicación</Button>
+            </li>
+          )
+        })}
+      </ul>
+    </section>
   )
 }
 

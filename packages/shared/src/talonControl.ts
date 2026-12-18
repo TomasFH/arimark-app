@@ -35,6 +35,27 @@ export interface TalonEntry {
   confirmedNote?: string | null
   /** «No es»: tickets que la cajera descartó para este talón. No se vuelven a ofrecer. */
   rejectedKeys?: string[]
+  /**
+   * Talón sin venta que se explicó (por ejemplo, un ticket anulado que nadie tiró).
+   * No se borra: queda aparte, con el motivo y quién lo explicó, y no se compara con las ventas.
+   */
+  explained?: TalonExplanation | null
+}
+
+export type TalonExplainReason = 'cancelled' | 'mistake' | 'other'
+
+export const TALON_EXPLAIN_LABELS: Record<TalonExplainReason, string> = {
+  cancelled: 'Ticket anulado',
+  mistake: 'Escaneado por error',
+  other: 'Otros',
+}
+
+export interface TalonExplanation {
+  reason: TalonExplainReason
+  note: string | null
+  at: string
+  /** Lo completa el proceso principal con el nombre de la sesión. */
+  byName?: string | null
 }
 
 export type TalonYellowReason = 'rounding' | 'part' | 'near'
@@ -43,6 +64,8 @@ export type TalonResult =
   | { state: 'green'; viewKey: string; note: string | null }
   | { state: 'yellow'; viewKey: string; reason: TalonYellowReason; diff: number; note: string }
   | { state: 'red' }
+  /** Talón explicado: queda aparte y no se compara. */
+  | { state: 'explained' }
 
 export interface TalonMatching {
   /** Resultado de cada talón, por id. */
@@ -147,6 +170,9 @@ export function matchTalones(views: readonly SaleTicketView[], entries: readonly
   const states: ViewState[] = views.map(view => ({ view, remaining: [...view.lineAmounts], parts: 0, done: false }))
   const byKey = new Map(states.map(state => [state.view.key, state]))
   const results: Record<string, TalonResult> = {}
+  for (const entry of entries) {
+    if (entry.explained) results[entry.id] = { state: 'explained' }
+  }
   const pending = () => entries.filter(entry => !results[entry.id])
   const fits = (entry: TalonEntry, state: ViewState) => (
     !state.done
@@ -295,12 +321,16 @@ export function doubleScanCheck(
 // ---------------------------------------------------------------------------
 
 export interface TalonProblem {
-  kind: 'no_sale' | 'doubtful' | 'no_talon'
+  kind: 'no_sale' | 'doubtful' | 'no_talon' | 'explained'
   amount: number
   /** Hora del escaneo (talón) o de la venta (venta sin talón). */
   at: string
   /** Venta sin talón cargada a mano: donde se ve un error de dedo. */
   manual?: boolean
+  /** Talón explicado: por qué y quién. */
+  reason?: TalonExplainReason
+  note?: string | null
+  byName?: string | null
 }
 
 export interface TalonControlSummary {
@@ -312,7 +342,9 @@ export interface TalonControlSummary {
   doubtful: number
   noSale: number
   salesWithoutTalon: number
-  /** Solo lo que dio mal. No se guarda cada talón verde. */
+  /** Talones sin venta que se explicaron. Falta en los resúmenes viejos (= 0). */
+  explained?: number
+  /** Solo lo que dio mal (y lo explicado). No se guarda cada talón verde. */
   problems: TalonProblem[]
   /**
    * Control empezado y sin «Terminar»: lo revisado hasta ahí.
@@ -332,9 +364,20 @@ export function buildTalonSummary(
   let green = 0
   let doubtful = 0
   let noSale = 0
+  let explained = 0
   for (const entry of entries) {
     const result = matching.results[entry.id]
-    if (!result || result.state === 'red') {
+    if (entry.explained) {
+      explained += 1
+      problems.push({
+        kind: 'explained',
+        amount: entry.amount,
+        at: entry.scannedAt,
+        reason: entry.explained.reason,
+        note: entry.explained.note,
+        byName: entry.explained.byName ?? null,
+      })
+    } else if (!result || result.state === 'red') {
       noSale += 1
       problems.push({ kind: 'no_sale', amount: entry.amount, at: entry.scannedAt })
     } else if (result.state === 'yellow') {
@@ -356,6 +399,7 @@ export function buildTalonSummary(
     doubtful,
     noSale,
     salesWithoutTalon: matching.withoutTalon.length,
+    ...(explained > 0 ? { explained } : {}),
     problems,
   }
 }
@@ -363,7 +407,7 @@ export function buildTalonSummary(
 function isProblem(value: unknown): value is TalonProblem {
   if (!value || typeof value !== 'object') return false
   const v = value as Record<string, unknown>
-  return (v.kind === 'no_sale' || v.kind === 'doubtful' || v.kind === 'no_talon')
+  return (v.kind === 'no_sale' || v.kind === 'doubtful' || v.kind === 'no_talon' || v.kind === 'explained')
     && typeof v.amount === 'number'
     && typeof v.at === 'string'
 }
@@ -392,6 +436,7 @@ export function parseTalonSummary(raw: unknown): TalonControlSummary | null {
     doubtful: v.doubtful as number,
     noSale: v.noSale as number,
     salesWithoutTalon: v.salesWithoutTalon as number,
+    ...(typeof v.explained === 'number' && v.explained > 0 ? { explained: v.explained } : {}),
     problems: Array.isArray(v.problems) ? v.problems.filter(isProblem) : [],
     ...(v.inProgress === true ? { inProgress: true } : {}),
   }

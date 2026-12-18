@@ -196,3 +196,33 @@ describe('shiftTalonViews', () => {
     expect(matchTalones(views, [t]).results[t.id]?.state).toBe('green')
   })
 })
+
+describe('talón explicado', () => {
+  const explained = { reason: 'cancelled' as const, note: 'Lo anuló el carnicero', at: '2026-12-11T18:00:00.000Z', byName: 'Ana' }
+
+  it('queda aparte: no toma la venta de otro talón y no cuenta como sin venta', () => {
+    const views = viewsOf(sale([{ subtotal: 5000, scaleSource: 'kretz' }]))
+    const viejo = talon(5000, 'kretz', { explained })
+    const bueno = talon(5000)
+    const matching = matchTalones(views, [viejo, bueno])
+    expect(matching.results[viejo.id]).toEqual({ state: 'explained' })
+    expect(matching.results[bueno.id]?.state).toBe('green')
+
+    const summary = buildTalonSummary([viejo, bueno], matching, { userId: 'u', name: 'Ana' }, '2026-12-11T19:00:00.000Z')
+    expect(summary).toMatchObject({ talonCount: 2, green: 1, noSale: 0, explained: 1 })
+    expect(summary.problems).toEqual([
+      { kind: 'explained', amount: 5000, at: viejo.scannedAt, reason: 'cancelled', note: 'Lo anuló el carnicero', byName: 'Ana' },
+    ])
+  })
+
+  it('el resumen guardado conserva los explicados; uno viejo sin el dato da 0', () => {
+    const views = viewsOf()
+    const viejo = talon(7000, 'kretz', { explained })
+    const summary = buildTalonSummary([viejo], matchTalones(views, [viejo]), { userId: 'u', name: 'Ana' }, '2026-12-11T19:00:00.000Z')
+    const parsed = parseTalonSummary(JSON.stringify(summary))
+    expect(parsed?.explained).toBe(1)
+    expect(parsed?.problems[0]?.kind).toBe('explained')
+    const old = parseTalonSummary({ ...summary, explained: undefined, problems: [] })
+    expect(old?.explained).toBeUndefined()
+  })
+})

@@ -23,6 +23,14 @@ import type { IpcResult, TalonControlState, TalonShiftOption } from '../../src/t
 /** Un turno tiene unos 80 talones. El tope es para que un error no llene la base. */
 const MAX_ENTRIES = 600
 
+const explanationSchema = z.object({
+  reason: z.enum(['cancelled', 'mistake', 'other']),
+  note: z.string().trim().max(200).nullable(),
+  at: z.string().min(1).max(40),
+  /** Lo pone este proceso con el nombre de la sesión; lo que mande la pantalla se respeta solo si ya estaba guardado. */
+  byName: z.string().max(100).nullable().optional(),
+})
+
 const entrySchema = z.object({
   id: z.string().min(1).max(64),
   scannedAt: z.string().min(1).max(40),
@@ -33,15 +41,19 @@ const entrySchema = z.object({
   confirmedKey: z.string().max(200).nullable().optional(),
   confirmedNote: z.string().max(300).nullable().optional(),
   rejectedKeys: z.array(z.string().max(200)).max(50).optional(),
+  explained: explanationSchema.nullable().optional(),
 })
 
 const shiftIdSchema = z.string().min(1).max(128)
 const getSchema = z.object({ shiftId: shiftIdSchema })
 const problemSchema = z.object({
-  kind: z.enum(['no_sale', 'doubtful', 'no_talon']),
+  kind: z.enum(['no_sale', 'doubtful', 'no_talon', 'explained']),
   amount: z.number().min(0).max(99_999_999),
   at: z.string().min(1).max(40),
   manual: z.boolean().optional(),
+  reason: z.enum(['cancelled', 'mistake', 'other']).optional(),
+  note: z.string().max(200).nullable().optional(),
+  byName: z.string().max(100).nullable().optional(),
 })
 const countsSchema = z.object({
   talonCount: z.number().int().min(0),
@@ -49,6 +61,7 @@ const countsSchema = z.object({
   doubtful: z.number().int().min(0),
   noSale: z.number().int().min(0),
   salesWithoutTalon: z.number().int().min(0),
+  explained: z.number().int().min(0).optional(),
 })
 const problemsSchema = z.array(problemSchema).max(MAX_ENTRIES * 2)
 const saveSchema = z.object({
@@ -100,6 +113,39 @@ function schedulePush(): void {
 }
 
 type Db = ReturnType<typeof getDb>
+
+type SaveInput = z.infer<typeof saveSchema>
+
+/**
+ * Pone el nombre de quien explicó cada talón. Una explicación que ya estaba
+ * guardada conserva su nombre (pudo explicarla otra cajera); una nueva lleva
+ * el de la sesión. Los problemas «explicado» del resumen toman el mismo nombre.
+ */
+function stampExplanations<T extends Pick<SaveInput, 'shiftId' | 'entries' | 'problems'>>(
+  db: Db,
+  session: Pick<ActiveSession, 'userId' | 'displayName'>,
+  input: T,
+): { input: T; explainedBy: Record<string, string> } {
+  if (!input.entries.some(entry => entry.explained)) return { input, explainedBy: {} }
+  const row = db.select({ entriesJson: talonControls.entriesJson }).from(talonControls)
+    .where(eq(talonControls.shiftId, input.shiftId)).get()
+  const stored = new Map(parseTalonEntries(row?.entriesJson ?? null).map(entry => [entry.id, entry]))
+  const author = sessionAuthorName(db, session) ?? 'Sin nombre'
+  const explainedBy: Record<string, string> = {}
+  const entries = input.entries.map(entry => {
+    if (!entry.explained) return entry
+    const before = stored.get(entry.id)?.explained
+    const byName = before && before.at === entry.explained.at && before.byName ? before.byName : author
+    explainedBy[entry.id] = byName
+    return { ...entry, explained: { ...entry.explained, byName } }
+  })
+  const problems = input.problems?.map(problem => {
+    if (problem.kind !== 'explained') return problem
+    const match = entries.find(entry => entry.explained && entry.scannedAt === problem.at && entry.amount === problem.amount)
+    return match ? { ...problem, byName: explainedBy[match.id] } : problem
+  })
+  return { input: { ...input, entries, ...(problems ? { problems } : {}) }, explainedBy }
+}
 
 /** Guarda el borrador. Si no existía, anota quién lo empezó. */
 function upsertDraft(
@@ -201,7 +247,7 @@ export function registerTalonControlHandlers(): void {
     }
   })
 
-  ipcMain.handle(IPC.TALON_CONTROL_SAVE, (_event, payload: unknown): IpcResult => {
+  ipcMain.handle(IPC.TALON_CONTROL_SAVE, (_event, payload: unknown): IpcResult<{ explainedBy: Record<string, string> }> => {
     const parsed = saveSchema.safeParse(payload)
     if (!parsed.success) return invalid(parsed.error, 'talon-control-save')
     const session = getActiveSession()
@@ -209,7 +255,8 @@ export function registerTalonControlHandlers(): void {
     try {
       const db = getDb()
       const at = new Date().toISOString()
-      const { counts, problems, pause } = parsed.data
+      const { input, explainedBy } = stampExplanations(db, session, parsed.data)
+      const { counts, problems, pause } = input
       const extra: Partial<typeof talonControls.$inferInsert> = counts
         ? {
             status: 'draft',
@@ -217,9 +264,9 @@ export function registerTalonControlHandlers(): void {
             syncedAt: null,
           }
         : {}
-      upsertDraft(db, parsed.data, session, at, extra)
+      upsertDraft(db, input, session, at, extra)
       if (pause) schedulePush()
-      return { ok: true, data: undefined }
+      return { ok: true, data: { explainedBy } }
     } catch (err) {
       log.error('[ipc:talon-control-save] Error inesperado', err)
       return { ok: false, error: 'No se pudo guardar el talón. Volvé a escanearlo.' }
@@ -234,9 +281,10 @@ export function registerTalonControlHandlers(): void {
     try {
       const db = getDb()
       const at = new Date().toISOString()
-      const summary = summaryOf(db, session, at, parsed.data.counts, parsed.data.problems, false)
+      const { input } = stampExplanations(db, session, parsed.data)
+      const summary = summaryOf(db, session, at, input.counts, input.problems, false)
       db.transaction(tx => {
-        upsertDraft(tx as unknown as Db, parsed.data, session, at, {
+        upsertDraft(tx as unknown as Db, input, session, at, {
           status: 'done',
           summaryJson: JSON.stringify(summary),
           syncedAt: null,

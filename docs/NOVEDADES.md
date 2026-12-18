@@ -18,6 +18,7 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 
 ### Control de talones
 
+- **Un talón sin venta se puede explicar.** Antes, si un talón quedaba en rojo y después se entendía por qué (por ejemplo, un ticket que el carnicero anuló y no tiró), no había forma de sacarlo: «Deshacer» solo saca el último. Ahora cada talón rojo tiene «Explicar»: se elige el motivo (Ticket anulado, Escaneado por error u Otros) y, si se quiere, una nota. El talón no se borra: pasa a «Explicados», con quién lo explicó y a qué hora, y los jefes lo ven en el Historial. «Quitar explicación» lo vuelve a poner en rojo.
 - **Volver al control sigue directo donde quedó.** Antes, al pausar y volver por Menú → Controlar talones, había que tocar «Seguir controlando» para retomar. Ahora abre ya listo para escanear, con lo revisado a la vista.
 - **El talón dudoso muestra la venta entera.** Antes, al escanear un talón dudoso, la lista bajaba hasta la venta pero el comienzo de la fila (la hora y el total) quedaba tapado por la parte de arriba de la ventana. Ahora la venta queda a la vista desde arriba, con la pregunta debajo.
 

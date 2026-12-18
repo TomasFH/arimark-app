@@ -2143,16 +2143,16 @@ export interface HwApi {
     shiftId: string
     storeId?: string | null
     entries: TalonEntry[]
-    counts?: Pick<TalonControlSummary, 'talonCount' | 'green' | 'doubtful' | 'noSale' | 'salesWithoutTalon'>
+    counts?: Pick<TalonControlSummary, 'talonCount' | 'green' | 'doubtful' | 'noSale' | 'salesWithoutTalon' | 'explained'>
     problems?: TalonControlSummary['problems']
     pause?: boolean
-  }) => Promise<IpcResult>
+  }) => Promise<IpcResult<{ explainedBy: Record<string, string> }>>
   /** «Terminar»: guarda el resumen en esta PC y lo sube al turno en la nube. */
   finishTalonControl: (payload: {
     shiftId: string
     storeId?: string | null
     entries: TalonEntry[]
-    counts: Pick<TalonControlSummary, 'talonCount' | 'green' | 'doubtful' | 'noSale' | 'salesWithoutTalon'>
+    counts: Pick<TalonControlSummary, 'talonCount' | 'green' | 'doubtful' | 'noSale' | 'salesWithoutTalon' | 'explained'>
     problems: TalonControlSummary['problems']
   }) => Promise<IpcResult<TalonControlSummary>>
   /** Últimos turnos cerrados de este local, para elegir cuál controlar desde la caja. */

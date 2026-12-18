@@ -721,6 +721,7 @@ export {
   talonEntryFromCode,
   shiftTalonViews,
   TALON_NEAR_TOLERANCE,
+  TALON_EXPLAIN_LABELS,
 } from './talonControl'
 export type {
   TalonEntry,
@@ -729,6 +730,8 @@ export type {
   TalonYellowReason,
   TalonProblem,
   TalonControlSummary,
+  TalonExplainReason,
+  TalonExplanation,
 } from './talonControl'
 export {
   SHIFT_MONEY_DELTA_KEYS,

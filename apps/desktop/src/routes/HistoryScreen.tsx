@@ -25,7 +25,7 @@ import {
   type HistoryVisitReturnState,
 } from '../lib/historyVisitReturn'
 import { clampHistoryRange, planHistoryFetch, type HistorySpan } from '../lib/historyRange'
-import { cashierHistoryWindow, civilYmd, closeAmountsForStatus, DEFAULT_CASH_MARGIN, displayedCashLeft, exceptionalDiscountLabel, injectHistoryLabel, surchargeLabel, isShiftCorrectable, isSobreAparte, shiftCashStatus, type ShiftCashStatus } from '@carniceria/shared'
+import { cashierHistoryWindow, civilYmd, closeAmountsForStatus, DEFAULT_CASH_MARGIN, displayedCashLeft, exceptionalDiscountLabel, injectHistoryLabel, surchargeLabel, isShiftCorrectable, isSobreAparte, shiftCashStatus, TALON_EXPLAIN_LABELS, type ShiftCashStatus } from '@carniceria/shared'
 import { CashStatusWithHistory } from '../components/CashStatusBadge'
 import type { HistoryShiftRow, HistoryShiftDetail, GetHistoryShiftsPayload, StoreRow, PartialDeliveryRow } from '../types/hw-api'
 import { SaleAmountHitLine, SaleAmountSearchField, useSaleAmountSearch } from '../components/SaleAmountSearch'
@@ -559,6 +559,20 @@ const TALON_PROBLEM_TITLE: Record<TalonControlSummary['problems'][number]['kind'
   no_sale: 'Talones sin venta',
   doubtful: 'Dudosos sin resolver',
   no_talon: 'Ventas sin talón',
+  explained: 'Talones explicados',
+}
+
+/** Lo que se lee de cada renglón del control en el Historial. */
+function talonProblemText(row: TalonControlSummary['problems'][number]): string {
+  if (row.kind === 'no_talon') return `Venta de las ${toLocalTime(row.at)}`
+  if (row.kind === 'explained') {
+    return [
+      row.reason ? TALON_EXPLAIN_LABELS[row.reason] : 'Explicado',
+      row.note,
+      row.byName,
+    ].filter(Boolean).join(' · ')
+  }
+  return `Escaneado a las ${toLocalTime(row.at)}`
 }
 
 function TalonControlCard({
@@ -570,10 +584,10 @@ function TalonControlCard({
 }) {
   const inProgress = summary?.inProgress === true
   // Mientras está en curso, una venta sin talón es una que falta revisar, no un problema.
-  const kinds = (inProgress ? (['no_sale', 'doubtful'] as const) : (['no_sale', 'doubtful', 'no_talon'] as const))
+  const kinds = (inProgress ? (['no_sale', 'doubtful', 'explained'] as const) : (['no_sale', 'doubtful', 'explained', 'no_talon'] as const))
     .map(kind => ({ kind, rows: (summary?.problems ?? []).filter(p => p.kind === kind) }))
     .filter(group => group.rows.length > 0)
-  const countsKnown = summary != null && summary.green + summary.doubtful + summary.noSale === summary.talonCount
+  const countsKnown = summary != null && summary.green + summary.doubtful + summary.noSale + (summary.explained ?? 0) === summary.talonCount
   return (
     <div className="space-y-2 rounded-xl border border-line bg-panel p-4" data-testid="talon-control-card">
       <div className="flex min-w-0 items-center justify-between gap-3">
@@ -595,6 +609,7 @@ function TalonControlCard({
               <Fact label="Verdes" value={String(summary.green)} />
               <Fact label="Dudosos" value={String(summary.doubtful)} tone={summary.doubtful > 0 ? 'warning' : 'ink'} />
               <Fact label="Sin venta" value={String(summary.noSale)} tone={summary.noSale > 0 ? 'danger' : 'ink'} />
+              {(summary.explained ?? 0) > 0 && <Fact label="Explicados" value={String(summary.explained)} />}
               <Fact label="Ventas por revisar" value={String(summary.salesWithoutTalon)} />
             </dl>
           ) : (
@@ -607,7 +622,7 @@ function TalonControlCard({
                 {group.rows.map((row, index) => (
                   <li key={`${group.kind}-${index}`} className="flex gap-3 text-muted">
                     <span className="w-24 font-mono tabular-nums text-ink">{formatARS(row.amount)}</span>
-                    <span>Escaneado a las {toLocalTime(row.at)}</span>
+                    <span className="min-w-0 truncate" title={talonProblemText(row)}>{talonProblemText(row)}</span>
                   </li>
                 ))}
               </ul>
@@ -624,6 +639,7 @@ function TalonControlCard({
             <Fact label="Verdes" value={String(summary.green)} />
             <Fact label="Dudosos" value={String(summary.doubtful)} tone={summary.doubtful > 0 ? 'warning' : 'ink'} />
             <Fact label="Sin venta" value={String(summary.noSale)} tone={summary.noSale > 0 ? 'danger' : 'ink'} />
+            {(summary.explained ?? 0) > 0 && <Fact label="Explicados" value={String(summary.explained)} />}
             <Fact label="Ventas sin talón" value={String(summary.salesWithoutTalon)} />
           </dl>
           {kinds.map(group => (
@@ -633,7 +649,7 @@ function TalonControlCard({
                 {group.rows.map((row, index) => (
                   <li key={`${group.kind}-${index}`} className="flex gap-3 text-muted">
                     <span className="w-24 font-mono tabular-nums text-ink">{formatARS(row.amount)}</span>
-                    <span>{group.kind === 'no_talon' ? 'Venta de las' : 'Escaneado a las'} {toLocalTime(row.at)}</span>
+                    <span className="min-w-0 truncate" title={talonProblemText(row)}>{talonProblemText(row)}</span>
                     {row.manual && <span className="text-warning">cargada a mano</span>}
                   </li>
                 ))}

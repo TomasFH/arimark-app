@@ -53,12 +53,45 @@ describe('control de talones', () => {
   it('el borrador se guarda en el momento y se retoma donde quedó', () => {
     expect(getHandler('ipc:talon-control-get')(null, { shiftId: 'turno-ayer' })).toEqual({ ok: true, data: null })
     expect(getHandler('ipc:talon-control-save')(null, { shiftId: 'turno-ayer', storeId: 'store-001', entries: [entry('a', 1000)] }))
-      .toEqual({ ok: true, data: undefined })
+      .toEqual({ ok: true, data: { explainedBy: {} } })
     getHandler('ipc:talon-control-save')(null, { shiftId: 'turno-ayer', entries: [entry('a', 1000), entry('b', 2000)] })
     const state = getHandler('ipc:talon-control-get')(null, { shiftId: 'turno-ayer' }) as { ok: true; data: { status: string; entries: unknown[]; startedByName: string } }
     expect(state.data).toMatchObject({ status: 'draft', startedByName: 'Ana' })
     expect(state.data.entries).toHaveLength(2)
     expect(db.select().from(talonControls).all()).toHaveLength(1)
+  })
+
+  it('un talón explicado guarda quién lo explicó, y una explicación vieja conserva su nombre', () => {
+    const explained = { reason: 'cancelled' as const, note: 'Lo anuló el carnicero', at: now }
+    const first = getHandler('ipc:talon-control-save')(null, {
+      shiftId: 'turno-ayer',
+      entries: [{ ...entry('a', 1000), explained }],
+    }) as { ok: true; data: { explainedBy: Record<string, string> } }
+    expect(first.data.explainedBy).toEqual({ a: 'Ana' })
+
+    // Otra cajera sigue el control: lo que ya estaba explicado sigue siendo de Ana.
+    vi.mocked(getActiveSession).mockReturnValue({ ...SESSION, userId: 'user-002', displayName: 'Jaz' } as ReturnType<typeof getActiveSession>)
+    const result = getHandler('ipc:talon-control-finish')(null, {
+      shiftId: 'turno-ayer',
+      entries: [{ ...entry('a', 1000), explained }, { ...entry('b', 2000), explained: { reason: 'mistake' as const, note: null, at: now } }],
+      counts: { talonCount: 2, green: 0, doubtful: 0, noSale: 0, salesWithoutTalon: 0, explained: 2 },
+      problems: [
+        { kind: 'explained', amount: 1000, at: now, reason: 'cancelled', note: 'Lo anuló el carnicero' },
+        { kind: 'explained', amount: 2000, at: now, reason: 'mistake', note: null },
+      ],
+    }) as { ok: true; data: { explained: number; problems: Array<{ byName?: string }> } }
+    expect(result.data.explained).toBe(2)
+    expect(result.data.problems.map(problem => problem.byName)).toEqual(['Ana', 'Jaz'])
+    const state = getHandler('ipc:talon-control-get')(null, { shiftId: 'turno-ayer' }) as { ok: true; data: { entries: Array<{ explained?: { byName?: string } }> } }
+    expect(state.data.entries.map(item => item.explained?.byName)).toEqual(['Ana', 'Jaz'])
+  })
+
+  it('rechaza un motivo que no está en la lista', () => {
+    const result = getHandler('ipc:talon-control-save')(null, {
+      shiftId: 'turno-ayer',
+      entries: [{ ...entry('a', 1000), explained: { reason: 'porque si', note: null, at: now } }],
+    }) as { ok: false; code: string }
+    expect(result).toMatchObject({ ok: false, code: 'INVALID_PAYLOAD' })
   })
 
   it('terminar guarda el resumen con quién y cuándo, y lo manda a subir', () => {
