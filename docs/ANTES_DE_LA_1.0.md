@@ -151,6 +151,15 @@ Una clienta con una compra grande (muchos precios especiales cargados a mano) pi
 - **Decidido (el desarrollador aprobó la propuesta):** un solo lugar de espera (como mucho dos). Botón «Poner en espera» junto al carrito; arriba de la caja queda una franja chica «En espera: $45.300 · 12 productos · hace 5 min · Retomar». Si ya hay uno en espera, no deja poner otro sin retomarlo o descartarlo. Se guarda en la PC (sin lecturas de la nube) y sobrevive a cerrar la app. Al cerrar el turno con un carrito en espera, avisa.
 - Ya existe algo parecido: Registrar pedido y después pasarlo a la caja. Sirve, pero es para retirar más tarde y ensucia Pedidos con esperas de cinco minutos.
 
+## Talones: recordarle a la cajera los talones sin venta de su turno (propuesta del 2026-12-18, sin hacer)
+
+Hoy, cuando una cajera encuentra un talón sin venta del turno de otra, se avisan por el grupo de WhatsApp con los jefes. La que tiene que explicarlo puede hacerlo desde «Controlar talones» (ya funciona), pero la app no se lo recuerda.
+
+- Nada al abrir la app ni al cerrar el turno: al abrir tiene a los proveedores encima y al cerrar ya se quiere ir. Sin temporizadores ni avisos repetidos.
+- Propuesta: una franja chica y fija arriba de la caja, solo para la cajera de ese turno: «Tu turno de ayer: 1 talón sin venta · Revisar». No salta ni tapa nada; la toca cuando el negocio está tranquilo y va directo al control. Se va cuando el talón se explica o se resuelve; se puede ocultar por ese día.
+- Sale de lo guardado en la PC, sin lecturas de la nube.
+- Primero probar unos días con el aviso por WhatsApp; si se olvidan, hacerlo.
+
 ## Separar Chorizo Rosca de Chorizo común
 
 Anotado el 2026-12-14, al cargar el balance semanal del 14/12. Hoy «Chorizo Rosca» se carga como Chorizo Parrillero (mismo PLU y precio que el común): mismo producto, solo más grande. Pasó con Morcilla/Morcilla Vasca también. Igual que se hizo con Bola/Cuadrada (mismo precio, PLU distinto para el stock), separar el Rosca con su propio PLU antes de la 1.0, para que el conteo distinga cuánto queda de cada uno.
