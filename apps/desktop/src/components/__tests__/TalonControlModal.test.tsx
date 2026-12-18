@@ -102,6 +102,34 @@ describe('Control de talones', () => {
     expect(hw.finishTalonControl).not.toHaveBeenCalled()
   })
 
+  it('un control empezado sigue donde quedó, sin tocar ningún botón', async () => {
+    const hw = {
+      getHistoryShiftDetail: vi.fn().mockResolvedValue({
+        ok: true,
+        data: {
+          shift: { id: 'turno-1', shiftType: 'morning', startedAt, closedAt, cashierName: 'Ana', openingCash: 0, closingCash: 0, deliveredAmount: null, deliveredTo: null, notes: null },
+          sales: [saleRow('v1', [{ subtotal: 5000 }]), saleRow('v2', [{ subtotal: 8000 }])],
+          expenses: [], debts: [], deposits: [], vales: [], summary: {},
+        },
+      }),
+      getTalonControl: vi.fn().mockResolvedValue({
+        ok: true,
+        data: { status: 'draft', entries: [{ id: 't1', scannedAt: startedAt, code: null, brand: null, amount: 5000, articles: null }], summary: { talonCount: 1 } },
+      }),
+      saveTalonControl: vi.fn().mockResolvedValue({ ok: true }),
+      finishTalonControl: vi.fn(),
+      listTalonControlShifts: vi.fn().mockResolvedValue({ ok: true, data: [] }),
+    }
+    window.hw = hw as unknown as typeof window.hw
+    render(<TalonControlModal shiftId="turno-1" onClose={vi.fn()} />)
+
+    expect(await screen.findByText('Seguí escaneando: 1 talón revisado.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Deshacer el último' })).toBeEnabled()
+    expect(document.querySelector('[data-sale-state="green"]')).not.toBeNull()
+    typeManual('8000')
+    expect(await screen.findByTestId('talon-flash')).toHaveTextContent(/Verde/)
+  })
+
   it('muestra las ventas de la última a la primera y abre los productos', async () => {
     setup([
       saleRow('temprana', [{ subtotal: 1111 }], { createdAt: '2026-12-11T11:00:00.000Z' }),

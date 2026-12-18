@@ -243,9 +243,8 @@ export default function TalonControlModal({
       }
       setEntries(state?.entries ?? [])
       setSummary(state?.summary ?? null)
-      if (state?.status === 'done' && state.summary) setPhase('final')
-      else if (state && state.entries.length > 0) setPhase('start')
-      else setPhase('scan')
+      // Un control empezado sigue donde quedó, sin paso intermedio.
+      setPhase(state?.status === 'done' && state.summary ? 'final' : 'scan')
     })
     return () => { alive = false }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -444,8 +443,7 @@ export default function TalonControlModal({
       skippedDuringQuestionRef.current += 1
       return
     }
-    if (phase === 'start' && detail) setPhase('scan')
-    else if (phase !== 'scan') return
+    if (phase !== 'scan') return
     const read = readScaleCode(digits)
     if (read.kind === 'product') {
       setFlash({ tone: 'info', text: 'Esto es un producto, no un talón. ¿Llegó una clienta? Pausá el control para cobrar.' })
@@ -602,13 +600,6 @@ export default function TalonControlModal({
           {loadError && <p className="text-sm text-danger">{loadError}</p>}
           {error && <p className="text-sm text-danger" role="alert">{error}</p>}
 
-          {phase === 'start' && detail && (
-            <div className="space-y-3 rounded-xl border border-line bg-raised p-4">
-              <p className="text-sm text-ink">Este turno tiene un control empezado. Lo que escaneaste quedó guardado.</p>
-              <Button onClick={() => setPhase('scan')}>Seguir controlando ({talonWord(entries.length)} revisados)</Button>
-            </div>
-          )}
-
           {phase === 'scan' && detail && (
             <>
               <div ref={stickyRef} className="sticky -top-4 z-10 -mx-5 -mt-4 space-y-2 border-b border-line bg-panel px-5 pb-3 pt-4">
@@ -661,7 +652,7 @@ export default function TalonControlModal({
                   role="status"
                   data-testid={flash ? 'talon-flash' : undefined}
                 >
-                  {flash ? flash.text : entries.length > 0 ? `Seguí escaneando: ${talonWord(entries.length)} revisados.` : 'Esperando el primer talón…'}
+                  {flash ? flash.text : entries.length > 0 ? `Seguí escaneando: ${talonWord(entries.length)} ${entries.length === 1 ? 'revisado' : 'revisados'}.` : 'Esperando el primer talón…'}
                 </p>
               </div>
 

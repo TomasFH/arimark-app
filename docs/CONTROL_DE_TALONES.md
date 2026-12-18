@@ -114,6 +114,7 @@ Pedido del desarrollador el 2026-12-10. Incluye sus respuestas del mismo día. A
   - **Con los totales escaneados** (parte 2), cada ticket es aparte: el talón coincide en verde por el código del total o por el monto exacto de su ticket, y el otro ticket queda esperando su talón («Ventas sin talón»). Ahí no sale el aviso de «una parte».
   - **Propuesta, sin decidir:** que el amarillo de «una parte» diga qué productos forman ese talón (resaltados en la lista de la venta) y cuánto falta: «Este talón serían Asado y Vacío ($40.500). Falta otro talón de $10.000». Y que el texto aclare la causa: «La venta no tiene los totales escaneados». Para eso, `matchTalones` tiene que devolver los productos elegidos de la parte (hoy solo devuelve la venta).
   - **Verificado el 2026-12-17** con `apps/desktop/scripts/contar-tickets.mjs` (solo lectura de la nube): Amelie, 16/12 mañana y tarde, 135 ventas y **ninguna** con totales escaneados; Jaz, 17/12 mañana, 63 de 69 con totales (10 con 2 o más). Los dudosos del control del 16 vinieron de la carga, no de la app. Primero: enseñarle a Amelie a escanear los totales. La mejora del aviso sigue como propuesta, de menor prioridad. Pendiente aparte: ver si «Controlar talones» abierto desde otra PC usa las ventas de la nube.
+- **Sacar un talón que no es el último (planteado el 2026-12-17, sin decidir).** Hoy solo se puede «Deshacer el último». Caso: a la mañana se escanea un talón que queda en rojo y a la tarde se entiende por qué (por ejemplo, un ticket que el carnicero anuló y no tiró). Ese rojo queda para siempre. Opciones propuestas en el chat; falta que el desarrollador elija.
 - ✅ **Desplazamiento en los dudosos (pedido 2026-12-17, hecho el mismo día, sin instalar):** la fila se ubica debajo del encabezado fijo (lector y aviso): centrada si entra, y si no, con su comienzo justo debajo (`src/lib/talonScroll.ts`). Antes: al escanear un talón dudoso, la lista baja hasta la venta pero queda un poco corrida hacia abajo: no se ve el comienzo de la fila (el total de la venta), solo el detalle expandido. Tiene que quedar a la vista la fila entera desde arriba, para saber de qué venta habla el aviso.
 
 Se abre «Controlar talones» para un turno, desde el Menú de la caja o desde el Historial. Es una ventana que escucha al lector. Lo que se escanea ahí no va al carrito.
@@ -155,7 +156,7 @@ Para cada talón se busca entre los tickets del turno que todavía no tienen tal
 
 **Borrador.** Cada talón escaneado se guarda en el momento en la PC.
 
-- Cerrar la ventana es pausar: al volver dice «Seguir controlando (34 talones revisados)» y sigue donde quedó, aunque se haya cerrado la app.
+- Cerrar la ventana es pausar: al volver sigue directo donde quedó, aunque se haya cerrado la app (desde el 2026-12-17 ya no pide tocar «Seguir controlando»).
 - Hay **un solo control por turno**. Volver a abrirlo es seguir o corregir ese mismo, no empezar otro.
 - A la nube va solo al tocar «Terminar», como resumen.
 - Si se termina y después aparece otro talón, se puede reabrir, agregarlo y volver a terminar. El resumen guardado se actualiza.
