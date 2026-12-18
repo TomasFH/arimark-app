@@ -8,6 +8,10 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 
 ## En preparación
 
+### Catálogo
+
+- **«Editar precios y números» abre directo la edición de precios.** Antes, desde el Menú de la caja → Catálogo, ese botón abría la lista de productos y había que volver a tocar los tres puntitos → «Editar precios». Ahora abre directo la edición de varios precios a la vez. Para ordenar los números, se sale de «Editar precios» y se pasa a «Mapa», como siempre.
+
 ### Control de talones
 
 - **El talón dudoso muestra la venta entera.** Antes, al escanear un talón dudoso, la lista bajaba hasta la venta pero el comienzo de la fila (la hora y el total) quedaba tapado por la parte de arriba de la ventana. Ahora la venta queda a la vista desde arriba, con la pregunta debajo.
