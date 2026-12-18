@@ -8,7 +8,9 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 
 ## En preparación
 
-Nada todavía.
+### Control de talones
+
+- **El talón dudoso muestra la venta entera.** Antes, al escanear un talón dudoso, la lista bajaba hasta la venta pero el comienzo de la fila (la hora y el total) quedaba tapado por la parte de arriba de la ventana. Ahora la venta queda a la vista desde arriba, con la pregunta debajo.
 
 ---
 

@@ -25,6 +25,7 @@ import { ShiftCorrectionModal } from './ShiftCorrectionsPanel'
 import { parseNumericInput } from '../lib/numericInput'
 import { formatARS, formatKg, toLocalDate, toLocalTime } from '../lib/datetime'
 import { useBarcodeScanner } from '../lib/useBarcodeScanner'
+import { scrollParentOf, talonScrollTop } from '../lib/talonScroll'
 import type { HistorySaleRow, HistoryShiftDetail, TalonShiftOption } from '../types/hw-api'
 import { PAYMENT_LABELS, type SaleMethod } from '../lib/paymentMethod'
 
@@ -170,6 +171,7 @@ export default function TalonControlModal({
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set())
   const saleRefs = useRef(new Map<string, HTMLLIElement>())
   const redRefs = useRef(new Map<string, HTMLLIElement>())
+  const stickyRef = useRef<HTMLDivElement>(null)
 
   // Desde la caja: los últimos turnos cerrados del local.
   useEffect(() => {
@@ -319,9 +321,26 @@ export default function TalonControlModal({
   useEffect(() => {
     if (!focusTarget) return
     const node = focusTarget.state === 'red' ? redRefs.current.get(focusId ?? '') : saleRefs.current.get(focusTarget.saleId ?? '')
-    if (!node || typeof node.scrollIntoView !== 'function') return
+    if (!node) return
     const reduce = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    node.scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' })
+    const behavior: ScrollBehavior = reduce ? 'auto' : 'smooth'
+    const container = scrollParentOf(node)
+    if (!container) {
+      node.scrollIntoView?.({ block: 'nearest', behavior })
+      return
+    }
+    // El encabezado fijo tapa el comienzo de la lista: la fila se ubica debajo de él.
+    const sticky = stickyRef.current
+    const headerHeight = sticky ? sticky.offsetHeight + (parseFloat(window.getComputedStyle(sticky).top) || 0) : 0
+    const boxTop = container.getBoundingClientRect().top + container.clientTop
+    const rect = node.getBoundingClientRect()
+    const top = talonScrollTop({
+      rowTop: rect.top - boxTop + container.scrollTop,
+      rowHeight: rect.height,
+      viewportHeight: container.clientHeight,
+      headerHeight,
+    })
+    container.scrollTo({ top, behavior })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusId, focusTarget?.saleId, focusTarget?.state, scrollTick])
 
@@ -592,7 +611,7 @@ export default function TalonControlModal({
 
           {phase === 'scan' && detail && (
             <>
-              <div className="sticky -top-4 z-10 -mx-5 -mt-4 space-y-2 border-b border-line bg-panel px-5 pb-3 pt-4">
+              <div ref={stickyRef} className="sticky -top-4 z-10 -mx-5 -mt-4 space-y-2 border-b border-line bg-panel px-5 pb-3 pt-4">
                 {!fixedShiftId && options && options.length > 1 && (
                   <label className="flex min-w-0 items-center gap-2">
                     <span className="shrink-0 text-xs text-muted">Turno</span>
