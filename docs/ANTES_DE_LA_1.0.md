@@ -148,10 +148,6 @@ Anotado el 2026-12-14. El desarrollador tiene un balance semanal bastante limpio
 
 Anotado el 2026-12-14, al cargar el balance semanal del 14/12. Hoy «Chorizo Rosca» se carga como Chorizo Parrillero (mismo PLU y precio que el común): mismo producto, solo más grande. Pasó con Morcilla/Morcilla Vasca también. Igual que se hizo con Bola/Cuadrada (mismo precio, PLU distinto para el stock), separar el Rosca con su propio PLU antes de la 1.0, para que el conteo distinga cuánto queda de cada uno.
 
-## Catálogo: menos clics para editar precios en tanda
-
-Anotado el 2026-12-15. Hoy, para editar precios en tanda (por ejemplo «+10%» a muchos productos a la vez), el camino es: Menú → Catálogo → «Editar precios y números» → abre Administración → Productos → ahí hay que ir de nuevo a los tres puntitos → «Editar precios». El botón «Editar precios y números» del menú debería abrir directo esa edición en tanda, sin el paso extra de los tres puntitos.
-
 ## 4. Deudas de proveedores: el caso de Oso y dos fallas del saldo (con Opus)
 
 **Qué pasó.** La cajera de la mañana dijo que la deuda con Oso no daba. Unos días antes, el 9/12 a las 12:06, el desarrollador había hecho un ajuste de jefe en el local. Esa mañana el local estuvo un rato sin internet y Oso llevó mercadería. Se revisaron todos los movimientos de Oso en Camarones del 24/11 al 11/12, solo leyendo una copia de la base de la PC de casa.

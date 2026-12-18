@@ -52,7 +52,7 @@ type AppState =
   | { screen: 'cashier'; session: SessionInfo; shift: ShiftInfo; initStatus: InitStatus }
   | { screen: 'close-shift'; session: SessionInfo; initStatus: InitStatus }
   | { screen: 'admin-hub'; session: SessionInfo; initStatus: InitStatus }
-  | { screen: 'admin'; session: SessionInfo; initStatus: InitStatus; fromCashier?: ShiftInfo }
+  | { screen: 'admin'; session: SessionInfo; initStatus: InitStatus; fromCashier?: ShiftInfo; startInBulk?: boolean }
   | { screen: 'staff'; session: SessionInfo; initStatus: InitStatus }
   | { screen: 'store-management'; session: SessionInfo; initStatus: InitStatus }
   | { screen: 'debts'; session: SessionInfo; initStatus: InitStatus; fromCashier?: ShiftInfo; fromSummary?: boolean; initialStoreId?: string }
@@ -595,7 +595,7 @@ export default function App() {
             onViewTransfers={() => setState({ screen: 'transfers', session: bgCashierState.session, initStatus: bgCashierState.initStatus, fromCashier: bgCashierState.shift })}
             onViewMerch={() => setState({ screen: 'ingresos', session: bgCashierState.session, initStatus: bgCashierState.initStatus, fromCashier: bgCashierState.shift })}
             onViewHistory={() => setState({ screen: 'history', session: bgCashierState.session, initStatus: bgCashierState.initStatus, fromCashier: bgCashierState.shift })}
-            onViewCatalog={() => setState({ screen: 'admin', session: bgCashierState.session, initStatus: bgCashierState.initStatus, fromCashier: bgCashierState.shift })}
+            onViewCatalog={() => setState({ screen: 'admin', session: bgCashierState.session, initStatus: bgCashierState.initStatus, fromCashier: bgCashierState.shift, startInBulk: true })}
             pendingOrderCart={pendingOrderCart}
             onOrderCartConsumed={() => setPendingOrderCart(null)}
           />
@@ -638,6 +638,7 @@ export default function App() {
         <Page>
           <AdminScreen
             session={state.session}
+            startInBulk={state.startInBulk}
             onLogout={handleLogout}
             onReturnToHub={() => {
               if (state.fromCashier) {

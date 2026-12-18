@@ -105,6 +105,12 @@ describe('AdminScreen — precios en tanda', () => {
     vi.restoreAllMocks()
   })
 
+  it('desde la caja abre directo en «Editar precios», sin pasar por los tres puntitos', async () => {
+    render(<AdminScreen session={CASHIER} onLogout={() => {}} onReturnToHub={() => {}} startInBulk />)
+    expect(await screen.findByRole('textbox', { name: 'Precio de Asado' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Vacuno' })).toBeInTheDocument()
+  })
+
   it('el atajo Vacuno tilda también las ofertas y deja afuera a Aves', async () => {
     const user = await openBulkMode(ADMIN)
 

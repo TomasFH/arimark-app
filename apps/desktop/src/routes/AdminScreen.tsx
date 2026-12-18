@@ -253,9 +253,11 @@ interface Props {
   session: SessionInfo
   onLogout: () => void
   onReturnToHub: () => void
+  /** Abre directo en «Editar precios» (el botón «Editar precios y números» de la caja). */
+  startInBulk?: boolean
 }
 
-export default function AdminScreen({ session, onLogout, onReturnToHub }: Props) {
+export default function AdminScreen({ session, onLogout, onReturnToHub, startInBulk = false }: Props) {
   const isAdmin = session.role === 'admin'
   const [stores, setStores] = useState<StoreRow[]>([])
   const [selectedStoreId, setSelectedStoreId] = useState<string>('')
@@ -276,7 +278,7 @@ export default function AdminScreen({ session, onLogout, onReturnToHub }: Props)
   const [globalDeleting, setGlobalDeleting] = useState(false)
 
   // Edición masiva
-  const [bulkMode, setBulkMode] = useState(false)
+  const [bulkMode, setBulkMode] = useState(startInBulk)
   const [bulkDraft, setBulkDraft] = useState<Map<string, string>>(new Map())
   const [bulkSaving, setBulkSaving] = useState(false)
   const [pendingStoreId, setPendingStoreId] = useState<string | null>(null)
