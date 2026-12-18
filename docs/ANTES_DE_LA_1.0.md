@@ -151,6 +151,17 @@ Una clienta con una compra grande (muchos precios especiales cargados a mano) pi
 - **Decidido (el desarrollador aprobó la propuesta):** un solo lugar de espera (como mucho dos). Botón «Poner en espera» junto al carrito; arriba de la caja queda una franja chica «En espera: $45.300 · 12 productos · hace 5 min · Retomar». Si ya hay uno en espera, no deja poner otro sin retomarlo o descartarlo. Se guarda en la PC (sin lecturas de la nube) y sobrevive a cerrar la app. Al cerrar el turno con un carrito en espera, avisa.
 - Ya existe algo parecido: Registrar pedido y después pasarlo a la caja. Sirve, pero es para retirar más tarde y ensucia Pedidos con esperas de cinco minutos.
 
+## Avisos emergentes con mejor diseño (pedido del 2026-12-18, para charlar)
+
+Los avisos de «venta confirmada», «gasto guardado», «pedido registrado», etc. tienen que ser un cartel que entra con una animación, se queda un rato y sale solo con otra animación.
+
+- Debajo del cartel, una barra que se va vaciando como un temporizador. Cuando termina, el cartel se va.
+- Con el mouse encima, la cuenta se pausa; al sacarlo, sigue.
+- Una cruz lo cierra al instante. El temporizador se cancela bien, para que no queden carteles fantasma ni cierres dobles.
+- Colores: verde para lo que salió bien, amarillo para avisos y rojo para errores o cosas importantes.
+- Ya existe `AppToast` (`src/components/ui/AppToast.tsx`): un solo mensaje, 3,2 s, sin tono, sin barra ni cruz. Conviene mejorar ese y no hacer otro. Antes de hacerlo, ver qué avisos de la app hoy son texto suelto en la pantalla y cuáles pasan a ser cartel. Falta charlar dónde aparece y si se apilan varios.
+- Revisar en modo claro y en oscuro.
+
 ## Talones: recordarle a la cajera los talones sin venta de su turno (propuesta del 2026-12-18, sin hacer)
 
 Hoy, cuando una cajera encuentra un talón sin venta del turno de otra, se avisan por el grupo de WhatsApp con los jefes. La que tiene que explicarlo puede hacerlo desde «Controlar talones» (ya funciona), pero la app no se lo recuerda.
