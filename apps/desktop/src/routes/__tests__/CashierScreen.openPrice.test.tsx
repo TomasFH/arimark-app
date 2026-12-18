@@ -123,6 +123,44 @@ describe('CashierScreen — precio abierto al escanear', () => {
     expect(screen.queryByText('Sin productos')).not.toBeInTheDocument()
   })
 
+  it('ticket sin PLU: al elegir el producto pide el precio por kilo, con el de lista puesto', async () => {
+    const user = userEvent.setup()
+    await openCashier()
+    scanBarcode(kretzBarcode(777, 10000))
+    const field = (await screen.findByText('Asignar producto')).parentElement!.querySelector('input')!
+
+    // El carnicero tipeó $20.000/kg en la balanza: con el de lista los kilos saldrían mal.
+    await user.type(field, 'vac')
+    await user.keyboard('{Enter}')
+    const dialog = await screen.findByRole('dialog', { name: 'Precio de esta venta' })
+    expect(screen.getByLabelText('Precio por kilo ($)')).toHaveValue('21.000')
+    expect(dialog).toHaveTextContent('Vacío')
+    await user.keyboard('20000{Enter}')
+
+    expect(screen.queryByRole('dialog', { name: 'Precio de esta venta' })).not.toBeInTheDocument()
+    expect(screen.getByText(/0,5 kg @/)).toBeInTheDocument()
+    expect(screen.queryByText('Asignar producto')).not.toBeInTheDocument()
+  })
+
+  it('ticket sin PLU: si el precio del papel es el de lista, alcanza con Enter; Cancelar deja la línea sin producto', async () => {
+    const user = userEvent.setup()
+    await openCashier()
+    scanBarcode(kretzBarcode(777, 21000))
+    const field = (await screen.findByText('Asignar producto')).parentElement!.querySelector('input')!
+
+    await user.type(field, 'vac')
+    await user.keyboard('{Enter}')
+    await screen.findByRole('dialog', { name: 'Precio de esta venta' })
+    await user.click(screen.getByRole('button', { name: 'Cancelar' }))
+    expect(screen.getByText('Asignar producto')).toBeInTheDocument()
+
+    await user.type(screen.getByText('Asignar producto').parentElement!.querySelector('input')!, 'vac')
+    await user.keyboard('{Enter}')
+    await screen.findByRole('dialog', { name: 'Precio de esta venta' })
+    await user.keyboard('{Enter}')
+    expect(screen.getByText(/1 kg @/)).toBeInTheDocument()
+  })
+
   it('un precio de lista mayor a 0 entra sin preguntar', async () => {
     await openCashier()
     scanBarcode(kretzBarcode(5, 21000))

@@ -1,5 +1,7 @@
 /**
- * Precio de una sola venta cuando el PLU está en 0 en la lista.
+ * Precio de una sola venta: un PLU con lista en 0 (precio especial) o un
+ * ticket sin PLU al que se le eligió el producto. En los dos casos el código
+ * trae solo el importe, y con este precio salen los kilos.
  * No escribe el catálogo. Cerrar no agrega la línea.
  */
 
@@ -9,7 +11,7 @@ import NumericInput from './NumericInput'
 import { Button, Modal } from './ui'
 import { buildItemFromBarcode } from '../lib/barcodeItem'
 import { formatARS, formatKg } from '../lib/datetime'
-import { parseNumericInput } from '../lib/numericInput'
+import { formatIntegerWithDots, parseNumericInput } from '../lib/numericInput'
 import type { ProductRow } from '../types/hw-api'
 
 interface Props {
@@ -20,14 +22,18 @@ interface Props {
   cuts?: ProductRow[]
   onConfirm: (unitPrice: number, cut?: ProductRow | null) => void
   onClose: () => void
+  /** Precio ya escrito (el de lista): si coincide con el del papel, alcanza con Enter. */
+  initialPrice?: number | null
 }
 
 function kilosUsables(weightKg: number): boolean {
   return Math.round(weightKg * 1000) / 1000 > 0
 }
 
-export default function OpenPriceModal({ product, ticketTotal, cuts = [], onConfirm, onClose }: Props) {
-  const [priceRaw, setPriceRaw] = useState('')
+export default function OpenPriceModal({ product, ticketTotal, cuts = [], onConfirm, onClose, initialPrice }: Props) {
+  const [priceRaw, setPriceRaw] = useState(() => (
+    initialPrice != null && initialPrice > 0 ? formatIntegerWithDots(String(Math.round(initialPrice))) : ''
+  ))
   const [cut, setCut] = useState<ProductRow | null>(null)
   const [cutQuery, setCutQuery] = useState('')
   const [cutOpen, setCutOpen] = useState(false)
@@ -38,7 +44,8 @@ export default function OpenPriceModal({ product, ticketTotal, cuts = [], onConf
   const priceLabel = perUnit ? 'Precio por unidad ($)' : 'Precio por kilo ($)'
 
   useEffect(() => {
-    const timer = window.setTimeout(() => inputRef.current?.focus(), 0)
+    // Con el precio de lista puesto, queda todo marcado: escribir lo reemplaza.
+    const timer = window.setTimeout(() => { inputRef.current?.focus(); inputRef.current?.select() }, 0)
     return () => window.clearTimeout(timer)
   }, [])
 

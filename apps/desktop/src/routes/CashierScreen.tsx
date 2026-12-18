@@ -37,7 +37,7 @@ import { formatARS, formatKg } from '../lib/datetime'
 import { applyColorScheme, type ColorScheme } from '../lib/theme'
 import { useBarcodeScanner } from '../lib/useBarcodeScanner'
 import { argentinaMidnightIso, readScaleCode, normalizeCashDiscountRule, saleSurchargeAmount, parseCashDiscountSchedule, resolveCashDiscountRule, weekdayInTimeZone, type CashDiscountBlock } from '@carniceria/shared'
-import { applySpecialUnitPrice, assignCatalogProduct, buildItemFromBarcode, linkSaleCut, readScaleTicket, resolveScannedItem, type OpenPriceRequest } from '../lib/barcodeItem'
+import { applySpecialUnitPrice, buildItemFromBarcode, linkSaleCut, readScaleTicket, resolveScannedItem, type OpenPriceRequest } from '../lib/barcodeItem'
 import { addBagToCart, collapseDuplicateBags, removeBagQuantity } from '../lib/bags'
 import { useCatalogSyncReload } from '../lib/useCatalogSyncReload'
 import { cartSections, cartTicketGrouping, linesInDisplayOrder, saleTicketRecords, ticketNoByLine, type CartTicketTotal } from '../lib/cartTickets'
@@ -609,6 +609,8 @@ export default function CashierScreen({
   const [showSobreDetail, setShowSobreDetail] = useState(false)
   const [scanFlash, setScanFlash] = useState<string | null>(null)
   const [openPriceScan, setOpenPriceScan] = useState<OpenPriceRequest | null>(null)
+  /** Ticket sin PLU al que se le eligió el producto: falta confirmar el precio por kilo del papel. */
+  const [assignPrice, setAssignPrice] = useState<{ localId: string; product: ProductRow; totalARS: number } | null>(null)
   /** Totales de ticket escaneados en la venta en curso. */
   const [ticketTotals, setTicketTotals] = useState<CartTicketTotal[]>([])
   const scanSeqRef = useRef(0)
@@ -832,6 +834,7 @@ export default function CashierScreen({
     || showBillCounter
     || railPanelOpen
     || openPriceScan != null
+    || assignPrice != null
     // El control de talones usa el lector: la caja no lo escucha mientras tanto.
     || showTalonControl
   const saleOverlayOpen = anyModalOpen
@@ -923,12 +926,26 @@ export default function CashierScreen({
     removeItem(item.localId)
   }
 
-  function assignItemProduct(localId: string, product: ProductRow) {
-    setCart(prev => prev.map(item => (
-      item.localId === localId
-        ? { ...assignCatalogProduct(item, product), localId: item.localId }
-        : item
-    )))
+  /**
+   * Ticket sin PLU: el código trae solo el importe. Se pide el precio por kilo
+   * con la misma ventana del precio especial, con el de lista ya puesto,
+   * para que los kilos salgan bien aunque el carnicero haya tipeado otro precio.
+   */
+  function confirmAssignPrice(unitPrice: number): void {
+    if (!assignPrice) return
+    const { localId, product } = assignPrice
+    setCart(prev => prev.map(item => {
+      if (item.localId !== localId) return item
+      const priced = buildItemFromBarcode(product.pluNumber, item.subtotal, product, unitPrice)
+      return {
+        ...item,
+        ...priced,
+        localId: item.localId,
+        scaleSource: item.scaleSource,
+        typedPrice: unitPrice !== product.price ? true : item.typedPrice,
+      }
+    }))
+    setAssignPrice(null)
   }
 
   useEffect(() => {
@@ -1175,7 +1192,7 @@ export default function CashierScreen({
           {!item.productId && (
             <CatalogAssignField
               products={products}
-              onAssign={product => assignItemProduct(item.localId, product)}
+              onAssign={product => setAssignPrice({ localId: item.localId, product, totalARS: item.subtotal })}
             />
           )}
           <p className="mt-0.5 font-mono text-[11px] text-muted tabular-nums">
@@ -2010,6 +2027,16 @@ export default function CashierScreen({
 
       {showChangePassword && (
         <ChangePasswordModal onClose={() => setShowChangePassword(false)} />
+      )}
+
+      {assignPrice && (
+        <OpenPriceModal
+          product={assignPrice.product}
+          ticketTotal={assignPrice.totalARS}
+          initialPrice={assignPrice.product.price}
+          onClose={() => setAssignPrice(null)}
+          onConfirm={unitPrice => confirmAssignPrice(unitPrice)}
+        />
       )}
 
       {openPriceScan && (
