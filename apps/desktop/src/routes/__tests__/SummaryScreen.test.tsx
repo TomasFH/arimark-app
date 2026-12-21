@@ -156,6 +156,10 @@ describe('SummaryScreen', () => {
         ok: true,
         data: { shifts: [], visits: [], warning: null },
       }),
+      getPeriodFiado: vi.fn().mockResolvedValue({
+        ok: true,
+        data: { newDebt: 0, collections: 0, unshifted: 0, incomplete: false },
+      }),
     } as unknown as typeof window.hw
   })
 
@@ -405,19 +409,26 @@ describe('SummaryScreen', () => {
         }
         : { shifts: [], visits: [], warning: null, fiado: { debtNow: null, payments: null } },
     }))
+    window.hw.getPeriodFiado = vi.fn().mockImplementation(async (payload: { storeId: string }) => ({
+      ok: true,
+      data: payload.storeId === 'norte'
+        ? { newDebt: 4_000, collections: 20_000, unshifted: 8_000, incomplete: false }
+        : { newDebt: 0, collections: 0, unshifted: 0, incomplete: false },
+    }))
     render(<SummaryScreen onBack={vi.fn()} />)
     expect(await screen.findByText('Vendió')).toBeInTheDocument()
     expect(screen.getByText('Vendió').parentElement?.textContent?.replace(/\D/g, '')).toBe('5000')
     await openSummaryTab('Fiados')
-    expect(await screen.findByText('Cobros del período')).toBeInTheDocument()
-    expect(screen.getByText('Cobros del período').parentElement?.textContent?.replace(/\D/g, '')).toBe('20000')
-    expect(screen.getByText('Total de fiados').parentElement?.textContent?.replace(/\D/g, '')).toBe('77000')
+    await waitFor(() => {
+      expect(screen.getByText('Cobros del período').parentElement?.textContent?.replace(/\D/g, '')).toBe('20000')
+    })
+    expect(screen.getByText('Total de fiados hoy').parentElement?.textContent?.replace(/\D/g, '')).toBe('77000')
     expect(screen.getByText('Hay cobros sin turno. No entran en efectivo ni en tarjeta.')).toBeInTheDocument()
     expect(screen.queryByText(/ya están en efectivo/i)).not.toBeInTheDocument()
     expect(screen.queryByText(/efectivo o tarjeta/i)).not.toBeInTheDocument()
 
     await choosePeriod(user, 'today')
-    expect(screen.getByText('Total de fiados').parentElement?.textContent?.replace(/\D/g, '')).toBe('77000')
+    expect(screen.getByText('Total de fiados hoy').parentElement?.textContent?.replace(/\D/g, '')).toBe('77000')
   })
 
   it('la fila de deuda de ahora pasa de pendiente al aviso de la caché', async () => {
@@ -442,7 +453,7 @@ describe('SummaryScreen', () => {
     expect(window.hw.getAdminSummary).toHaveBeenCalledTimes(callsBefore)
   })
 
-  it('el fiado del período no se pide hasta el botón', async () => {
+  it('el fiado del período se lee de la nube al entrar a Fiados, y el número es uno solo', async () => {
     const user = userEvent.setup()
     const week = mondayWeekRange(0)
     const monday = new Date(`${week.startYmd}T12:00:00.000-03:00`).toISOString()
@@ -477,43 +488,64 @@ describe('SummaryScreen', () => {
         : { newDebt: 500, collections: 300, unshifted: 0, incomplete: false },
     }))
     render(<SummaryScreen onBack={vi.fn()} />)
-    await openSummaryTab('Fiados')
-    expect(await screen.findByText('Fiado nuevo')).toBeInTheDocument()
-    expect(screen.getByText('Fiado nuevo').parentElement?.textContent?.replace(/\D/g, '')).toBe('9000')
-    expect(screen.getByText('Cobros del período').parentElement?.textContent).toMatch(/pendiente/)
+    await waitFor(() => expect(window.hw.getAdminSummary).toHaveBeenCalled())
+    // No se lee la nube hasta entrar a la pestaña.
     expect(window.hw.getPeriodFiado).not.toHaveBeenCalled()
-
-    await user.click(screen.getByRole('button', { name: 'Ver fiado del período' }))
+    await openSummaryTab('Fiados')
+    expect(screen.queryByRole('button', { name: 'Ver fiado del período' })).not.toBeInTheDocument()
+    // Nunca aparece el número de la PC (9.000): primero «Leyendo…», después el de la nube.
+    expect(screen.getByText('Fiado nuevo').parentElement?.textContent?.replace(/\D/g, '')).not.toBe('9000')
     await waitFor(() => {
       expect(screen.getByText('Fiado nuevo').parentElement?.textContent?.replace(/\D/g, '')).toBe('4500')
     })
     expect(screen.getByText('Cobros del período').parentElement?.textContent?.replace(/\D/g, '')).toBe('1500')
+    expect(screen.getByText('La deuda subió').parentElement?.textContent?.replace(/\D/g, '')).toBe('3000')
     expect(screen.getByText('Hay cobros sin turno. No entran en efectivo ni en tarjeta.')).toBeInTheDocument()
     const asked = vi.mocked(window.hw.getPeriodFiado).mock.calls.map(call => call[0])
     expect(asked.map(payload => payload.storeId).sort()).toEqual(['norte', 'sur'])
     expect(asked[0]?.startIso).toBe(asked[1]?.startIso)
     expect(asked[0]?.endIso).toBe(asked[1]?.endIso)
 
+    // Salir y volver a la pestaña no vuelve a pedir.
+    await openSummaryTab('Ventas')
+    await openSummaryTab('Fiados')
+    expect(window.hw.getPeriodFiado).toHaveBeenCalledTimes(2)
+
+    // Otro período se pide una vez.
     await choosePeriod(user, 'previous')
+    await waitFor(() => expect(window.hw.getPeriodFiado).toHaveBeenCalledTimes(4))
     await waitFor(() => {
-      expect(screen.getByText('Fiado nuevo').parentElement?.textContent?.replace(/\D/g, '')).toBe('9000')
+      expect(screen.getByText('Fiado nuevo').parentElement?.textContent?.replace(/\D/g, '')).toBe('4500')
     })
-    expect(screen.getByText('Cobros del período').parentElement?.textContent).toMatch(/pendiente/)
-    expect(window.hw.getPeriodFiado).toHaveBeenCalledTimes(asked.length)
+  })
+
+  it('si la nube no responde, avisa y Reintentar vuelve a pedir', async () => {
+    const user = userEvent.setup()
+    window.hw.getPeriodFiado = vi.fn()
+      .mockResolvedValueOnce({ ok: false, error: 'x', code: 'OFFLINE' })
+      .mockResolvedValue({ ok: true, data: { newDebt: 1_000, collections: 0, unshifted: 0, incomplete: false } })
+    render(<SummaryScreen onBack={vi.fn()} />)
+    await openSummaryTab('Fiados')
+    expect(await screen.findByText('Sin conexión: no se pudo leer el fiado del período.')).toBeInTheDocument()
+    expect(screen.getByText('Fiado nuevo').parentElement?.textContent).toMatch(/—/)
+    await user.click(screen.getByRole('button', { name: 'Reintentar' }))
+    await waitFor(() => {
+      expect(screen.getByText('Fiado nuevo').parentElement?.textContent?.replace(/\D/g, '')).toBe('2000')
+    })
+    expect(screen.queryByText(/Sin conexión/)).not.toBeInTheDocument()
   })
 
   it('si el período no entra en el tope, la fila dice incompleta', async () => {
-    const user = userEvent.setup()
     window.hw.getPeriodFiado = vi.fn().mockResolvedValue({
       ok: true,
       data: { newDebt: null, collections: null, unshifted: null, incomplete: true },
     })
     render(<SummaryScreen onBack={vi.fn()} />)
     await openSummaryTab('Fiados')
-    await user.click(await screen.findByRole('button', { name: 'Ver fiado del período' }))
     await waitFor(() => {
       expect(screen.getByText('Fiado nuevo').parentElement?.textContent).toMatch(/incompleta/)
     })
+    expect(screen.getByText(/Hay más de 500 movimientos/)).toBeInTheDocument()
     expect(screen.getByText('Cobros del período').parentElement?.textContent).toMatch(/incompleta/)
     expect(screen.getByText('Fiado nuevo').parentElement?.textContent?.replace(/\D/g, '')).toBe('')
   })
@@ -539,7 +571,7 @@ describe('SummaryScreen', () => {
     expect(window.hw.getDebts).not.toHaveBeenCalled()
     await openSummaryTab('Fiados')
     const list = await screen.findByRole('list', { name: 'Los que más deben' })
-    const names = within(list).getAllByRole('listitem').map(item => item.firstElementChild?.textContent)
+    const names = within(list).getAllByRole('listitem').map(item => item.firstElementChild?.firstElementChild?.textContent)
     expect(names).toEqual(['Beto', 'Dani', 'Caro', 'Eli', 'Fede'])
     expect(list).toHaveTextContent('Local Sur')
     expect(window.hw.getDebts).toHaveBeenCalledWith({ storeIdFilter: 'all' })

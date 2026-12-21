@@ -1,5 +1,5 @@
+import { PERIOD_FIADO_LIMIT } from '@carniceria/shared'
 import { formatARS } from '../../lib/datetime'
-import { MoneyRow } from './SummaryMoney'
 
 /** Cuántos deudores se muestran en el Resumen. El resto está en Fiados. */
 export const SUMMARY_TOP_DEBTORS = 5
@@ -11,11 +11,39 @@ export interface SummaryDebtor {
   balance: number
 }
 
+function AccountRow({ label, sign, amount, empty }: {
+  label: string
+  sign: '+' | '−' | null
+  amount: number | null
+  empty: string
+}) {
+  const text = amount == null ? empty : `${sign ? `${sign} ` : ''}${formatARS(amount)}`
+  return (
+    <div className="flex min-w-0 items-baseline gap-3 border-b border-line py-3">
+      <span className="min-w-0 flex-1 truncate text-sm text-ink" title={label}>{label}</span>
+      <span
+        className={amount == null
+          ? 'shrink-0 text-sm text-muted'
+          : 'shrink-0 font-mono text-base font-semibold tabular-nums text-ink'}
+        title={text}
+      >
+        {text}
+      </span>
+    </div>
+  )
+}
+
+function changeLabel(newDebt: number, collections: number): { label: string; amount: number } {
+  const diff = newDebt - collections
+  if (diff > 0) return { label: 'La deuda subió', amount: diff }
+  if (diff < 0) return { label: 'La deuda bajó', amount: -diff }
+  return { label: 'La deuda no cambió', amount: 0 }
+}
+
 export function SummaryFiadoPanel({
-  previewOn,
   periodLoading,
-  onLoadPeriod,
   periodError,
+  onRetry,
   newDebt,
   collections,
   periodIncomplete,
@@ -27,10 +55,9 @@ export function SummaryFiadoPanel({
   showStoreName,
   onOpenDebts,
 }: {
-  previewOn: boolean
   periodLoading: boolean
-  onLoadPeriod: () => void
   periodError: string | null
+  onRetry: () => void
   newDebt: number | null
   collections: number | null
   periodIncomplete: boolean
@@ -43,50 +70,53 @@ export function SummaryFiadoPanel({
   showStoreName: boolean
   onOpenDebts?: () => void
 }) {
+  const empty = periodLoading ? 'Leyendo…' : periodIncomplete ? 'incompleta' : '—'
+  const change = newDebt != null && collections != null ? changeLabel(newDebt, collections) : null
+  const topBalance = Math.max(0, ...(debtors ?? []).map(row => row.balance))
   return (
-    <div className="grid items-start gap-4 [grid-template-columns:repeat(auto-fill,minmax(320px,1fr))]">
-      <section className="min-w-0 space-y-2 rounded-xl border border-line bg-panel p-4">
-        <div className="flex min-w-0 items-center justify-between gap-3">
-          <h2 className="min-w-0 flex-1 truncate text-sm font-semibold text-ink">Fiados y cobranzas</h2>
-          {!previewOn && (
+    <div className={showDebtors ? 'grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_24rem]' : 'grid items-start gap-4'}>
+      <section aria-label="Fiados y cobranzas" className="min-w-0 rounded-xl border border-line bg-panel p-5">
+        <h2 className="text-lg font-semibold text-ink">Fiados y cobranzas</h2>
+        <div className="mt-4 min-w-0">
+          <p className="text-sm text-muted">Total de fiados hoy</p>
+          <p
+            className={debtNow == null
+              ? 'mt-1 text-2xl text-muted'
+              : 'mt-1 truncate font-mono text-4xl font-semibold tabular-nums text-ink'}
+            title={debtNow == null ? 'pendiente' : formatARS(debtNow)}
+          >
+            {debtNow == null ? 'pendiente' : formatARS(debtNow)}
+          </p>
+        </div>
+        <h3 className="mt-6 text-sm font-semibold text-ink">En el período</h3>
+        {periodError && (
+          <div className="mt-2 flex min-w-0 items-center gap-3">
+            <p className="min-w-0 flex-1 truncate text-sm text-danger" title={periodError}>{periodError}</p>
             <button
               type="button"
-              onClick={onLoadPeriod}
-              disabled={periodLoading}
-              className="shrink-0 rounded-lg border border-line px-2 py-1 text-xs text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 disabled:opacity-50"
+              onClick={onRetry}
+              className="shrink-0 text-sm text-ink underline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
             >
-              {periodLoading ? 'Leyendo…' : 'Ver fiado del período'}
+              Reintentar
             </button>
-          )}
-        </div>
-        {periodError && (
-          <p className="min-w-0 truncate text-sm text-danger" title={periodError}>{periodError}</p>
+          </div>
         )}
-        <div className="mt-3 border-t border-line">
-          <div className="border-b border-line py-2">
-            <MoneyRow
-              label="Fiado nuevo"
-              amount={newDebt}
-              empty={periodIncomplete ? 'incompleta' : 'todavía no llegó'}
-            />
-          </div>
-          <div className="border-b border-line py-2">
-            <MoneyRow
-              label="Cobros del período"
-              amount={collections}
-              empty={periodIncomplete ? 'incompleta' : 'pendiente'}
-            />
-          </div>
-          {note && <p className="border-b border-line py-2 text-sm text-ink">{note}</p>}
-          <div className="border-b border-line py-2">
-            <MoneyRow label="Total de fiados" amount={debtNow} empty="pendiente" />
-          </div>
+        <div className="mt-2 border-t border-line">
+          <AccountRow label="Fiado nuevo" sign="+" amount={newDebt} empty={empty} />
+          <AccountRow label="Cobros del período" sign="−" amount={collections} empty={empty} />
+          {change && <AccountRow label={change.label} sign={null} amount={change.amount} empty={empty} />}
         </div>
+        {periodIncomplete && !periodLoading && (
+          <p className="mt-3 text-sm text-muted">
+            Hay más de {PERIOD_FIADO_LIMIT} movimientos. Elegí un período más corto.
+          </p>
+        )}
+        {note && <p className="mt-3 text-sm text-ink">{note}</p>}
       </section>
       {showDebtors && (
-        <section className="min-w-0 space-y-2 rounded-xl border border-line bg-panel p-4">
+        <section aria-label="Los que más deben" className="min-w-0 rounded-xl border border-line bg-panel p-5">
           <div className="flex min-w-0 items-center justify-between gap-3">
-            <h2 className="min-w-0 flex-1 truncate text-sm font-semibold text-ink">Los que más deben</h2>
+            <h2 className="min-w-0 flex-1 truncate text-lg font-semibold text-ink">Los que más deben</h2>
             {onOpenDebts && (
               <button
                 type="button"
@@ -98,19 +128,27 @@ export function SummaryFiadoPanel({
             )}
           </div>
           {debtorsError && (
-            <p className="min-w-0 truncate text-sm text-danger" title={debtorsError}>{debtorsError}</p>
+            <p className="mt-3 min-w-0 truncate text-sm text-danger" title={debtorsError}>{debtorsError}</p>
           )}
-          {!debtorsError && debtors === null && <p className="text-sm text-muted">Leyendo…</p>}
-          {!debtorsError && debtors?.length === 0 && <p className="text-sm text-muted">Nadie debe.</p>}
+          {!debtorsError && debtors === null && <p className="mt-3 text-sm text-muted">Leyendo…</p>}
+          {!debtorsError && debtors?.length === 0 && <p className="mt-3 text-sm text-muted">Nadie debe.</p>}
           {debtors && debtors.length > 0 && (
-            <ul aria-label="Los que más deben" className="mt-3 border-t border-line">
+            <ul aria-label="Los que más deben" className="mt-3 space-y-3">
               {debtors.map(row => (
-                <li key={row.key} className="flex min-w-0 items-baseline gap-3 border-b border-line py-2">
-                  <span className="min-w-0 flex-1 truncate text-sm text-ink" title={row.name}>{row.name}</span>
-                  {showStoreName && (
-                    <span className="max-w-[40%] shrink-0 truncate text-xs text-muted" title={row.storeName}>{row.storeName}</span>
-                  )}
-                  <span className="shrink-0 font-mono text-sm tabular-nums text-ink">{formatARS(row.balance)}</span>
+                <li key={row.key} className="min-w-0">
+                  <div className="flex min-w-0 items-baseline gap-3">
+                    <span className="min-w-0 flex-1 truncate text-sm text-ink" title={row.name}>{row.name}</span>
+                    {showStoreName && (
+                      <span className="max-w-[40%] shrink-0 truncate text-xs text-muted" title={row.storeName}>{row.storeName}</span>
+                    )}
+                    <span className="shrink-0 font-mono text-sm tabular-nums text-ink">{formatARS(row.balance)}</span>
+                  </div>
+                  <div aria-hidden="true" className="mt-1 h-1.5 overflow-hidden rounded-full bg-hover">
+                    <div
+                      className="h-full rounded-full bg-[color:var(--text-subtle)]"
+                      style={{ width: `${topBalance > 0 ? Math.max(2, (row.balance / topBalance) * 100) : 0}%` }}
+                    />
+                  </div>
                 </li>
               ))}
             </ul>

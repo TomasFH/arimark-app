@@ -96,6 +96,8 @@ export default function SummaryScreen({ onBack, onLogout, onOpenDebts }: Props) 
   const [periodFiado, setPeriodFiado] = useState<PeriodFiadoAccount | null>(null)
   const [periodFiadoLoading, setPeriodFiadoLoading] = useState(false)
   const [periodFiadoError, setPeriodFiadoError] = useState<string | null>(null)
+  /** Qué local y período se está pidiendo a la nube; evita pedirlo dos veces. */
+  const periodFiadoKeyRef = useRef<string | null>(null)
   const [debtors, setDebtors] = useState<SummaryDebtor[] | null>(null)
   const [debtorsError, setDebtorsError] = useState<string | null>(null)
   const transferRefreshRef = useRef(false)
@@ -270,7 +272,54 @@ export default function SummaryScreen({ onBack, onLogout, onOpenDebts }: Props) 
   useEffect(() => {
     setPeriodFiado(null)
     setPeriodFiadoError(null)
-  }, [storeId, dates.startYmd, dates.endYmd])
+    setPeriodFiadoLoading(false)
+    periodFiadoKeyRef.current = null
+  }, [storeId, dates.startYmd, dates.endYmd, refreshToken])
+
+  // El fiado del período sale siempre de la nube, al entrar a Fiados: así el número es uno solo.
+  // Un período ya cerrado queda guardado en esta sesión; el abierto se vuelve a leer con Actualizar.
+  useEffect(() => {
+    if (section !== 'fiados' || previewOn || !storesReady || storesError || periodFiadoError) return
+    const read = window.hw.getPeriodFiado
+    if (!read) return
+    const targets = storeId === 'all' ? stores : stores.filter(store => store.id === storeId)
+    if (targets.length === 0) return
+    const key = `${storeId}|${dates.startYmd}|${dates.endYmd}|${refreshToken}`
+    if (periodFiadoKeyRef.current === key) return
+    periodFiadoKeyRef.current = key
+    const span = inclusiveCivilSpan(dates.startYmd, dates.endYmd)
+    const fail = (message: string): void => {
+      if (periodFiadoKeyRef.current !== key) return
+      periodFiadoKeyRef.current = null
+      setPeriodFiadoError(message)
+      setPeriodFiadoLoading(false)
+    }
+    setPeriodFiadoLoading(true)
+    void Promise.all(targets.map(store => read({
+      storeId: store.id,
+      startIso: span.startIso,
+      endIso: span.endIso,
+    }))).then(results => {
+      if (periodFiadoKeyRef.current !== key) return
+      const failed = results.find(result => !result.ok)
+      if (failed && !failed.ok) {
+        fail(failed.code === 'OFFLINE'
+          ? 'Sin conexión: no se pudo leer el fiado del período.'
+          : failed.error ?? 'No se pudo leer el fiado del período.')
+        return
+      }
+      const rows = results.flatMap(result => (result.ok ? [result.data] : []))
+      setPeriodFiado(rows.some(row => row.incomplete)
+        ? { newDebt: null, collections: null, unshifted: null, incomplete: true }
+        : {
+            newDebt: rows.reduce((sum, row) => sum + (row.newDebt ?? 0), 0),
+            collections: rows.reduce((sum, row) => sum + (row.collections ?? 0), 0),
+            unshifted: rows.reduce((sum, row) => sum + (row.unshifted ?? 0), 0),
+            incomplete: false,
+          })
+      setPeriodFiadoLoading(false)
+    }).catch(() => fail('No se pudo leer el fiado del período.'))
+  }, [section, previewOn, storesReady, storesError, periodFiadoError, stores, storeId, dates.startYmd, dates.endYmd, refreshToken])
 
   useEffect(() => {
     const read = window.hw.getPendingStoreTransfers
@@ -463,64 +512,27 @@ export default function SummaryScreen({ onBack, onLogout, onOpenDebts }: Props) 
     return summarizeExpenses([...byId.values()], shownShifts)
   }, [selected, data, shownShifts, loadedExpenses])
 
-  async function loadPeriodFiado(): Promise<void> {
-    if (previewOn) return
-    const targets = storeId === 'all' ? stores : stores.filter(store => store.id === storeId)
-    if (targets.length === 0) return
-    const span = inclusiveCivilSpan(dates.startYmd, dates.endYmd)
-    setPeriodFiadoLoading(true)
-    setPeriodFiadoError(null)
-    try {
-      const results = await Promise.all(targets.map(store => window.hw.getPeriodFiado({
-        storeId: store.id,
-        startIso: span.startIso,
-        endIso: span.endIso,
-      })))
-      const failed = results.find(result => !result.ok)
-      if (failed && !failed.ok) {
-        setPeriodFiadoError(failed.error ?? 'No se pudo leer el fiado del período.')
-        return
-      }
-      const rows = results.flatMap(result => (result.ok ? [result.data] : []))
-      if (rows.some(row => row.incomplete)) {
-        setPeriodFiado({ newDebt: null, collections: null, unshifted: null, incomplete: true })
-        return
-      }
-      setPeriodFiado({
-        newDebt: rows.reduce((sum, row) => sum + (row.newDebt ?? 0), 0),
-        collections: rows.reduce((sum, row) => sum + (row.collections ?? 0), 0),
-        unshifted: rows.reduce((sum, row) => sum + (row.unshifted ?? 0), 0),
-        incomplete: false,
-      })
-    } catch {
-      setPeriodFiadoError('No se pudo leer el fiado del período.')
-    } finally {
-      setPeriodFiadoLoading(false)
-    }
-  }
-
   const shown = summaryShownAmounts(money)
   const soldDays = useMemo(
     () => summarySoldByDay(shownShifts, dates.startYmd, dates.endYmd),
     [shownShifts, dates.startYmd, dates.endYmd],
   )
   const totals = mediaResTotals(visits)
-  const newDebt = summaryNewDebt(shownShifts)
   const fiado = selected?.fiado ?? data?.fiado ?? EMPTY_FIADO
-  const collections = fiado.payments
+  // Con «Datos de prueba» no hay nube: se usan los números de prueba.
+  const previewCollections = previewOn && fiado.payments
     ? sumCollections(paymentsInCivilRange(fiado.payments, dates.startYmd, dates.endYmd))
     : null
-  const periodAccount = previewOn ? null : periodFiado
-  const periodIncomplete = periodAccount?.incomplete === true
-  const shownNewDebt = periodAccount
-    ? (periodAccount.incomplete ? null : periodAccount.newDebt)
-    : newDebt
-  const shownCollections = periodAccount
-    ? (periodAccount.incomplete ? null : periodAccount.collections)
-    : (collections ? collections.total : null)
-  const note = periodIncomplete
-    ? null
-    : collectionNote(periodAccount ? (periodAccount.unshifted ?? 0) : (collections?.unshifted ?? 0))
+  const periodIncomplete = !previewOn && periodFiado?.incomplete === true
+  const shownNewDebt = previewOn
+    ? summaryNewDebt(shownShifts)
+    : (periodFiado && !periodFiado.incomplete ? periodFiado.newDebt : null)
+  const shownCollections = previewOn
+    ? (previewCollections ? previewCollections.total : null)
+    : (periodFiado && !periodFiado.incomplete ? periodFiado.collections : null)
+  const note = previewOn
+    ? collectionNote(previewCollections?.unshifted ?? 0)
+    : (periodFiado && !periodFiado.incomplete ? collectionNote(periodFiado.unshifted ?? 0) : null)
   const moneyReady = shown.vendio != null
   const showStore = storeId === 'all'
   const ready = previewOn
@@ -736,10 +748,9 @@ export default function SummaryScreen({ onBack, onLogout, onOpenDebts }: Props) 
               )}
               {section === 'fiados' && (
                 <SummaryFiadoPanel
-                  previewOn={previewOn}
-                  periodLoading={periodFiadoLoading}
-                  onLoadPeriod={() => { void loadPeriodFiado() }}
-                  periodError={periodFiadoError}
+                  periodLoading={!previewOn && periodFiadoLoading}
+                  periodError={previewOn ? null : periodFiadoError}
+                  onRetry={() => setPeriodFiadoError(null)}
                   newDebt={shownNewDebt}
                   collections={shownCollections}
                   periodIncomplete={periodIncomplete}
