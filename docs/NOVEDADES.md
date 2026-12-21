@@ -12,6 +12,10 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 
 - **La ventana de Sebo ya no se estira.** Antes, cada entrega de sebo o huesos sumaba una fila y la ventana crecía. Ahora es ancha y siempre del mismo tamaño: a la izquierda se anota y a la derecha están las entregas de la semana, que se desplazan solas. Arriba de la lista se ve el total de kilos de la semana y cuántas entregas hubo, y cada entrega muestra también el día en que se cargó.
 
+### Vales
+
+- **La ventana de Vales ya no se estira ni aprieta lo que se carga.** Antes, los vales de la semana se apilaban uno abajo del otro y el vale nuevo se cargaba en una parte chica debajo. Ahora la ventana es ancha y siempre del mismo tamaño: a la izquierda de cada empleado se carga el vale (con productos o adelanto en efectivo) y a la derecha están los vales de la semana, que se desplazan solos. Arriba siguen el sueldo, los vales y el neto. En «con productos», la lista de lo que se va agregando se desplaza sola y el total queda siempre a la vista.
+
 ### Avisos
 
 - **Avisos nuevos.** Antes, cada pantalla avisaba a su manera: un texto suelto, un cuadro fijo o nada. Ahora todas muestran el mismo cartel chico, de color suave, que entra y sale solo, con una barra que marca cuánto le queda. La venta se avisa dentro del recuadro «Total de la Venta», sin mover el total ni tapar «Cobrar»; los demás avisos salen arriba al centro. Con el mouse encima se frena; la cruz lo cierra. Verde es que salió bien, amarillo un aviso (por ejemplo, algo anulado) y rojo algo importante. Si salen varios se apilan, como mucho 3.

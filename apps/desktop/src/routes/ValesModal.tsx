@@ -394,8 +394,9 @@ export default function ValesModal({ onClose, onSaved, storeId, viewerRole, view
       onClose={onClose}
       closeOnOverlay={!saving}
       closeOnEscape={!saving}
-      size="lg"
-      className="!max-w-3xl"
+      size="xl"
+      frame="workspace"
+      className="!max-w-5xl"
       header={(
         <>
         <div className="min-w-0 flex-1">
@@ -421,7 +422,7 @@ export default function ValesModal({ onClose, onSaved, storeId, viewerRole, view
         </>
       )}
     >
-      <div className="-mx-5 -my-4 flex h-[min(70vh,36rem)] min-w-0">
+      <div className="-mx-5 -my-4 flex h-[calc(100%+2rem)] min-w-0">
           {/* Lista empleados */}
           <div className="w-40 shrink-0 border-r border-line overflow-y-auto">
             {loadingList && <p className="text-xs text-muted p-3">Cargando…</p>}
@@ -498,9 +499,9 @@ export default function ValesModal({ onClose, onSaved, storeId, viewerRole, view
           </div>
 
           {/* Detalle */}
-          <div className="flex-1 min-w-0 overflow-y-auto px-4 py-3 space-y-4">
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col">
             {error && (
-              <div className="rounded-lg bg-danger/10 border border-danger/30 px-3 py-2">
+              <div className="m-3 mb-0 shrink-0 rounded-lg bg-danger/10 border border-danger/30 px-3 py-2">
                 <p className="text-sm text-danger">{error}</p>
               </div>
             )}
@@ -510,12 +511,12 @@ export default function ValesModal({ onClose, onSaved, storeId, viewerRole, view
             {selected && (
               <>
                 {/* Resumen semanal */}
-                <div>
-                  <p className="text-sm font-semibold text-ink truncate mb-2" title={selected.name}>{selected.name}</p>
+                <div className="flex shrink-0 items-center gap-4 border-b border-line px-4 py-3">
+                  <p className="min-w-0 flex-1 truncate text-sm font-semibold text-ink" title={selected.name}>{selected.name}</p>
                   {loadingDetail ? (
                     <p className="text-xs text-muted">Cargando semana…</p>
                   ) : summary ? (
-                    <div className="grid grid-cols-3 gap-2 text-center">
+                    <div className="grid w-96 shrink-0 grid-cols-3 gap-2 text-center">
                       <div className="rounded-lg bg-raised border border-line px-2 py-2">
                         <p className="text-[10px] text-muted">Sueldo</p>
                         <p className="text-xs font-medium text-ink tabular-nums">{formatARS(summary.weeklyWage)}</p>
@@ -532,98 +533,41 @@ export default function ValesModal({ onClose, onSaved, storeId, viewerRole, view
                   ) : null}
                 </div>
 
-                {/* Vales registrados */}
-                <div>
-                  <p className="text-[11px] font-medium text-muted mb-1.5">Vales de la semana</p>
-                  {loadingDetail ? null : vales.length === 0 ? (
-                    <p className="text-xs text-subtle">Ningún vale esta semana.</p>
-                  ) : (
-                    <ul className="space-y-1.5">
-                      {vales.map(v => (
-                        <li key={v.id} className="rounded-lg border border-line bg-raised px-2.5 py-1.5">
-                          <div className="flex items-start gap-2 min-w-0">
-                            <div className="min-w-0 flex-1">
-                              {v.items && v.items.length > 0 ? (
-                                <ul className="space-y-0.5 mb-0.5">
-                                  {v.items.map((item, idx) => (
-                                    <li key={idx} className="text-[10px] text-muted truncate">
-                                      {item.productName} — {item.unit === 'kg' ? `${item.quantity} kg × ${formatARS(item.unitPrice)}/kg` : `${item.quantity} u × ${formatARS(item.unitPrice)}`} = {formatARS(item.subtotal)}
-                                    </li>
-                                  ))}
-                                </ul>
-                              ) : (
-                                <p className="text-xs text-ink truncate" title={v.description ?? undefined}>
-                                  {v.description?.trim() || 'Adelanto en efectivo'}
-                                </p>
-                              )}
-                              {v.discountPercent != null && v.discountAmount != null && (
-                                <p className="text-[10px] text-muted">
-                                  Descuento de empleado {v.discountPercent}%: −{formatARS(v.discountAmount)}
-                                </p>
-                              )}
-                              <p className="text-[10px] text-subtle">{toLocalDateTime(v.paidAt)}</p>
-                              {v.cancelledAt && (
-                                <p className="text-[10px] text-danger">Anulado</p>
-                              )}
-                            </div>
-                            <div className="shrink-0 flex flex-col items-end gap-1">
-                              <span className={`text-xs font-medium tabular-nums ${v.cancelledAt ? 'text-muted line-through' : 'text-ink'}`}>{formatARS(v.amount)}</span>
-                              {!v.cancelledAt && (
-                                <button
-                                  type="button"
-                                  onClick={() => void handleCancelVale(v.id)}
-                                  disabled={cancellingId === v.id || saving}
-                                  className="text-[10px] text-muted hover:text-danger disabled:opacity-50"
-                                >
-                                  {cancellingId === v.id ? 'Anulando…' : 'Anular'}
-                                </button>
-                              )}
-                            </div>
-                          </div>
-                        </li>
+                <div className="flex min-h-0 flex-1">
+                  {/* Carga del vale nuevo */}
+                  <section aria-label="Nuevo vale" className="flex min-h-0 w-80 shrink-0 flex-col border-r border-line px-4 py-3">
+                    <div className="grid shrink-0 grid-cols-2 overflow-hidden rounded-lg bg-app" role="tablist">
+                      {(['products', 'advance'] as Mode[]).map(m => (
+                        <button
+                          key={m}
+                          type="button"
+                          role="tab"
+                          aria-selected={mode === m}
+                          onClick={() => { setMode(m); resetForm() }}
+                          disabled={saving}
+                          className={`py-2 text-[11px] font-semibold transition-colors ${
+                            m === 'products' ? 'border-r border-line' : ''
+                          } ${
+                            mode === m ? 'bg-panel text-ink' : 'text-muted hover:bg-hover hover:text-ink'
+                          }`}
+                        >
+                          {m === 'products' ? 'Con productos' : 'Adelanto en efectivo'}
+                        </button>
                       ))}
-                    </ul>
-                  )}
-                </div>
+                    </div>
 
-                {/* Formulario de registro */}
-                <div className="rounded-xl border border-line bg-raised p-3 space-y-3">
-                  {/* Tabs */}
-                  <div className="grid grid-cols-2 overflow-hidden rounded-lg bg-app" role="tablist">
-                    {(['products', 'advance'] as Mode[]).map(m => (
-                      <button
-                        key={m}
-                        type="button"
-                        role="tab"
-                        aria-selected={mode === m}
-                        onClick={() => { setMode(m); resetForm() }}
-                        disabled={saving}
-                        className={`py-2 text-[11px] font-semibold transition-colors ${
-                          m === 'products' ? 'border-r border-line' : ''
-                        } ${
-                          mode === m ? 'bg-panel text-ink' : 'text-muted hover:bg-hover hover:text-ink'
-                        }`}
-                      >
-                        {m === 'products' ? 'Con productos' : 'Adelanto en efectivo'}
-                      </button>
-                    ))}
-                  </div>
-
-                  {/* Modo: Con productos */}
-                  {mode === 'products' && (
-                    <div className="space-y-2.5">
-                      {/* Selector de producto */}
-                      {loadingProducts ? (
-                        <p className="text-xs text-muted">Cargando catálogo…</p>
-                      ) : products.length === 0 ? (
-                        <p className="text-xs text-muted">Sin productos con precio. Configurá el catálogo desde el panel de administración.</p>
-                      ) : (
-                        <>
+                    {/* Modo: Con productos */}
+                    {mode === 'products' && (
+                      <div className="mt-3 flex min-h-0 flex-1 flex-col gap-2.5">
+                        {loadingProducts ? (
+                          <p className="text-xs text-muted">Cargando catálogo…</p>
+                        ) : products.length === 0 ? (
+                          <p className="text-xs text-muted">Sin productos con precio. Configurá el catálogo desde el panel de administración.</p>
+                        ) : (
                           <form
-                            className="space-y-2.5"
+                            className="shrink-0 space-y-2.5"
                             onSubmit={e => { e.preventDefault(); handleAddItem() }}
                           >
-                          <div className="grid grid-cols-[1fr_auto_auto] gap-2 items-end">
                             <div className="relative min-w-0">
                               <label className="block text-[10px] text-muted mb-1">Producto (nombre o PLU)</label>
                               <input
@@ -659,143 +603,210 @@ export default function ValesModal({ onClose, onSaved, storeId, viewerRole, view
                                 </ul>
                               )}
                             </div>
-                            <div className="w-24">
-                              <label className="block text-[10px] text-muted mb-1">
-                                {selectedProduct?.unit === 'kg' ? 'Peso (kg)' : 'Cantidad'}
-                              </label>
-                              {selectedProduct?.unit === 'kg' ? (
-                                <DecimalInput
-                                  value={quantityText}
-                                  onChange={setQuantityText}
-                                  weightMode
-                                  maxDecimals={3}
-                                  disabled={saving}
-                                  placeholder="0,000"
-                                  className="w-full rounded-lg bg-input border border-line px-2 py-2 text-xs text-ink placeholder:text-subtle focus:outline-none focus:border-line-accent"
-                                />
-                              ) : (
+                            <div className="grid grid-cols-2 gap-2">
+                              <div className="min-w-0">
+                                <label className="block text-[10px] text-muted mb-1">
+                                  {selectedProduct?.unit === 'kg' ? 'Peso (kg)' : 'Cantidad'}
+                                </label>
+                                {selectedProduct?.unit === 'kg' ? (
+                                  <DecimalInput
+                                    value={quantityText}
+                                    onChange={setQuantityText}
+                                    weightMode
+                                    maxDecimals={3}
+                                    disabled={saving}
+                                    placeholder="0,000"
+                                    className="w-full rounded-lg bg-input border border-line px-2 py-2 text-xs text-ink placeholder:text-subtle focus:outline-none focus:border-line-accent"
+                                  />
+                                ) : (
+                                  <NumericInput
+                                    value={quantityText}
+                                    onChange={setQuantityText}
+                                    disabled={saving}
+                                    placeholder="0"
+                                    className="w-full rounded-lg bg-input border border-line px-2 py-2 text-xs text-ink placeholder:text-subtle focus:outline-none focus:border-line-accent"
+                                  />
+                                )}
+                              </div>
+                              <div className="min-w-0">
+                                <label className="block text-[10px] text-muted mb-1">
+                                  Precio {selectedProduct?.unit === 'kg' ? '$/kg' : '$/u'}
+                                </label>
                                 <NumericInput
-                                  value={quantityText}
-                                  onChange={setQuantityText}
+                                  value={priceText}
+                                  onChange={setPriceText}
                                   disabled={saving}
                                   placeholder="0"
                                   className="w-full rounded-lg bg-input border border-line px-2 py-2 text-xs text-ink placeholder:text-subtle focus:outline-none focus:border-line-accent"
                                 />
+                              </div>
+                            </div>
+                            <button
+                              type="submit"
+                              disabled={saving || !selectedProductId || !quantityText || !priceText}
+                              className="w-full rounded-lg border border-line bg-panel py-1.5 text-xs font-medium text-ink transition-colors hover:bg-hover disabled:opacity-50"
+                            >
+                              + Agregar ítem
+                            </button>
+                            {addError && <p className="text-xs text-danger">{addError}</p>}
+                          </form>
+                        )}
+
+                        {/* Ítems agregados: la lista se desplaza sola, el total queda fijo */}
+                        {draftItems.length > 0 && (
+                          <div className="flex min-h-0 flex-1 flex-col rounded-lg border border-line bg-raised p-2">
+                            <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto">
+                              {draftItems.map(d => {
+                                const item = draftItemToValeItem(d)
+                                return (
+                                  <div key={d.id} className="flex items-center gap-2 min-w-0">
+                                    <div className="min-w-0 flex-1">
+                                      <p className="text-xs text-ink truncate" title={d.product.name}>{d.product.name}</p>
+                                      <p className="text-[10px] text-muted">
+                                        {d.product.unit === 'kg'
+                                          ? `${d.quantityText} kg × $${d.priceText}/kg`
+                                          : `${d.quantityText} u × $${d.priceText}`}
+                                        {item && <span className="text-muted"> = {formatARS(item.subtotal)}</span>}
+                                      </p>
+                                    </div>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleRemoveItem(d.id)}
+                                      disabled={saving}
+                                      className="shrink-0 rounded p-0.5 text-subtle hover:text-danger transition-colors"
+                                      aria-label="Quitar ítem"
+                                    >
+                                      <svg className="h-3.5 w-3.5" viewBox="0 0 20 20" fill="currentColor">
+                                        <path fillRule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clipRule="evenodd" />
+                                      </svg>
+                                    </button>
+                                  </div>
+                                )
+                              })}
+                            </div>
+                            <div className="mt-1.5 shrink-0 space-y-1 border-t border-line pt-1.5">
+                              <div className="flex items-center justify-between">
+                                <p className="text-[10px] text-muted">{draftItems.length} ítem{draftItems.length !== 1 ? 's' : ''}</p>
+                                <p className={`tabular-nums ${draftDiscount && draftDiscount.discountAmount > 0 ? 'text-xs text-muted' : 'text-sm font-semibold text-ink'}`}>
+                                  Total: {formatARS(draftTotal)}
+                                </p>
+                              </div>
+                              {draftDiscount && draftDiscount.discountAmount > 0 && (
+                                <>
+                                  <div className="flex items-center justify-between">
+                                    <p className="text-[10px] text-muted">Descuento de empleado {draftDiscount.percent}%</p>
+                                    <p className="text-xs text-muted tabular-nums">−{formatARS(draftDiscount.discountAmount)}</p>
+                                  </div>
+                                  <div className="flex items-center justify-between">
+                                    <p className="text-[10px] text-muted">Se descuenta del sueldo</p>
+                                    <p className="text-sm font-semibold text-ink tabular-nums">{formatARS(draftDiscount.total)}</p>
+                                  </div>
+                                </>
                               )}
                             </div>
-                            <div className="w-28">
-                              <label className="block text-[10px] text-muted mb-1">
-                                Precio {selectedProduct?.unit === 'kg' ? '$/kg' : '$/u'}
-                              </label>
-                              <NumericInput
-                                value={priceText}
-                                onChange={setPriceText}
-                                disabled={saving}
-                                placeholder="0"
-                                className="w-full rounded-lg bg-input border border-line px-2 py-2 text-xs text-ink placeholder:text-subtle focus:outline-none focus:border-line-accent"
-                              />
-                            </div>
                           </div>
-                          <button
-                            type="submit"
-                            disabled={saving || !selectedProductId || !quantityText || !priceText}
-                            className="w-full rounded-lg border border-line bg-panel py-1.5 text-xs font-medium text-ink transition-colors hover:bg-hover disabled:opacity-50"
-                          >
-                            + Agregar ítem
-                          </button>
-                          {addError && <p className="text-xs text-danger">{addError}</p>}
-                          </form>
-                        </>
-                      )}
+                        )}
+                      </div>
+                    )}
 
-                      {/* Ítems agregados */}
-                      {draftItems.length > 0 && (
-                        <div className="space-y-1.5 rounded-lg border border-line bg-raised p-2">
-                          {draftItems.map(d => {
-                            const item = draftItemToValeItem(d)
-                            return (
-                              <div key={d.id} className="flex items-center gap-2 min-w-0">
-                                <div className="min-w-0 flex-1">
-                                  <p className="text-xs text-ink truncate" title={d.product.name}>{d.product.name}</p>
-                                  <p className="text-[10px] text-muted">
-                                    {d.product.unit === 'kg'
-                                      ? `${d.quantityText} kg × $${d.priceText}/kg`
-                                      : `${d.quantityText} u × $${d.priceText}`}
-                                    {item && <span className="text-muted"> = {formatARS(item.subtotal)}</span>}
-                                  </p>
-                                </div>
-                                <button
-                                  type="button"
-                                  onClick={() => handleRemoveItem(d.id)}
-                                  disabled={saving}
-                                  className="shrink-0 rounded p-0.5 text-subtle hover:text-danger transition-colors"
-                                  aria-label="Quitar ítem"
-                                >
-                                  <svg className="h-3.5 w-3.5" viewBox="0 0 20 20" fill="currentColor">
-                                    <path fillRule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clipRule="evenodd" />
-                                  </svg>
-                                </button>
-                              </div>
-                            )
-                          })}
-                          <div className="border-t border-line pt-1.5 flex items-center justify-between">
-                            <p className="text-[10px] text-muted">{draftItems.length} ítem{draftItems.length !== 1 ? 's' : ''}</p>
-                            <p className={`tabular-nums ${draftDiscount && draftDiscount.discountAmount > 0 ? 'text-xs text-muted' : 'text-sm font-semibold text-ink'}`}>
-                              Total: {formatARS(draftTotal)}
-                            </p>
-                          </div>
-                          {draftDiscount && draftDiscount.discountAmount > 0 && (
-                            <>
-                              <div className="flex items-center justify-between">
-                                <p className="text-[10px] text-muted">Descuento de empleado {draftDiscount.percent}%</p>
-                                <p className="text-xs text-muted tabular-nums">−{formatARS(draftDiscount.discountAmount)}</p>
-                              </div>
-                              <div className="flex items-center justify-between">
-                                <p className="text-[10px] text-muted">Se descuenta del sueldo</p>
-                                <p className="text-sm font-semibold text-ink tabular-nums">{formatARS(draftDiscount.total)}</p>
-                              </div>
-                            </>
-                          )}
+                    {/* Modo: Adelanto en efectivo */}
+                    {mode === 'advance' && (
+                      <div className="mt-3 min-h-0 flex-1 space-y-2.5">
+                        <div>
+                          <label className="block text-[10px] text-muted mb-1">Monto ($)</label>
+                          <NumericInput
+                            value={advanceAmountText}
+                            onChange={setAdvanceAmountText}
+                            disabled={saving}
+                            placeholder="0"
+                            className="w-full rounded-lg bg-input border border-line px-3 py-2 text-sm text-ink placeholder:text-subtle focus:outline-none focus:border-line-accent"
+                          />
                         </div>
+                        <div>
+                          <label className="block text-[10px] text-muted mb-1">Descripción (opcional)</label>
+                          <input
+                            type="text"
+                            value={advanceDescription}
+                            maxLength={200}
+                            disabled={saving}
+                            onChange={e => setAdvanceDescription(e.target.value)}
+                            placeholder=""
+                            className="w-full rounded-lg bg-input border border-line px-3 py-2 text-sm text-ink placeholder:text-subtle focus:outline-none focus:border-line-accent"
+                          />
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="mt-2 shrink-0 space-y-1">
+                      {formError && <p className="text-xs text-danger">{formError}</p>}
+                      <p className="text-[10px] text-subtle">
+                        {mode === 'advance'
+                          ? 'Sale efectivo de la caja del turno.'
+                          : 'No sale efectivo. Se descuenta del sueldo de la semana.'}
+                      </p>
+                    </div>
+                  </section>
+
+                  {/* Vales de la semana: la lista se desplaza sola */}
+                  <section aria-label="Vales de la semana" className="flex min-h-0 min-w-0 flex-1 flex-col px-4 py-3">
+                    <p className="shrink-0 border-b border-line pb-2 text-sm font-semibold text-ink">
+                      Vales de la semana
+                      {!loadingDetail && vales.length > 0 && (
+                        <span className="ml-1.5 text-xs font-normal text-muted">({vales.length})</span>
+                      )}
+                    </p>
+                    <div className="min-h-0 flex-1 overflow-y-auto">
+                      {loadingDetail ? null : vales.length === 0 ? (
+                        <p className="pt-3 text-xs text-subtle">Ningún vale esta semana.</p>
+                      ) : (
+                        <ul className="divide-y divide-line">
+                          {vales.map(v => (
+                            <li key={v.id} className="py-2">
+                              <div className="flex items-start gap-3 min-w-0">
+                                <div className="min-w-0 flex-1">
+                                  <p className="text-[10px] text-subtle">{toLocalDateTime(v.paidAt)}</p>
+                                  {v.items && v.items.length > 0 ? (
+                                    <ul className="mt-0.5 space-y-0.5">
+                                      {v.items.map((item, idx) => (
+                                        <li key={idx} className="text-[11px] text-muted truncate">
+                                          {item.productName} — {item.unit === 'kg' ? `${item.quantity} kg × ${formatARS(item.unitPrice)}/kg` : `${item.quantity} u × ${formatARS(item.unitPrice)}`} = {formatARS(item.subtotal)}
+                                        </li>
+                                      ))}
+                                    </ul>
+                                  ) : (
+                                    <p className="mt-0.5 text-xs text-ink truncate" title={v.description ?? undefined}>
+                                      {v.description?.trim() || 'Adelanto en efectivo'}
+                                    </p>
+                                  )}
+                                  {v.discountPercent != null && v.discountAmount != null && (
+                                    <p className="text-[10px] text-muted">
+                                      Descuento de empleado {v.discountPercent}%: −{formatARS(v.discountAmount)}
+                                    </p>
+                                  )}
+                                  {v.cancelledAt && (
+                                    <p className="text-[10px] text-danger">Anulado</p>
+                                  )}
+                                </div>
+                                <div className="shrink-0 flex flex-col items-end gap-1">
+                                  <span className={`text-xs font-medium tabular-nums ${v.cancelledAt ? 'text-muted line-through' : 'text-ink'}`}>{formatARS(v.amount)}</span>
+                                  {!v.cancelledAt && (
+                                    <button
+                                      type="button"
+                                      onClick={() => void handleCancelVale(v.id)}
+                                      disabled={cancellingId === v.id || saving}
+                                      className="text-[10px] text-muted hover:text-danger disabled:opacity-50"
+                                    >
+                                      {cancellingId === v.id ? 'Anulando…' : 'Anular'}
+                                    </button>
+                                  )}
+                                </div>
+                              </div>
+                            </li>
+                          ))}
+                        </ul>
                       )}
                     </div>
-                  )}
-
-                  {/* Modo: Adelanto en efectivo */}
-                  {mode === 'advance' && (
-                    <div className="space-y-2.5">
-                      <div>
-                        <label className="block text-[10px] text-muted mb-1">Monto ($)</label>
-                        <NumericInput
-                          value={advanceAmountText}
-                          onChange={setAdvanceAmountText}
-                          disabled={saving}
-                          placeholder="0"
-                          className="w-full rounded-lg bg-input border border-line px-3 py-2 text-sm text-ink placeholder:text-subtle focus:outline-none focus:border-line-accent"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-[10px] text-muted mb-1">Descripción (opcional)</label>
-                        <input
-                          type="text"
-                          value={advanceDescription}
-                          maxLength={200}
-                          disabled={saving}
-                          onChange={e => setAdvanceDescription(e.target.value)}
-                          placeholder=""
-                          className="w-full rounded-lg bg-input border border-line px-3 py-2 text-sm text-ink placeholder:text-subtle focus:outline-none focus:border-line-accent"
-                        />
-                      </div>
-                    </div>
-                  )}
-
-                  {formError && <p className="text-xs text-danger">{formError}</p>}
-
-                  <p className="text-[10px] text-subtle">
-                    {mode === 'advance'
-                      ? 'Sale efectivo de la caja del turno.'
-                      : 'No sale efectivo. Se descuenta del sueldo de la semana.'}
-                  </p>
+                  </section>
                 </div>
               </>
             )}
