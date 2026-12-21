@@ -166,7 +166,8 @@ Los avisos de «venta confirmada», «gasto guardado», «pedido registrado», e
 - Una cruz lo cierra al instante. El temporizador se cancela bien, para que no queden carteles fantasma ni cierres dobles.
 - Colores: verde para lo que salió bien, amarillo para avisos y rojo para errores o cosas importantes.
 - Ya existe `AppToast` (`src/components/ui/AppToast.tsx`): un solo mensaje, 3,2 s, sin tono, sin barra ni cruz. Conviene mejorar ese y no hacer otro. Antes de hacerlo, ver qué avisos de la app hoy son texto suelto en la pantalla y cuáles pasan a ser cartel.
-- **Decidido el 2026-12-21:** abajo a la derecha (no tapa el carrito ni los botones de arriba). Si salen varios, se apilan, como mucho 3; el más viejo se va primero.
+- **Decidido el 2026-12-21:** abajo a la derecha. Si salen varios, se apilan, como mucho 3; el más viejo se va primero.
+- **Cambiado el mismo día, después de probarlo:** abajo a la derecha tapaba «Cobrar» y el cartel se veía grande. Ahora es más chico y con fondo de color suave; la venta se avisa dentro del panel «Total de la Venta», en el espacio libre arriba de «Total» (no mueve nada al aparecer o irse), y el resto sale arriba al centro, en la franja de arriba.
 - Revisar en modo claro y en oscuro.
 
 ## Efectivo por digital con recargo (pedido y decidido el 2026-12-21, hecho el 2026-12-21)

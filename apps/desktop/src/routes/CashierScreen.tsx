@@ -42,7 +42,7 @@ import { addBagToCart, collapseDuplicateBags, removeBagQuantity } from '../lib/b
 import { useCatalogSyncReload } from '../lib/useCatalogSyncReload'
 import { cartSections, cartTicketGrouping, linesInDisplayOrder, saleTicketRecords, ticketNoByLine, type CartTicketTotal } from '../lib/cartTickets'
 import CatalogQuickSearch from '../components/CatalogQuickSearch'
-import { showAppToast } from '../components/ui/AppToast'
+import { InlineToast } from '../components/ui/AppToast'
 import { saleConfirmedMessage } from '../lib/saleToast'
 import HeldCartStrips from '../components/HeldCartStrips'
 import { MAX_HELD_CARTS, loadHeldCarts, saveHeldCarts, type HeldCart, type HeldCartLine } from '../lib/heldCarts'
@@ -607,6 +607,10 @@ export default function CashierScreen({
   const [showCashDetail, setShowCashDetail] = useState(false)
   const [showSobreDetail, setShowSobreDetail] = useState(false)
   const [scanFlash, setScanFlash] = useState<string | null>(null)
+  /** Aviso de venta, dentro del panel del total (no en la pila de arriba). */
+  const [saleNotice, setSaleNotice] = useState<{ id: number; message: string } | null>(null)
+  const showSaleNotice = useCallback((message: string) => setSaleNotice({ id: Date.now(), message }), [])
+  const clearSaleNotice = useCallback(() => setSaleNotice(null), [])
   const [openPriceScan, setOpenPriceScan] = useState<OpenPriceRequest | null>(null)
   /** Ticket sin PLU al que se le eligió el producto: falta confirmar el precio por kilo del papel. */
   const [assignPrice, setAssignPrice] = useState<{ localId: string; product: ProductRow; totalARS: number } | null>(null)
@@ -1089,7 +1093,7 @@ export default function CashierScreen({
         setError(result.error ?? 'Error al procesar la venta.')
         return
       }
-      showAppToast(saleConfirmedMessage(payments))
+      showSaleNotice(saleConfirmedMessage(payments))
       if (activeOrder?.orderId) clearOrderChargeDraft(activeOrder.orderId)
       setCart([])
       setTicketTotals([])
@@ -1193,7 +1197,7 @@ export default function CashierScreen({
         return
       }
       if (activeOrder?.orderId) clearOrderChargeDraft(activeOrder.orderId)
-      showAppToast('Venta fiada registrada')
+      showSaleNotice('Venta fiada registrada')
       setShowDebtModal(false)
       setCart([])
       setTicketTotals([])
@@ -1671,7 +1675,7 @@ export default function CashierScreen({
                   </div>
                 )}
 
-                <div className="flex-1 space-y-2 px-5 py-4">
+                <div className="relative flex-1 space-y-2 px-5 py-4">
                   <div className="flex items-center justify-between">
                     <span className="text-sm text-muted">Subtotal</span>
                     <span className="font-mono text-sm text-ink tabular-nums">{formatARS(cartTotal)}</span>
@@ -1686,6 +1690,12 @@ export default function CashierScreen({
                     <span className="text-sm text-ink font-medium">A cobrar</span>
                     <span className="font-mono text-sm text-ink tabular-nums">{formatARS(cartNetTotal)}</span>
                   </div>
+                  {/* Sobre el espacio libre, sin empujar nada: aparecer o irse no mueve el total. */}
+                  {saleNotice && (
+                    <div className="absolute inset-x-3 bottom-3">
+                      <InlineToast id={saleNotice.id} message={saleNotice.message} onDone={clearSaleNotice} />
+                    </div>
+                  )}
                 </div>
 
                 <div className="shrink-0 space-y-4 border-t border-line px-5 pb-5 pt-4">

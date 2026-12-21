@@ -14,7 +14,7 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 
 ### Avisos
 
-- **Avisos nuevos, abajo a la izquierda.** Antes, cada pantalla avisaba a su manera: un texto suelto, un cuadro fijo o nada. Ahora todas muestran el mismo cartel, que entra y sale solo, con una barra que marca cuánto le queda. No tapa «Cobrar». Con el mouse encima se frena; la cruz lo cierra. Verde es que salió bien, amarillo un aviso (por ejemplo, algo anulado) y rojo algo importante. Si salen varios se apilan, como mucho 3.
+- **Avisos nuevos.** Antes, cada pantalla avisaba a su manera: un texto suelto, un cuadro fijo o nada. Ahora todas muestran el mismo cartel chico, de color suave, que entra y sale solo, con una barra que marca cuánto le queda. La venta se avisa dentro del recuadro «Total de la Venta», sin mover el total ni tapar «Cobrar»; los demás avisos salen arriba al centro. Con el mouse encima se frena; la cruz lo cierra. Verde es que salió bien, amarillo un aviso (por ejemplo, algo anulado) y rojo algo importante. Si salen varios se apilan, como mucho 3.
 - **«Venta confirmada» dice cuánto.** Antes solo decía «Venta confirmada». Ahora muestra el importe; si se pagó parte en efectivo y parte por digital, muestra los dos.
 - **Más cosas avisan.** Antes, al guardar un gasto, un ingreso, un cobro de fiado, un sueldo o una anulación, no decía nada. Ahora sí.
 
