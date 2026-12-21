@@ -597,6 +597,7 @@ export default function App() {
           <CloseShiftScreen
             onConfirmed={() => void handleShiftClosed()}
             onCancel={handleReturnToPosFromCloseShift}
+            storeId={state.session.storeId}
           />
         </Page>
       )}

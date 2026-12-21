@@ -27,6 +27,8 @@ import { buildCloseShiftRecapLines } from '../lib/closeShiftRecap'
 import { ventaCountLabel } from '../lib/shiftSaleTally'
 import type { BillLine, ShiftSummary } from '../types/hw-api'
 
+import { heldCartTotal, loadHeldCarts } from '../lib/heldCarts'
+
 const BILL_MODE_KEY = 'close-shift-bill-mode'
 
 /** Gris con tilde si dio bien; rojo si faltó; ámbar si sobró (como en el Historial). */
@@ -53,9 +55,12 @@ const FIELD =
 interface Props {
   onConfirmed: () => void
   onCancel: () => void
+  /** Local del turno, para avisar si quedaron carritos en espera. */
+  storeId?: string | null
 }
 
-export default function CloseShiftScreen({ onConfirmed, onCancel }: Props) {
+export default function CloseShiftScreen({ onConfirmed, onCancel, storeId }: Props) {
+  const [heldCarts] = useState(() => (storeId ? loadHeldCarts(storeId) : []))
   const [summary, setSummary] = useState<ShiftSummary | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
 
@@ -333,6 +338,17 @@ export default function CloseShiftScreen({ onConfirmed, onCancel }: Props) {
 
       <div className="flex-1 min-h-0 overflow-y-auto [scrollbar-gutter:stable]">
       <div className="max-w-2xl mx-auto p-6 space-y-6">
+        {heldCarts.length > 0 && (
+          <div className="rounded-xl bg-warning-soft px-4 py-3">
+            <p className="text-sm font-medium text-warning">
+              {heldCarts.length === 1 ? 'Hay un carrito en espera' : `Hay ${heldCarts.length} carritos en espera`}
+              {' · '}{heldCarts.map(c => fmt(heldCartTotal(c))).join(' y ')}
+            </p>
+            <p className="mt-1 text-xs text-muted">
+              Si cerrás, {heldCarts.length === 1 ? 'queda guardado' : 'quedan guardados'} en esta PC.
+            </p>
+          </div>
+        )}
         {draftStockCount && (
           <div className="rounded-xl border border-amber-800/50 bg-amber-950/30 px-4 py-3">
             <p className="text-sm text-amber-200">Hay un conteo de stock en borrador.</p>

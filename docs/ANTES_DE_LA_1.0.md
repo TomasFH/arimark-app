@@ -143,12 +143,13 @@ Anotado el 2026-12-13.
 
 Anotado el 2026-12-14. El desarrollador tiene un balance semanal bastante limpio de esta semana (lo que hay en la carnicería al arrancar el lunes 14/12). Quiere pasar esos datos a la app para trabajar con ellos y ver qué se puede sacar. Va esta semana, en otra sesión (decidido el 2026-12-14). Falta decidir cómo entran. Antes de diseñar, ver qué ya existe (conteo de stock, `docs/STOCK_DOMINIO_FUNCIONAL.md`) y pedirle el balance.
 
-## Caja: dejar un carrito en espera (decidido el 2026-12-17, sin hacer)
+## Caja: dejar un carrito en espera (hecho el 2026-12-21, sin instalador)
 
 Una clienta con una compra grande (muchos precios especiales cargados a mano) pide que la esperen, y hoy la cajera tiene que vaciar el carrito para atender a la siguiente. La idea es poder dejar ese carrito en espera, sin perder nada, cobrar a otras y retomarlo.
 
 - Temor: que las cajeras acumulen pestañas sin darse cuenta. Por eso, mejor algo acotado que pestañas libres.
 - **Decidido (el desarrollador aprobó la propuesta; el 2026-12-21 eligió dos lugares):** **dos lugares de espera**, cada uno con su franja. Botón «Poner en espera» junto al carrito; arriba de la caja queda una franja chica «En espera: $45.300 · 12 productos · hace 5 min · Retomar». Si ya hay uno en espera, no deja poner otro sin retomarlo o descartarlo. Se guarda en la PC (sin lecturas de la nube) y sobrevive a cerrar la app. Al cerrar el turno con un carrito en espera, avisa.
+- **Acordado al hacerlo (2026-12-21):** retomar con una venta cargada intercambia las dos; al cerrar el turno el carrito queda guardado en esa PC; el cobro de un pedido no se pone en espera.
 - Ya existe algo parecido: Registrar pedido y después pasarlo a la caja. Sirve, pero es para retirar más tarde y ensucia Pedidos con esperas de cinco minutos.
 
 ## Avisos emergentes con mejor diseño (pedido del 2026-12-18, para charlar)

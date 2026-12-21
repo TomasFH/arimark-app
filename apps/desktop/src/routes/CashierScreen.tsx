@@ -42,6 +42,8 @@ import { addBagToCart, collapseDuplicateBags, removeBagQuantity } from '../lib/b
 import { useCatalogSyncReload } from '../lib/useCatalogSyncReload'
 import { cartSections, cartTicketGrouping, linesInDisplayOrder, saleTicketRecords, ticketNoByLine, type CartTicketTotal } from '../lib/cartTickets'
 import CatalogQuickSearch from '../components/CatalogQuickSearch'
+import HeldCartStrips from '../components/HeldCartStrips'
+import { MAX_HELD_CARTS, loadHeldCarts, saveHeldCarts, type HeldCart, type HeldCartLine } from '../lib/heldCarts'
 
 interface Props {
   session: SessionInfo
@@ -97,11 +99,7 @@ function altShortcutAction(event: KeyboardEvent): 'venta' | 'pedido' | 'vales' |
   return null
 }
 
-interface CartItem extends SaleItemDraft {
-  localId: string
-  /** Orden en que entró: separa lo escaneado antes y después de cada total. */
-  seq?: number
-}
+type CartItem = HeldCartLine
 
 // ---------------------------------------------------------------------------
 // Inline SVG icons. Rail: stroke 1.5. Ítems del menú lateral: stroke 1.8.
@@ -614,6 +612,9 @@ export default function CashierScreen({
   /** Totales de ticket escaneados en la venta en curso. */
   const [ticketTotals, setTicketTotals] = useState<CartTicketTotal[]>([])
   const scanSeqRef = useRef(0)
+  const heldStoreId = session.storeId ?? shift.storeId
+  const [heldCarts, setHeldCarts] = useState<HeldCart[]>(() => loadHeldCarts(heldStoreId))
+  const [confirmingDiscard, setConfirmingDiscard] = useState(false)
 
   /** Pedido activo inyectado en el POS (para marcar entregado al confirmar la venta) */
   const [activeOrder, setActiveOrder] = useState<{
@@ -837,6 +838,7 @@ export default function CashierScreen({
     || assignPrice != null
     // El control de talones usa el lector: la caja no lo escucha mientras tanto.
     || showTalonControl
+    || confirmingDiscard
   const saleOverlayOpen = anyModalOpen
     || showSalaryModal || showStockCountModal || showSettleDebtModal
     || showDebtModal || showChangePassword
@@ -993,6 +995,56 @@ export default function CashierScreen({
     setError('')
     setLastSaleId(null)
     setActiveOrder(null)
+  }
+
+  // ── Carritos en espera ─────────────────────────────────────────────────────
+
+  function writeHeldCarts(next: HeldCart[]): void {
+    saveHeldCarts(heldStoreId, next)
+    setHeldCarts(next)
+  }
+
+  /** La venta en curso, lista para apartar. */
+  function currentAsHeld(): HeldCart {
+    return { id: crypto.randomUUID(), heldAt: new Date().toISOString(), items: cart, ticketTotals }
+  }
+
+  function holdCart(): void {
+    if (heldCarts.length >= MAX_HELD_CARTS) {
+      setError('Ya hay dos carritos en espera. Retomá o descartá uno.')
+      return
+    }
+    writeHeldCarts([...heldCarts, currentAsHeld()])
+    clearCart()
+    if (showManualPanel) setManualFocusNonce(nonce => nonce + 1)
+  }
+
+  /** Con una venta cargada, se intercambian: la actual pasa al lugar que se libera. */
+  function resumeHeldCart(id: string): void {
+    const held = heldCarts.find(c => c.id === id)
+    if (!held) return
+    if (activeOrder) {
+      setError('Terminá o cancelá el cobro del pedido antes de retomar.')
+      return
+    }
+    writeHeldCarts(cart.length > 0
+      ? heldCarts.map(c => (c.id === id ? currentAsHeld() : c))
+      : heldCarts.filter(c => c.id !== id))
+    // Lo que se escanee ahora va después de lo que ya estaba.
+    scanSeqRef.current = Math.max(
+      scanSeqRef.current,
+      ...held.items.map(item => item.seq ?? 0),
+      ...held.ticketTotals.map(total => total.seq),
+    )
+    setCart(held.items)
+    setTicketTotals(held.ticketTotals)
+    setSelectedLine(0)
+    setError('')
+    setLastSaleId(null)
+  }
+
+  function discardHeldCart(id: string): void {
+    writeHeldCarts(heldCarts.filter(c => c.id !== id))
   }
 
   useEffect(() => {
@@ -1477,6 +1529,13 @@ export default function CashierScreen({
           }
         />
 
+        <HeldCartStrips
+          carts={heldCarts}
+          onResume={resumeHeldCart}
+          onDiscard={discardHeldCart}
+          onConfirmingChange={setConfirmingDiscard}
+        />
+
         {/* Body */}
         <div className="flex-1 overflow-hidden">
           <div className="flex h-full w-full gap-5 px-6 py-5">
@@ -1535,13 +1594,21 @@ export default function CashierScreen({
                     : 'Sin productos'}
                 </span>
                 {cart.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={clearCart}
-                    className="shrink-0 text-xs text-muted hover:text-danger transition-colors"
-                  >
-                    Vaciar
-                  </button>
+                  <div className="flex shrink-0 items-center gap-3">
+                    {/* El cobro de un pedido no se aparta: el pedido ya está guardado. */}
+                    {!activeOrder && (
+                      <Button variant="secondary" size="sm" onClick={holdCart}>
+                        Poner en espera
+                      </Button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={clearCart}
+                      className="shrink-0 text-xs text-muted hover:text-danger transition-colors"
+                    >
+                      Vaciar
+                    </button>
+                  </div>
                 )}
               </div>
 

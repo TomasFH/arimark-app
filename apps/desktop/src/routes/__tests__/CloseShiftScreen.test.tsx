@@ -61,6 +61,16 @@ describe('CloseShiftScreen — monto que queda', () => {
     vi.restoreAllMocks()
   })
 
+  it('avisa si quedó un carrito en espera, sin trabar el cierre', async () => {
+    localStorage.setItem('held-carts:s1', JSON.stringify([{
+      id: 'a', heldAt: '2026-12-21T12:00:00.000Z', ticketTotals: [], items: [{ localId: 'x', subtotal: 21000 }],
+    }]))
+    render(<CloseShiftScreen onConfirmed={vi.fn()} onCancel={() => {}} storeId="s1" />)
+    expect(await screen.findByText(/Hay un carrito en espera/)).toHaveTextContent('21.000')
+    expect(screen.getByRole('button', { name: 'Cerrar caja' })).toBeEnabled()
+    localStorage.clear()
+  })
+
   it('exige el monto y no abre el cierre si el campo está vacío', async () => {
     const user = userEvent.setup()
     render(<CloseShiftScreen onConfirmed={vi.fn()} onCancel={() => {}} />)
