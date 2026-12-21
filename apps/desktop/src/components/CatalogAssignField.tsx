@@ -1,4 +1,4 @@
-import { useCallback, useState, type KeyboardEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { searchProductsByQuery } from '@carniceria/shared'
 import { formatARS } from '../lib/datetime'
 import type { ProductRow } from '../types/hw-api'
@@ -18,6 +18,9 @@ export default function CatalogAssignField({ products, onAssign }: Props) {
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(false)
   const [highlight, setHighlight] = useState(0)
+  const blurTimer = useRef<ReturnType<typeof setTimeout>>()
+
+  useEffect(() => () => clearTimeout(blurTimer.current), [])
 
   const suggestions = searchProductsByQuery(products, query, {
     nameOf: product => product.name,
@@ -68,7 +71,10 @@ export default function CatalogAssignField({ products, onAssign }: Props) {
           setHighlight(0)
         }}
         onFocus={() => query.trim() && setOpen(true)}
-        onBlur={() => setTimeout(() => setOpen(false), 150)}
+        onBlur={() => {
+          clearTimeout(blurTimer.current)
+          blurTimer.current = setTimeout(() => setOpen(false), 150)
+        }}
         onKeyDownCapture={handleKeyDownCapture}
         className="w-full min-w-0 rounded-md border border-line bg-app px-2 py-1 text-xs text-ink focus:border-line-accent focus:outline-none"
       />
