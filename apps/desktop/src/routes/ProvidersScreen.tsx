@@ -4,13 +4,16 @@
  * El admin ve la deuda combinada y puede crear, editar, ocultar, saldar, registrar y ajustar.
  * La cajera mira la cuenta de un proveedor desde Mercadería recibida (sin entrar acá)
  * y le paga desde Gastos del turno.
+ *
+ * Diseño: lista con buscador a la izquierda y, al costado, la cuenta del proveedor elegido
+ * (la misma que abre Mercadería recibida en una ventana).
  */
 import { useEffect, useMemo, useState } from 'react'
 import { formatARS } from '../lib/datetime'
 import UnconfirmedBalanceNotice from '../components/UnconfirmedBalanceNotice'
 import type { ProviderWithDebtRow, ProviderRow } from '../types/hw-api'
 import { formatPhoneInput, parsePhoneNumber, digitsOnly } from '../lib/phoneInput'
-import { ActionMenu, Button, CollapseReveal, ModalCloseButton, ModalLayer } from '../components/ui'
+import { ActionMenu, Button, ModalCloseButton, ModalLayer } from '../components/ui'
 import { AdminSectionHeader } from '../components/AdminSectionHeader'
 import ProviderDebtHistoryModal, { FIELD } from '../components/ProviderDebtHistoryModal'
 
@@ -31,19 +34,27 @@ type ModalMode =
   | { type: 'edit'; provider: ProviderRow }
   | { type: 'remove'; provider: ProviderWithDebtRow }
   | { type: 'compensate'; provider: ProviderWithDebtRow }
-  | { type: 'history'; provider: ProviderWithDebtRow; initialStoreId?: string }
 
-function storeBalanceDisplay(balance: number): { label: string; className: string } {
-  if (balance > 0) return { label: formatARS(balance), className: 'text-danger' }
-  if (balance < 0) return { label: `A favor ${formatARS(-balance)}`, className: 'text-success' }
+function rowMoney(p: ProviderWithDebtRow): { label: string; className: string } {
+  const owes = p.perStore.some(s => s.balance > 0)
+  const credit = p.perStore.some(s => s.balance < 0)
+  if (p.total > 0) return { label: formatARS(p.total), className: 'text-danger' }
+  if (p.total < 0) return { label: `A favor ${formatARS(-p.total)}`, className: 'text-success' }
+  if (owes && credit) return { label: 'Compensado', className: 'text-muted' }
+  if (owes) return { label: 'Debe', className: 'text-danger' }
   return { label: 'Al día', className: 'text-muted' }
+}
+
+function normalizeSearch(text: string): string {
+  return text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim()
 }
 
 export default function ProvidersScreen({ onBack, onLogout, onOpenVisit, canManageDebt = true }: Props) {
   const [loading, setLoading] = useState(true)
   const [list, setList] = useState<ProviderWithDebtRow[]>([])
   const [error, setError] = useState<string | null>(null)
-  const [expandedId, setExpandedId] = useState<string | null>(null)
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [search, setSearch] = useState('')
   const [modal, setModal] = useState<ModalMode>({ type: 'none' })
   const [showArchived, setShowArchived] = useState(false)
   const [restoringId, setRestoringId] = useState<string | null>(null)
@@ -95,19 +106,17 @@ export default function ProvidersScreen({ onBack, onLogout, onOpenVisit, canMana
     })
   }, [list])
 
-  function rowMoney(p: ProviderWithDebtRow): { label: string; className: string } {
-    const owes = p.perStore.some(s => s.balance > 0)
-    const credit = p.perStore.some(s => s.balance < 0)
-    if (p.total > 0) return { label: formatARS(p.total), className: 'text-danger' }
-    if (p.total < 0) return { label: formatARS(-p.total), className: 'text-success' }
-    if (owes && credit) return { label: 'Compensado', className: 'text-muted' }
-    if (owes) return { label: 'Debe', className: 'text-danger' }
-    return { label: 'Al día', className: 'text-muted' }
-  }
+  const visible = useMemo(() => {
+    const q = normalizeSearch(search)
+    if (!q) return sorted
+    const qDigits = digitsOnly(q)
+    return sorted.filter(p =>
+      normalizeSearch(p.name).includes(q) || (qDigits !== '' && digitsOnly(p.phone ?? '').includes(qDigits)),
+    )
+  }, [sorted, search])
 
-  function toggleExpand(id: string) {
-    setExpandedId(prev => prev === id ? null : id)
-  }
+  // Siempre hay un proveedor abierto en el panel: el elegido o, si no está, el primero de la lista.
+  const selected = visible.find(p => p.id === selectedId) ?? visible[0] ?? null
 
   async function handleRestore(provider: ProviderWithDebtRow) {
     setRestoringId(provider.id)
@@ -135,6 +144,39 @@ export default function ProvidersScreen({ onBack, onLogout, onOpenVisit, canMana
     await load()
   }
 
+  function panelMenu(p: ProviderWithDebtRow) {
+    const anyStoreHasDebt = p.perStore.some(s => s.balance > 0)
+    const anyStoreHasCredit = p.perStore.some(s => s.balance < 0)
+    return (
+      <ActionMenu
+        items={[
+          {
+            id: 'edit',
+            label: 'Editar',
+            onSelect: () => setModal({
+              type: 'edit',
+              provider: { id: p.id, name: p.name, phone: p.phone, notes: p.notes, intakeKind: null },
+            }),
+          },
+          ...(anyStoreHasDebt && anyStoreHasCredit
+            ? [{
+                id: 'compensate',
+                label: compensatingId === p.id ? 'Compensando…' : 'Compensar entre locales',
+                disabled: compensatingId === p.id,
+                onSelect: () => setModal({ type: 'compensate', provider: p }),
+              }]
+            : []),
+          { id: 'remove', label: 'Eliminar', danger: true, onSelect: () => setModal({ type: 'remove', provider: p }) },
+        ]}
+      />
+    )
+  }
+
+  const tabClass = (active: boolean) =>
+    `rounded-lg py-1.5 text-sm font-semibold transition-colors ${
+      active ? 'bg-panel text-ink shadow-[0_1px_2px_rgba(28,28,30,0.12)]' : 'text-muted hover:text-ink'
+    }`
+
   return (
     <div className="flex flex-col h-screen bg-app text-ink">
       <AdminSectionHeader
@@ -149,7 +191,7 @@ export default function ProvidersScreen({ onBack, onLogout, onOpenVisit, canMana
         }
       />
 
-      <div className="flex-1 overflow-x-hidden overflow-y-auto">
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
         {loading && (
           <div className="flex justify-center items-center py-16">
             <p className="text-muted text-sm">Cargando proveedores…</p>
@@ -166,138 +208,113 @@ export default function ProvidersScreen({ onBack, onLogout, onOpenVisit, canMana
         )}
 
         {canManageDebt && !loading && !error && (
-          <div className="mx-auto w-full max-w-[1600px] px-4 py-4">
-            {listUnconfirmed && <UnconfirmedBalanceNotice className="mb-4" />}
-            <div className="mb-4 grid max-w-xs grid-cols-2 rounded-xl bg-raised p-1" role="tablist" aria-label="Estado de los proveedores">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={!showArchived}
-                onClick={() => setShowArchived(false)}
-                className={`rounded-lg py-2 text-sm font-semibold transition-colors ${
-                  !showArchived ? 'bg-panel text-ink shadow-[0_1px_2px_rgba(28,28,30,0.12)]' : 'text-muted hover:text-ink'
-                }`}
-              >
-                Activos
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={showArchived}
-                onClick={() => setShowArchived(true)}
-                className={`rounded-lg py-2 text-sm font-semibold transition-colors ${
-                  showArchived ? 'bg-panel text-ink shadow-[0_1px_2px_rgba(28,28,30,0.12)]' : 'text-muted hover:text-ink'
-                }`}
-              >
-                Eliminados
-              </button>
-            </div>
-            {list.length === 0 && (
-              <div className="text-center py-12">
-                <p className="text-muted text-sm">
-                  {showArchived ? 'No hay proveedores eliminados.' : 'No hay proveedores registrados.'}
-                </p>
-                {!showArchived && (
-                  <p className="text-subtle text-xs mt-1">Los proveedores se crean al registrar gastos o desde el botón "+ Nuevo".</p>
-                )}
-              </div>
-            )}
-
-            {sorted.length > 0 && (
-            <div className="space-y-2">
-            {sorted.map(p => {
-              const isExpanded = expandedId === p.id
-              const anyStoreHasDebt = p.perStore.some(s => s.balance > 0)
-              const anyStoreHasCredit = p.perStore.some(s => s.balance < 0)
-              const money = rowMoney(p)
-
-              return (
-                <div key={p.id} className="overflow-hidden rounded-xl border border-line bg-panel">
-                  <div className={`flex items-center gap-2 px-4 py-3 ${isExpanded ? 'bg-hover' : 'hover:bg-hover'}`}>
-                    <button
-                      type="button"
-                      className="flex min-w-0 flex-1 items-center gap-3 text-left"
-                      onClick={() => toggleExpand(p.id)}
-                    >
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-medium text-ink" title={p.name}>{p.name}</p>
-                        {p.phone && (
-                          <p className="truncate text-xs text-muted" title={formatPhoneInput(p.phone)}>
-                            {formatPhoneInput(p.phone)}
-                          </p>
-                        )}
-                      </div>
-                      <span className={`shrink-0 text-sm font-semibold tabular-nums ${money.className}`}>
-                        {money.label}
-                      </span>
-                      <svg
-                        className={`h-3.5 w-3.5 shrink-0 text-subtle transition-transform ${isExpanded ? 'rotate-180' : ''}`}
-                        fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}
-                        aria-hidden
-                      >
-                        <path strokeLinecap="round" strokeLinejoin="round" d="m6 9 6 6 6-6" />
-                      </svg>
+          <div className="mx-auto flex min-h-0 w-full max-w-[1600px] flex-1 flex-col px-4 py-4">
+            {listUnconfirmed && <UnconfirmedBalanceNotice className="mb-3" />}
+            <div className="flex min-h-0 flex-1 gap-4">
+              {/* Lista */}
+              <aside className="flex min-h-0 w-[380px] shrink-0 flex-col overflow-hidden rounded-xl border border-line bg-panel">
+                <div className="shrink-0 space-y-2 border-b border-line p-3">
+                  <input
+                    type="search"
+                    value={search}
+                    onChange={e => setSearch(e.target.value)}
+                    placeholder="Buscar proveedor"
+                    aria-label="Buscar proveedor"
+                    maxLength={100}
+                    className={FIELD}
+                  />
+                  <div className="grid grid-cols-2 rounded-xl bg-raised p-1" role="tablist" aria-label="Estado de los proveedores">
+                    <button type="button" role="tab" aria-selected={!showArchived} onClick={() => setShowArchived(false)} className={tabClass(!showArchived)}>
+                      Activos
                     </button>
-
-                    <ActionMenu
-                      items={
-                        showArchived
-                          ? [{
-                              id: 'restore',
-                              label: restoringId === p.id ? 'Restaurando…' : 'Restaurar',
-                              disabled: restoringId === p.id,
-                              onSelect: () => { void handleRestore(p) },
-                            }]
-                          : [
-                              { id: 'history', label: 'Historial', onSelect: () => setModal({ type: 'history', provider: p }) },
-                              {
-                                id: 'edit',
-                                label: 'Editar',
-                                onSelect: () => setModal({
-                                  type: 'edit',
-                                  provider: { id: p.id, name: p.name, phone: p.phone, notes: p.notes, intakeKind: null },
-                                }),
-                              },
-                              ...(anyStoreHasDebt && anyStoreHasCredit
-                                ? [{
-                                    id: 'compensate',
-                                    label: compensatingId === p.id ? 'Compensando…' : 'Compensar entre locales',
-                                    disabled: compensatingId === p.id,
-                                    onSelect: () => setModal({ type: 'compensate', provider: p }),
-                                  }]
-                                : []),
-                              { id: 'remove', label: 'Eliminar', danger: true, onSelect: () => setModal({ type: 'remove', provider: p }) },
-                            ]
-                      }
-                    />
+                    <button type="button" role="tab" aria-selected={showArchived} onClick={() => setShowArchived(true)} className={tabClass(showArchived)}>
+                      Eliminados
+                    </button>
                   </div>
-
-                  <CollapseReveal open={isExpanded}>
-                    <div className="mx-3 mb-3 mt-1 overflow-hidden rounded-lg bg-app">
-                      {p.perStore.length === 0 && (
-                        <p className="px-3 py-2.5 text-xs text-muted">Sin eventos de deuda registrados.</p>
-                      )}
-                      {p.perStore.map((s, index) => {
-                        const display = storeBalanceDisplay(s.balance)
-                        return (
-                          <div
-                            key={s.storeId}
-                            className={`flex items-center justify-between gap-3 px-3 py-2.5 ${index > 0 ? 'border-t border-line' : ''}`}
-                          >
-                            <p className="min-w-0 flex-1 truncate text-sm text-ink" title={s.storeName}>{s.storeName}</p>
-                            <p className={`shrink-0 text-sm font-semibold tabular-nums ${display.className}`}>
-                              {display.label}
-                            </p>
-                          </div>
-                        )
-                      })}
-                    </div>
-                  </CollapseReveal>
                 </div>
-              )
-            })}
+
+                <div className="min-h-0 flex-1 overflow-y-auto">
+                  {list.length === 0 && (
+                    <div className="px-4 py-10 text-center">
+                      <p className="text-muted text-sm">
+                        {showArchived ? 'No hay proveedores eliminados.' : 'No hay proveedores registrados.'}
+                      </p>
+                      {!showArchived && (
+                        <p className="text-subtle text-xs mt-1">Los proveedores se crean al registrar gastos o desde el botón "+ Nuevo".</p>
+                      )}
+                    </div>
+                  )}
+                  {list.length > 0 && visible.length === 0 && (
+                    <p className="px-4 py-10 text-center text-sm text-muted">Ningún proveedor coincide con la búsqueda.</p>
+                  )}
+                  <ul className="divide-y divide-line">
+                    {visible.map(p => {
+                      const money = rowMoney(p)
+                      const active = selected?.id === p.id
+                      return (
+                        <li key={p.id}>
+                          <button
+                            type="button"
+                            aria-current={active ? 'true' : undefined}
+                            onClick={() => setSelectedId(p.id)}
+                            className={`flex w-full min-w-0 items-center gap-3 border-l-4 px-4 py-3 text-left transition-colors ${
+                              active ? 'border-accent bg-hover' : 'border-transparent hover:bg-hover'
+                            }`}
+                          >
+                            <div className="min-w-0 flex-1">
+                              <p className="truncate text-sm font-medium text-ink" title={p.name}>{p.name}</p>
+                              {p.phone && (
+                                <p className="truncate text-xs text-muted" title={formatPhoneInput(p.phone)}>
+                                  {formatPhoneInput(p.phone)}
+                                </p>
+                              )}
+                            </div>
+                            <span className={`shrink-0 text-sm font-semibold tabular-nums ${money.className}`}>
+                              {money.label}
+                            </span>
+                          </button>
+                        </li>
+                      )
+                    })}
+                  </ul>
+                </div>
+              </aside>
+
+              {/* Cuenta del proveedor elegido */}
+              <section className="min-h-0 min-w-0 flex-1 overflow-hidden rounded-xl border border-line bg-panel" aria-label="Cuenta del proveedor">
+                {!selected && (
+                  <div className="flex h-full items-center justify-center px-6">
+                    <p className="text-sm text-muted">Elegí un proveedor para ver su cuenta.</p>
+                  </div>
+                )}
+                {selected && showArchived && (
+                  <div className="flex h-full flex-col items-center justify-center gap-3 px-6 text-center">
+                    <p className="max-w-full truncate text-base font-semibold" title={selected.name}>{selected.name}</p>
+                    <p className="text-sm text-muted">Está eliminado. Restauralo para volver a usarlo.</p>
+                    <Button
+                      size="sm"
+                      disabled={restoringId === selected.id}
+                      onClick={() => void handleRestore(selected)}
+                    >
+                      {restoringId === selected.id ? 'Restaurando…' : 'Restaurar'}
+                    </Button>
+                  </div>
+                )}
+                {selected && !showArchived && (
+                  <ProviderDebtHistoryModal
+                    key={selected.id}
+                    embedded
+                    provider={selected}
+                    subtitle={[selected.phone ? formatPhoneInput(selected.phone) : '', selected.notes ?? ''].filter(Boolean).join(' · ') || undefined}
+                    headerExtra={panelMenu(selected)}
+                    canManageDebt={canManageDebt}
+                    onClose={() => undefined}
+                    onSettled={() => void load(true)}
+                    onOpenVisit={onOpenVisit}
+                  />
+                )}
+              </section>
             </div>
-            )}
           </div>
         )}
       </div>
@@ -359,20 +376,6 @@ export default function ProvidersScreen({ onBack, onLogout, onOpenVisit, canMana
           saving={compensatingId === modal.provider.id}
           onConfirm={() => void handleCompensate(modal.provider)}
           onCancel={() => setModal({ type: 'none' })}
-        />
-      )}
-
-      {modal.type === 'history' && (
-        <ProviderDebtHistoryModal
-          provider={modal.provider}
-          initialStoreId={modal.initialStoreId}
-          canManageDebt={canManageDebt}
-          onClose={() => {
-            setModal({ type: 'none' })
-            if (!canManageDebt) onBack()
-          }}
-          onSettled={() => void load()}
-          onOpenVisit={onOpenVisit}
         />
       )}
     </div>

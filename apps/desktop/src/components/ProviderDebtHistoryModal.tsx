@@ -2,7 +2,7 @@
  * Cuenta de un proveedor: movimientos en orden con el saldo y, para los jefes, saldar, registrar y ajustar.
  * La abren Proveedores y Mercadería recibida.
  */
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { formatARS, toLocalDateTime, toVisitStamp, utcToLocalYmd } from '../lib/datetime'
 import { formatIntegerWithDots, parseNumericInput } from '../lib/numericInput'
 import NumericInput from './NumericInput'
@@ -57,6 +57,12 @@ export interface ProviderDebtHistoryModalProps {
   onClose: () => void
   onSettled?: () => void
   onOpenVisit?: (visit: { id: string; createdAt: string }) => void
+  /** En un panel de la pantalla (Proveedores): sin ventana ni botón de cerrar. */
+  embedded?: boolean
+  /** Botones del encabezado (editar, eliminar…), solo en el panel. */
+  headerExtra?: ReactNode
+  /** Línea chica bajo el nombre (teléfono, notas). */
+  subtitle?: string
 }
 
 function dayMonth(utc: string): string {
@@ -110,7 +116,7 @@ function openingLines(
     }))
 }
 
-export default function ProviderDebtHistoryModal({ provider, initialStoreId, onClose, onSettled, onOpenVisit, canManageDebt = true }: ProviderDebtHistoryModalProps & { canManageDebt?: boolean }) {
+export default function ProviderDebtHistoryModal({ provider, initialStoreId, onClose, onSettled, onOpenVisit, canManageDebt = true, embedded = false, headerExtra, subtitle }: ProviderDebtHistoryModalProps & { canManageDebt?: boolean }) {
   const [loading, setLoading] = useState(true)
   const [account, setAccount] = useState<ProviderAccountHistory>({ openings: [], events: [], confirmed: true })
   const [error, setError] = useState<string | null>(null)
@@ -261,9 +267,10 @@ export default function ProviderDebtHistoryModal({ provider, initialStoreId, onC
 
   const showTabs = storeList.length > 1
 
-  return (
-    <ModalLayer onClose={onClose} className="fixed inset-0 z-50 bg-black/70 flex items-end sm:items-center justify-center p-0 sm:p-4">
-      <div className="bg-panel rounded-t-2xl sm:rounded-2xl w-full max-w-[960px] shadow-xl flex flex-col max-h-[85vh] border border-line">
+  const card = (
+      <div className={embedded
+        ? 'flex h-full min-h-0 flex-col bg-panel'
+        : 'bg-panel rounded-t-2xl sm:rounded-2xl w-full max-w-[960px] shadow-xl flex flex-col max-h-[85vh] border border-line'}>
         {/* Header del modal */}
         <div className="flex items-center gap-3 px-4 py-4 border-b border-line shrink-0">
           <div className="w-8 h-8 rounded-full bg-raised flex items-center justify-center text-xs font-bold text-ink shrink-0">
@@ -273,9 +280,9 @@ export default function ProviderDebtHistoryModal({ provider, initialStoreId, onC
             <h2 className="text-base font-semibold truncate" title={provider.name}>
               {provider.name}
             </h2>
-            <p className="text-xs text-muted">Historial de movimientos</p>
+            <p className="truncate text-xs text-muted" title={subtitle}>{subtitle ?? 'Historial de movimientos'}</p>
           </div>
-          <ModalCloseButton onClick={onClose} />
+          {embedded ? headerExtra : <ModalCloseButton onClick={onClose} />}
         </div>
 
         {/* Pestañas de filtro por local (solo si hay más de 1 local en el historial) */}
@@ -559,7 +566,10 @@ export default function ProviderDebtHistoryModal({ provider, initialStoreId, onC
           </div>
         )}
       </div>
+  )
 
+  const overlays = (
+    <>
       {overlay === 'settle' && (
         <AdminSettleDebtOverlay
           providerId={provider.id}
@@ -589,6 +599,14 @@ export default function ProviderDebtHistoryModal({ provider, initialStoreId, onC
           onSaved={() => void refreshAfterChange()}
         />
       )}
+    </>
+  )
+
+  if (embedded) return <>{card}{overlays}</>
+  return (
+    <ModalLayer onClose={onClose} className="fixed inset-0 z-50 bg-black/70 flex items-end sm:items-center justify-center p-0 sm:p-4">
+      {card}
+      {overlays}
     </ModalLayer>
   )
 }

@@ -8,6 +8,11 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 
 ## En preparación
 
+### Proveedores
+
+- **La pantalla Proveedores aprovecha todo el ancho.** Antes, cada proveedor se abría como una fila que se estiraba hacia abajo y el resto de la pantalla quedaba vacío; para ver la cuenta había que abrir una ventana. Ahora la lista está a la izquierda y, al tocar un proveedor, su cuenta aparece a la derecha, con los movimientos, el saldo por local y los botones de saldar, registrar y ajustar. Editar, compensar entre locales y eliminar están en el menú de arriba de la cuenta.
+- **Buscador de proveedores.** Arriba de la lista se busca por nombre o por teléfono. Mercadería recibida sigue abriendo la cuenta en una ventana, como antes.
+
 ### Cebo
 
 - **La ventana de Sebo ya no se estira.** Antes, cada entrega de sebo o huesos sumaba una fila y la ventana crecía. Ahora es ancha y siempre del mismo tamaño: a la izquierda se anota y a la derecha están las entregas de la semana, que se desplazan solas. Arriba de la lista se ve el total de kilos de la semana y cuántas entregas hubo, y cada entrega muestra también el día en que se cargó.
