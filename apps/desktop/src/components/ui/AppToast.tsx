@@ -37,21 +37,21 @@ export function showAppToast(message: string, tone: ToastTone = 'success'): void
 
 const TONE_STYLE: Record<ToastTone, { border: string; tint: string; ink: string; icon: string }> = {
   success: {
-    border: 'border-[color:var(--success-ink)]',
-    tint: 'bg-success-soft',
-    ink: 'text-[color:var(--success-ink)]',
+    border: 'border-[color:var(--toast-success-line)]',
+    tint: 'bg-[color:var(--toast-success-tint)]',
+    ink: 'text-[color:var(--toast-success-ink)]',
     icon: 'M5 13l4 4L19 7',
   },
   warning: {
-    border: 'border-[color:var(--warning)]',
-    tint: 'bg-warning-soft',
-    ink: 'text-[color:var(--warning)]',
+    border: 'border-[color:var(--toast-warning-line)]',
+    tint: 'bg-[color:var(--toast-warning-tint)]',
+    ink: 'text-[color:var(--toast-warning-ink)]',
     icon: 'M12 8v5m0 3.5v.01M10.3 4.2L2.6 18a2 2 0 001.7 3h15.4a2 2 0 001.7-3L13.7 4.2a2 2 0 00-3.4 0z',
   },
   danger: {
-    border: 'border-[color:var(--danger-ink)]',
-    tint: 'bg-danger-soft',
-    ink: 'text-[color:var(--danger-ink)]',
+    border: 'border-[color:var(--toast-danger-line)]',
+    tint: 'bg-[color:var(--toast-danger-tint)]',
+    ink: 'text-[color:var(--toast-danger-ink)]',
     icon: 'M12 7v6m0 3.5v.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z',
   },
 }

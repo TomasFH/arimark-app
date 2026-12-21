@@ -44,6 +44,16 @@
   --success-ink: #1f7a38;
   --danger-soft: #fbe3e0;
   --success-soft: #e5f4ea;
+  /* Avisos emergentes: en claro, los mismos tonos; en oscuro, más apagados (ver abajo). */
+  --toast-success-line: var(--success-ink);
+  --toast-success-tint: var(--success-soft);
+  --toast-success-ink: var(--success-ink);
+  --toast-warning-line: var(--warning);
+  --toast-warning-tint: var(--warning-soft);
+  --toast-warning-ink: var(--warning);
+  --toast-danger-line: var(--danger-ink);
+  --toast-danger-tint: var(--danger-soft);
+  --toast-danger-ink: var(--danger-ink);
   --pay-cash: #1f7a38;
   --pay-cash-soft: #e5f4ea;
   --pay-debit: #1d4e89;
@@ -92,6 +102,16 @@
   --success-ink: #8ed4a8;
   --danger-soft: rgba(192, 54, 44, 0.22);
   --success-soft: rgba(31, 122, 56, 0.28);
+  /* Avisos en oscuro: menos brillo, para que no salten sobre el resto. */
+  --toast-success-line: rgba(142, 212, 168, 0.4);
+  --toast-success-tint: rgba(31, 122, 56, 0.16);
+  --toast-success-ink: #79b892;
+  --toast-warning-line: rgba(242, 196, 109, 0.4);
+  --toast-warning-tint: rgba(242, 196, 109, 0.09);
+  --toast-warning-ink: #d6ae63;
+  --toast-danger-line: rgba(240, 138, 126, 0.4);
+  --toast-danger-tint: rgba(192, 54, 44, 0.14);
+  --toast-danger-ink: #d98479;
   --pay-cash: #8ed4a8;
   --pay-cash-soft: rgba(31, 122, 56, 0.28);
   --pay-debit: #9ec0e6;
