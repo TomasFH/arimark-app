@@ -1,12 +1,14 @@
 /**
  * Registro de sebo y huesos del turno: kilos de cada uno, nota e importe opcional.
  * El importe es por toda la entrega. Sin importe no mueve caja. Con importe queda una venta.
+ * Ventana de alto fijo: la carga a la izquierda y las entregas de la semana a la derecha,
+ * con desplazamiento propio para que no se estire por muchas que sean.
  */
 import { useEffect, useRef, useState } from 'react'
 import DecimalInput from '../components/DecimalInput'
 import NumericInput from '../components/NumericInput'
 import { parseDecimalInput, parseNumericInput } from '../lib/numericInput'
-import { formatARS, formatKg, toLocalTime } from '../lib/datetime'
+import { formatARS, formatKg, toLocalDateTime } from '../lib/datetime'
 import { PAYMENT_LABELS, type PaymentMethod } from '../lib/paymentMethod'
 import { formatWeekRangeLabel, mondayWeekRange } from '@carniceria/shared'
 import { Button, Modal } from '../components/ui'
@@ -68,6 +70,13 @@ export default function CeboModal({ onClose }: Props) {
   const canRegister = weekOffset === 0
   const editingRow = editingId ? rows.find(row => row.id === editingId) : undefined
   const editingPaid = editingRow?.amount != null && editingRow.paymentMethod != null
+
+  // En pantallas bajas los medios de pago quedan fuera de la vista: se desplaza solo hasta ellos.
+  const hasAmount = amountRaw.trim() !== ''
+  const methodsRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (hasAmount) methodsRef.current?.scrollIntoView?.({ block: 'nearest' })
+  }, [hasAmount])
 
   function changeWeek(next: number) {
     setWeekOffset(next)
@@ -180,6 +189,11 @@ export default function CeboModal({ onClose }: Props) {
   const paidLabel = editingPaid && editingRow?.amount != null && editingRow.paymentMethod
     ? `Cobrado ${formatARS(editingRow.amount)} · ${PAYMENT_LABELS[editingRow.paymentMethod]}`
     : null
+  const weekKg = deliveryKgLabel({
+    quantityKg: rows.reduce((sum, row) => sum + row.quantityKg, 0),
+    bonesKg: rows.reduce((sum, row) => sum + row.bonesKg, 0),
+  })
+  const showForm = canRegister || editingId != null
 
   return (
     <Modal
@@ -188,177 +202,201 @@ export default function CeboModal({ onClose }: Props) {
       closeOnOverlay={!saving}
       closeOnEscape={!saving}
       title="Sebo"
-      size="md"
-      footer={(
-        <>
-          {editingId ? (
-            <Button variant="secondary" className="mr-auto" onClick={resetForm} disabled={saving}>
-              Cancelar edición
-            </Button>
-          ) : (
-            <Button variant="secondary" className="mr-auto" onClick={onClose} disabled={saving}>
-              Cerrar
-            </Button>
-          )}
-          <Button
-            variant="primary"
-            onClick={() => void handleSubmit()}
-            loading={saving}
-            disabled={!canRegister && !editingId}
-          >
-            {saving ? 'Guardando…' : editingId ? 'Guardar cambios' : 'Registrar'}
-          </Button>
-        </>
-      )}
+      size="xl"
+      frame="workspace"
     >
-      <p className="mb-4 text-sm text-muted">
-        No mueve stock. El importe es opcional y es por toda la entrega: el efectivo suma a la caja, un medio digital no.
-      </p>
-
-      <div className="mb-4 flex min-w-0 items-center gap-2">
-        <Button variant="secondary" size="sm" onClick={() => changeWeek(weekOffset - 1)}>
-          ← Anterior
-        </Button>
-        <p className="min-w-0 flex-1 truncate text-center text-xs text-muted" title={weekTitle}>
-          {weekTitle}
-          {weekOffset === 0 ? ' (actual)' : ''}
-        </p>
-        <Button
-          variant="secondary"
-          size="sm"
-          onClick={() => changeWeek(Math.min(0, weekOffset + 1))}
-          disabled={weekOffset === 0}
-        >
-          Siguiente →
-        </Button>
-      </div>
-
-      <ul className="mb-4 max-h-48 space-y-2 overflow-y-auto">
-        {!listLoading && rows.length === 0 && (
-          <li className="py-2 text-center text-sm text-muted">Sin sebo ni huesos esta semana.</li>
-        )}
-        {rows.map(row => {
-          const loaded = `Cargó ${row.createdByName} · ${toLocalTime(row.createdAt)}`
-          const edited = row.updatedAt && row.updatedByName
-            ? `Editó ${row.updatedByName} · ${toLocalTime(row.updatedAt)}`
-            : null
-          const kgLabel = deliveryKgLabel(row)
-          const charged = row.amount != null && row.paymentMethod
-            ? `${formatARS(row.amount)} · ${PAYMENT_LABELS[row.paymentMethod]}`
-            : null
-          return (
-            <li key={row.id} className="flex min-w-0 items-center gap-2 rounded-xl border border-line bg-raised px-3 py-2">
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium text-ink" title={kgLabel}>
-                  {kgLabel}
-                </p>
-                {charged && (
-                  <p className="truncate text-xs text-ink" title={charged}>{charged}</p>
-                )}
-                {row.notes && (
-                  <p className="truncate text-xs text-muted" title={row.notes}>{row.notes}</p>
-                )}
-                <p className="truncate text-[11px] text-subtle" title={loaded}>{loaded}</p>
-                {edited && (
-                  <p className="truncate text-[11px] text-subtle" title={edited}>{edited}</p>
-                )}
-              </div>
-              {row.canEdit && (
-                <Button variant="secondary" size="sm" className="shrink-0" onClick={() => startEdit(row)}>
-                  Editar
-                </Button>
-              )}
-            </li>
-          )
-        })}
-      </ul>
-
-      {canRegister || editingId ? (
-        <>
-          <div className="mb-3 grid grid-cols-2 gap-3">
-            <div className="min-w-0 space-y-1">
-              <label className="text-sm text-muted" htmlFor="sebo-kg">Sebo (kg)</label>
-              <DecimalInput
-                id="sebo-kg"
-                ref={seboInputRef}
-                value={kgRaw}
-                onChange={v => { setKgRaw(v); setKgMissing(false); setError(null) }}
-                maxDecimals={3}
-                weightMode
-                placeholder="0,000"
-                aria-invalid={kgMissing || undefined}
-                className={kgFieldClass(kgMissing)}
-              />
-            </div>
-            <div className="min-w-0 space-y-1">
-              <label className="text-sm text-muted" htmlFor="huesos-kg">Huesos (kg)</label>
-              <DecimalInput
-                id="huesos-kg"
-                value={bonesRaw}
-                onChange={v => { setBonesRaw(v); setKgMissing(false); setError(null) }}
-                maxDecimals={3}
-                weightMode
-                placeholder="0,000"
-                aria-invalid={kgMissing || undefined}
-                className={kgFieldClass(kgMissing)}
-              />
-            </div>
-          </div>
-          <div className="mb-3 space-y-1">
-            <label className="text-sm text-muted">Nota (opcional)</label>
-            <input
-              type="text"
-              value={notes}
-              onChange={e => setNotes(e.target.value)}
-              maxLength={NOTES_MAX}
-              placeholder="Observaciones…"
-              className={fieldClass}
-            />
-          </div>
-          {paidLabel ? (
-            <p className="truncate text-sm text-ink" title={paidLabel}>{paidLabel}</p>
-          ) : canRegister ? (
+      <div className="flex h-full min-h-0 gap-5">
+        <section aria-label="Carga" className="flex min-h-0 w-72 shrink-0 flex-col border-r border-line pr-5">
+          {showForm ? (
             <>
-              <div className="mb-3 space-y-1">
-                <label className="text-sm text-muted" htmlFor="sebo-importe">Importe (opcional)</label>
-                <NumericInput
-                  id="sebo-importe"
-                  value={amountRaw}
-                  onChange={v => {
-                    setAmountRaw(v)
-                    if (v.trim() === '') setPaymentMethod(null)
-                    setError(null)
-                  }}
-                  aria-label="Importe"
-                  className={fieldClass}
-                />
-              </div>
-              {amountRaw.trim() !== '' && (
-                <div className="space-y-1">
-                  <p className="text-sm text-muted">Medio de pago</p>
-                  <div className="flex flex-wrap gap-2">
-                    {METHODS.map(method => (
-                      <Button
-                        key={method}
-                        size="sm"
-                        variant={paymentMethod === method ? 'primary' : 'secondary'}
-                        aria-pressed={paymentMethod === method}
-                        onClick={() => { setPaymentMethod(method); setError(null) }}
-                      >
-                        {PAYMENT_LABELS[method]}
-                      </Button>
-                    ))}
+              <div className="min-h-0 flex-1 space-y-3 overflow-y-auto">
+                <div className="flex h-8 items-center justify-between gap-2">
+                  <h3 className="text-sm font-semibold text-ink">{editingId ? 'Editar entrega' : 'Nueva entrega'}</h3>
+                  {editingId && (
+                    <Button variant="ghost" size="sm" onClick={resetForm} disabled={saving}>
+                      Cancelar edición
+                    </Button>
+                  )}
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="min-w-0 space-y-1">
+                    <label className="text-sm text-muted" htmlFor="sebo-kg">Sebo (kg)</label>
+                    <DecimalInput
+                      id="sebo-kg"
+                      ref={seboInputRef}
+                      value={kgRaw}
+                      onChange={v => { setKgRaw(v); setKgMissing(false); setError(null) }}
+                      maxDecimals={3}
+                      weightMode
+                      placeholder="0,000"
+                      aria-invalid={kgMissing || undefined}
+                      className={kgFieldClass(kgMissing)}
+                    />
+                  </div>
+                  <div className="min-w-0 space-y-1">
+                    <label className="text-sm text-muted" htmlFor="huesos-kg">Huesos (kg)</label>
+                    <DecimalInput
+                      id="huesos-kg"
+                      value={bonesRaw}
+                      onChange={v => { setBonesRaw(v); setKgMissing(false); setError(null) }}
+                      maxDecimals={3}
+                      weightMode
+                      placeholder="0,000"
+                      aria-invalid={kgMissing || undefined}
+                      className={kgFieldClass(kgMissing)}
+                    />
                   </div>
                 </div>
-              )}
+                <div className="space-y-1">
+                  <label className="text-sm text-muted" htmlFor="sebo-nota">Nota (opcional)</label>
+                  <input
+                    id="sebo-nota"
+                    type="text"
+                    value={notes}
+                    onChange={e => setNotes(e.target.value)}
+                    maxLength={NOTES_MAX}
+                    placeholder="Observaciones…"
+                    className={fieldClass}
+                  />
+                </div>
+                {paidLabel ? (
+                  <p className="truncate text-sm text-ink" title={paidLabel}>{paidLabel}</p>
+                ) : canRegister ? (
+                  <>
+                    <div className="space-y-1">
+                      <label className="text-sm text-muted" htmlFor="sebo-importe">Importe de la entrega (opcional)</label>
+                      <NumericInput
+                        id="sebo-importe"
+                        value={amountRaw}
+                        onChange={v => {
+                          setAmountRaw(v)
+                          if (v.trim() === '') setPaymentMethod(null)
+                          setError(null)
+                        }}
+                        aria-label="Importe"
+                        className={fieldClass}
+                      />
+                      <p className="text-xs text-subtle">Solo el efectivo suma a la caja.</p>
+                    </div>
+                    {hasAmount && (
+                      <div ref={methodsRef} className="space-y-1">
+                        <p className="text-sm text-muted">Medio de pago</p>
+                        <div className="grid grid-cols-2 gap-2">
+                          {METHODS.map(method => (
+                            <Button
+                              key={method}
+                              size="sm"
+                              variant={paymentMethod === method ? 'primary' : 'secondary'}
+                              aria-pressed={paymentMethod === method}
+                              onClick={() => { setPaymentMethod(method); setError(null) }}
+                            >
+                              {PAYMENT_LABELS[method]}
+                            </Button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </>
+                ) : null}
+              </div>
+              <div className="shrink-0 space-y-2 pt-3">
+                {error && <p className="text-sm text-danger">{error}</p>}
+                <Button
+                  variant="primary"
+                  fullWidth
+                  onClick={() => void handleSubmit()}
+                  loading={saving}
+                >
+                  {saving ? 'Guardando…' : editingId ? 'Guardar cambios' : 'Registrar'}
+                </Button>
+              </div>
             </>
-          ) : null}
-        </>
-      ) : (
-        <p className="text-xs text-muted">Para anotar sebo o huesos, volvé a la semana actual.</p>
-      )}
+          ) : (
+            <>
+              <p className="text-sm text-muted">Para anotar sebo o huesos, volvé a la semana actual.</p>
+              <Button variant="secondary" className="mt-3" onClick={() => changeWeek(0)}>
+                Ir a esta semana
+              </Button>
+              {error && <p className="mt-3 text-sm text-danger">{error}</p>}
+            </>
+          )}
+        </section>
 
-      {error && <p className="mt-3 text-sm text-danger">{error}</p>}
+        <section aria-label="Entregas de la semana" className="flex min-h-0 min-w-0 flex-1 flex-col">
+          <div className="flex shrink-0 items-center gap-2">
+            <Button variant="secondary" size="sm" onClick={() => changeWeek(weekOffset - 1)}>
+              ← Anterior
+            </Button>
+            <p className="min-w-0 flex-1 truncate text-center text-sm text-muted" title={weekTitle}>
+              {weekTitle}
+              {weekOffset === 0 ? ' (actual)' : ''}
+            </p>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => changeWeek(Math.min(0, weekOffset + 1))}
+              disabled={weekOffset === 0}
+            >
+              Siguiente →
+            </Button>
+          </div>
+
+          <div className="mt-3 flex shrink-0 items-baseline justify-between gap-3 border-b border-line pb-2">
+            <p className="min-w-0 truncate text-sm font-semibold text-ink" data-testid="sebo-week-total">
+              {weekKg}
+            </p>
+            {rows.length > 0 && (
+              <p className="shrink-0 text-xs text-muted">
+                {rows.length === 1 ? '1 entrega' : `${rows.length} entregas`}
+              </p>
+            )}
+          </div>
+
+          <ul className="min-h-0 flex-1 divide-y divide-line overflow-y-auto">
+            {!listLoading && rows.length === 0 && (
+              <li className="py-6 text-center text-sm text-muted">Sin sebo ni huesos esta semana.</li>
+            )}
+            {rows.map(row => {
+              const loaded = `Cargó ${row.createdByName} · ${toLocalDateTime(row.createdAt)}`
+              const meta = row.updatedAt && row.updatedByName
+                ? `${loaded} — Editó ${row.updatedByName} · ${toLocalDateTime(row.updatedAt)}`
+                : loaded
+              const kgLabel = deliveryKgLabel(row)
+              const charged = row.amount != null && row.paymentMethod
+                ? `${formatARS(row.amount)} · ${PAYMENT_LABELS[row.paymentMethod]}`
+                : null
+              const editing = row.id === editingId
+              return (
+                <li
+                  key={row.id}
+                  aria-current={editing || undefined}
+                  className={`flex min-w-0 items-center gap-3 px-2 py-2 ${editing ? 'bg-raised' : ''}`}
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="flex min-w-0 items-baseline justify-between gap-3">
+                      <p className="min-w-0 truncate text-sm font-medium text-ink" title={kgLabel}>
+                        {kgLabel}
+                      </p>
+                      {charged && <p className="shrink-0 text-sm text-ink">{charged}</p>}
+                    </div>
+                    {row.notes && (
+                      <p className="truncate text-xs text-muted" title={row.notes}>{row.notes}</p>
+                    )}
+                    <p className="truncate text-[11px] text-subtle" title={meta}>{meta}</p>
+                  </div>
+                  <div className="w-16 shrink-0">
+                    {row.canEdit && (
+                      <Button variant="secondary" size="sm" onClick={() => startEdit(row)}>
+                        Editar
+                      </Button>
+                    )}
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
+        </section>
+      </div>
     </Modal>
   )
 }
