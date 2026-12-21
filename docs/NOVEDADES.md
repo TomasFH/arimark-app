@@ -24,6 +24,7 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 
 ### Caja
 
+- **La venta cargada ya no se pierde al ir a otra pantalla.** Antes, si había productos cargados y se entraba a «Cerrar caja», Historial, Mercadería recibida o Entre locales, al volver la venta estaba vacía. Ahora, al volver, sigue todo como estaba.
 - **Ticket sin PLU: la misma ventanita que el precio especial.** Antes, al elegir el producto de un ticket sin PLU, la app calculaba los kilos con el precio de lista; si el carnicero había tipeado otro precio en la balanza, los kilos quedaban mal (la plata sí daba bien). Ahora, al elegir el producto se abre «Precio de esta venta», la misma ventana del PLU de precio especial, con el precio de lista ya puesto. Si coincide con el del papel, Enter; si no, se escribe el precio por kilo del ticket y los kilos salen bien. «Cancelar» deja la línea sin producto, como antes.
 
 ### Efectivo por digital

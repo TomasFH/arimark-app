@@ -50,7 +50,7 @@ type AppState =
   | { screen: 'store-picker'; partialSession: Pick<SessionInfo, 'role' | 'userId' | 'expiresAt' | 'displayName' | 'offlineSession'>; stores: StoreRow[]; initStatus: InitStatus; intent?: 'cashier'; preferredStoreId?: string | null }
   | { screen: 'shift-required'; session: SessionInfo; initStatus: InitStatus }
   | { screen: 'cashier'; session: SessionInfo; shift: ShiftInfo; initStatus: InitStatus }
-  | { screen: 'close-shift'; session: SessionInfo; initStatus: InitStatus }
+  | { screen: 'close-shift'; session: SessionInfo; initStatus: InitStatus; fromCashier?: ShiftInfo }
   | { screen: 'admin-hub'; session: SessionInfo; initStatus: InitStatus }
   | { screen: 'admin'; session: SessionInfo; initStatus: InitStatus; fromCashier?: ShiftInfo; startInBulk?: boolean }
   | { screen: 'staff'; session: SessionInfo; initStatus: InitStatus }
@@ -173,10 +173,9 @@ export default function App() {
   // Aquí derivamos el state de cashier que corresponde al contexto actual.
   const bgCashierState: Extract<AppState, { screen: 'cashier' }> | null = (() => {
     if (state.screen === 'cashier') return state
-    if (
-      (state.screen === 'debts' || state.screen === 'special-customers' || state.screen === 'orders' || state.screen === 'admin') &&
-      state.fromCashier
-    ) {
+    // Cualquier pantalla abierta desde la caja (también Cerrar caja, Historial,
+    // Mercadería, Entre locales): la caja sigue montada de fondo y el carrito no se pierde.
+    if ('fromCashier' in state && state.fromCashier) {
       return {
         screen: 'cashier',
         session: state.session,
@@ -235,8 +234,11 @@ export default function App() {
     setShowInactivityWarning(false)
     const session = 'session' in state ? state.session : null
     const initStatus = 'initStatus' in state ? state.initStatus : null
+    const fromCashier = state.screen === 'cashier'
+      ? state.shift
+      : 'fromCashier' in state && state.fromCashier ? state.fromCashier : undefined
     if (session && initStatus) {
-      setState({ screen: 'close-shift', session, initStatus })
+      setState({ screen: 'close-shift', session, initStatus, fromCashier })
     }
   }
 
