@@ -169,14 +169,15 @@ Los avisos de «venta confirmada», «gasto guardado», «pedido registrado», e
 - **Decidido el 2026-12-21:** abajo a la derecha (no tapa el carrito ni los botones de arriba). Si salen varios, se apilan, como mucho 3; el más viejo se va primero.
 - Revisar en modo claro y en oscuro.
 
-## Efectivo por digital con recargo (pedido y decidido el 2026-12-21, sin hacer)
+## Efectivo por digital con recargo (pedido y decidido el 2026-12-21, hecho el 2026-12-21)
 
 Caja → Menú → Ingreso → Efectivo por digital. El local puede cobrarle un porcentaje al cliente por el servicio: si deja $100.000 en efectivo, se le acreditan $95.000 (5% de ejemplo).
 
 - **Dónde se configura:** la sección «Descuentos» pasa a llamarse **«Descuentos y recargos»** y suma un bloque «Efectivo por digital: X%». Lo pueden cambiar cajeras y jefes, con registro de quién, igual que los descuentos.
 - **En cada carga:** la ventanita muestra ese % ya puesto; la cajera lo puede cambiar o poner en 0 para esa vez (sugerido, no obligado).
 - **Qué escribe la cajera:** el efectivo que deja el cliente. La app muestra «Acreditar $95.000 · recargo $5.000». Al sobre van los $100.000.
-- A resolver al hacerlo (con Opus, es plata): cómo se guarda el recargo en el ingreso, cómo se ve en el Historial, el cierre y el Resumen, y cómo viaja a la nube sin lecturas de más. Redondeo de lo que se acredita a pesos enteros.
+- **Hecho:** el importe del ingreso sigue siendo el efectivo del sobre; cada ingreso guarda además el % y el recargo en pesos enteros (lo acreditado = efectivo − recargo). Migración local 0087 (los viejos quedan sin recargo). Viaja en el mismo documento del ingreso y el % con los descuentos del local: sin lecturas de más ni cambios de reglas. Se ve en el Historial y en el detalle del sobre; el cierre y el Resumen siguen contando el efectivo. La ventana pasó a «Descuentos y recargos», a lo ancho.
+- **Pendiente si los jefes lo piden:** un total de recargos cobrados en el Resumen. Necesita un dato nuevo en la ficha del turno en la nube y sumarlo a las reglas que la protegen una vez sellada.
 
 ## Talones: recordarle a la cajera los talones sin venta de su turno (propuesta del 2026-12-18, sin hacer)
 

@@ -124,6 +124,27 @@ describe('corregir y anular ingresos', () => {
     expect(list.data).toHaveLength(3)
   })
 
+  it('corregir un sobre con recargo lo vuelve a calcular con el mismo %, y el sobre suma el efectivo', async () => {
+    const db = await seed()
+    db.update(expenses).set({ amount: 100_000, surchargePercent: 5, surchargeAmount: 5_000 }).where(eq(expenses.id, 'sobre-1')).run()
+
+    const r = await handler('ipc:correct-shift-inject')({}, { id: 'sobre-1', amount: 80_000, reason: 'Eran 80 mil' }) as { ok: boolean; data: { id: string } }
+    expect(r.ok).toBe(true)
+    const nuevo = db.select().from(expenses).where(eq(expenses.id, r.data.id)).get()
+    expect(nuevo).toMatchObject({ amount: 80_000, surchargePercent: 5, surchargeAmount: 4_000 })
+    expect((await summary()).sobreAparteTotal).toBe(80_000)
+
+    const list = await handler('ipc:list-shift-injects')({}) as { ok: true; data: ShiftInjectRow[] }
+    expect(list.data.find(row => row.id === r.data.id)).toMatchObject({ surchargePercent: 5, surchargeAmount: 4_000 })
+  })
+
+  it('corregir un sobre viejo (sin recargo) sigue sin recargo', async () => {
+    const db = await seed()
+    const r = await handler('ipc:correct-shift-inject')({}, { id: 'sobre-1', amount: 100_000, reason: 'Eran 100 mil' }) as { ok: boolean; data: { id: string } }
+    const nuevo = db.select().from(expenses).where(eq(expenses.id, r.data.id)).get()
+    expect(nuevo).toMatchObject({ surchargePercent: null, surchargeAmount: null })
+  })
+
   it('anular un aporte pide motivo y lo saca de la caja', async () => {
     await seed()
     const sin = await handler('ipc:void-shift-inject')({}, { id: 'aporte-1', reason: '' }) as { ok: boolean; code?: string }

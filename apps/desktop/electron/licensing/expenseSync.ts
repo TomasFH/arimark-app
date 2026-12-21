@@ -60,6 +60,8 @@ export async function pushUnsyncedExpenses(tenantId: string): Promise<void> {
         deleted: false,
         kind: e.kind ?? 'expense',
         injectReason: e.kind === 'inject' ? (e.injectReason ?? 'aporte') : null,
+        // Solo Efectivo por digital con recargo. Sin recargo no se agrega nada al documento.
+        ...(e.surchargeAmount != null ? { surchargePercent: e.surchargePercent ?? 0, surchargeAmount: e.surchargeAmount } : {}),
         voidedAt: e.voidedAt ?? null,
         voidedByName: e.voidedByName ?? null,
         voidedReason: e.voidedReason ?? null,

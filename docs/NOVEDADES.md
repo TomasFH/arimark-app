@@ -26,6 +26,11 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 
 - **Ticket sin PLU: la misma ventanita que el precio especial.** Antes, al elegir el producto de un ticket sin PLU, la app calculaba los kilos con el precio de lista; si el carnicero había tipeado otro precio en la balanza, los kilos quedaban mal (la plata sí daba bien). Ahora, al elegir el producto se abre «Precio de esta venta», la misma ventana del PLU de precio especial, con el precio de lista ya puesto. Si coincide con el del papel, Enter; si no, se escribe el precio por kilo del ticket y los kilos salen bien. «Cancelar» deja la línea sin producto, como antes.
 
+### Efectivo por digital
+
+- **Se le puede cobrar un recargo al cliente.** Antes, si el cliente dejaba $100.000 en efectivo, se anotaban $100.000 y no había forma de cobrarle nada por el servicio. Ahora, en Menú → «Descuentos y recargos» se pone un % para el efectivo por digital (arranca en 0). Al cargar un efectivo por digital, la ventanita trae ese % (se puede cambiar o poner en 0 para esa vez) y muestra «Acreditar $95.000 · recargo $5.000». Al sobre van los $100.000 enteros. En el Historial y en el detalle del sobre se ve cuánto se acreditó y el recargo. Si se corrige el importe, el recargo se vuelve a calcular con el mismo %.
+- **«Descuentos» pasa a llamarse «Descuentos y recargos» y se ve todo junto.** Antes la ventana era angosta y había que bajar para encontrar los vales y los últimos cambios. Ahora es más ancha: el pago en efectivo a la izquierda y los vales, el efectivo por digital y quién cambió qué a la derecha, sin bajar.
+
 ### Mercadería recibida
 
 - **Cada visita muestra la cuenta de la cajera.** Antes, la fila decía «Pagado» y «Quedó debiendo» solo de la mercadería de esa visita: si a Guido le trajeron $1.187.300 y se le pagaron $1.300.000, mostraba «Pagado $1.187.300 · Quedó debiendo $0», y parecía que no se le debía nada. Ahora cada visita dice **Deuda anterior · Entró · Se pagó · Deuda que queda**: $2.440.692 + $1.187.300 − $1.300.000 = $2.327.992. Al abrir la visita, una línea dice cuánto de lo pagado fue a deuda vieja.

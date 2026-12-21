@@ -610,6 +610,13 @@
       "when": 1797878009737,
       "tag": "0086_merch_visit_debt",
       "breakpoints": true
+    },
+    {
+      "idx": 87,
+      "version": "6",
+      "when": 1797900000000,
+      "tag": "0087_digital_cash_surcharge",
+      "breakpoints": true
     }
   ]
 }

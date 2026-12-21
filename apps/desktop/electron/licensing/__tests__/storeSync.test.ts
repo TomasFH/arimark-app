@@ -251,8 +251,18 @@ describe('storeSync', () => {
       expect(row.butcherValeMinAmount).toBe(30000)
       expect(row.butcherValePercentAbove).toBe(10)
       expect(row.butcherValePercentBelow).toBe(5)
+      expect(row.digitalCashSurchargePercent).toBe(0)
       expect(row.discountRulesUpdatedAt).toBe('2026-12-09T15:00:00.000Z')
       expect(row.discountRulesPending).toBe(false)
+    })
+
+    it('el recargo del Efectivo por digital baja con los descuentos', async () => {
+      addCamarones()
+      remoteDoc({ digitalCashSurchargePercent: 5, discountRulesUpdatedAt: '2026-12-09T15:00:00.000Z' })
+
+      await pullStoresFromFirestore(TENANT)
+
+      expect(camarones().digitalCashSurchargePercent).toBe(5)
     })
 
     it('un dato viejo de la nube no pisa el más nuevo de esta PC: se vuelve a subir', async () => {
@@ -339,6 +349,7 @@ describe('storeSync', () => {
       expect(payload).not.toHaveProperty('cashDiscountMinAmount')
       expect(payload).not.toHaveProperty('butcherValeMinAmount')
       expect(payload).not.toHaveProperty('cashDiscountAudits')
+      expect(payload).not.toHaveProperty('digitalCashSurchargePercent')
     })
 
     it('un descuento cambiado acá sube con su fecha y queda al día', async () => {
@@ -347,6 +358,7 @@ describe('storeSync', () => {
         butcherValeMinAmount: 30000,
         butcherValePercentAbove: 10,
         butcherValePercentBelow: 5,
+        digitalCashSurchargePercent: 5,
         discountRulesUpdatedAt: '2026-12-09T15:00:00.000Z',
         discountRulesPending: true,
         syncedAt: null,
@@ -361,6 +373,7 @@ describe('storeSync', () => {
           butcherValeMinAmount: 30000,
           butcherValePercentAbove: 10,
           butcherValePercentBelow: 5,
+          digitalCashSurchargePercent: 5,
           discountRulesUpdatedAt: '2026-12-09T15:00:00.000Z',
         }),
         { merge: true },

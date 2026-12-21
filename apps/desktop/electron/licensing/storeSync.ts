@@ -33,6 +33,7 @@ import { STORE_SYNC_BOOTSTRAP, STORE_SYNC_UNARCHIVE } from './storeSyncMarkers'
 import {
   normalizeButcherValeDiscountRule,
   normalizeCashDiscountRule,
+  normalizeSurchargePercent,
   parseCashDiscountSchedule,
   parseHoursSchedule,
   serializeCashDiscountSchedule,
@@ -62,6 +63,8 @@ interface RemoteStoreDoc {
   butcherValeMinAmount?: number | null
   butcherValePercentAbove?: number | null
   butcherValePercentBelow?: number | null
+  /** Recargo del «Efectivo por digital», % entero. Ausente en documentos viejos = 0. */
+  digitalCashSurchargePercent?: number | null
   /** Último cambio de los descuentos. Sin esto (documento viejo) vale el último cambio anotado. */
   discountRulesUpdatedAt?: string | null
   /** Margen de la caja (igual en todos los locales). Gana el cambio más nuevo. */
@@ -85,7 +88,7 @@ interface RemoteCashDiscountAudit {
   previousPercent: number
   nextMinAmount: number
   nextPercent: number
-  kind: 'cash' | 'butcher_vale'
+  kind: 'cash' | 'butcher_vale' | 'digital_surcharge'
   previousPercentBelow: number | null
   nextPercentBelow: number | null
 }
@@ -110,7 +113,7 @@ function parseRemoteAudits(raw: unknown): RemoteCashDiscountAudit[] {
       previousPercent: Number(rec.previousPercent) || 0,
       nextMinAmount: Number(rec.nextMinAmount) || 0,
       nextPercent: Number(rec.nextPercent) || 0,
-      kind: rec.kind === 'butcher_vale' ? 'butcher_vale' : 'cash',
+      kind: rec.kind === 'butcher_vale' || rec.kind === 'digital_surcharge' ? rec.kind : 'cash',
       previousPercentBelow: optionalNumber(rec.previousPercentBelow),
       nextPercentBelow: optionalNumber(rec.nextPercentBelow),
     })
@@ -175,6 +178,7 @@ interface RemoteDiscountRules {
   butcherValeMinAmount: number
   butcherValePercentAbove: number
   butcherValePercentBelow: number
+  digitalCashSurchargePercent: number
   /** '' = sin fecha (documento viejo sin cambios anotados). */
   updatedAt: string
 }
@@ -203,6 +207,7 @@ function remoteDiscountRules(data: RemoteStoreDoc): RemoteDiscountRules {
     butcherValeMinAmount: butcher.minAmount,
     butcherValePercentAbove: butcher.percentAbove,
     butcherValePercentBelow: butcher.percentBelow,
+    digitalCashSurchargePercent: normalizeSurchargePercent(data.digitalCashSurchargePercent),
     updatedAt,
   }
 }
@@ -235,6 +240,7 @@ function reconcileDiscountRules(
     butcherValeMinAmount: remote.butcherValeMinAmount,
     butcherValePercentAbove: remote.butcherValePercentAbove,
     butcherValePercentBelow: remote.butcherValePercentBelow,
+    digitalCashSurchargePercent: remote.digitalCashSurchargePercent,
     discountRulesUpdatedAt: remote.updatedAt || null,
     discountRulesPending: false,
   }).where(eq(stores.id, id)).run()
@@ -349,6 +355,7 @@ function upsertStoreFromRemote(data: RemoteStoreDoc, docId: string, tenantId: st
     butcherValeMinAmount: discountRules.butcherValeMinAmount,
     butcherValePercentAbove: discountRules.butcherValePercentAbove,
     butcherValePercentBelow: discountRules.butcherValePercentBelow,
+    digitalCashSurchargePercent: discountRules.digitalCashSurchargePercent,
     discountRulesUpdatedAt: discountRules.updatedAt || null,
     discountRulesPending: false,
     cashMargin: cashMargin.margin,
@@ -451,6 +458,7 @@ export async function pushUnsyncedStores(tenantId: string): Promise<void> {
         payload.butcherValeMinAmount = s.butcherValeMinAmount ?? 0
         payload.butcherValePercentAbove = s.butcherValePercentAbove ?? 0
         payload.butcherValePercentBelow = s.butcherValePercentBelow ?? 0
+        payload.digitalCashSurchargePercent = s.digitalCashSurchargePercent ?? 0
         // Sin fecha (dato de antes de esta versión): las PCs usan el último cambio anotado.
         payload.discountRulesUpdatedAt = s.discountRulesUpdatedAt ?? null
         payload.cashDiscountAudits = auditsForPush(s.id)
