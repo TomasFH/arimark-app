@@ -85,6 +85,7 @@ Pantalla: Menú de la caja → Mercadería recibida (`src/routes/IngresosScreen.
 
 #### Proveedores (de los jefes)
 
+- ✅ **Hecho el 2026-12-21 (sin instalar), diseño A:** lista con buscador a la izquierda y la cuenta del proveedor al costado (`src/routes/ProvidersScreen.tsx`; la cuenta es `ProviderDebtHistoryModal` con `embedded`, y Mercadería recibida la sigue abriendo en ventana). El buscador de Proveedores queda hecho (nombre o teléfono). Lo que sigue abajo es el pedido original.
 - Para llenar la pantalla, rellena con espacio vacío. Se busca algo parecido a Pedidos o Fiados: mejor uso del espacio y un panel al costado para ver el detalle sin entrar en ventanas nuevas.
 
 #### Entre locales (de los jefes y de la caja)
@@ -232,7 +233,7 @@ Anotado el 2026-12-14, al cargar el balance semanal del 14/12. Hoy «Chorizo Ros
   - **Arreglado en código el 12/12 (falta probar en las PCs, sin commit):** saldo en vivo para la cajera al elegir el local (y al volver internet si entró sin conexión); lectura a la nube con 4 s de límite; sin respuesta, último saldo confirmado guardado en la PC más lo pendiente, con aviso «Saldo sin confirmar»; «Saldar deuda» sí registra el pago sin internet (es un hecho, no depende del saldo); «Ajustar deuda» (ahora calcula la diferencia la PC) y compensar no se hacen sin saldo confirmado; si un jefe ajusta mientras la caja de un local no se conecta hace más de 30 min, «Ajustar deuda» avisa (cada caja avisa su conexión cada 15 min en `ops/connection-<local>`, sin cambiar reglas); la sesión sin internet solo se corta por cuenta deshabilitada o contraseña cambiada. Migración 0081. Detalle en NOVEDADES «En preparación».
   - Pedido original — **Arreglo a planificar (Opus):** prender el saldo en vivo también para las cajeras; si la nube no contesta, no usar la suma local de toda la historia sino el último saldo conocido de la nube más lo pendiente, con aviso «saldo sin confirmar»; poner tiempo límite a la lectura; y que «Saldar», «Ajustar deuda» y el historial no dejen mover plata con un saldo sin confirmar.
   - Hasta arreglarlo, en Camarones: no usar «Saldar» con Oso ni «Ajustar deuda», y pagar según el cuaderno. Las correcciones de visitas sí se pueden hacer (no dependen del saldo que se ve), pero conviene esperar al arreglo para poder controlar el resultado.
-- Ideas que salen del caso (decidir si van): buscador en Proveedores; avisar cuando un gasto «Otros» lleva el nombre de un proveedor («¿Es un pago a Oso? Usá Saldar»).
+- Ideas que salen del caso (decidir si van): ~~buscador en Proveedores~~ (hecho); avisar cuando un gasto «Otros» lleva el nombre de un proveedor («¿Es un pago a Oso? Usá Saldar»).
 - Esto sube la prioridad del punto 3 de la tarea técnica de abajo: el saldo sin internet no es «algo menor», puede estar corrido en millones y llevar a pagar mal o a ajustar mal.
 - Sueltos, para la cajera: la mercadería del 7/12 no está en la app, y el tercer cajón del 9/12 tampoco. Si ese cajón se cobró como venta común, en la caja de ese turno habrá una diferencia de $64.000. Esta PC no tiene las ventas de Camarones, así que no se pudo ver.
 - No se sabe por qué la app tenía $869.830 al 4/12 y el cuaderno $0 al 7/12. Hace falta la página del cuaderno del 4 al 6/12. Puede ser un pago a Oso hecho fuera de la app. Ya no cambia el saldo.

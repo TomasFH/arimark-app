@@ -51,10 +51,7 @@ describe('ProvidersScreen — historial de Oso', () => {
   })
 
   it('no se rompe si el historial llega como lista, sin openings', async () => {
-    const user = userEvent.setup()
     render(<ProvidersScreen onBack={vi.fn()} onLogout={vi.fn()} />)
-    await user.click(await screen.findByRole('button', { name: 'Más acciones' }))
-    await user.click(screen.getByRole('menuitem', { name: 'Historial' }))
     expect(await screen.findByText(/dejó el saldo en/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Saldar deuda' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Ajustar deuda' })).toBeInTheDocument()
@@ -203,7 +200,6 @@ describe('ProvidersScreen — historial de Oso', () => {
   })
 
   it('el admin desde el hub abre el historial en Todos', async () => {
-    const user = userEvent.setup()
     window.hw.getStores = vi.fn().mockResolvedValue({
       ok: true,
       data: [
@@ -212,8 +208,6 @@ describe('ProvidersScreen — historial de Oso', () => {
       ],
     })
     render(<ProvidersScreen onBack={vi.fn()} onLogout={vi.fn()} />)
-    await user.click(await screen.findByRole('button', { name: 'Más acciones' }))
-    await user.click(screen.getByRole('menuitem', { name: 'Historial' }))
 
     const tabs = await screen.findByRole('tablist', { name: 'Local del historial' })
     expect(within(tabs).getByRole('tab', { name: 'Todos' })).toHaveAttribute('aria-selected', 'true')
@@ -318,5 +312,55 @@ describe('ProvidersScreen — historial de Oso', () => {
     await user.click(await screen.findByRole('button', { name: 'Ajustar deuda' }))
     await vi.waitFor(() => expect(window.hw.getStoreLastSeen).toHaveBeenCalled())
     expect(screen.queryByText(/Puede tener pagos sin subir/)).not.toBeInTheDocument()
+  })
+})
+
+describe('ProvidersScreen — lista con cuenta al costado', () => {
+  beforeEach(() => {
+    window.hw = {
+      getProvidersWithDebt: vi.fn().mockResolvedValue({
+        ok: true,
+        data: [
+          { id: 'p1', name: 'Oso', phone: '1112345678', total: 0, perStore: [] },
+          { id: 'p2', name: 'Guido', phone: null, total: 2327992, perStore: [{ storeId: CAMARONES, storeName: 'Camarones', balance: 2327992 }] },
+        ],
+      }),
+      getProviderDebtHistory: vi.fn().mockResolvedValue({ ok: true, data: { openings: [], events: [], confirmed: true } }),
+      getStores: vi.fn().mockResolvedValue({ ok: true, data: [] }),
+      getStoreLastSeen: vi.fn().mockResolvedValue({ ok: true, data: { lastSeenAt: null } }),
+      getUiSettings: vi.fn().mockResolvedValue({ ok: true, data: { zoomFactor: 1, colorScheme: 'light' } }),
+      setUiSettings: vi.fn().mockResolvedValue({ ok: true }),
+      onUiSettingsChanged: vi.fn(() => () => undefined),
+    } as unknown as typeof window.hw
+  })
+
+  it('abre la cuenta del primero (el que más debe) sin ventana nueva', async () => {
+    render(<ProvidersScreen onBack={vi.fn()} onLogout={vi.fn()} />)
+    const panel = await screen.findByRole('region', { name: 'Cuenta del proveedor' })
+    expect(await within(panel).findByRole('heading', { name: 'Guido' })).toBeInTheDocument()
+    expect(window.hw.getProviderDebtHistory).toHaveBeenCalledWith({ providerId: 'p2' })
+  })
+
+  it('al tocar otro proveedor, el panel muestra su cuenta', async () => {
+    const user = userEvent.setup()
+    render(<ProvidersScreen onBack={vi.fn()} onLogout={vi.fn()} />)
+    await user.click(await screen.findByRole('button', { name: /Oso/ }))
+    const panel = screen.getByRole('region', { name: 'Cuenta del proveedor' })
+    expect(await within(panel).findByRole('heading', { name: 'Oso' })).toBeInTheDocument()
+  })
+
+  it('el buscador filtra por nombre y por teléfono', async () => {
+    const user = userEvent.setup()
+    render(<ProvidersScreen onBack={vi.fn()} onLogout={vi.fn()} />)
+    const box = await screen.findByRole('searchbox', { name: 'Buscar proveedor' })
+    await user.type(box, 'gui')
+    expect(screen.queryByRole('button', { name: /Oso/ })).not.toBeInTheDocument()
+    await user.clear(box)
+    await user.type(box, '1234')
+    expect(screen.getByRole('button', { name: /Oso/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Guido/ })).not.toBeInTheDocument()
+    await user.clear(box)
+    await user.type(box, 'zzz')
+    expect(screen.getByText('Ningún proveedor coincide con la búsqueda.')).toBeInTheDocument()
   })
 })
