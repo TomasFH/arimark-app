@@ -99,6 +99,7 @@ Pantalla: Menú de la caja → Mercadería recibida (`src/routes/IngresosScreen.
 - **Qué molesta:** lo de abajo. «Vales de la semana» es plano y apila los vales uno abajo del otro; con muchos escalaría mal. Y la parte chica donde se carga el vale nuevo (con productos o adelanto en efectivo), sobre todo «con productos».
 - **Qué se busca:** otra forma de consultar los vales de la semana y de cargar uno nuevo.
 - **Dónde:** `src/routes/ValesModal.tsx`.
+- ✅ **Hecho el 2026-12-21 (sin instalar):** ventana ancha de alto fijo, carga del vale a la izquierda y vales de la semana a la derecha con desplazamiento propio; la lista de ítems del vale en armado se desplaza sola con el total fijo. Mismos cálculos, descuento y precio abierto.
 
 ### Prioridad media
 
