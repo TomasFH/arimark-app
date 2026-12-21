@@ -90,7 +90,8 @@ Pantalla: Menú de la caja → Mercadería recibida (`src/routes/IngresosScreen.
 
 #### Entre locales (de los jefes y de la caja)
 
-- No gusta para nada: es sencillo y la información se muestra en la misma sección y la estira (lo mismo que pasa con el cebo).
+- ✅ **Hecho:** carga a la izquierda, lista de la semana a la derecha con desplazamiento propio y filtro Todos / Pendientes. Falta que los jefes y las cajeras la prueben.
+- No gustaba para nada: era sencillo y la información se mostraba en la misma sección y la estiraba (lo mismo que pasaba con el cebo).
 
 #### Ventana de Vales (caja)
 

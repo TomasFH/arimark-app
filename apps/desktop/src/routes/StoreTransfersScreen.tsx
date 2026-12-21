@@ -50,6 +50,7 @@ export default function StoreTransfersScreen({ session, onBack, onLogout }: Prop
   const [rows, setRows] = useState<StoreTransferRow[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [filter, setFilter] = useState<'all' | 'pending'>('all')
   const week = mondayWeekRange(weekOffset)
   const storeName = new Map(stores.map(store => [store.id, store.name]))
 
@@ -98,6 +99,11 @@ export default function StoreTransfersScreen({ session, onBack, onLogout }: Prop
   }
 
   const caption = formatWeekRangeLabel(week.startYmd, week.endInclusiveYmd)
+  const pendingCount = rows.filter(row => row.status === 'pending').length
+  const visibleRows = useMemo(
+    () => (filter === 'pending' ? rows.filter(row => row.status === 'pending') : rows),
+    [rows, filter],
+  )
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-app text-ink">
@@ -113,46 +119,76 @@ export default function StoreTransfersScreen({ session, onBack, onLogout }: Prop
         )}
       />
       <SuggestLayer className="min-h-0 flex-1">
-      <div className="min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]">
-        <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-6 py-5">
-          <div className="flex items-center justify-between gap-3">
-            <Button variant="secondary" size="sm" disabled={weekOffset <= MIN_WEEK_OFFSET} onClick={() => setWeekOffset(value => value - 1)}>
-              Semana anterior
-            </Button>
-            <p className="min-w-0 truncate text-sm text-muted" title={caption}>{caption}</p>
-            <Button variant="secondary" size="sm" disabled={weekOffset === 0} onClick={() => setWeekOffset(value => value + 1)}>
-              Semana siguiente
-            </Button>
-          </div>
+        <div className="flex h-full min-h-0 gap-4 px-6 py-4">
+          <aside className="flex min-h-0 w-[22rem] shrink-0 flex-col rounded-xl border border-line bg-panel">
+            <TransferForm
+              stores={stores}
+              defaultFromStoreId={session.storeId ?? ''}
+              onCreated={() => reloadList(false)}
+            />
+          </aside>
 
-          <TransferForm
-            stores={stores}
-            defaultFromStoreId={session.storeId ?? ''}
-            onCreated={() => reloadList(false)}
-          />
-
-          {error && <p className="truncate text-sm text-danger" title={error}>{error}</p>}
-          {loading && <p className="text-sm text-muted">Cargando…</p>}
-          {!loading && rows.length === 0 && (
-            <p className="text-sm text-muted">No hay mercadería en esta semana.</p>
-          )}
-          <ul className="space-y-3">
-            {rows.map(row => (
-              <li key={row.id} className="rounded-xl border border-line bg-panel p-4">
-                <TransferRow
-                  row={row}
-                  session={session}
-                  fromName={storeName.get(row.fromStoreId) ?? row.fromStoreId}
-                  toName={storeName.get(row.toStoreId) ?? row.toStoreId}
-                  onChanged={() => reloadList(false)}
-                />
-              </li>
-            ))}
-          </ul>
+          <section className="flex min-h-0 min-w-0 flex-1 flex-col rounded-xl border border-line bg-panel">
+            <div className="flex shrink-0 items-center justify-between gap-3 border-b border-line px-4 py-3">
+              <div className="flex gap-1" role="tablist" aria-label="Filtrar envíos">
+                <FilterTab active={filter === 'all'} onClick={() => setFilter('all')}>
+                  {`Todos (${rows.length})`}
+                </FilterTab>
+                <FilterTab active={filter === 'pending'} onClick={() => setFilter('pending')}>
+                  {`Pendientes (${pendingCount})`}
+                </FilterTab>
+              </div>
+              <div className="flex min-w-0 items-center gap-2">
+                <Button variant="secondary" size="sm" disabled={weekOffset <= MIN_WEEK_OFFSET} onClick={() => setWeekOffset(value => value - 1)}>
+                  Semana anterior
+                </Button>
+                <Button variant="secondary" size="sm" disabled={weekOffset === 0} onClick={() => setWeekOffset(value => value + 1)}>
+                  Semana siguiente
+                </Button>
+              </div>
+            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]">
+              {error && <p className="truncate px-4 py-3 text-sm text-danger" title={error}>{error}</p>}
+              {loading && <p className="px-4 py-3 text-sm text-muted">Cargando…</p>}
+              {!loading && visibleRows.length === 0 && (
+                <p className="px-4 py-3 text-sm text-muted">
+                  {filter === 'pending' ? 'No hay envíos pendientes en esta semana.' : 'No hay mercadería en esta semana.'}
+                </p>
+              )}
+              <ul className="divide-y divide-line">
+                {visibleRows.map(row => (
+                  <li key={row.id} className="px-4 py-3">
+                    <TransferRow
+                      row={row}
+                      session={session}
+                      fromName={storeName.get(row.fromStoreId) ?? row.fromStoreId}
+                      toName={storeName.get(row.toStoreId) ?? row.toStoreId}
+                      onChanged={() => reloadList(false)}
+                    />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </section>
         </div>
-      </div>
       </SuggestLayer>
     </div>
+  )
+}
+
+function FilterTab({ active, onClick, children }: { active: boolean; onClick: () => void; children: string }) {
+  return (
+    <button
+      type="button"
+      role="tab"
+      aria-selected={active}
+      onClick={onClick}
+      className={`rounded-lg px-3 py-1.5 text-sm ${
+        active ? 'bg-accent-soft font-semibold text-ink' : 'text-muted hover:bg-hover'
+      }`}
+    >
+      {children}
+    </button>
   )
 }
 
@@ -356,13 +392,14 @@ function TransferForm({
 
   return (
     <form
-      className="space-y-3 rounded-xl border border-line bg-panel p-4"
+      className="flex min-h-0 flex-1 flex-col"
       onSubmit={event => {
         event.preventDefault()
         void save()
       }}
     >
-      <h2 className="text-sm font-semibold text-ink">Mercadería que pasa</h2>
+      <h2 className="shrink-0 border-b border-line px-4 py-3 text-sm font-semibold text-ink">Mercadería que pasa</h2>
+      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4 [scrollbar-gutter:stable]">
       <label className="block space-y-1">
         <span className="text-xs text-muted">Producto</span>
         <input
@@ -483,16 +520,31 @@ function TransferForm({
           </select>
         </label>
       </div>
-      <label className="block space-y-1">
-        <span className="text-xs text-muted">Fecha</span>
-        <input
-          type="date"
-          aria-label="Fecha"
-          value={date}
-          onChange={event => setDate(event.target.value)}
-          className="h-9 w-full rounded-lg border border-line bg-input px-2 text-sm text-ink"
-        />
-      </label>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="block space-y-1">
+          <span className="text-xs text-muted">Fecha</span>
+          <input
+            type="date"
+            aria-label="Fecha"
+            value={date}
+            onChange={event => setDate(event.target.value)}
+            className="h-9 w-full rounded-lg border border-line bg-input px-2 text-sm text-ink"
+          />
+        </label>
+        <label className="block space-y-1">
+          <span className="text-xs text-muted">Valor estimado</span>
+          <NumericInput
+            aria-label="Valor estimado"
+            value={valueRaw}
+            onChange={next => {
+              valueEditedRef.current = true
+              setValueRaw(next)
+            }}
+            className="h-9 w-full rounded-lg border border-line bg-input px-2 text-sm text-ink"
+          />
+        </label>
+      </div>
+      <p className="text-xs text-muted">El valor es opcional. No es una compra ni un gasto.</p>
       <label className="block space-y-1">
         <span className="text-xs text-muted">Nota</span>
         <input
@@ -502,21 +554,11 @@ function TransferForm({
           className="h-9 w-full rounded-lg border border-line bg-input px-2 text-sm text-ink"
         />
       </label>
-      <label className="block space-y-1">
-        <span className="text-xs text-muted">Valor estimado</span>
-        <NumericInput
-          aria-label="Valor estimado"
-          value={valueRaw}
-          onChange={next => {
-            valueEditedRef.current = true
-            setValueRaw(next)
-          }}
-          className="h-9 w-full rounded-lg border border-line bg-input px-2 text-sm text-ink"
-        />
-        <span className="text-xs text-muted">Opcional. No es una compra ni un gasto.</span>
-      </label>
-      {error && <p className="truncate text-sm text-danger" title={error}>{error}</p>}
-      <Button type="submit" disabled={saving}>Guardar</Button>
+      </div>
+      <div className="shrink-0 space-y-2 border-t border-line p-4">
+        {error && <p className="truncate text-sm text-danger" title={error}>{error}</p>}
+        <Button type="submit" disabled={saving} className="w-full">Guardar</Button>
+      </div>
     </form>
   )
 }
@@ -573,18 +615,21 @@ function TransferRow({
 
   return (
     <div className="space-y-2">
-      <div className="flex min-w-0 items-center gap-2">
+      <div className="flex min-w-0 items-center gap-3">
         <p className="min-w-0 flex-1 truncate text-sm font-semibold text-ink" title={row.productName}>{row.productName}</p>
-        <span className="shrink-0 text-xs text-muted">{label}</span>
+        <span className="shrink-0 text-sm text-ink">{quantityText(row.quantity, row.unit)}</span>
+        <span className="shrink-0 rounded-full border border-line px-2 py-0.5 text-xs text-muted">{label}</span>
       </div>
-      <p className="truncate text-sm text-muted" title={route}>{`${quantityText(row.quantity, row.unit)} · ${route}`}</p>
-      {row.estimatedValue != null && (
-        <p className="text-sm text-ink">{`Valor estimado ${formatARS(row.estimatedValue)}`}</p>
-      )}
+      <div className="flex min-w-0 items-center gap-3 text-sm text-muted">
+        <p className="min-w-0 flex-1 truncate" title={route}>{route}</p>
+        {row.estimatedValue != null && (
+          <p className="shrink-0 text-ink">{`Valor estimado ${formatARS(row.estimatedValue)}`}</p>
+        )}
+      </div>
       {row.notes && <p className="truncate text-sm text-muted" title={row.notes}>{row.notes}</p>}
       {row.status === 'pending' && (
-        <div className="flex flex-wrap items-end gap-2">
-          <label className="min-w-0 flex-1 space-y-1">
+        <div className="flex items-end gap-2">
+          <label className="w-44 space-y-1">
             <span className="text-xs text-muted">Cantidad recibida</span>
             {row.unit === 'kg' ? (
               <DecimalInput

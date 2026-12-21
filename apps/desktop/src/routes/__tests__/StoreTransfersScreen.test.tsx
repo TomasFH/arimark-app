@@ -71,6 +71,19 @@ describe('StoreTransfersScreen', () => {
     })
   })
 
+  it('filtra los pendientes y muestra la cantidad de cada grupo', async () => {
+    const user = userEvent.setup()
+    const done: StoreTransferRow = { ...ROW, id: '22222222-2222-4222-8222-222222222222', productName: 'Asado', status: 'confirmed', receivedQuantity: 4 }
+    vi.mocked(window.hw.listStoreTransfers).mockResolvedValue({ ok: true, data: [ROW, done] })
+    render(<StoreTransfersScreen session={{ userId: 'ana', role: 'cashier', storeId: 'norte' }} onBack={vi.fn()} onLogout={vi.fn()} />)
+    await screen.findByText('Asado')
+    expect(screen.getByRole('tab', { name: 'Todos (2)' })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('tab', { name: 'Pendientes (1)' }))
+    expect(screen.getByText('Vacío')).toBeInTheDocument()
+    expect(screen.queryByText('Asado')).not.toBeInTheDocument()
+  })
+
   it('guarda sin valor estimado y confirma la cantidad recibida', async () => {
     const user = userEvent.setup()
     render(<StoreTransfersScreen session={{ userId: 'ana', role: 'cashier', storeId: 'norte' }} onBack={vi.fn()} onLogout={vi.fn()} />)

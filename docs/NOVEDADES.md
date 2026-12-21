@@ -17,6 +17,10 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 
 - **La ventana de Sebo ya no se estira.** Antes, cada entrega de sebo o huesos sumaba una fila y la ventana crecía. Ahora es ancha y siempre del mismo tamaño: a la izquierda se anota y a la derecha están las entregas de la semana, que se desplazan solas. Arriba de la lista se ve el total de kilos de la semana y cuántas entregas hubo, y cada entrega muestra también el día en que se cargó.
 
+### Entre locales
+
+- **La pantalla ya no se estira.** Antes, el formulario y todos los envíos de la semana iban uno abajo del otro en una columna angosta, y la pantalla crecía con cada envío. Ahora a la izquierda se carga el envío y a la derecha está la lista de la semana, que se desplaza sola. Arriba de la lista se puede ver «Todos» o solo los «Pendientes», con la cantidad de cada grupo, y confirmar la cantidad recibida se hace en la misma fila.
+
 ### Avisos
 
 - **Avisos nuevos.** Antes, cada pantalla avisaba a su manera: un texto suelto, un cuadro fijo o nada. Ahora todas muestran el mismo cartel chico, de color suave, que entra y sale solo, con una barra que marca cuánto le queda. La venta se avisa dentro del recuadro «Total de la Venta», sin mover el total ni tapar «Cobrar»; los demás avisos salen arriba al centro. Con el mouse encima se frena; la cruz lo cierra. Verde es que salió bien, amarillo un aviso (por ejemplo, algo anulado) y rojo algo importante. Si salen varios se apilan, como mucho 3.
