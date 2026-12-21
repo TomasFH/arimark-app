@@ -9,6 +9,7 @@
 import { useState, useEffect, useRef } from 'react'
 import PluManagerPanel from './PluManagerPanel'
 import { clearShiftConsultCache } from '../lib/shiftConsultCache'
+import { seedDevScreens } from '../lib/devScreenSamples'
 import SystelTestPanel from './SystelTestPanel'
 import type { HardwareStatus, HardwareConfig } from '../types/hw-api'
 
@@ -252,7 +253,7 @@ function EventLog({ entries }: { entries: LogEntry[] }) {
 // Sub-componente: tab Ventas de prueba (solo dev)
 // ---------------------------------------------------------------------------
 
-function SalesTab({ onLog, onDataChanged }: { onLog: (entry: Omit<LogEntry, 'id'>) => void; onDataChanged?: () => void }) {
+function SalesTab({ onLog, onDataChanged, storeId }: { onLog: (entry: Omit<LogEntry, 'id'>) => void; onDataChanged?: () => void; storeId?: string }) {
   const [count, setCount] = useState('10')
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState('')
@@ -315,6 +316,7 @@ function SalesTab({ onLog, onDataChanged }: { onLog: (entry: Omit<LogEntry, 'id'
           <p className={`text-[10px] ${msg.startsWith('Error') ? 'text-red-400' : 'text-green-400'}`}>{msg}</p>
         )}
       </div>
+      {storeId && <ScreensSampleBlock onLog={onLog} onDataChanged={onDataChanged} storeId={storeId} />}
       <ShiftSampleBlock onLog={onLog} onDataChanged={onDataChanged} />
       <CashStatusSampleBlock onLog={onLog} onDataChanged={onDataChanged} />
       <WeekOrdersBlock onLog={onLog} onDataChanged={onDataChanged} />
@@ -415,6 +417,51 @@ function ShiftSampleBlock({ onLog, onDataChanged }: { onLog: (entry: Omit<LogEnt
   )
 }
 
+/** Datos para probar pantallas: Mercadería, Proveedores, Sebo, Entre locales y Vales. */
+function ScreensSampleBlock({ onLog, onDataChanged, storeId }: { onLog: (entry: Omit<LogEntry, 'id'>) => void; onDataChanged?: () => void; storeId: string }) {
+  const [busy, setBusy] = useState(false)
+  const [report, setReport] = useState<{ done: string[]; skipped: string[] } | null>(null)
+
+  async function load() {
+    setBusy(true)
+    setReport(null)
+    try {
+      const result = await seedDevScreens(window.hw, storeId)
+      setReport(result)
+      onLog({ time: nowTime(), level: result.skipped.length > 0 ? 'warn' : 'info', message: `Datos para pantallas: ${result.done.length} partes cargadas, ${result.skipped.length} salteadas` })
+      onDataChanged?.()
+    } catch (err) {
+      setReport({ done: [], skipped: [String(err)] })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="rounded-lg bg-raised p-3 space-y-2">
+      <p className="text-[10px] font-bold uppercase tracking-wide text-muted">Datos para probar pantallas</p>
+      <p className="text-[10px] text-muted leading-relaxed">
+        Visitas de mercadería con deuda (Mercadería recibida y Proveedores), 18 entregas de sebo,
+        14 envíos entre locales y vales de dos empleados. Se cargan como los cargaría una cajera,
+        en el turno abierto. Mejor con un jefe (crea local y empleados si faltan). Cada clic suma más.
+      </p>
+      <button
+        onClick={() => void load()}
+        disabled={busy}
+        className="w-full rounded border border-success/40 bg-success/15 py-1.5 text-xs font-semibold text-success hover:bg-success/20 disabled:opacity-40"
+      >
+        {busy ? 'Cargando…' : 'Cargar datos para pantallas'}
+      </button>
+      {report && (
+        <div className="space-y-1 text-[10px]">
+          {report.done.map(line => <p key={line} className="text-green-400">✓ {line}</p>)}
+          {report.skipped.map(line => <p key={line} className="text-red-400">✗ {line}</p>)}
+        </div>
+      )}
+    </div>
+  )
+}
+
 /** Turnos cerrados con cada estado de caja, para ver el Historial. */
 function CashStatusSampleBlock({ onLog, onDataChanged }: { onLog: (entry: Omit<LogEntry, 'id'>) => void; onDataChanged?: () => void }) {
   const [busy, setBusy] = useState(false)
@@ -463,7 +510,7 @@ function CashStatusSampleBlock({ onLog, onDataChanged }: { onLog: (entry: Omit<L
 // Componente principal
 // ---------------------------------------------------------------------------
 
-export default function DevToolsPanel({ onDataChanged }: { onDataChanged?: () => void } = {}) {
+export default function DevToolsPanel({ onDataChanged, storeId }: { onDataChanged?: () => void; storeId?: string } = {}) {
   if (APP_ENV === 'production') return null
 
   const isSandbox = APP_ENV === 'dev'
@@ -566,7 +613,7 @@ export default function DevToolsPanel({ onDataChanged }: { onDataChanged?: () =>
 
           {tab === 'sales' && (
             <div className="space-y-2">
-              <SalesTab onLog={addLog} onDataChanged={onDataChanged} />
+              <SalesTab onLog={addLog} onDataChanged={onDataChanged} storeId={storeId} />
               <EventLog entries={logEntries} />
             </div>
           )}

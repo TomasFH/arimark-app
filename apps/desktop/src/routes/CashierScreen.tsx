@@ -1730,7 +1730,7 @@ export default function CashierScreen({
                 </div>
               </div>
 
-              <DevToolsPanel onDataChanged={refreshBalance} />
+              <DevToolsPanel onDataChanged={refreshBalance} storeId={session.storeId} />
             </div>
 
           </div>
