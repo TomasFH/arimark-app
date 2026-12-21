@@ -17,6 +17,7 @@ import NumericInput from './NumericInput'
 import { Button, CollapseReveal, Modal } from './ui'
 import { parseNumericInput } from '../lib/numericInput'
 import type { ClosedSaleMethod } from '../types/hw-api'
+import { showAppToast } from './ui/AppToast'
 
 export type ShiftCorrectionAction = 'void_sale' | 'add_sale' | 'add_expense' | 'void_expense' | 'correct_inject'
 
@@ -98,6 +99,14 @@ const TITLES: Record<ShiftCorrectionAction, string> = {
   add_expense: 'Agregar gasto olvidado',
   void_expense: 'Anular gasto',
   correct_inject: 'Corregir importe del ingreso',
+}
+
+const DONE: Record<ShiftCorrectionAction, string> = {
+  void_sale: 'Venta anulada',
+  add_sale: 'Venta agregada',
+  add_expense: 'Gasto agregado',
+  void_expense: 'Gasto anulado',
+  correct_inject: 'Ingreso corregido',
 }
 
 const CONFIRM: Record<ShiftCorrectionAction, string> = {
@@ -185,6 +194,7 @@ export function ShiftCorrectionModal({
       setError(r.error ?? 'No se pudo guardar.')
       return
     }
+    showAppToast(DONE[action], action.startsWith('void_') ? 'warning' : 'success')
     onDone()
   }
 

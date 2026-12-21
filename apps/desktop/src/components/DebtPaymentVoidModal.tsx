@@ -8,6 +8,7 @@ import { DEBT_CANCEL_REASON_MAX, DEBT_CANCEL_REASON_MIN } from '@carniceria/shar
 import { formatARS, toLocalTime } from '../lib/datetime'
 import { Button, Modal } from './ui'
 import type { DebtPaymentMethod } from '../types/hw-api'
+import { showAppToast } from './ui/AppToast'
 
 export interface DebtPaymentToVoid {
   /** Cualquier parte del cobro: el motor anula todas. */
@@ -62,6 +63,7 @@ export default function DebtPaymentVoidModal({ payment, onClose, onDone }: Props
       reasonRef.current?.focus()
       return
     }
+    showAppToast('Cobro anulado', 'warning')
     onDone()
   }
 

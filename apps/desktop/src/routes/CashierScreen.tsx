@@ -42,6 +42,8 @@ import { addBagToCart, collapseDuplicateBags, removeBagQuantity } from '../lib/b
 import { useCatalogSyncReload } from '../lib/useCatalogSyncReload'
 import { cartSections, cartTicketGrouping, linesInDisplayOrder, saleTicketRecords, ticketNoByLine, type CartTicketTotal } from '../lib/cartTickets'
 import CatalogQuickSearch from '../components/CatalogQuickSearch'
+import { showAppToast } from '../components/ui/AppToast'
+import { saleConfirmedMessage } from '../lib/saleToast'
 
 interface Props {
   session: SessionInfo
@@ -600,7 +602,6 @@ export default function CashierScreen({
   const [debtError, setDebtError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
-  const [lastSaleId, setLastSaleId] = useState<string | null>(null)
   const [cashInHand, setCashInHand] = useState<number | null>(null)
   const [sobreAparte, setSobreAparte] = useState(0)
   /** La cuenta de la caja en vivo, para el detalle al tocar «en caja». */
@@ -787,7 +788,6 @@ export default function CashierScreen({
       depositPayments: pendingOrderCart.depositPayments,
     })
     setError('')
-    setLastSaleId(null)
     onOrderCartConsumed?.()
   // Solo ejecutar cuando el POS se activa con un carrito pendiente
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -825,7 +825,6 @@ export default function CashierScreen({
     const seq = ++scanSeqRef.current
     setCart(prev => [...prev, { ...priced, scaleSource, seq, localId: `tmp-${crypto.randomUUID()}` }])
     setError('')
-    setLastSaleId(null)
   }, [specialPriceByProductId])
 
   const railPanelOpen = showValesModal || showExpenseModal || showSalesModal
@@ -863,7 +862,6 @@ export default function CashierScreen({
       const total: CartTicketTotal = { ...code.total, id: crypto.randomUUID(), seq: ++scanSeqRef.current }
       setTicketTotals(prev => [...prev, total])
       setError('')
-      setLastSaleId(null)
       flashScannedName(`Total del ticket ${formatARS(code.total.amount)}`)
       return
     }
@@ -956,7 +954,6 @@ export default function CashierScreen({
   function addBag(product: ProductRow, quantity: number) {
     setCart(prev => addBagToCart(prev, product, quantity, `tmp-${crypto.randomUUID()}`))
     setError('')
-    setLastSaleId(null)
   }
 
   function removeBag(productId: string, quantity: number) {
@@ -991,7 +988,6 @@ export default function CashierScreen({
     setCart([])
     setTicketTotals([])
     setError('')
-    setLastSaleId(null)
     setActiveOrder(null)
   }
 
@@ -1042,7 +1038,7 @@ export default function CashierScreen({
         setError(result.error ?? 'Error al procesar la venta.')
         return
       }
-      setLastSaleId(result.data.saleId)
+      showAppToast(saleConfirmedMessage(payments))
       if (activeOrder?.orderId) clearOrderChargeDraft(activeOrder.orderId)
       setCart([])
       setTicketTotals([])
@@ -1062,7 +1058,6 @@ export default function CashierScreen({
       return
     }
     setError('')
-    setLastSaleId(null)
     setPaymentInitialMethod(method === 'split' ? undefined : method)
     setPaymentInitialSplit(method === 'split')
     setShowPaymentModal(true)
@@ -1147,6 +1142,7 @@ export default function CashierScreen({
         return
       }
       if (activeOrder?.orderId) clearOrderChargeDraft(activeOrder.orderId)
+      showAppToast('Venta fiada registrada')
       setShowDebtModal(false)
       setCart([])
       setTicketTotals([])
@@ -1642,11 +1638,6 @@ export default function CashierScreen({
                   {error && (
                     <div className="rounded-lg px-3 py-2 bg-[color-mix(in_srgb,var(--danger)_12%,transparent)]">
                       <p className="text-xs text-danger">{error}</p>
-                    </div>
-                  )}
-                  {lastSaleId && (
-                    <div className="rounded-lg px-3 py-2 bg-[color-mix(in_srgb,var(--success)_12%,transparent)]">
-                      <p className="text-xs text-success">Venta confirmada</p>
                     </div>
                   )}
 

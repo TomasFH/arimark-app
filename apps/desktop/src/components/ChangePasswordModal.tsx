@@ -6,6 +6,7 @@ import { useState } from 'react'
 import { newPasswordIssue, MAX_AUTH_PASSWORD_LENGTH } from '../lib/passwordRules'
 import { PASSWORD_RESET_SENT_MESSAGE } from '../lib/passwordCopy'
 import { Button, Modal } from './ui'
+import { showAppToast } from './ui/AppToast'
 
 interface Props {
   onClose: () => void
@@ -43,7 +44,8 @@ export default function ChangePasswordModal({ onClose }: Props) {
         setRequiresMail(result.code === 'REQUIRES_REAUTH' || result.code === 'WRONG_PASSWORD')
         return
       }
-      setNotice(isDev ? 'Modo pruebas: no se cambió nada en Firebase.' : 'Contraseña actualizada.')
+      if (isDev) showAppToast('Modo pruebas: no se cambió nada en Firebase.', 'warning')
+      else showAppToast('Contraseña actualizada')
       setCurrentPassword('')
       setNewPassword('')
       setConfirmPassword('')

@@ -36,6 +36,7 @@ import {
   valeInLocalWeek,
   type SalaryValeLine,
 } from '../lib/salaryWeekView'
+import { showAppToast } from '../components/ui/AppToast'
 
 function normalize(s: string): string {
   return s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
@@ -77,7 +78,6 @@ export default function SalaryPaymentModal({ onClose, onPaid, isBoss = false }: 
   const [voidingId, setVoidingId] = useState<string | null>(null)
   const [voidReason, setVoidReason] = useState('')
   const [voidError, setVoidError] = useState<string | null>(null)
-  const [voidNotice, setVoidNotice] = useState<string | null>(null)
   const voidReasonRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
@@ -257,9 +257,9 @@ export default function SalaryPaymentModal({ onClose, onPaid, isBoss = false }: 
       setVoidError(res.error ?? 'No se pudo anular el pago.')
       return
     }
-    setVoidNotice(res.data.moneyBack
-      ? null
-      : 'Pago anulado. La plata se corrige desde la PC donde se abrió ese turno.')
+    showAppToast(res.data.moneyBack
+      ? 'Pago anulado'
+      : 'Pago anulado. La plata se corrige desde la PC donde se abrió ese turno.', 'warning')
     setVoidingId(null)
     setVoidReason('')
     onPaid?.()
@@ -291,6 +291,7 @@ export default function SalaryPaymentModal({ onClose, onPaid, isBoss = false }: 
       return
     }
     setSaving(false)
+    showAppToast('Sueldo pagado')
     setPayingId(null)
     onPaid?.()
     invalidateSalaryWeekRemoteCache(weekStart)
@@ -351,10 +352,6 @@ export default function SalaryPaymentModal({ onClose, onPaid, isBoss = false }: 
               placeholder="Buscar empleado…"
               className="w-full rounded-lg border border-line bg-panel px-3 py-2 text-sm text-ink placeholder:text-subtle focus:outline-none focus:border-line-accent"
             />
-          )}
-
-          {voidNotice && (
-            <p className="text-[11px] text-muted">{voidNotice}</p>
           )}
 
           {!loading && !isCurrentWeek && (

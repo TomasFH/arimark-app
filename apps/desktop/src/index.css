@@ -217,16 +217,37 @@
 @keyframes toast-in {
   from {
     opacity: 0;
-    transform: translateY(-8px);
+    transform: translateX(24px);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: translateX(0);
   }
+}
+
+@keyframes toast-out {
+  to {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+}
+
+@keyframes toast-countdown {
+  from { transform: scaleX(1); }
+  to   { transform: scaleX(0); }
 }
 
 .animate-toast-in {
   animation: toast-in 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-toast-out {
+  animation: toast-out 0.18s ease-in both;
+}
+
+.toast-countdown {
+  transform-origin: left;
+  animation: toast-countdown linear forwards;
 }
 
 /* Estirar: el panel sigue el contenido real. Autocomplete va en SuggestPopover. */
@@ -244,7 +265,8 @@
   .height-reveal {
     transition: none;
   }
-  .animate-toast-in {
+  .animate-toast-in,
+  .animate-toast-out {
     animation: none;
   }
 }

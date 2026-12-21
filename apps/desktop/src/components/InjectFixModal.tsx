@@ -9,6 +9,7 @@ import { parseNumericInput } from '../lib/numericInput'
 import { formatARS, toLocalTime } from '../lib/datetime'
 import { Button, Modal } from './ui'
 import type { ShiftInjectRow } from '../types/hw-api'
+import { showAppToast } from './ui/AppToast'
 
 export type InjectFixMode = 'correct' | 'void'
 
@@ -73,6 +74,7 @@ export default function InjectFixModal({ row, mode, onClose, onDone }: Props) {
       reasonRef.current?.focus()
       return
     }
+    showAppToast(correcting ? 'Ingreso corregido' : 'Ingreso anulado', correcting ? 'success' : 'warning')
     onDone()
   }
 

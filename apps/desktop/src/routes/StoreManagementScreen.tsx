@@ -16,6 +16,7 @@ import {
   validateWeekSchedule,
   type StoreHoursBlock,
 } from '@carniceria/shared'
+import { showAppToast } from '../components/ui/AppToast'
 
 interface Props {
   onBack: () => void
@@ -38,7 +39,6 @@ export default function StoreManagementScreen({ onBack }: Props) {
   const [saveError, setSaveError] = useState<string | null>(null)
 
   // Feedback de guardado exitoso (solo para edición, no para creación)
-  const [saveSuccessMsg, setSaveSuccessMsg] = useState<string | null>(null)
 
   // Confirmación de eliminación
   const [deleteTarget, setDeleteTarget] = useState<StoreRow | null>(null)
@@ -108,8 +108,7 @@ export default function StoreManagementScreen({ onBack }: Props) {
       if (!r.ok) { setSaveError(r.error); return }
       setStores(prev => prev.map(s => s.id === r.data.id ? { ...r.data, archivedAt: s.archivedAt } : s))
       setModal(null)
-      setSaveSuccessMsg('Cambios guardados')
-      setTimeout(() => setSaveSuccessMsg(null), 2500)
+      showAppToast('Cambios guardados')
       return
     }
 
@@ -189,10 +188,6 @@ export default function StoreManagementScreen({ onBack }: Props) {
 
         {loading && <p className="text-sm text-muted">Cargando…</p>}
         {error && <p className="text-sm text-danger">{error}</p>}
-
-        {saveSuccessMsg && (
-          <p className="mb-3 text-sm text-success">{saveSuccessMsg}</p>
-        )}
 
         {!loading && !error && (
           <>

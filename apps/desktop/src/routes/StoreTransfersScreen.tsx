@@ -22,6 +22,7 @@ import { Button, SuggestLayer, SuggestPopover } from '../components/ui'
 import { formatARS } from '../lib/datetime'
 import { formatIntegerWithDots, parseDecimalInput, parseNumericInput } from '../lib/numericInput'
 import type { AdminProductRow, SessionInfo, StoreRow, StoreTransferRow } from '../types/hw-api'
+import { showAppToast } from '../components/ui/AppToast'
 
 const MIN_WEEK_OFFSET = -104
 
@@ -349,6 +350,7 @@ function TransferForm({
     setValueRaw('')
     setUnitPrice(null)
     valueEditedRef.current = false
+    showAppToast('Envío guardado')
     onCreated()
   }
 
@@ -565,6 +567,7 @@ function TransferRow({
       setError(result.error ?? 'No se pudo cancelar.')
       return
     }
+    showAppToast('Envío cancelado', 'warning')
     onChanged()
   }
 

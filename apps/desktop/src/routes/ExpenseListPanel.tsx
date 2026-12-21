@@ -13,6 +13,7 @@ import { Button, CollapseReveal } from '../components/ui'
 import { ACTION_BUTTON, DANGER_ACTION_BUTTON, SUCCESS_SOFT_BG } from '../components/actionButtonClasses'
 import { Chevron, CrossIcon, PencilIcon, TrashIcon } from '../components/ActionIcons'
 import ConfirmActionModal from '../components/ConfirmActionModal'
+import { showAppToast } from '../components/ui/AppToast'
 
 interface Props {
   /** Lo que ya guardó la caja: se muestra al toque mientras llega lo último. */
@@ -78,6 +79,7 @@ export default function ExpenseListPanel({ initialExpenses = null, onChanged }: 
     setDeleting(false)
     setConfirmVoid(null)
     if (!r.ok) { setError(r.error); return }
+    showAppToast('Gasto anulado', 'warning')
     setExpandedId(null)
     void loadExpenses()
     onChanged?.()

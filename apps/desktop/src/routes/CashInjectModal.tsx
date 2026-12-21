@@ -12,6 +12,7 @@ import { INJECT_REASON_DISPLAY, type InjectReason } from '@carniceria/shared'
 /** Se guarda igual que antes: `sobre_aparte`. */
 const SOBRE_LABEL = INJECT_REASON_DISPLAY.sobre_aparte
 import { Button, Modal } from '../components/ui'
+import { showAppToast } from '../components/ui/AppToast'
 
 interface Props {
   onCancel: () => void
@@ -60,6 +61,7 @@ export default function CashInjectModal({ onCancel, onSaved }: Props) {
       setError(r.error)
       return
     }
+    showAppToast(injectReason === 'sobre_aparte' ? `${SOBRE_LABEL}: guardado` : 'Ingreso guardado')
     onSaved()
     onCancel()
   }

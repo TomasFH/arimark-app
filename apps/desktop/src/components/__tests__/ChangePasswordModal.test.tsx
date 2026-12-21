@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import ChangePasswordModal from '../ChangePasswordModal'
+import { AppToastHost } from '../ui/AppToast'
 
 describe('ChangePasswordModal', () => {
   beforeEach(() => {
@@ -27,7 +28,7 @@ describe('ChangePasswordModal', () => {
   it('guarda cuando el IPC responde ok', async () => {
     const user = userEvent.setup()
     vi.mocked(window.hw.changePassword).mockResolvedValue({ ok: true, data: undefined })
-    render(<ChangePasswordModal onClose={() => {}} />)
+    render(<><AppToastHost /><ChangePasswordModal onClose={() => {}} /></>)
 
     await user.type(screen.getByLabelText('Contraseña actual'), 'vieja123')
     await user.type(screen.getByLabelText('Nueva contraseña'), 'nueva123')
