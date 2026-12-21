@@ -7,6 +7,7 @@
  */
 
 import { useState, useEffect, useRef } from 'react'
+import { createPortal } from 'react-dom'
 import PluManagerPanel from './PluManagerPanel'
 import { clearShiftConsultCache } from '../lib/shiftConsultCache'
 import { seedDevScreens } from '../lib/devScreenSamples'
@@ -544,8 +545,17 @@ export default function DevToolsPanel({ onDataChanged, storeId }: { onDataChange
         </span>
       </button>
 
-      {open && (
-        <div className="px-3 pb-3 space-y-2">
+      {/* Flota sobre la caja con scroll propio: abrirlo no estira ni corre la pantalla. */}
+      {open && createPortal(
+        <div className="fixed bottom-3 right-3 z-30 flex max-h-[80vh] w-[min(27rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-xl border border-line bg-panel shadow-lg">
+          <button
+            onClick={() => setOpen(false)}
+            className="flex w-full shrink-0 items-center justify-between border-b border-line px-3 py-2 text-[10px] font-bold uppercase tracking-wide text-ink hover:bg-hover"
+          >
+            <span>{envLabel}</span>
+            <span>Contraer ▼</span>
+          </button>
+          <div className="min-h-0 flex-1 overflow-y-auto p-3 space-y-2">
           {/* Tabs */}
           <div className="flex gap-1">
             <button
@@ -600,15 +610,11 @@ export default function DevToolsPanel({ onDataChanged, storeId }: { onDataChange
           )}
 
           {tab === 'plus' && (
-            <div className="max-h-[70vh] overflow-y-auto pr-1">
-              <PluManagerPanel />
-            </div>
+            <PluManagerPanel />
           )}
 
           {tab === 'systel' && isSandbox && (
-            <div className="max-h-[75vh] overflow-y-auto pr-1">
-              <SystelTestPanel />
-            </div>
+            <SystelTestPanel />
           )}
 
           {tab === 'sales' && (
@@ -617,7 +623,9 @@ export default function DevToolsPanel({ onDataChanged, storeId }: { onDataChange
               <EventLog entries={logEntries} />
             </div>
           )}
-        </div>
+          </div>
+        </div>,
+        document.body,
       )}
     </div>
   )
