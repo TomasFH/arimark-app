@@ -255,6 +255,17 @@ describe('buildMerchWeekBook', () => {
     expect(book.providers[0]?.deliveries.map(d => d.id)).toEqual(['a', 'b'])
   })
 
+  it('pasa la deuda antes y después de cada visita; las viejas quedan sin dato', () => {
+    const book = buildMerchWeekBook([
+      { ...weekVisit({ id: 'nueva', providerId: 'p1', providerName: 'Guido', createdAt: '2026-12-17T12:00:00.000Z', lines: [] }),
+        paidAmount: 1_187_300, oldDebtSettled: 112_700, debtBefore: 2_440_692, debtAfter: 2_327_992, debtConfirmed: false },
+      weekVisit({ id: 'vieja', providerId: 'p1', providerName: 'Guido', createdAt: '2026-12-10T12:00:00.000Z', lines: [] }),
+    ])
+    const [vieja, nueva] = book.providers[0]!.deliveries
+    expect(nueva).toMatchObject({ paid: 1_300_000, oldDebtSettled: 112_700, debtBefore: 2_440_692, debtAfter: 2_327_992, debtConfirmed: false })
+    expect(vieja).toMatchObject({ debtBefore: null, debtAfter: null, debtConfirmed: true })
+  })
+
   it('no mezcla dos proveedores', () => {
     const book = buildMerchWeekBook([
       weekVisit({

@@ -44,6 +44,12 @@ vi.mock('../../licensing/merchIntakeSync', () => ({
   pullMerchandiseIntakesForStoreWeek: vi.fn().mockResolvedValue(0),
 }))
 
+vi.mock('../../licensing/debtBalanceLive', () => ({
+  getLiveDebtState: vi.fn(() => null),
+  isDebtBalanceLiveOffline: vi.fn(() => true),
+  isDebtBalanceLiveRunning: vi.fn(() => false),
+}))
+
 vi.mock('../../licensing/merchRubroSync', () => ({
   pushUnsyncedMerchandiseIntakeRubros: vi.fn().mockResolvedValue(undefined),
 }))
@@ -482,6 +488,44 @@ describe('merchIntake.handler visita', () => {
     expect(events).toHaveLength(1)
     expect(events[0]?.type).toBe('payment')
     expect(events[0]?.amount).toBe(2_000)
+  })
+
+  it('guarda la deuda antes y después de la visita: la cuenta de la cajera (caso Guido)', () => {
+    const first = getHandler('ipc:confirm-merch-visit')(null, {
+      lines: [{ ...MAPLE_LINE, packCount: 1, unitCost: 2_440_692 }],
+      provider: 'Guido',
+      amount: 0,
+      newDebtAmount: 2_440_692,
+      acceptPriceUpdates: true,
+    }) as { ok: boolean; data: { id: string } }
+    expect(first.ok).toBe(true)
+    const visit = getHandler('ipc:confirm-merch-visit')(null, {
+      lines: [{ ...MAPLE_LINE, packCount: 1, unitCost: 1_187_300 }],
+      provider: 'Guido',
+      amount: 1_187_300,
+      paysOldDebt: 112_700,
+      acceptPriceUpdates: true,
+    }) as { ok: boolean; data: { id: string } }
+    expect(visit.ok).toBe(true)
+    const rows = db.select().from(merchandiseIntakes).all()
+    expect(rows.find(row => row.id === first.data.id))
+      .toMatchObject({ debtBefore: 0, debtAfter: 2_440_692, debtConfirmed: true })
+    expect(rows.find(row => row.id === visit.data.id))
+      .toMatchObject({ debtBefore: 2_440_692, debtAfter: 2_327_992, debtConfirmed: true })
+  })
+
+  it('sin internet la deuda de la visita queda sin confirmar', () => {
+    vi.mocked(isFirebaseAvailable).mockReturnValue(true)
+    const result = getHandler('ipc:confirm-merch-visit')(null, {
+      lines: [{ ...MAPLE_LINE, packCount: 1, unitCost: 50_000 }],
+      provider: 'Oso',
+      amount: 20_000,
+      newDebtAmount: 30_000,
+      acceptPriceUpdates: true,
+    }) as { ok: boolean }
+    expect(result.ok).toBe(true)
+    expect(db.select().from(merchandiseIntakes).all()[0])
+      .toMatchObject({ debtBefore: 0, debtAfter: 30_000, debtConfirmed: false })
   })
 
   it('visita con deuda vieja: la caja suma y el intake queda en la visita', () => {

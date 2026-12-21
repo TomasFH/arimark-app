@@ -1145,6 +1145,16 @@ export const merchandiseIntakes = sqliteTable(
     revisionReason: text('revision_reason'),
     /** Anulada: sin renglones y en $0. Se sigue mostrando, marcada. */
     voided: integer('voided', { mode: 'boolean' }).notNull().default(false),
+    /**
+     * Deuda con el proveedor en el local de la visita, justo antes y justo
+     * después de cargarla (negativo = a favor). Foto del momento: no se
+     * recalcula con lo que pase después, salvo la corrección de esta visita.
+     * Null en visitas anteriores a guardarla.
+     */
+    debtBefore: integer('debt_before'),
+    debtAfter: integer('debt_after'),
+    /** false: el saldo no estaba confirmado por la nube (sin internet). */
+    debtConfirmed: integer('debt_confirmed', { mode: 'boolean' }),
   },
   table => [
     index('idx_merch_intake_shift').on(table.shiftId, table.createdAt),

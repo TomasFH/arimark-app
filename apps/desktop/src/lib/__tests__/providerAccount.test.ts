@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { normalizeProviderAccount } from '../providerAccount'
+import { joinSplitPayments, normalizeProviderAccount } from '../providerAccount'
 import type { ProviderDebtEventRow } from '../../types/hw-api'
 
 const CAMARONES = 'a497ca07-3777-4855-be66-b6e47950886b'
@@ -50,5 +50,27 @@ describe('normalizeProviderAccount', () => {
     expect(account.confirmed).toBe(false)
     expect(account.unconfirmedBalances).toEqual([{ storeId: CAMARONES, balance: 0 }])
     expect(normalizeProviderAccount([adjust]).confirmed).toBe(true)
+  })
+})
+
+describe('joinSplitPayments', () => {
+  const at = '2026-12-17T14:00:00.000Z'
+  const base = { storeId: CAMARONES, storeName: 'Camarones', createdAt: at, createdByName: 'Cajera', expenseId: 'gasto-guido' }
+  const cargo = { ...base, id: 'visit:v', type: 'debt' as const, amount: 1_187_300, role: 'cargo' as const, intakeId: 'v', intakeCreatedAt: at, runningBalance: 3_627_992 }
+  const visitPaid = { ...base, id: 'visit-paid:v', type: 'payment' as const, amount: 1_187_300, role: 'abono' as const, runningBalance: 2_440_692 }
+  const oldDebt = { ...base, id: 'pago', type: 'payment' as const, amount: 112_700, role: 'abono' as const, runningBalance: 2_327_992 }
+
+  it('el pago de Guido partido en dos abonos se ve como uno solo de $1.300.000', () => {
+    const lines = joinSplitPayments([cargo, visitPaid, oldDebt])
+    expect(lines).toHaveLength(2)
+    expect(lines[1]).toMatchObject({ type: 'payment', amount: 1_300_000, runningBalance: 2_327_992 })
+  })
+
+  it('no junta pagos de otro gasto, otro local, otro momento ni un ajuste', () => {
+    expect(joinSplitPayments([visitPaid, { ...oldDebt, expenseId: 'otro' }])).toHaveLength(2)
+    expect(joinSplitPayments([visitPaid, { ...oldDebt, storeId: 'otro-local' }])).toHaveLength(2)
+    expect(joinSplitPayments([visitPaid, { ...oldDebt, createdAt: '2026-12-18T14:00:00.000Z' }])).toHaveLength(2)
+    expect(joinSplitPayments([visitPaid, { ...oldDebt, notes: 'Corrección del pago de deuda anterior: x' }])).toHaveLength(2)
+    expect(joinSplitPayments([{ ...visitPaid, expenseId: null }, { ...oldDebt, expenseId: null }])).toHaveLength(2)
   })
 })

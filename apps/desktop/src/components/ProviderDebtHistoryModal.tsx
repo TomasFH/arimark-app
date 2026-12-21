@@ -7,7 +7,7 @@ import { formatARS, toLocalDateTime, toVisitStamp, utcToLocalYmd } from '../lib/
 import { formatIntegerWithDots, parseNumericInput } from '../lib/numericInput'
 import NumericInput from './NumericInput'
 import { isAdminAdjustNote, formatAdminAdjustNote, adminAdjustNoteText, providerAccountSaleLabel } from '../lib/providerLedgerNotes'
-import { normalizeProviderAccount } from '../lib/providerAccount'
+import { joinSplitPayments, normalizeProviderAccount } from '../lib/providerAccount'
 import UnconfirmedBalanceNotice from './UnconfirmedBalanceNotice'
 import type { ProviderWithDebtRow, ProviderAccountHistory, ProviderDebtEventRow, StoreRow } from '../types/hw-api'
 import { ModalCloseButton, ModalLayer } from './ui'
@@ -189,10 +189,13 @@ export default function ProviderDebtHistoryModal({ provider, initialStoreId, onC
       if (evt.createdAt && !firstAt.has(evt.storeId)) firstAt.set(evt.storeId, evt.createdAt)
     }
     let balance = openingBalance
-    const lines: Array<ProviderDebtEventRow & { runningBalance: number; opening?: boolean; openingLabel?: string }> = chronological.map(evt => {
-      balance += evt.type === 'debt' ? evt.amount : -evt.amount
-      return { ...evt, runningBalance: balance }
-    })
+    // Un pago partido en dos abonos del mismo gasto se muestra como uno solo.
+    const lines: Array<ProviderDebtEventRow & { runningBalance: number; opening?: boolean; openingLabel?: string }> = joinSplitPayments(
+      chronological.map(evt => {
+        balance += evt.type === 'debt' ? evt.amount : -evt.amount
+        return { ...evt, runningBalance: balance }
+      }),
+    )
     const openingRows = openingLines(openings, firstAt, storeFilter)
     for (let index = openingRows.length - 1; index >= 0; index -= 1) {
       lines.unshift(openingRows[index])

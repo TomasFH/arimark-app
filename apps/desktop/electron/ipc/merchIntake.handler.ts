@@ -43,6 +43,7 @@ import { pushUnsyncedExpenses } from '../licensing/expenseSync'
 import { pushUnsyncedProviders, pushUnsyncedDebtEvents } from '../licensing/providerSync'
 import { providerIdFromName, providerNameKey } from './providerUtils'
 import { crossStorePaymentFits, expenseCashAmount, splitOldDebtPayments } from './expenseCash'
+import { readVisitDebtPhoto } from './merchVisitDebt'
 import {
   MERCH_INTAKE_MAX_LINES,
   MERCH_INTAKE_MAX_WEIGHTS,
@@ -546,6 +547,9 @@ function readMerchWeekBook(
     debtAmount: row.debtAmount,
     cashOut: cashLeftDrawer(row.paymentChannel, row.expenseId, row.expenseId ? expenseAmount.get(row.expenseId) : undefined),
     oldDebtSettled: oldDebtByVisit.get(row.id) ?? 0,
+    debtBefore: row.debtBefore,
+    debtAfter: row.debtAfter,
+    debtConfirmed: row.debtConfirmed,
     lines: linesByIntake.get(row.id) ?? [],
     revision: row.revisedAt
       ? {
@@ -988,6 +992,22 @@ export function registerMerchIntakeHandlers(): void {
       const id = draft?.id ?? uuidv4()
       const expenseId = recordExpense ? uuidv4() : null
       const effectiveDebtStoreId = parsed.data.debtStoreId ?? session.storeId
+      const paymentSlices = recordExpense
+        ? splitOldDebtPayments({
+          paysOldDebt,
+          sessionStoreId: session.storeId,
+          debtStoreId: parsed.data.debtStoreId,
+          crossStorePayment: parsed.data.crossStorePayment,
+        })
+        : []
+      // Antes de escribir los movimientos: el saldo leído es el de antes de la visita.
+      const debtPhoto = readVisitDebtPhoto({
+        providerId: resolved.id,
+        storeId: session.storeId,
+        debtStoreId: effectiveDebtStoreId,
+        debtAmount: recordExpense ? debtAmount : 0,
+        paymentSlices,
+      })
 
       db.transaction(tx => {
         if (!factsOnly) attachVisitProducts(tx, lines, session.userId, now)
@@ -1020,12 +1040,7 @@ export function registerMerchIntakeHandlers(): void {
               syncedAt: null,
             }).run()
           }
-          for (const slice of splitOldDebtPayments({
-            paysOldDebt,
-            sessionStoreId: session.storeId,
-            debtStoreId: parsed.data.debtStoreId,
-            crossStorePayment: parsed.data.crossStorePayment,
-          })) {
+          for (const slice of paymentSlices) {
             tx.insert(providerDebtEvents).values({
               id: uuidv4(),
               storeId: slice.storeId,
@@ -1058,6 +1073,9 @@ export function registerMerchIntakeHandlers(): void {
             syncedAt: null,
             clientRequestId: parsed.data.clientRequestId ?? null,
             paymentChannel,
+            debtBefore: debtPhoto?.debtBefore ?? null,
+            debtAfter: debtPhoto?.debtAfter ?? null,
+            debtConfirmed: debtPhoto?.debtConfirmed ?? null,
           }).where(eq(merchandiseIntakes.id, id)).run()
         } else {
           tx.insert(merchandiseIntakes).values({
@@ -1078,6 +1096,9 @@ export function registerMerchIntakeHandlers(): void {
             syncedAt: null,
             clientRequestId: parsed.data.clientRequestId ?? null,
             paymentChannel,
+            debtBefore: debtPhoto?.debtBefore ?? null,
+            debtAfter: debtPhoto?.debtAfter ?? null,
+            debtConfirmed: debtPhoto?.debtConfirmed ?? null,
           }).run()
         }
         replaceIntakeLines(tx, id, lines)

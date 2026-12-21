@@ -41,7 +41,7 @@ Anotado el 2026-12-13 y el 2026-12-14. Una sesión (o varias) dedicada a redise�
 - Sin sumar colores: lo llamativo sale del diseño, no del color.
 - Tarjetas del mismo tamaño cuando van juntas.
 
-**Ya aprobadas, no se tocan:** Fiados y Pedidos (de los jefes), Catálogo, Control de talones, Descuentos, Ajustes, Ingreso de efectivo, Entrega parcial, y en el Resumen las pestañas Resumen y Ventas. Mercadería recibida está bien de diseño (lo de las medias reses es una tarea aparte, más abajo), pero sus columnas de plata confunden: ver «Mercadería recibida: Pagado y Quedó debiendo» en Prioridad alta.
+**Ya aprobadas, no se tocan:** Fiados y Pedidos (de los jefes), Catálogo, Control de talones, Descuentos, Ajustes, Ingreso de efectivo, Entrega parcial, y en el Resumen las pestañas Resumen y Ventas. Mercadería recibida está bien de diseño (lo de las medias reses es una tarea aparte, más abajo), y sus columnas de plata ya se arreglaron (ver «Mercadería recibida: Pagado y Quedó debiendo» en Prioridad alta).
 
 **Falta mirar antes de opinar:** Conteo de stock (parece aceptable, hay que probarlo más) e Historial de conteos (nunca se probó, está vacío).
 
@@ -63,6 +63,8 @@ Pantallas: `src/routes/SummaryScreen.tsx` y `src/routes/summary/`.
 - ✅ **Fiados: volver de «Ver todos en Fiados» no tiene que reiniciar el Resumen.** Hecho el 2026-12-16 (sin instalar): el Resumen queda abierto de fondo mientras se miran los Fiados, como el Historial con las visitas. Lo que se cambie en Fiados no se ve en el Resumen hasta cambiar de período o volver a entrar.
 
 #### Mercadería recibida: Pagado y Quedó debiendo (pedido 2026-12-17)
+
+- ✅ **Hecho el 2026-12-21 (sin instalar), opción A.** Fila de cada visita: Deuda anterior · Entró · Se pagó · Deuda que queda. La deuda se guarda al cargar la visita (sin lecturas nuevas a la nube), en el local de la visita; la corrección de esa visita la ajusta, las siguientes no. Visitas viejas: «—». Sin internet: «sin confirmar». Fila del día: solo Entró y Se pagó. Al abrir la visita: «De lo pagado, $X fue a deuda vieja». En «Ver cuenta», un pago partido en dos abonos se ve como uno. Migración local 0086 (agrega 3 columnas; no toca reglas de Firestore).
 
 Pantalla: Menú de la caja → Mercadería recibida (`src/routes/IngresosScreen.tsx`).
 

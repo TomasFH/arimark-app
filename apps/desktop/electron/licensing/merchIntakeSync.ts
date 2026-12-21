@@ -99,6 +99,9 @@ export async function pushUnsyncedMerchandiseIntakes(tenantId: string): Promise<
         revisedByName: row.revisedByName ?? null,
         revisionReason: row.revisionReason ?? null,
         voided: row.voided,
+        debtBefore: row.debtBefore ?? null,
+        debtAfter: row.debtAfter ?? null,
+        debtConfirmed: row.debtConfirmed ?? null,
         lines: lines.map(merchLineToFirestore),
         deleted: false,
       }, { merge: true })
@@ -178,6 +181,10 @@ export async function pullMerchandiseIntakesForStoreWeek(
     const updatedBy = typeof data['updatedBy'] === 'string' ? data['updatedBy'] : null
     const updatedAt = typeof data['updatedAt'] === 'string' ? data['updatedAt'] : null
     const text = (key: string): string | null => (typeof data[key] === 'string' ? data[key] as string : null)
+    const wholePesos = (key: string): number | null => {
+      const value = data[key]
+      return typeof value === 'number' && Number.isFinite(value) ? Math.round(value) : null
+    }
     const header = {
       storeId,
       shiftId,
@@ -200,6 +207,9 @@ export async function pullMerchandiseIntakesForStoreWeek(
       revisedByName: text('revisedByName'),
       revisionReason: text('revisionReason'),
       voided,
+      debtBefore: wholePesos('debtBefore'),
+      debtAfter: wholePesos('debtAfter'),
+      debtConfirmed: typeof data['debtConfirmed'] === 'boolean' ? data['debtConfirmed'] : null,
       syncedAt: now,
     }
 
@@ -227,6 +237,9 @@ export async function pullMerchandiseIntakesForStoreWeek(
           revisedByName: header.revisedByName,
           revisionReason: header.revisionReason,
           voided: header.voided,
+          debtBefore: header.debtBefore,
+          debtAfter: header.debtAfter,
+          debtConfirmed: header.debtConfirmed,
           syncedAt: header.syncedAt,
         },
       }).run()

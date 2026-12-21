@@ -283,7 +283,14 @@ export function registerMerchVisitCorrectionHandlers(): void {
           }).run()
         }
 
+        // La foto de la deuda de esta visita sigue a lo que la corrección movió en su local.
+        const ownStoreDelta = (debtStoreId === intake.storeId ? correction.debtDelta : 0)
+          - (oldDebtStoreId === intake.storeId ? correction.oldDebtDelta : 0)
+        const debtAfter = intake.debtAfter != null && intake.providerId
+          ? intake.debtAfter + ownStoreDelta
+          : intake.debtAfter
         tx.update(merchandiseIntakes).set({
+          debtAfter,
           paidAmount: correction.paidAmount,
           debtAmount: correction.debtAmount,
           overpaidAmount: correction.overpaidAmount,

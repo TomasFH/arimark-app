@@ -28,6 +28,10 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 
 ### Mercadería recibida
 
+- **Cada visita muestra la cuenta de la cajera.** Antes, la fila decía «Pagado» y «Quedó debiendo» solo de la mercadería de esa visita: si a Guido le trajeron $1.187.300 y se le pagaron $1.300.000, mostraba «Pagado $1.187.300 · Quedó debiendo $0», y parecía que no se le debía nada. Ahora cada visita dice **Deuda anterior · Entró · Se pagó · Deuda que queda**: $2.440.692 + $1.187.300 − $1.300.000 = $2.327.992. Al abrir la visita, una línea dice cuánto de lo pagado fue a deuda vieja.
+- **La fila del día muestra solo Entró y Se pagó.** La deuda es de cada proveedor y no se suma entre varios.
+- **Visitas viejas y sin internet.** Las visitas cargadas antes de esta versión muestran «—» en las deudas (no se guardaban). Si la visita se cargó sin internet, la deuda lleva «sin confirmar».
+- **Un pago es un solo abono en la cuenta.** Antes, en «Ver cuenta de …», un pago que cubría la visita y parte de la deuda vieja salía como dos «Abono» ($1.187.300 y $112.700). Ahora sale uno solo de $1.300.000.
 - **«Ver cuenta de …» se abre ahí mismo.** Antes, los jefes pasaban a la pantalla de Proveedores y, al cerrar la cuenta, quedaban ahí y tenían que volver a Mercadería recibida. Ahora la cuenta se abre encima de Mercadería recibida y, al cerrarla, todo sigue como estaba (la semana, el local y lo abierto). Desde la cuenta, «Ver visita» lleva a esa visita en la misma pantalla.
 
 ### Catálogo

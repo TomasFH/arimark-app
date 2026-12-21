@@ -182,3 +182,60 @@ describe('IngresosScreen — ver cuenta', () => {
     expect(screen.getByRole('button', { name: 'Ver cuenta de Oso' })).toBeInTheDocument()
   })
 })
+
+describe('IngresosScreen — la cuenta de la cajera', () => {
+  function guidoBook(extra: Record<string, unknown>, oldVisit: Record<string, unknown> | null = null) {
+    const createdAt = new Date().toISOString()
+    const guido = {
+      id: 'visita-guido', createdAt, createdByName: 'Ana', storeId: 'store-cam', storeName: 'Camarones',
+      notes: null, lines: [vacio(118.73)], paid: 1_300_000, oldDebtSettled: 112_700, cashOut: 1_300_000, debt: 0,
+      debtBefore: 2_440_692, debtAfter: 2_327_992, debtConfirmed: true, revision: null, ...extra,
+    }
+    const deliveries = oldVisit ? [guido, { ...guido, id: 'visita-vieja', ...oldVisit }] : [guido]
+    window.hw = {
+      getStores: vi.fn().mockResolvedValue({ ok: true, data: [{ id: 'store-cam', name: 'Camarones' }] }),
+      listMerchWeek: vi.fn().mockResolvedValue({
+        ok: true,
+        data: { ...EMPTY_BOOK, providers: [{ providerId: 'guido', providerName: 'Guido', paid: 1_300_000, cashOut: 1_300_000, debt: 0, deliveries }] },
+      }),
+      getUiSettings: vi.fn().mockResolvedValue({ ok: true, data: { zoomFactor: 1, colorScheme: 'light' } }),
+      setUiSettings: vi.fn().mockResolvedValue({ ok: true }),
+      onUiSettingsChanged: vi.fn(() => () => undefined),
+    } as unknown as typeof window.hw
+    return createdAt
+  }
+
+  it('cada visita muestra deuda anterior, entró, se pagó y deuda que queda (caso Guido)', async () => {
+    const createdAt = guidoBook({})
+    render(
+      <IngresosScreen onBack={vi.fn()} onLogout={vi.fn()} canPriceMediaRes={false} focusVisit={{ id: 'visita-guido', createdAt }} />,
+    )
+    for (const name of ['Deuda anterior', 'Entró', 'Se pagó', 'Deuda que queda']) {
+      expect(await screen.findByText(name)).toBeInTheDocument()
+    }
+    expect(screen.queryByText('Quedó debiendo')).not.toBeInTheDocument()
+    expect(screen.getAllByTitle(/2\.440\.692/)).toHaveLength(1)
+    expect(screen.getAllByTitle(/2\.327\.992/)).toHaveLength(1)
+    // Se pagó de verdad, en la visita y en el día.
+    expect(screen.getAllByTitle(/1\.300\.000/)).toHaveLength(2)
+    expect(screen.getByText(/fue a deuda vieja/)).toHaveTextContent(/112\.700/)
+    expect(screen.queryByText('sin confirmar')).not.toBeInTheDocument()
+  })
+
+  it('la visita vieja no inventa la deuda y la cargada sin internet avisa', async () => {
+    const createdAt = guidoBook({ debtConfirmed: false }, { debtBefore: null, debtAfter: null, debtConfirmed: true, oldDebtSettled: 0 })
+    render(
+      <IngresosScreen onBack={vi.fn()} onLogout={vi.fn()} canPriceMediaRes={false} focusVisit={{ id: 'visita-guido', createdAt }} />,
+    )
+    expect(await screen.findAllByText('sin confirmar')).toHaveLength(2)
+    expect(screen.getAllByText('—')).toHaveLength(2)
+  })
+
+  it('un saldo a favor se dice así', async () => {
+    const createdAt = guidoBook({ debtAfter: -50_000 })
+    render(
+      <IngresosScreen onBack={vi.fn()} onLogout={vi.fn()} canPriceMediaRes={false} focusVisit={{ id: 'visita-guido', createdAt }} />,
+    )
+    expect(await screen.findByText(/A favor .*50\.000/)).toBeInTheDocument()
+  })
+})
