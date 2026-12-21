@@ -20,6 +20,7 @@ import {
   SHIFT_REVISION_REASON_MAX,
   SHIFT_REVISION_REASON_MIN,
   coerceInjectReason,
+  digitalCashSurcharge,
   injectHistoryLabel,
 } from '@carniceria/shared'
 import { IPC } from './channels'
@@ -69,6 +70,8 @@ function toRow(row: ExpenseRowDb): ShiftInjectRow {
     id: row.id,
     amount: Number(row.amount),
     injectReason: coerceInjectReason(row.injectReason),
+    surchargePercent: row.surchargePercent ?? null,
+    surchargeAmount: row.surchargeAmount ?? null,
     notes: row.notes,
     createdAt: row.createdAt,
     voidedAt: row.voidedAt,
@@ -104,6 +107,10 @@ function replaceInject(
   at: string,
 ): string {
   const id = uuidv4()
+  // El corregido lleva el mismo % que el original, sobre el importe nuevo.
+  const surcharge = original.surchargePercent == null
+    ? null
+    : digitalCashSurcharge(amount, original.surchargePercent)
   tx.update(expenses).set({
     voidedAt: at,
     voidedBy: session.userId,
@@ -120,6 +127,8 @@ function replaceInject(
     injectReason: original.injectReason,
     providerId: null,
     amount,
+    surchargePercent: surcharge?.percent ?? null,
+    surchargeAmount: surcharge?.surcharge ?? null,
     notes: original.notes,
     createdAt: at,
     createdBy: session.userId,

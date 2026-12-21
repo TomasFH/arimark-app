@@ -274,6 +274,9 @@ export interface ShiftInjectRow {
   id: string
   amount: number
   injectReason: 'aporte' | 'wallet_cash' | 'sobre_aparte'
+  /** Solo Efectivo por digital: recargo que se quedó el local. Null = sin recargo. */
+  surchargePercent?: number | null
+  surchargeAmount?: number | null
   notes: string | null
   createdAt: string
   voidedAt: string | null
@@ -1351,8 +1354,11 @@ export interface DiscountAuditView {
   previousPercent: number
   nextMinAmount: number
   nextPercent: number
-  /** 'cash' = efectivo; 'butcher_vale' = vales de carniceros (percent = «si llega»). */
-  kind: 'cash' | 'butcher_vale'
+  /**
+   * 'cash' = efectivo; 'butcher_vale' = vales de carniceros (percent = «si llega»);
+   * 'digital_surcharge' = recargo del «Efectivo por digital» (solo percent).
+   */
+  kind: 'cash' | 'butcher_vale' | 'digital_surcharge'
   previousPercentBelow: number | null
   nextPercentBelow: number | null
 }
@@ -1363,6 +1369,8 @@ export interface DiscountRulesView {
   percent: number
   schedule: CashDiscountBlock[]
   butcherVale: ButcherValeDiscountRule
+  /** Recargo del «Efectivo por digital», % entero. 0 = sin recargo. */
+  digitalCashSurchargePercent: number
   audits: DiscountAuditView[]
 }
 
@@ -1681,6 +1689,9 @@ export interface HistoryExpenseRow {
   createdBy: string
   kind?: 'expense' | 'inject'
   injectReason?: 'aporte' | 'wallet_cash' | 'sobre_aparte'
+  /** Solo Efectivo por digital con recargo. Ausente = sin recargo. */
+  surchargePercent?: number
+  surchargeAmount?: number
   /** Nombres de los renglones cuando el gasto salió de una visita. El concepto guardado solo conserva los tres primeros. */
   lineNames?: string[]
   visitLines?: Array<{
@@ -2363,6 +2374,8 @@ export interface HwApi {
     amount: number
     notes?: string
     injectReason?: 'aporte' | 'wallet_cash' | 'sobre_aparte'
+    /** Solo Efectivo por digital: % entero. El recargo en pesos lo calcula la app. */
+    surchargePercent?: number
   }) => Promise<IpcResult<{ id: string }>>
 
   /** Actualiza un gasto del turno activo (solo mientras el turno está abierto) */
@@ -2399,6 +2412,7 @@ export interface HwApi {
     percent: number
     schedule: CashDiscountBlock[]
     butcherVale?: ButcherValeDiscountRule
+    digitalCashSurchargePercent?: number
   }) => Promise<IpcResult<DiscountRulesView>>
 
   listShiftCebo: (payload?: { weekOffset?: number }) => Promise<IpcResult<Array<{

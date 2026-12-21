@@ -12,6 +12,7 @@ import { pushUnsyncedStores } from '../licensing/storeSync'
 import {
   normalizeButcherValeDiscountRule,
   normalizeCashDiscountRule,
+  normalizeSurchargePercent,
   parseCashDiscountSchedule,
   serializeCashDiscountSchedule,
   type ButcherValeDiscountRule,
@@ -29,8 +30,11 @@ export interface CashDiscountAuditRow {
   previousPercent: number
   nextMinAmount: number
   nextPercent: number
-  /** 'cash' = efectivo; 'butcher_vale' = vales de empleados (percent = «si llega»). */
-  kind: 'cash' | 'butcher_vale'
+  /**
+   * 'cash' = efectivo; 'butcher_vale' = vales de empleados (percent = «si llega»);
+   * 'digital_surcharge' = recargo del «Efectivo por digital» (solo percent).
+   */
+  kind: 'cash' | 'butcher_vale' | 'digital_surcharge'
   previousPercentBelow: number | null
   nextPercentBelow: number | null
 }
@@ -41,6 +45,8 @@ export interface CashDiscountRulePayload {
   schedule: CashDiscountBlock[]
   /** Vales en mercadería de empleados (carniceros y cajeras). Todo en 0 = sin descuento. Las columnas se llaman butcher_* por historia. */
   butcherVale: ButcherValeDiscountRule
+  /** Recargo del «Efectivo por digital», % entero. 0 = sin recargo. */
+  digitalCashSurchargePercent: number
   audits: CashDiscountAuditRow[]
 }
 
@@ -67,6 +73,7 @@ const setRuleSchema = z.object({
     percentAbove: z.number().int().min(0).max(100),
     percentBelow: z.number().int().min(0).max(100),
   }).optional(),
+  digitalCashSurchargePercent: z.number().int().min(0).max(100).optional(),
 })
 
 function actorNameFromSession(
@@ -115,6 +122,7 @@ export function registerCashDiscountHandlers(): void {
           butcherValeMinAmount: stores.butcherValeMinAmount,
           butcherValePercentAbove: stores.butcherValePercentAbove,
           butcherValePercentBelow: stores.butcherValePercentBelow,
+          digitalCashSurchargePercent: stores.digitalCashSurchargePercent,
         })
         .from(stores)
         .where(eq(stores.id, session.storeId))
@@ -133,6 +141,7 @@ export function registerCashDiscountHandlers(): void {
             store.butcherValePercentAbove,
             store.butcherValePercentBelow,
           ),
+          digitalCashSurchargePercent: normalizeSurchargePercent(store.digitalCashSurchargePercent),
           audits: listAudits(db, session.storeId),
         },
       }
@@ -162,6 +171,7 @@ export function registerCashDiscountHandlers(): void {
           butcherValeMinAmount: stores.butcherValeMinAmount,
           butcherValePercentAbove: stores.butcherValePercentAbove,
           butcherValePercentBelow: stores.butcherValePercentBelow,
+          digitalCashSurchargePercent: stores.digitalCashSurchargePercent,
         })
         .from(stores)
         .where(eq(stores.id, session.storeId))
@@ -197,8 +207,13 @@ export function registerCashDiscountHandlers(): void {
       const butcherChanged = previousButcher.minAmount !== nextButcher.minAmount
         || previousButcher.percentAbove !== nextButcher.percentAbove
         || previousButcher.percentBelow !== nextButcher.percentBelow
+      const previousDigital = normalizeSurchargePercent(existing.digitalCashSurchargePercent)
+      const nextDigital = parsed.data.digitalCashSurchargePercent === undefined
+        ? previousDigital
+        : normalizeSurchargePercent(parsed.data.digitalCashSurchargePercent)
+      const digitalChanged = previousDigital !== nextDigital
 
-      if (!changed && !butcherChanged) {
+      if (!changed && !butcherChanged && !digitalChanged) {
         return {
           ok: true,
           data: {
@@ -206,6 +221,7 @@ export function registerCashDiscountHandlers(): void {
             percent: previous.percent,
             schedule: parseCashDiscountSchedule(previousSchedule),
             butcherVale: previousButcher,
+            digitalCashSurchargePercent: previousDigital,
             audits: listAudits(db, session.storeId),
           },
         }
@@ -220,6 +236,7 @@ export function registerCashDiscountHandlers(): void {
           butcherValeMinAmount: nextButcher.minAmount,
           butcherValePercentAbove: nextButcher.percentAbove,
           butcherValePercentBelow: nextButcher.percentBelow,
+          digitalCashSurchargePercent: nextDigital,
           discountRulesUpdatedAt: now,
           discountRulesPending: true,
           syncedAt: null,
@@ -239,6 +256,21 @@ export function registerCashDiscountHandlers(): void {
             kind: 'butcher_vale',
             previousPercentBelow: previousButcher.percentBelow,
             nextPercentBelow: nextButcher.percentBelow,
+          }).run()
+        }
+
+        if (digitalChanged) {
+          tx.insert(cashDiscountAudits).values({
+            id: uuidv4(),
+            storeId: session.storeId,
+            actorUserId: session.userId,
+            actorName,
+            createdAt: now,
+            previousMinAmount: 0,
+            previousPercent: previousDigital,
+            nextMinAmount: 0,
+            nextPercent: nextDigital,
+            kind: 'digital_surcharge',
           }).run()
         }
 
@@ -266,6 +298,7 @@ export function registerCashDiscountHandlers(): void {
         storeId: session.storeId,
         minAmount: next.minAmount,
         percent: next.percent,
+        digitalCashSurchargePercent: nextDigital,
       })
       return {
         ok: true,
@@ -274,6 +307,7 @@ export function registerCashDiscountHandlers(): void {
           percent: next.percent,
           schedule: parseCashDiscountSchedule(nextSchedule),
           butcherVale: nextButcher,
+          digitalCashSurchargePercent: nextDigital,
           audits: listAudits(db, session.storeId),
         },
       }

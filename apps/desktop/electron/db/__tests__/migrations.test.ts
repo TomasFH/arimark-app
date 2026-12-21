@@ -1411,4 +1411,42 @@ describe('migrations', () => {
     expect(pulls).toEqual(['store_id', 'week_start_iso', 'pulled_at'])
     db.close()
   })
+
+  it('los ingresos viejos quedan sin recargo y el local arranca en 0% (migración 0086)', async () => {
+    const journal = JSON.parse(fs.readFileSync(
+      path.resolve(__dirname, '../../../drizzle/meta/_journal.json'),
+      'utf8',
+    )) as { entries: { tag: string; when: number }[] }
+    const previous = journal.entries.find(entry => entry.tag === '0085_cebo_bones')
+    const current = journal.entries.find(entry => entry.tag === '0086_digital_cash_surcharge')
+    expect(current?.when).toBeGreaterThan(previous!.when)
+    const initSqlJs = (await import('sql.js')).default
+    const sqlJsDir = path.dirname(require.resolve('sql.js'))
+    const SQL = await initSqlJs({ locateFile: (file: string) => path.resolve(sqlJsDir, file) })
+    const db = new SQL.Database()
+    const folder = path.resolve(__dirname, '../../../drizzle')
+    const runFile = (tag: string) => {
+      const sqlText = fs.readFileSync(path.join(folder, `${tag}.sql`), 'utf8')
+      for (const statement of sqlText.split('--> statement-breakpoint')) {
+        const trimmed = statement.trim()
+        if (trimmed) db.run(trimmed)
+      }
+    }
+    for (const entry of journal.entries) {
+      if (entry.tag === '0086_digital_cash_surcharge') break
+      runFile(entry.tag)
+    }
+    db.run('PRAGMA foreign_keys = OFF')
+    db.run(`INSERT INTO stores (id, name, created_at) VALUES ('s', 'Local', '2026-11-01T12:00:00.000Z')`)
+    db.run(`INSERT INTO expenses (id, store_id, shift_id, amount, kind, inject_reason, created_at, created_by)
+      VALUES ('sobre-viejo', 's', 'turno', 100000, 'inject', 'sobre_aparte', '2026-12-10T12:00:00.000Z', 'u')`)
+
+    runFile('0086_digital_cash_surcharge')
+
+    expect(db.exec(`SELECT amount, surcharge_percent, surcharge_amount FROM expenses WHERE id = 'sobre-viejo'`)[0]!.values[0])
+      .toEqual([100000, null, null])
+    expect(db.exec(`SELECT digital_cash_surcharge_percent FROM stores WHERE id = 's'`)[0]!.values[0])
+      .toEqual([0])
+    db.close()
+  })
 })

@@ -746,6 +746,52 @@ describe('expense.handler', () => {
       expect(row?.concept).toBe('Sobre aparte')
     })
 
+    it('Efectivo por digital con recargo: el importe es el efectivo y el recargo se calcula acá', () => {
+      const handler = getHandler('ipc:register-cash-inject')
+      const result = handler(null, {
+        amount: 100000,
+        injectReason: 'sobre_aparte',
+        surchargePercent: 5,
+      }) as { ok: boolean; data: { id: string } }
+      expect(result.ok).toBe(true)
+      const row = db.select().from(expenses).all().find(e => e.id === result.data.id)
+      expect(row?.amount).toBe(100000)
+      expect(row?.surchargePercent).toBe(5)
+      expect(row?.surchargeAmount).toBe(5000)
+    })
+
+    it('el recargo redondea a pesos enteros', () => {
+      const handler = getHandler('ipc:register-cash-inject')
+      const result = handler(null, {
+        amount: 33333,
+        injectReason: 'sobre_aparte',
+        surchargePercent: 5,
+      }) as { ok: boolean; data: { id: string } }
+      const row = db.select().from(expenses).all().find(e => e.id === result.data.id)
+      expect(row?.surchargeAmount).toBe(1667)
+    })
+
+    it('un aporte nunca lleva recargo, aunque llegue el %', () => {
+      const handler = getHandler('ipc:register-cash-inject')
+      const result = handler(null, {
+        amount: 50000,
+        injectReason: 'aporte',
+        surchargePercent: 5,
+      }) as { ok: boolean; data: { id: string } }
+      const row = db.select().from(expenses).all().find(e => e.id === result.data.id)
+      expect(row?.surchargePercent).toBeNull()
+      expect(row?.surchargeAmount).toBeNull()
+    })
+
+    it('rechaza un recargo fuera de 0–100 o con decimales', () => {
+      const handler = getHandler('ipc:register-cash-inject')
+      for (const surchargePercent of [101, -1, 2.5]) {
+        const result = handler(null, { amount: 100, injectReason: 'sobre_aparte', surchargePercent }) as { ok: boolean; code: string }
+        expect(result.ok).toBe(false)
+        expect(result.code).toBe('INVALID_PAYLOAD')
+      }
+    })
+
     it('rechaza injectReason inválido', () => {
       const handler = getHandler('ipc:register-cash-inject')
       const result = handler(null, { amount: 100, injectReason: 'postnet' }) as { ok: boolean; code: string }

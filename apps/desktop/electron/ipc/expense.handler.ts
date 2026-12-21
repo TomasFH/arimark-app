@@ -8,7 +8,7 @@ import { getDb } from '../db/client'
 import { expenses, merchandiseIntakes, providerDebtEvents, providers, stores, users } from '../db/schema'
 import { getActiveSession } from '../activeSession'
 import { getBusinessConfig } from '../businessConfig'
-import { coerceInjectReason, injectConceptForReason, isMerchIntakeExpenseConcept, visitOldDebtTotal } from '@carniceria/shared'
+import { coerceInjectReason, digitalCashSurcharge, injectConceptForReason, isMerchIntakeExpenseConcept, isSobreAparte, visitOldDebtTotal } from '@carniceria/shared'
 import { providerIdFromName, providerNameKey } from './providerUtils'
 import { crossStorePaymentFits, expenseCashAmount, splitOldDebtPayments } from './expenseCash'
 import { pushUnsyncedProviders, pushUnsyncedDebtEvents, queueProviderDebtEventRemoteDeletes } from '../licensing/providerSync'
@@ -106,6 +106,8 @@ const registerCashInjectSchema = z.object({
   amount: z.number().positive(),
   notes: z.string().max(200).optional(),
   injectReason: z.enum(['aporte', 'wallet_cash', 'sobre_aparte']).optional(),
+  /** Solo Efectivo por digital. El recargo en pesos se calcula acá, no se recibe. */
+  surchargePercent: z.number().int().min(0).max(100).optional(),
 })
 
 const getProviderDebtSchema = z.object({
@@ -271,6 +273,11 @@ export function registerExpenseHandlers(): void {
 
     const { amount, notes } = parsed.data
     const injectReason = coerceInjectReason(parsed.data.injectReason)
+    // El recargo es solo del Efectivo por digital. Con 0% queda guardado igual:
+    // se ve que la cajera lo sacó a propósito.
+    const surcharge = isSobreAparte(injectReason) && parsed.data.surchargePercent !== undefined
+      ? digitalCashSurcharge(amount, parsed.data.surchargePercent)
+      : null
     const id = uuidv4()
     const now = new Date().toISOString()
 
@@ -284,6 +291,8 @@ export function registerExpenseHandlers(): void {
         concept: injectConceptForReason(injectReason),
         injectReason,
         amount,
+        surchargePercent: surcharge?.percent ?? null,
+        surchargeAmount: surcharge?.surcharge ?? null,
         notes: notes ?? null,
         createdAt: now,
         createdBy: session.userId,
@@ -295,7 +304,9 @@ export function registerExpenseHandlers(): void {
         log.warn('[ipc:register-cash-inject] pushUnsyncedExpenses falló', err)
       )
 
-      log.info('[ipc:register-cash-inject] Ingreso registrado', { id, amount, injectReason })
+      log.info('[ipc:register-cash-inject] Ingreso registrado', {
+        id, amount, injectReason, surchargeAmount: surcharge?.surcharge ?? null,
+      })
       return { ok: true, data: { id } }
     } catch (err) {
       log.error('[ipc:register-cash-inject] Error inesperado', err)

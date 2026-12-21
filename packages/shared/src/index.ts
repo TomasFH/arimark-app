@@ -202,6 +202,8 @@ export {
   updateDiscountBlockSlot,
 } from './cashDiscount'
 export { normalizeSurchargePercent, saleSurchargeAmount, surchargeLabel } from './saleSurcharge'
+export { digitalCashSurcharge, digitalCashCreditedText } from './digitalCashSurcharge'
+export type { DigitalCashSurcharge } from './digitalCashSurcharge'
 export type {
   ButcherValeDiscountQuote,
   ButcherValeDiscountRule,

@@ -195,4 +195,39 @@ describe('cashDiscount.handler', () => {
     expect(store.syncedAt).toBe('2026-12-01T00:00:00.000Z')
     expect(db.select().from(cashDiscountAudits).all()).toHaveLength(0)
   })
+
+  it('SET guarda el recargo del Efectivo por digital y anota quién, sin tocar los descuentos', () => {
+    const set = getHandler('ipc:set-cash-discount-rule')
+    const result = set(null, { minAmount: 0, percent: 0, digitalCashSurchargePercent: 5 }) as {
+      ok: boolean
+      data: { digitalCashSurchargePercent: number; audits: Array<{ kind: string }> }
+    }
+    expect(result.ok).toBe(true)
+    expect(result.data.digitalCashSurchargePercent).toBe(5)
+    const store = db.select().from(stores).all()[0]!
+    expect(store.digitalCashSurchargePercent).toBe(5)
+    expect(store.discountRulesPending).toBe(true)
+    const audits = db.select().from(cashDiscountAudits).all()
+    expect(audits).toHaveLength(1)
+    expect(audits[0]).toMatchObject({ kind: 'digital_surcharge', actorName: 'Ana', previousPercent: 0, nextPercent: 5 })
+
+    const get = getHandler('ipc:get-cash-discount-rule')
+    const read = get(null) as { ok: boolean; data: { digitalCashSurchargePercent: number } }
+    expect(read.data.digitalCashSurchargePercent).toBe(5)
+  })
+
+  it('SET sin el recargo en el pedido lo deja como estaba', () => {
+    db.update(stores).set({ digitalCashSurchargePercent: 3 }).run()
+    const set = getHandler('ipc:set-cash-discount-rule')
+    set(null, { minAmount: 1000, percent: 10 })
+    expect(db.select().from(stores).all()[0]!.digitalCashSurchargePercent).toBe(3)
+    expect(db.select().from(cashDiscountAudits).all().some(a => a.kind === 'digital_surcharge')).toBe(false)
+  })
+
+  it('rechaza un recargo mayor a 100', () => {
+    const set = getHandler('ipc:set-cash-discount-rule')
+    const result = set(null, { minAmount: 0, percent: 0, digitalCashSurchargePercent: 101 }) as { ok: boolean; code: string }
+    expect(result.ok).toBe(false)
+    expect(result.code).toBe('INVALID_PAYLOAD')
+  })
 })

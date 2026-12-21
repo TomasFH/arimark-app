@@ -11,7 +11,7 @@
  * «Corregir» y «Anular», que abren una ventana chica al frente.
  */
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { isSobreAparte } from '@carniceria/shared'
+import { digitalCashCreditedText, isSobreAparte } from '@carniceria/shared'
 import { formatARS, toLocalTime } from '../lib/datetime'
 import { buildInjectChains, isCorrection, voidReasonText, type InjectChain } from '../lib/injectChains'
 import { Button, CollapseReveal } from './ui'
@@ -114,6 +114,7 @@ export default function ShiftInjectList({ kind, onChanged, renderHeader, listCla
           const status = statusOf(chain)
           const note = current.notes ?? chain.entries[0].notes
           const detailId = `inject-detail-${chain.key}`
+          const credited = voided ? null : digitalCashCreditedText(current.amount, current.surchargeAmount, current.surchargePercent, formatARS)
           return (
             <li key={chain.key} className="text-xs">
               {/* Tarjeta: el movimiento y su detalle (historial y botones) forman un solo bloque gris al abrirse. */}
@@ -140,6 +141,9 @@ export default function ShiftInjectList({ kind, onChanged, renderHeader, listCla
                 </span>
                 <Chevron open={open} />
               </button>
+              {credited && (
+                <p className="-mt-1 pb-2 text-right tabular-nums text-muted">{credited}</p>
+              )}
               <CollapseReveal open={open}>
                 <div id={detailId} className="space-y-3 pb-3 pt-1">
                   {chain.entries.length > 1 || voided ? (

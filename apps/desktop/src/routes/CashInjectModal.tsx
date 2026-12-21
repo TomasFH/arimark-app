@@ -3,15 +3,20 @@
  * Aporte: entra a la caja. Efectivo por digital: va en el sobre aparte y no
  * entra en la caja (se guarda como `sobre_aparte`). La opción vieja que lo
  * sumaba a la caja (`wallet_cash`) ya no se ofrece; lo cargado antes se sigue leyendo.
+ *
+ * Efectivo por digital puede llevar recargo: viene el % de «Descuentos y recargos»
+ * y la cajera lo cambia o lo pone en 0 para esa carga. Se escribe el efectivo que
+ * deja el cliente (todo va al sobre) y se ve cuánto acreditarle.
  */
 import { useEffect, useRef, useState } from 'react'
 import NumericInput from '../components/NumericInput'
 import { parseNumericInput } from '../lib/numericInput'
-import { INJECT_REASON_DISPLAY, type InjectReason } from '@carniceria/shared'
+import { formatARS } from '../lib/datetime'
+import { digitalCashSurcharge, INJECT_REASON_DISPLAY, type InjectReason } from '@carniceria/shared'
+import { Button, Modal } from '../components/ui'
 
 /** Se guarda igual que antes: `sobre_aparte`. */
 const SOBRE_LABEL = INJECT_REASON_DISPLAY.sobre_aparte
-import { Button, Modal } from '../components/ui'
 
 interface Props {
   onCancel: () => void
@@ -35,25 +40,57 @@ export default function CashInjectModal({ onCancel, onSaved }: Props) {
   const [injectReason, setInjectReason] = useState<InjectReason>('aporte')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [badField, setBadField] = useState<'amount' | 'percent' | null>(null)
+  /** % del recargo para esta carga. Arranca con el del local. */
+  const [percentRaw, setPercentRaw] = useState('')
+  const percentTouched = useRef(false)
   const amountRef = useRef<HTMLInputElement>(null)
+  const percentRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     amountRef.current?.focus()
   }, [])
 
+  useEffect(() => {
+    let alive = true
+    void window.hw.getCashDiscountRule().then(r => {
+      if (!alive || !r.ok || percentTouched.current) return
+      const p = r.data.digitalCashSurchargePercent
+      setPercentRaw(p > 0 ? String(p) : '')
+    })
+    return () => { alive = false }
+  }, [])
+
+  const isSobre = injectReason === 'sobre_aparte'
+  const cash = parseNumericInput(amountRaw) ?? 0
+  const percent = parseNumericInput(percentRaw) ?? 0
+  const surcharge = digitalCashSurcharge(cash, percent)
+
+  function fail(field: 'amount' | 'percent', message: string) {
+    setBadField(field)
+    setError(message)
+    ;(field === 'amount' ? amountRef : percentRef).current?.focus()
+  }
+
   async function handleSubmit() {
     const amount = parseNumericInput(amountRaw)
     if (!amount || amount <= 0) {
-      setError('Ingresá un monto válido.')
+      fail('amount', 'Ingresá un monto válido.')
+      return
+    }
+    if (isSobre && (percent > 100 || !Number.isInteger(percent))) {
+      fail('percent', 'El recargo va de 0 a 100 %, sin decimales.')
       return
     }
 
     setSaving(true)
     setError(null)
+    setBadField(null)
     const r = await window.hw.registerCashInject({
       amount,
       notes: notes.trim() || undefined,
       injectReason,
+      ...(isSobre ? { surchargePercent: percent } : {}),
     })
     setSaving(false)
     if (!r.ok) {
@@ -119,15 +156,41 @@ export default function CashInjectModal({ onCancel, onSaved }: Props) {
         </label>
       </fieldset>
 
-      <div className="mb-4 space-y-1">
-        <label className="text-sm text-muted">Monto ($)</label>
-        <NumericInput
-          ref={amountRef}
-          value={amountRaw}
-          onChange={v => { setAmountRaw(v); setError(null) }}
-          placeholder="0"
-          className={fieldClass}
-        />
+      <div className={`mb-4 grid gap-3 ${isSobre ? 'grid-cols-[minmax(0,1fr)_6rem]' : ''}`}>
+        <div className="min-w-0 space-y-1">
+          <label htmlFor="inject-amount" className="block truncate text-sm text-muted">
+            {isSobre ? 'Efectivo que deja ($)' : 'Monto ($)'}
+          </label>
+          <NumericInput
+            id="inject-amount"
+            ref={amountRef}
+            value={amountRaw}
+            onChange={v => { setAmountRaw(v); setError(null); setBadField(null) }}
+            placeholder="0"
+            aria-invalid={badField === 'amount' || undefined}
+            className={`${fieldClass}${badField === 'amount' ? ' border-danger' : ''}`}
+          />
+        </div>
+        {isSobre && (
+          <div className="min-w-0 space-y-1">
+            <label htmlFor="inject-surcharge" className="block truncate text-sm text-muted">Recargo %</label>
+            <NumericInput
+              id="inject-surcharge"
+              ref={percentRef}
+              value={percentRaw}
+              onChange={v => { percentTouched.current = true; setPercentRaw(v); setError(null); setBadField(null) }}
+              placeholder="0"
+              aria-invalid={badField === 'percent' || undefined}
+              className={`${fieldClass} tabular-nums${badField === 'percent' ? ' border-danger' : ''}`}
+            />
+          </div>
+        )}
+        {isSobre && cash > 0 && surcharge.surcharge > 0 && percent <= 100 && (
+          <p className="col-span-2 text-sm tabular-nums text-ink" aria-live="polite">
+            Acreditar <span className="font-semibold">{formatARS(surcharge.credited)}</span>
+            <span className="text-muted"> · recargo {formatARS(surcharge.surcharge)}</span>
+          </p>
+        )}
       </div>
 
       <div className="space-y-1">

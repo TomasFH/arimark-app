@@ -25,7 +25,7 @@ import {
   type HistoryVisitReturnState,
 } from '../lib/historyVisitReturn'
 import { clampHistoryRange, planHistoryFetch, type HistorySpan } from '../lib/historyRange'
-import { cashierHistoryWindow, civilYmd, closeAmountsForStatus, DEFAULT_CASH_MARGIN, displayedCashLeft, exceptionalDiscountLabel, injectHistoryLabel, surchargeLabel, isShiftCorrectable, isSobreAparte, shiftCashStatus, TALON_EXPLAIN_LABELS, type ShiftCashStatus } from '@carniceria/shared'
+import { cashierHistoryWindow, civilYmd, closeAmountsForStatus, DEFAULT_CASH_MARGIN, digitalCashCreditedText, displayedCashLeft, exceptionalDiscountLabel, injectHistoryLabel, surchargeLabel, isShiftCorrectable, isSobreAparte, shiftCashStatus, TALON_EXPLAIN_LABELS, type ShiftCashStatus } from '@carniceria/shared'
 import { CashStatusWithHistory } from '../components/CashStatusBadge'
 import type { HistoryShiftRow, HistoryShiftDetail, GetHistoryShiftsPayload, StoreRow, PartialDeliveryRow } from '../types/hw-api'
 import { SaleAmountHitLine, SaleAmountSearchField, useSaleAmountSearch } from '../components/SaleAmountSearch'
@@ -1131,6 +1131,9 @@ function ShiftDetail({
             const isInject = exp.kind === 'inject'
             const voided = Boolean(exp.voidedAt)
             const injectLabel = isInject ? injectHistoryLabel(exp.injectReason, exp.concept) : ''
+            const credited = isInject && !voided
+              ? digitalCashCreditedText(exp.amount, exp.surchargeAmount, exp.surchargePercent, formatARS)
+              : null
             const title = isInject ? injectLabel : (exp.provider ?? exp.concept ?? '')
             const open = openExpenseId === exp.id
             const visitLines = exp.visitLines && exp.visitLines.length > 0
@@ -1160,6 +1163,7 @@ function ShiftDetail({
                   </div>
                   <div className="flex gap-3 text-xs text-muted min-w-0">
                     <span className="shrink-0">{toLocalTime(exp.createdAt)}</span>
+                    {credited && <span className="truncate tabular-nums" title={credited}>{credited}</span>}
                     {!isInject && exp.provider && exp.concept && <span className="truncate" title={exp.concept}>{exp.concept}</span>}
                     {!isInject && exp.notes && <span className="truncate" title={exp.notes}>{exp.notes}</span>}
                   </div>

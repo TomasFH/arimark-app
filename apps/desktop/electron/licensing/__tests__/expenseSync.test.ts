@@ -155,6 +155,28 @@ describe('expenseSync', () => {
       )
     })
 
+    it('el Efectivo por digital con recargo sube el % y los pesos; sin recargo no agrega nada', async () => {
+      const now = new Date().toISOString()
+      db.insert(expenses).values([
+        {
+          id: 'sobre-recargo', storeId: 'store-001', shiftId: 'shift-001', concept: 'Sobre aparte',
+          amount: 100000, kind: 'inject', injectReason: 'sobre_aparte', surchargePercent: 5, surchargeAmount: 5000,
+          createdAt: now, createdBy: 'user-001', syncedAt: null,
+        },
+        {
+          id: 'sobre-viejo', storeId: 'store-001', shiftId: 'shift-001', concept: 'Sobre aparte',
+          amount: 50000, kind: 'inject', injectReason: 'sobre_aparte',
+          createdAt: now, createdBy: 'user-001', syncedAt: null,
+        },
+      ]).run()
+
+      await pushUnsyncedExpenses(TENANT)
+
+      const payloads = mockSetDoc.mock.calls.map(call => call[1] as Record<string, unknown>)
+      expect(payloads.find(p => p.id === 'sobre-recargo')).toMatchObject({ amount: 100000, surchargePercent: 5, surchargeAmount: 5000 })
+      expect(payloads.find(p => p.id === 'sobre-viejo')).not.toHaveProperty('surchargeAmount')
+    })
+
     it('no pushea si Firebase no está disponible', async () => {
       vi.mocked(isFirebaseAvailable).mockReturnValue(false)
       db.insert(expenses).values({

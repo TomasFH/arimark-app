@@ -35,6 +35,8 @@ export const stores = sqliteTable('stores', {
   butcherValePercentAbove: integer('butcher_vale_percent_above').notNull().default(0),
   /** % entero 0–100 si el vale no llega al monto. 0 = sin descuento. */
   butcherValePercentBelow: integer('butcher_vale_percent_below').notNull().default(0),
+  /** Recargo del «Efectivo por digital», % entero 0–100. Viaja con los descuentos. 0 = sin recargo. */
+  digitalCashSurchargePercent: integer('digital_cash_surcharge_percent').notNull().default(0),
   /**
    * Cuándo se cambiaron por última vez los descuentos (efectivo y vales). Entre PCs
    * gana el más nuevo; así una PC atrasada no pisa el dato verdadero.
@@ -617,6 +619,13 @@ export const expenses = sqliteTable(
      */
     injectReason: text('inject_reason', { enum: ['aporte', 'wallet_cash', 'sobre_aparte'] }).default('aporte'),
     /**
+     * Solo `sobre_aparte`: % y pesos enteros de recargo que se queda el local.
+     * `amount` sigue siendo el efectivo que va al sobre; lo acreditado = amount − recargo.
+     * Null = ingreso de antes del recargo (se lee como sin recargo).
+     */
+    surchargePercent: integer('surcharge_percent'),
+    surchargeAmount: integer('surcharge_amount'),
+    /**
      * Anulado al corregir un turno cerrado. El gasto queda a la vista, tachado,
      * y no suma. Null = vigente.
      */
@@ -1009,8 +1018,11 @@ export const cashDiscountAudits = sqliteTable(
     previousPercent: integer('previous_percent').notNull(),
     nextMinAmount: integer('next_min_amount').notNull(),
     nextPercent: integer('next_percent').notNull(),
-    /** 'cash' = descuento en efectivo; 'butcher_vale' = vales de carniceros (percent = «si llega»). */
-    kind: text('kind', { enum: ['cash', 'butcher_vale'] }).notNull().default('cash'),
+    /**
+     * 'cash' = descuento en efectivo; 'butcher_vale' = vales de carniceros (percent = «si llega»);
+     * 'digital_surcharge' = recargo del «Efectivo por digital» (solo percent).
+     */
+    kind: text('kind', { enum: ['cash', 'butcher_vale', 'digital_surcharge'] }).notNull().default('cash'),
     /** Solo 'butcher_vale': % «si no llega». */
     previousPercentBelow: integer('previous_percent_below'),
     nextPercentBelow: integer('next_percent_below'),

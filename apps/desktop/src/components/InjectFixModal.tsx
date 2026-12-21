@@ -3,7 +3,7 @@
  * Se abre desde la lista de «en caja» o «en sobre». Los dos piden motivo.
  */
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
-import { INJECT_FIX_REASON_MAX, INJECT_REASON_DISPLAY, SHIFT_REVISION_REASON_MIN } from '@carniceria/shared'
+import { digitalCashSurcharge, INJECT_FIX_REASON_MAX, INJECT_REASON_DISPLAY, SHIFT_REVISION_REASON_MIN } from '@carniceria/shared'
 import NumericInput from './NumericInput'
 import { parseNumericInput } from '../lib/numericInput'
 import { formatARS, toLocalTime } from '../lib/datetime'
@@ -37,6 +37,11 @@ export default function InjectFixModal({ row, mode, onClose, onDone }: Props) {
   const atLimit = reason.length >= INJECT_FIX_REASON_MAX
   const amountRef = useRef<HTMLInputElement>(null)
   const reasonRef = useRef<HTMLInputElement>(null)
+  // Se corrige el efectivo; el recargo sigue con el mismo % del original.
+  const typedAmount = Math.round(parseNumericInput(amountRaw) ?? 0)
+  const fixedSurcharge = correcting && (row.surchargePercent ?? 0) > 0 && typedAmount > 0
+    ? digitalCashSurcharge(typedAmount, row.surchargePercent)
+    : null
 
   useEffect(() => {
     if (correcting) amountRef.current?.focus()
@@ -116,6 +121,11 @@ export default function InjectFixModal({ row, mode, onClose, onDone }: Props) {
               aria-invalid={Boolean(amountError)}
             />
             {amountError && <p className="text-xs text-danger">{amountError}</p>}
+            {!amountError && fixedSurcharge && (
+              <p className="text-xs tabular-nums text-muted">
+                Acreditar {formatARS(fixedSurcharge.credited)} · recargo {formatARS(fixedSurcharge.surcharge)} ({fixedSurcharge.percent}%)
+              </p>
+            )}
           </div>
         )}
         <div className="space-y-1.5">

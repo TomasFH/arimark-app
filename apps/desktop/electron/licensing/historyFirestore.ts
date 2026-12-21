@@ -134,6 +134,9 @@ interface FsExpense {
   deleted?: boolean
   kind?: 'expense' | 'inject'
   injectReason?: 'aporte' | 'wallet_cash' | string | null
+  /** Solo Efectivo por digital con recargo. Ausente en los viejos. */
+  surchargePercent?: number | null
+  surchargeAmount?: number | null
   voidedAt?: string | null
   voidedByName?: string | null
   voidedReason?: string | null
@@ -540,6 +543,9 @@ export async function fetchHistoryShiftDetailFromFirestore(
         createdBy: e.createdBy,
         kind: e.kind === 'inject' ? 'inject' : 'expense',
         injectReason: e.kind === 'inject' ? coerceInjectReason(e.injectReason) : undefined,
+        ...(typeof e.surchargeAmount === 'number' && Number.isFinite(e.surchargeAmount)
+          ? { surchargePercent: Number(e.surchargePercent) || 0, surchargeAmount: e.surchargeAmount }
+          : {}),
         voidedAt: e.voidedAt ?? null,
         voidedByName: e.voidedByName ?? null,
         voidedReason: e.voidedReason ?? null,

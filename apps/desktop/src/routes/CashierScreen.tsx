@@ -1758,7 +1758,7 @@ export default function CashierScreen({
                       />
                       <ListRow
                         dense
-                        title="Descuentos"
+                        title="Descuentos y recargos"
                         leading={menuLeading(<IconCashDiscount />)}
                         onClick={() => { setShowCashDiscountModal(true); closeMenu() }}
                       />
