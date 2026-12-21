@@ -89,6 +89,11 @@ async function openSummaryTab(name: 'Resumen' | 'Ventas' | 'Gastos' | 'Mercader�
   await userEvent.setup().click(tab)
 }
 
+/** En Mercadería, toca la tarjeta de la izquierda para ver su tabla. */
+async function openMerchandiseKind(name: RegExp): Promise<void> {
+  await userEvent.setup().click(await screen.findByRole('button', { name }))
+}
+
 type OldPeriod = 'today' | 'week' | 'month' | 'previous'
 
 /** Abre el calendario del período. */
@@ -305,6 +310,7 @@ describe('SummaryScreen', () => {
     render(<SummaryScreen onBack={vi.fn()} />)
     await waitFor(() => expect(window.hw.getAdminSummary).toHaveBeenCalled())
     await openSummaryTab('Mercadería')
+    await openMerchandiseKind(/Sebo y huesos/)
 
     const section = (await screen.findByRole('heading', { name: 'Sebo y huesos' })).closest('section')!
     expect(within(section).getByText('16/12')).toBeInTheDocument()
@@ -561,6 +567,7 @@ describe('SummaryScreen', () => {
   it('sin pollo dice que no hay, y no muestra cero', async () => {
     render(<SummaryScreen onBack={vi.fn()} />)
     await openSummaryTab('Mercadería')
+    await openMerchandiseKind(/Pollo/)
     const empty = await screen.findByText('No hay pollo en este período.')
     const section = empty.closest('section')
     expect(section?.textContent).not.toMatch(/0 caj/)
@@ -593,6 +600,7 @@ describe('SummaryScreen', () => {
     }))
     render(<SummaryScreen onBack={vi.fn()} />)
     await openSummaryTab('Mercadería')
+    await openMerchandiseKind(/Pollo/)
     expect(await screen.findByText('Kilos brutos')).toBeInTheDocument()
     expect(screen.getByText('Avícola del Norte')).toBeInTheDocument()
     expect(screen.getByText('Avícola del Sur')).toBeInTheDocument()
@@ -601,6 +609,7 @@ describe('SummaryScreen', () => {
     expect(screen.getByText('15')).toBeInTheDocument()
     expect(screen.getByText('304,3 kg')).toBeInTheDocument()
     expect(screen.getByText('17 cajones · 344,3 kg brutos')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Pollo/ })).toHaveTextContent('17 cajones344,3 kg brutos')
     expect(screen.queryByText('No hay pollo en este período.')).not.toBeInTheDocument()
   })
 
@@ -1072,6 +1081,7 @@ describe('SummaryScreen', () => {
     expect(screen.queryByText(/ganancia|pérdida|perdida/i)).not.toBeInTheDocument()
     expect(window.hw.getSummaryExpenses).toBeUndefined()
     await openSummaryTab('Mercadería')
+    await openMerchandiseKind(/Entre locales/)
     expect(await screen.findByRole('heading', { name: 'Pendiente entre locales' })).toBeInTheDocument()
     expect(screen.getByText(/Valor estimado/).textContent).toMatch(/15\.000/)
     const dates = summaryPeriodDates('week')
@@ -1126,6 +1136,7 @@ describe('SummaryScreen', () => {
     })
     render(<SummaryScreen onBack={vi.fn()} />)
     await openSummaryTab('Mercadería')
+    await openMerchandiseKind(/Entre locales/)
     const heading = await screen.findByRole('heading', { name: 'Pendiente entre locales' })
     const section = heading.closest('section')
     if (!section) throw new Error('Falta la sección de transferencias')
@@ -1214,7 +1225,7 @@ describe('SummaryScreen', () => {
     expect(screen.getByText('Compras').nextElementSibling?.textContent?.replace(/\D/g, '')).toBe('0')
     const day = `${week.startYmd.slice(8, 10)}/${week.startYmd.slice(5, 7)}`
     await openSummaryTab('Mercadería')
-    await user.click(screen.getByRole('button', { name: new RegExp(day) }))
+    expect(screen.getByText(day)).toBeInTheDocument()
     expect(screen.getByText('sin precio')).toBeInTheDocument()
   })
 
@@ -1296,6 +1307,7 @@ describe('SummaryScreen', () => {
 
     await choosePeriod(user, 'previous')
     await openSummaryTab('Mercadería')
+    await openMerchandiseKind(/Entre locales/)
     await screen.findByRole('heading', { name: 'Detalle de transferencias' })
     expect(window.hw.listStoreTransfers).toHaveBeenCalledTimes(afterOld + 1)
 
@@ -1381,20 +1393,23 @@ describe('SummaryScreen', () => {
     expect(await screen.findByText('Compras')).toBeInTheDocument()
     expect(screen.getByText('Compras').nextElementSibling?.textContent?.replace(/\D/g, '')).toBe('500')
     await openSummaryTab('Mercadería')
+    await openMerchandiseKind(/Entre locales/)
     const heading = await screen.findByRole('heading', { name: 'Detalle de transferencias' })
     const section = heading.closest('section')
     if (!section) throw new Error('Falta la sección de transferencias')
-    const cancelled = within(section).getByText(/Asado/)
+    const cancelled = await within(section).findByText(/Asado/)
     expect(cancelled.closest('li')).toHaveClass('line-through')
     expect(within(section).getByText(/Cancelado/)).toBeInTheDocument()
     expect(within(section).getByText(/Vacío/).closest('li')).not.toHaveClass('line-through')
     expect(within(section).getByText(/Con diferencia/)).toBeInTheDocument()
     expect(within(section).getByText('Recibida 3 kg')).toBeInTheDocument()
-    expect(within(section).getByText(/Valor estimado/).textContent).toMatch(/15\.000/)
+    expect(within(section).getByText(/15\.000/)).toBeInTheDocument()
   })
 
   it('medias y pendientes abren mercadería desde el resumen', async () => {
     const user = userEvent.setup()
+    window.hw.getPendingStoreTransfers = vi.fn().mockResolvedValue({ ok: true, data: { rows: [], incomplete: false } })
+    window.hw.listStoreTransfers = vi.fn().mockResolvedValue({ ok: true, data: [] })
     render(<SummaryScreen onBack={vi.fn()} />)
     expect(await screen.findByText('Vendió')).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Detalle de gastos' })).not.toBeInTheDocument()
@@ -1403,6 +1418,7 @@ describe('SummaryScreen', () => {
     expect(await screen.findByRole('heading', { name: 'Medias reses' })).toBeInTheDocument()
     await user.click(screen.getByRole('tab', { name: 'Resumen' }))
     await user.click(screen.getByRole('button', { name: /Pendientes entre locales/ }))
-    expect(await screen.findByRole('heading', { name: 'Medias reses' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Entre locales' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Entre locales/ })).toHaveAttribute('aria-pressed', 'true')
   })
 })

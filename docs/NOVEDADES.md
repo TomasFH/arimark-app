@@ -8,6 +8,10 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 
 ## En preparación
 
+### Resumen
+
+- **Mercadería, más ordenada.** Antes, Medias reses, Delantero, Pollo, Sebo y huesos y lo de Entre locales eran recuadros sueltos, cada uno de un tamaño distinto. Ahora, a la izquierda hay una tarjeta por cada uno, todas iguales, con su total; al tocar una, a la derecha se ve su tabla, con una fila por cada ingreso (en las medias, con el peso de cada una y el precio). Lo pendiente y los movimientos entre locales quedan juntos en «Entre locales». Desde la pestaña Resumen, «Pendientes entre locales» abre directo esa tarjeta.
+
 ### Cebo
 
 - **La ventana de Sebo ya no se estira.** Antes, cada entrega de sebo o huesos sumaba una fila y la ventana crecía. Ahora es ancha y siempre del mismo tamaño: a la izquierda se anota y a la derecha están las entregas de la semana, que se desplazan solas. Arriba de la lista se ve el total de kilos de la semana y cuántas entregas hubo, y cada entrega muestra también el día en que se cargó.

@@ -13,8 +13,6 @@ import {
   coverageAccount,
   filterMediaResProvider,
   formatSummaryRange,
-  groupMediaResByDay,
-  mediaResAverageKg,
   mediaResProviders,
   mediaResTotals,
   onCivilDay,
@@ -53,7 +51,7 @@ import { SummaryExpensesPanel } from './summary/SummaryExpensesPanel'
 import { SUMMARY_TOP_DEBTORS, SummaryFiadoPanel, type SummaryDebtor } from './summary/SummaryFiadoPanel'
 import { accountKey, owes } from '../lib/debtsBoard'
 import { SummaryGlance } from './summary/SummaryGlance'
-import { SummaryMerchandisePanel, type SummaryCeboRow } from './summary/SummaryMerchandisePanel'
+import { SummaryMerchandisePanel, type MerchandiseKind, type SummaryCeboRow } from './summary/SummaryMerchandisePanel'
 import { SummaryNav, type SummarySectionId } from './summary/SummaryNav'
 import { SummaryPeriodPicker } from './summary/SummaryPeriodPicker'
 import { SummarySalesPanel } from './summary/SummarySalesPanel'
@@ -103,7 +101,7 @@ export default function SummaryScreen({ onBack, onLogout, onOpenDebts }: Props) 
   const transferRefreshRef = useRef(false)
   const transferWeeksRef = useRef(new Set<string>())
   const transferRowsRef = useRef(new Map<string, StoreTransferRow[]>())
-  const [openDay, setOpenDay] = useState<string | null>(null)
+  const [merchKind, setMerchKind] = useState<MerchandiseKind>('medias')
   const [expenseView, setExpenseView] = useState<'fecha' | 'grupo'>('fecha')
   const [expenseOpen, setExpenseOpen] = useState(false)
   const [provider, setProvider] = useState<string | null>(null)
@@ -228,7 +226,6 @@ export default function SummaryScreen({ onBack, onLogout, onOpenDebts }: Props) 
       }
       setData({ shifts, visits, delantero, chicken, purchases, expenses: expenseLines, warning: null, fiado: combineFiadoSlices(slices) })
       setCeboByStore(ceboRows)
-      setOpenDay(null)
       setLoading(false)
     }).catch(() => {
       if (cancelled) return
@@ -535,9 +532,7 @@ export default function SummaryScreen({ onBack, onLogout, onOpenDebts }: Props) 
     () => summarySoldByDay(shownShifts, dates.startYmd, dates.endYmd),
     [shownShifts, dates.startYmd, dates.endYmd],
   )
-  const days = useMemo(() => groupMediaResByDay(visits), [visits])
   const totals = mediaResTotals(visits)
-  const average = mediaResAverageKg(visits)
   const newDebt = summaryNewDebt(shownShifts)
   const fiado = selected?.fiado ?? data?.fiado ?? EMPTY_FIADO
   const collections = fiado.payments
@@ -673,7 +668,10 @@ export default function SummaryScreen({ onBack, onLogout, onOpenDebts }: Props) 
                   pendingLoading={pendingLoading}
                   pendingError={pendingError}
                   pendingKnown={pending != null}
-                  onOpenMerchandise={() => setSection('mercaderia')}
+                  onOpenMerchandise={kind => {
+                    setMerchKind(kind)
+                    setSection('mercaderia')
+                  }}
                 />
               )}
               {section === 'ventas' && (
@@ -709,14 +707,12 @@ export default function SummaryScreen({ onBack, onLogout, onOpenDebts }: Props) 
               )}
               {section === 'mercaderia' && (
                 <SummaryMerchandisePanel
+                  kind={merchKind}
+                  onKind={setMerchKind}
                   providers={providers}
                   providerFilter={providerFilter}
                   onProvider={setProvider}
-                  days={days}
-                  openDay={openDay}
-                  onOpenDay={setOpenDay}
-                  totals={totals}
-                  average={average}
+                  visits={visits}
                   chicken={chicken}
                   delantero={shownDelantero}
                   chickenRows={shownChicken}

@@ -1,0 +1,345 @@
+/**
+ * El detalle de cada tipo de mercadería del Resumen (el panel de la derecha).
+ * Una tabla por tipo: una fila por ingreso, sin desplegables, para que aguante un mes entero.
+ */
+import { useState, type ReactNode } from 'react'
+import {
+  civilYmd,
+  formatKg3,
+  storeTransferLabel,
+  type ChickenVisit,
+  type MediaResVisit,
+} from '@carniceria/shared'
+import { cx } from '../../components/ui'
+import { formatARS, toLocalTime } from '../../lib/datetime'
+import { PAYMENT_LABELS } from '../../lib/paymentMethod'
+import type { AdminSummaryResult, StoreTransferRow } from '../../types/hw-api'
+
+type CeboEntry = NonNullable<AdminSummaryResult['cebo']>['entries'][number]
+
+export interface SummaryCeboRow {
+  storeId: string
+  storeName: string
+  seboKg: number
+  bonesKg: number
+  entries: CeboEntry[]
+}
+
+/** El título y las filas comparten columnas (subgrid): cada columna toma el ancho de su texto más largo. */
+const ROW = 'col-span-full grid grid-cols-subgrid'
+const HEAD = cx(ROW, 'px-2 pb-2 text-xs font-medium text-muted')
+const LINE = cx(ROW, 'items-center border-t border-line px-2 py-2.5')
+
+export function dayLabel(ymd: string): string {
+  return `${ymd.slice(8, 10)}/${ymd.slice(5, 7)}`
+}
+
+function mediaResPriceText(cost: number | null | undefined): string {
+  return cost != null && cost > 0 ? formatARS(cost) : 'sin precio'
+}
+
+function piecesText(visit: MediaResVisit): string {
+  return visit.pieces.length > 0 ? visit.pieces.map(piece => formatKg3(piece.kg)).join(' · ') : `${visit.count}`
+}
+
+/** 0 kg se muestra como «—»: en esa entrega no hubo de ese tipo. */
+function ceboKgText(kg: number): string {
+  return kg > 0 ? formatKg3(kg) : '—'
+}
+
+export function transferQuantityText(quantity: number, unit: StoreTransferRow['unit']): string {
+  if (unit === 'kg') return formatKg3(quantity)
+  if (unit === 'u') return quantity === 1 ? '1 unidad' : `${quantity} unidades`
+  return quantity === 1 ? '1 cajón' : `${quantity} cajones`
+}
+
+export function DetailFrame({
+  title,
+  summary,
+  tools,
+  children,
+}: {
+  title: string
+  summary: string | null
+  tools?: ReactNode
+  children: ReactNode
+}) {
+  return (
+    <section className="min-w-0 rounded-xl border border-line bg-panel p-5">
+      <div className="mb-4 flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
+        <div className="min-w-0 flex-1">
+          <h2 className="truncate text-lg font-semibold text-ink">{title}</h2>
+          {summary && <p className="truncate text-sm text-muted" title={summary}>{summary}</p>}
+        </div>
+        {tools}
+      </div>
+      {children}
+    </section>
+  )
+}
+
+function Empty({ text }: { text: string }) {
+  return <p className="py-6 text-center text-sm text-muted">{text}</p>
+}
+
+/** Medias reses y delantero: una fila por ingreso, con el peso de cada pieza. */
+export function PiecesTable({
+  visits,
+  countLabel,
+  showPrice,
+  emptyText,
+}: {
+  visits: MediaResVisit[]
+  countLabel: string
+  showPrice: boolean
+  emptyText: string
+}) {
+  if (visits.length === 0) return <Empty text={emptyText} />
+  const rows = [...visits].sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+  return (
+    <div
+      className={cx(
+        'grid gap-x-5',
+        showPrice
+          ? 'grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)_auto_minmax(0,2fr)_auto_auto]'
+          : 'grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)_auto_minmax(0,2fr)_auto]',
+      )}
+    >
+      <div className={HEAD}>
+        <span>Día</span>
+        <span>Proveedor</span>
+        <span>Recibió</span>
+        <span className="text-right">{countLabel}</span>
+        <span>Peso de cada una</span>
+        <span className="text-right">Kilos</span>
+        {showPrice && <span className="text-right">Precio</span>}
+      </div>
+      <ul className={ROW}>
+        {rows.map(visit => {
+          const pieces = piecesText(visit)
+          return (
+            <li key={visit.id} className={LINE}>
+              <span className="text-sm font-medium tabular-nums text-ink">{dayLabel(visit.ymd)}</span>
+              <span className="min-w-0 truncate text-sm text-ink" title={visit.providerName}>{visit.providerName}</span>
+              <span className="min-w-0 truncate text-sm text-muted" title={visit.receivedByName}>{visit.receivedByName}</span>
+              <span className="text-right text-sm tabular-nums text-ink">{visit.count}</span>
+              <span className="min-w-0 truncate text-sm tabular-nums text-muted" title={pieces}>{pieces}</span>
+              <span className="text-right text-sm font-medium tabular-nums text-ink">{formatKg3(visit.kg)}</span>
+              {showPrice && (
+                <span className={cx('text-right text-sm tabular-nums', visit.cost != null && visit.cost > 0 ? 'text-ink' : 'text-muted')}>
+                  {mediaResPriceText(visit.cost)}
+                </span>
+              )}
+            </li>
+          )
+        })}
+      </ul>
+    </div>
+  )
+}
+
+export function ChickenTable({ rows }: { rows: ChickenVisit[] }) {
+  if (rows.length === 0) return <Empty text="No hay pollo en este período." />
+  return (
+    <div className="grid grid-cols-[auto_minmax(0,1fr)_auto_auto_auto] gap-x-5">
+      <div className={HEAD}>
+        <span>Día</span>
+        <span>Proveedor</span>
+        <span>Local</span>
+        <span className="text-right">Cajones</span>
+        <span className="text-right">Kilos brutos</span>
+      </div>
+      <ul className={ROW}>
+        {rows.map(visit => {
+          const storeLabel = visit.storeName?.trim() ?? ''
+          return (
+            <li key={visit.id} className={LINE}>
+              <span className="text-sm font-medium tabular-nums text-ink">{dayLabel(visit.ymd)}</span>
+              <span className="min-w-0 truncate text-sm text-ink" title={visit.providerName}>{visit.providerName}</span>
+              <span className="text-sm text-muted" title={storeLabel}>{storeLabel}</span>
+              <span className="text-right text-sm tabular-nums text-ink">{visit.crates}</span>
+              <span className="text-right text-sm font-medium tabular-nums text-ink">{formatKg3(visit.grossKg)}</span>
+            </li>
+          )
+        })}
+      </ul>
+    </div>
+  )
+}
+
+/** Sebo y huesos: una fila por entrega; al tocarla, quién la cargó, el cobro y la nota. */
+export function CeboTable({ cebo, showStore }: { cebo: SummaryCeboRow[]; showStore: boolean }) {
+  const [open, setOpen] = useState<string | null>(null)
+  const deliveries = cebo
+    .flatMap(row => row.entries.map(entry => ({ ...entry, storeName: row.storeName })))
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+  if (deliveries.length === 0) return <Empty text="No hay sebo ni huesos en este período." />
+  const storesWithEntries = cebo.filter(row => row.entries.length > 0)
+  return (
+    <div
+      className={cx(
+        'grid gap-x-5',
+        showStore ? 'grid-cols-[auto_minmax(0,1fr)_auto_auto]' : 'grid-cols-[minmax(0,1fr)_auto_auto]',
+      )}
+    >
+      <div className={HEAD}>
+        <span>Día</span>
+        {showStore && <span>Local</span>}
+        <span className="text-right">Sebo</span>
+        <span className="text-right">Huesos</span>
+      </div>
+      <ul className={ROW}>
+        {deliveries.map(entry => {
+          const isOpen = open === entry.id
+          const loaded = `${entry.createdByName ? `Cargó ${entry.createdByName}` : 'Cargado'} · ${toLocalTime(entry.createdAt)}`
+          const charged = entry.amount != null && entry.paymentMethod
+            ? `Cobrado ${formatARS(entry.amount)} · ${PAYMENT_LABELS[entry.paymentMethod]}`
+            : null
+          return (
+            <li key={entry.id} className={cx(ROW, 'border-t border-line')}>
+              <button
+                type="button"
+                aria-expanded={isOpen}
+                onClick={() => setOpen(isOpen ? null : entry.id)}
+                className={cx(
+                  ROW,
+                  'items-center px-2 py-2.5 text-left hover:bg-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
+                )}
+              >
+                <span className="text-sm font-medium tabular-nums text-ink">{dayLabel(civilYmd(new Date(entry.createdAt)))}</span>
+                {showStore && (
+                  <span className="min-w-0 truncate text-sm text-muted" title={entry.storeName}>{entry.storeName}</span>
+                )}
+                <span className="text-right text-sm tabular-nums text-ink">{ceboKgText(entry.seboKg)}</span>
+                <span className="text-right text-sm tabular-nums text-ink">{ceboKgText(entry.bonesKg)}</span>
+              </button>
+              {isOpen && (
+                <div className="col-span-full min-w-0 space-y-1 px-2 pb-2.5">
+                  <p className="truncate text-sm text-muted" title={loaded}>{loaded}</p>
+                  {charged && <p className="truncate text-sm text-ink" title={charged}>{charged}</p>}
+                  {entry.notes && <p className="truncate text-sm text-muted" title={entry.notes}>{entry.notes}</p>}
+                </div>
+              )}
+            </li>
+          )
+        })}
+        {showStore && storesWithEntries.length > 1 && storesWithEntries.map(row => (
+          <li key={`total-${row.storeId}`} className={LINE}>
+            <span className="text-sm text-muted">Total</span>
+            <span className="min-w-0 truncate text-sm text-muted" title={row.storeName}>{row.storeName}</span>
+            <span className="text-right text-sm tabular-nums text-muted">{formatKg3(row.seboKg)}</span>
+            <span className="text-right text-sm tabular-nums text-muted">{formatKg3(row.bonesKg)}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+function SubTitle({ children }: { children: ReactNode }) {
+  return <h3 className="mb-2 text-sm font-semibold text-ink">{children}</h3>
+}
+
+/** Entre locales: lo que sigue pendiente y, abajo, los movimientos del período. */
+export function TransfersDetail({
+  pending,
+  pendingShown,
+  pendingLoading,
+  pendingError,
+  transferShown,
+  transferDetail,
+  transferDetailLoading,
+  transferDetailError,
+  storeName,
+}: {
+  pending: { rows: StoreTransferRow[]; incomplete: boolean } | null
+  pendingShown: StoreTransferRow[]
+  pendingLoading: boolean
+  pendingError: string | null
+  transferShown: StoreTransferRow[]
+  transferDetail: StoreTransferRow[] | null
+  transferDetailLoading: boolean
+  transferDetailError: string | null
+  storeName: Map<string, string>
+}) {
+  const nameOf = (id: string): string => storeName.get(id) ?? id
+  return (
+    <div className="space-y-6">
+      <section aria-labelledby="summary-transfers-pending">
+        <SubTitle><span id="summary-transfers-pending">Pendiente entre locales</span></SubTitle>
+        {pendingError && <p className="truncate text-sm text-danger" title={pendingError}>{pendingError}</p>}
+        {pendingLoading && !pendingError && <p className="text-sm text-muted">Cargando…</p>}
+        {pending && !pendingLoading && !pendingError && pendingShown.length === 0 && (
+          <p className="text-sm text-muted">No hay mercadería pendiente.</p>
+        )}
+        {pendingShown.length > 0 && (
+          <div className="grid grid-cols-[minmax(0,1.4fr)_auto_minmax(0,1.6fr)_auto_auto] gap-x-5">
+            <ul className={ROW}>
+              {pendingShown.map(row => {
+                const route = `${nameOf(row.fromStoreId)} → ${nameOf(row.toStoreId)}`
+                return (
+                  <li key={row.id} className={LINE}>
+                    <span className="min-w-0 truncate text-sm font-medium text-ink" title={row.productName}>{row.productName}</span>
+                    <span className="text-right text-sm tabular-nums text-ink">{transferQuantityText(row.quantity, row.unit)}</span>
+                    <span className="min-w-0 truncate text-sm text-muted" title={route}>{route}</span>
+                    <span className="text-right text-sm tabular-nums text-ink">
+                      {row.estimatedValue != null ? `Valor estimado ${formatARS(row.estimatedValue)}` : ''}
+                    </span>
+                    <span className="text-xs text-muted">{storeTransferLabel(row)}</span>
+                  </li>
+                )
+              })}
+            </ul>
+          </div>
+        )}
+        {pending?.incomplete && <p className="mt-2 text-sm text-muted">incompleta</p>}
+      </section>
+
+      <section aria-labelledby="summary-transfers-detail">
+        <SubTitle><span id="summary-transfers-detail">Detalle de transferencias</span></SubTitle>
+        {transferDetailError && (
+          <p className="truncate text-sm text-danger" title={transferDetailError}>{transferDetailError}</p>
+        )}
+        {transferDetailLoading && !transferDetailError && <p className="text-sm text-muted">Cargando…</p>}
+        {transferDetail && !transferDetailLoading && !transferDetailError && transferShown.length === 0 && (
+          <p className="text-sm text-muted">No hay movimientos en este período.</p>
+        )}
+        {transferShown.length > 0 && (
+          <div className="grid grid-cols-[auto_minmax(0,1.4fr)_auto_minmax(0,1.6fr)_auto_auto] gap-x-5">
+            <div className={HEAD}>
+              <span>Día</span>
+              <span>Producto</span>
+              <span className="text-right">Cantidad</span>
+              <span>Recorrido</span>
+              <span className="text-right">Valor estimado</span>
+              <span>Estado</span>
+            </div>
+            <ul className={ROW}>
+              {transferShown.map(row => {
+                const route = `${nameOf(row.fromStoreId)} → ${nameOf(row.toStoreId)}`
+                const received = row.hasDifference && row.receivedQuantity != null
+                  ? `Recibida ${transferQuantityText(row.receivedQuantity, row.unit)}`
+                  : null
+                return (
+                  <li key={row.id} className={cx(LINE, row.status === 'cancelled' && 'line-through')}>
+                    <span className="text-sm font-medium tabular-nums text-ink">{dayLabel(civilYmd(new Date(row.occurredAt)))}</span>
+                    <span className="min-w-0 truncate text-sm text-ink" title={row.productName}>{row.productName}</span>
+                    <span className="text-right text-sm tabular-nums text-ink">
+                      {transferQuantityText(row.quantity, row.unit)}
+                      {received && <span className="block text-xs text-muted">{received}</span>}
+                    </span>
+                    <span className="min-w-0 truncate text-sm text-muted" title={route}>{route}</span>
+                    <span className="text-right text-sm tabular-nums text-ink">
+                      {row.estimatedValue != null ? formatARS(row.estimatedValue) : '—'}
+                    </span>
+                    <span className="text-xs text-muted">{storeTransferLabel(row)}</span>
+                  </li>
+                )
+              })}
+            </ul>
+          </div>
+        )}
+      </section>
+    </div>
+  )
+}
