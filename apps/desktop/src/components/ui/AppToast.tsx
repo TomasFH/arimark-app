@@ -1,5 +1,6 @@
 /**
- * Avisos emergentes, abajo a la derecha. Viven fuera de los modales: el modal puede
+ * Avisos emergentes, abajo a la izquierda (junto a la barra lateral: no tapan «Cobrar»).
+ * Fondo del tema; el color del tono va solo en el ícono, una franja a la izquierda y la barra. Viven fuera de los modales: el modal puede
  * cerrarse y el cartel sigue hasta desaparecer. Colores del tema (claro y oscuro).
  * Se apilan hasta 3 (el más viejo se va primero). Con el mouse encima la cuenta se
  * pausa; la cruz lo cierra al instante.
@@ -33,22 +34,19 @@ export function showAppToast(message: string, tone: ToastTone = 'success'): void
   listener?.({ id: lastId, message, tone })
 }
 
-const TONE_STYLE: Record<ToastTone, { border: string; tint: string; ink: string; icon: string }> = {
+const TONE_STYLE: Record<ToastTone, { border: string; ink: string; icon: string }> = {
   success: {
-    border: 'border-[color:var(--success-ink)]',
-    tint: 'bg-success-soft',
+    border: 'border-l-[color:var(--success-ink)]',
     ink: 'text-[color:var(--success-ink)]',
     icon: 'M5 13l4 4L19 7',
   },
   warning: {
-    border: 'border-[color:var(--warning)]',
-    tint: 'bg-warning-soft',
+    border: 'border-l-[color:var(--warning)]',
     ink: 'text-[color:var(--warning)]',
     icon: 'M12 8v5m0 3.5v.01M10.3 4.2L2.6 18a2 2 0 001.7 3h15.4a2 2 0 001.7-3L13.7 4.2a2 2 0 00-3.4 0z',
   },
   danger: {
-    border: 'border-[color:var(--danger-ink)]',
-    tint: 'bg-danger-soft',
+    border: 'border-l-[color:var(--danger-ink)]',
     ink: 'text-[color:var(--danger-ink)]',
     icon: 'M12 7v6m0 3.5v.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z',
   },
@@ -81,9 +79,9 @@ function ToastCard({ toast, paused, onRemove }: { toast: Toast; paused: boolean;
     <div
       role={toast.tone === 'danger' ? 'alert' : 'status'}
       data-tone={toast.tone}
-      className={`pointer-events-auto overflow-hidden rounded-xl border bg-panel text-ink shadow-[0_12px_32px_rgba(28,28,30,0.18)] ${style.border} ${leaving ? 'animate-toast-out' : 'animate-toast-in'}`}
+      className={`pointer-events-auto overflow-hidden rounded-xl border border-line border-l-4 bg-panel text-ink shadow-[0_12px_32px_rgba(28,28,30,0.18)] ${style.border} ${leaving ? 'animate-toast-out' : 'animate-toast-in'}`}
     >
-      <div className={style.tint}>
+      <div>
         <div className="flex min-w-0 items-center gap-2.5 py-2 pl-3 pr-2">
           <svg className={`h-5 w-5 shrink-0 ${style.ink}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
             <path d={style.icon} />
@@ -140,7 +138,7 @@ export function AppToastHost() {
       onMouseEnter={() => setPaused(true)}
       onMouseMove={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
-      className="pointer-events-none fixed bottom-4 right-4 z-[80] flex w-[min(24rem,calc(100vw-2rem))] flex-col gap-2"
+      className="pointer-events-none fixed bottom-4 left-24 z-[80] flex w-[min(24rem,calc(100vw-2rem))] flex-col gap-2"
     >
       {toasts.map(toast => (
         <ToastCard key={toast.id} toast={toast} paused={paused} onRemove={remove} />

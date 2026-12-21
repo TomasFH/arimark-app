@@ -217,7 +217,7 @@
 @keyframes toast-in {
   from {
     opacity: 0;
-    transform: translateX(24px);
+    transform: translateX(-24px);
   }
   to {
     opacity: 1;
@@ -228,7 +228,7 @@
 @keyframes toast-out {
   to {
     opacity: 0;
-    transform: translateX(24px);
+    transform: translateX(-24px);
   }
 }
 
