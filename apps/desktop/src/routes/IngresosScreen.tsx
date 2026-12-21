@@ -13,7 +13,6 @@ import {
   mondayWeekContaining,
   merchVisitLineChanges,
   mondayWeekRange,
-  visitMerchandisePaid,
   type MerchVisitLineChange,
   type MerchWeekDelivery,
 } from '@carniceria/shared'
@@ -118,12 +117,14 @@ interface DayGroup {
   total: number
   /** Solo lo pagado de la mercadería de cada visita. */
   paid: number
-  debt: number
   unpriced: number
   visits: VisitRow[]
 }
 
-/** Una entrega sin precio no entra en el total del día. Los pagos y la deuda sí, porque son montos. */
+/**
+ * Una entrega sin precio no entra en el total del día. Los pagos sí, porque son montos.
+ * La deuda no se suma: es de cada proveedor y no se puede juntar entre varios.
+ */
 function groupVisitsByDay(visits: VisitRow[]): DayGroup[] {
   const groups = new Map<string, DayGroup>()
   for (const row of visits) {
@@ -135,7 +136,6 @@ function groupVisitsByDay(visits: VisitRow[]): DayGroup[] {
         label: toVisitDayLabel(row.delivery.createdAt),
         total: 0,
         paid: 0,
-        debt: 0,
         unpriced: 0,
         visits: [],
       }
@@ -144,8 +144,8 @@ function groupVisitsByDay(visits: VisitRow[]): DayGroup[] {
     const cost = visitCost(row.delivery.lines)
     if (cost > 0) group.total += cost
     else group.unpriced += 1
-    group.paid += visitMerchandisePaid(row.delivery.paid, row.delivery.oldDebtSettled)
-    group.debt += row.delivery.debt
+    // Lo que se pagó de verdad: la mercadería y la deuda vieja, como lo cuenta la cajera.
+    group.paid += row.delivery.paid
     group.visits.push(row)
   }
   return [...groups.values()].sort((a, b) => b.ymd.localeCompare(a.ymd))
@@ -177,12 +177,41 @@ function DayChevron({ open }: { open: boolean }) {
   )
 }
 
-const VISIT_GRID = 'grid w-full min-w-0 grid-cols-[4.5rem_minmax(0,1.4fr)_minmax(0,0.9fr)_minmax(10.5rem,1fr)_minmax(7rem,0.7fr)_minmax(9rem,0.85fr)] gap-x-4'
+const VISIT_GRID = 'grid w-full min-w-0 grid-cols-[4.5rem_minmax(0,1.4fr)_minmax(0,0.8fr)_minmax(8.5rem,0.9fr)_minmax(9.5rem,1fr)_minmax(7.5rem,0.8fr)_minmax(8.5rem,0.9fr)] gap-x-4'
 
 /** Un pago de cero es un dato: se muestra $0. */
 function PaidCell({ paid }: { paid: number }) {
   return (
     <span className="min-w-0 truncate text-right text-sm tabular-nums text-muted" title={formatARS(paid)}>{formatARS(paid)}</span>
+  )
+}
+
+/** Negativo es plata a favor del local. */
+function debtText(balance: number): string {
+  return balance < 0 ? `A favor ${formatARS(-balance)}` : formatARS(balance)
+}
+
+/**
+ * Deuda total con el proveedor en el local, guardada al cargar la visita.
+ * Las visitas de antes no la tienen. Sin internet se guardó «sin confirmar».
+ */
+function DebtCell({ balance, confirmed, strong = false }: { balance: number | null; confirmed: boolean; strong?: boolean }) {
+  if (balance == null) {
+    return (
+      <span className="min-w-0 truncate text-right text-sm text-subtle" title="Visita cargada antes de que se guardara la deuda">—</span>
+    )
+  }
+  const text = debtText(balance)
+  const tone = strong ? 'font-semibold text-ink' : 'text-muted'
+  return (
+    <span className="flex min-w-0 flex-col items-end text-right text-sm tabular-nums">
+      <span className={`max-w-full truncate ${tone}`} title={text}>{text}</span>
+      {!confirmed && (
+        <span className="max-w-full truncate text-[11px] text-warning" title="Se cargó sin internet: el saldo no estaba confirmado">
+          sin confirmar
+        </span>
+      )}
+    </span>
   )
 }
 
@@ -442,13 +471,14 @@ export default function IngresosScreen({ onBack, onLogout, canPriceMediaRes, foc
 
           {book && !error && visits.length > 0 && (
             <div className={`${VISIT_GRID} gap-y-2`}>
-                <div className="col-span-6 grid min-w-0 grid-cols-subgrid items-end px-4 text-xs text-muted">
+                <div className="col-span-7 grid min-w-0 grid-cols-subgrid items-end px-4 text-xs text-muted">
                   <span>Hora</span>
                   <span className="min-w-0 truncate">Proveedor</span>
                   <span className="min-w-0 truncate">Local</span>
-                  <span className="min-w-0 truncate text-right" title="Mercadería recibida">Mercadería recibida</span>
-                  <span className="min-w-0 truncate text-right">Pagado</span>
-                  <span className="min-w-0 truncate text-right" title="Quedó debiendo">Quedó debiendo</span>
+                  <span className="min-w-0 truncate text-right" title="Deuda con el proveedor antes de la visita">Deuda anterior</span>
+                  <span className="min-w-0 truncate text-right" title="Mercadería que entró">Entró</span>
+                  <span className="min-w-0 truncate text-right" title="Todo lo que se le pagó, también lo que fue a deuda vieja">Se pagó</span>
+                  <span className="min-w-0 truncate text-right" title="Deuda con el proveedor después de la visita">Deuda que queda</span>
                 </div>
                 {dayGroups.map((day, index) => {
                   const dayOpen = openDays.has(day.ymd)
@@ -457,15 +487,15 @@ export default function IngresosScreen({ onBack, onLogout, canPriceMediaRes, foc
                   return (
                     <div
                       key={day.ymd}
-                      className={`col-span-6 grid grid-cols-subgrid ${dayOpen ? 'gap-y-3' : ''} ${index > 0 ? 'mt-8' : ''}`}
+                      className={`col-span-7 grid grid-cols-subgrid ${dayOpen ? 'gap-y-3' : ''} ${index > 0 ? 'mt-8' : ''}`}
                     >
                       <button
                         type="button"
-                        className="col-span-6 grid grid-cols-subgrid items-center border-y border-line-strong bg-app px-4 py-3 text-left hover:bg-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40"
+                        className="col-span-7 grid grid-cols-subgrid items-center border-y border-line-strong bg-app px-4 py-3 text-left hover:bg-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40"
                         aria-expanded={dayOpen}
                         onClick={() => toggleDay(day.ymd)}
                       >
-                        <span className="col-span-3 flex min-w-0 items-center gap-2">
+                        <span className="col-span-4 flex min-w-0 items-center gap-2">
                           <DayChevron open={dayOpen} />
                           <span className="min-w-0 truncate text-base font-semibold text-ink" title={summary}>{summary}</span>
                         </span>
@@ -473,7 +503,7 @@ export default function IngresosScreen({ onBack, onLogout, canPriceMediaRes, foc
                           {dayTotal}
                         </span>
                         <PaidCell paid={day.paid} />
-                        <span className="min-w-0 truncate text-right text-sm tabular-nums text-muted" title={formatARS(day.debt)}>{formatARS(day.debt)}</span>
+                        <span aria-hidden="true" />
                       </button>
                       {dayOpen && day.visits.map(({ providerId, providerName, delivery }) => {
                   const open = openKeys.has(delivery.id)
@@ -482,12 +512,11 @@ export default function IngresosScreen({ onBack, onLogout, canPriceMediaRes, foc
                   const originalTotal = delivery.revision?.originalTotal
                   const beforeTotal = originalTotal != null && originalTotal !== total ? originalTotal : null
                   const when = toVisitTime(delivery.createdAt)
-                  const visitPaid = visitMerchandisePaid(delivery.paid, delivery.oldDebtSettled)
                   const accountLabel = `Ver cuenta de ${providerName}`
                   return (
-                    <div key={delivery.id} className="col-span-6 grid min-w-0 grid-cols-subgrid overflow-hidden rounded-2xl border border-line bg-panel">
+                    <div key={delivery.id} className="col-span-7 grid min-w-0 grid-cols-subgrid overflow-hidden rounded-2xl border border-line bg-panel">
                       <div
-                        className={`col-span-6 grid min-w-0 grid-cols-subgrid items-center px-4 py-3 hover:bg-hover ${open ? 'rounded-t-2xl' : 'rounded-2xl'}`}
+                        className={`col-span-7 grid min-w-0 grid-cols-subgrid items-center px-4 py-3 hover:bg-hover ${open ? 'rounded-t-2xl' : 'rounded-2xl'}`}
                         onClick={() => toggleVisit(delivery.id)}
                       >
                         <button
@@ -525,6 +554,7 @@ export default function IngresosScreen({ onBack, onLogout, canPriceMediaRes, foc
                         <span className="min-w-0 truncate text-sm text-muted" title={delivery.storeName}>
                           {delivery.storeName}
                         </span>
+                        <DebtCell balance={delivery.debtBefore} confirmed={delivery.debtConfirmed} />
                         <span className="flex min-w-0 flex-col items-end text-right text-sm tabular-nums">
                           {beforeTotal != null && (
                             <span className="max-w-full truncate text-[11px] text-subtle line-through" title={`Antes: ${formatARS(beforeTotal)}`}>
@@ -535,14 +565,19 @@ export default function IngresosScreen({ onBack, onLogout, canPriceMediaRes, foc
                             {totalLabel}
                           </span>
                         </span>
-                        <PaidCell paid={visitPaid} />
-                        <span className="min-w-0 truncate text-right text-sm tabular-nums text-muted" title={formatARS(delivery.debt)}>{formatARS(delivery.debt)}</span>
+                        <PaidCell paid={delivery.paid} />
+                        <DebtCell balance={delivery.debtAfter} confirmed={delivery.debtConfirmed} strong />
                       </div>
                       {open && (
-                        <div className="col-span-6 space-y-3 border-t border-line px-4 py-3">
+                        <div className="col-span-7 space-y-3 border-t border-line px-4 py-3">
                           <p className="min-w-0 truncate text-xs text-muted" title={delivery.createdByName}>
                             Recibió {delivery.createdByName}
                           </p>
+                          {delivery.oldDebtSettled > 0 && (
+                            <p className="text-sm text-muted">
+                              De lo pagado, <span className="font-semibold tabular-nums text-ink">{formatARS(delivery.oldDebtSettled)}</span> fue a deuda vieja.
+                            </p>
+                          )}
                           {delivery.revision && <VisitRevisionNote revision={delivery.revision} />}
                           <div className="grid w-full min-w-0 grid-cols-[minmax(0,1.4fr)_minmax(0,0.6fr)_minmax(0,0.7fr)_minmax(0,0.7fr)] gap-x-6 gap-y-2">
                             <span className="text-xs text-muted">Producto</span>

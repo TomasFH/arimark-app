@@ -626,6 +626,11 @@ export interface MerchWeekIntakeInput {
   debtAmount: number
   cashOut: number
   oldDebtSettled: number
+  /** Deuda con el proveedor en el local de la visita antes y después de cargarla. Null en visitas viejas. */
+  debtBefore?: number | null
+  debtAfter?: number | null
+  /** false: se guardó sin internet, con un saldo sin confirmar. */
+  debtConfirmed?: boolean | null
   lines: MerchIntakeLineSnapshot[]
   /** Última corrección o anulación. Ausente o null si nunca se corrigió. */
   revision?: MerchVisitRevision | null
@@ -670,6 +675,14 @@ export interface MerchWeekDelivery {
   oldDebtSettled: number
   cashOut: number
   debt: number
+  /**
+   * Deuda total con el proveedor en el local de la visita, antes y después
+   * (negativo = a favor). Null en visitas anteriores a guardarla.
+   */
+  debtBefore: number | null
+  debtAfter: number | null
+  /** false: se guardó sin internet, con un saldo sin confirmar. */
+  debtConfirmed: boolean
   revision: MerchVisitRevision | null
 }
 
@@ -692,6 +705,12 @@ export interface MerchWeekBook {
 
 function pesos(n: number): number {
   if (!Number.isFinite(n) || n <= 0) return 0
+  return Math.round(n)
+}
+
+/** Saldo en pesos enteros; puede ser negativo (a favor). */
+function wholePesosOrNull(n: number | null | undefined): number | null {
+  if (n == null || !Number.isFinite(n)) return null
   return Math.round(n)
 }
 
@@ -834,6 +853,9 @@ export function buildMerchWeekBook(rows: MerchWeekIntakeInput[]): MerchWeekBook 
       oldDebtSettled: pesos(row.oldDebtSettled),
       cashOut: money.cashOut,
       debt: money.debt,
+      debtBefore: wholePesosOrNull(row.debtBefore),
+      debtAfter: wholePesosOrNull(row.debtAfter),
+      debtConfirmed: row.debtConfirmed !== false,
       revision: row.revision ?? null,
     }
     const block = providers.get(key)

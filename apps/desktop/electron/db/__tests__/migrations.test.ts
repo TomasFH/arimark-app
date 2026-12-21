@@ -1411,4 +1411,38 @@ describe('migrations', () => {
     expect(pulls).toEqual(['store_id', 'week_start_iso', 'pulled_at'])
     db.close()
   })
+  it('la visita guarda la deuda antes y después; las viejas quedan sin dato (migración 0086)', async () => {
+    const journal = JSON.parse(fs.readFileSync(
+      path.resolve(__dirname, '../../../drizzle/meta/_journal.json'),
+      'utf8',
+    )) as { entries: { tag: string; when: number }[] }
+    const previous = journal.entries.find(entry => entry.tag === '0085_cebo_bones')
+    const current = journal.entries.find(entry => entry.tag === '0086_merch_visit_debt')
+    expect(current?.when).toBeGreaterThan(previous!.when)
+    const initSqlJs = (await import('sql.js')).default
+    const sqlJsDir = path.dirname(require.resolve('sql.js'))
+    const SQL = await initSqlJs({ locateFile: (file: string) => path.resolve(sqlJsDir, file) })
+    const db = new SQL.Database()
+    const folder = path.resolve(__dirname, '../../../drizzle')
+    const runFile = (tag: string) => {
+      const sqlText = fs.readFileSync(path.join(folder, `${tag}.sql`), 'utf8')
+      for (const statement of sqlText.split('--> statement-breakpoint')) {
+        const trimmed = statement.trim()
+        if (trimmed) db.run(trimmed)
+      }
+    }
+    for (const entry of journal.entries) {
+      if (entry.tag === '0086_merch_visit_debt') break
+      runFile(entry.tag)
+    }
+    db.run('PRAGMA foreign_keys = OFF')
+    db.run(`INSERT INTO merchandise_intakes (id, store_id, shift_id, payment_kind, paid_amount, debt_amount,
+      created_by, created_at) VALUES ('visita-vieja', 's', 'turno', 'paid_now', 1000, 0, 'u', '2026-12-17T12:00:00.000Z')`)
+
+    runFile('0086_merch_visit_debt')
+
+    expect(db.exec(`SELECT debt_before, debt_after, debt_confirmed FROM merchandise_intakes WHERE id = 'visita-vieja'`)[0]!.values[0])
+      .toEqual([null, null, null])
+    db.close()
+  })
 })

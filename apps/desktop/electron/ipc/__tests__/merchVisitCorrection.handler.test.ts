@@ -190,6 +190,17 @@ describe('corregir o anular una visita (ipc:correct-merch-visit)', () => {
     expect(providerBalance()).toBe(balanceBefore - 50_000)
   })
 
+  it('la deuda que queda de la visita sigue a la corrección', () => {
+    const before = db.select().from(merchandiseIntakes).where(eq(merchandiseIntakes.id, intakeId)).get()!
+    expect(before).toMatchObject({ debtBefore: 0, debtAfter: 150_000, debtConfirmed: true })
+    expect((correct({}) as Ok<Correction>).ok).toBe(true)
+    expect(db.select().from(merchandiseIntakes).where(eq(merchandiseIntakes.id, intakeId)).get())
+      .toMatchObject({ debtBefore: 0, debtAfter: 100_000 })
+    expect((correct({ lines: [vacio(95)], paysOldDebt: 20_000 }) as Ok<Correction>).ok).toBe(true)
+    expect(db.select().from(merchandiseIntakes).where(eq(merchandiseIntakes.id, intakeId)).get()?.debtAfter)
+      .toBe(providerBalance())
+  })
+
   it('cambiar lo pagado mueve la caja solo por la diferencia', () => {
     const result = correct({ lines: [vacio(100)], paidAmount: 900_000 }) as Ok<{ cashDelta: number; debtDelta: number }>
     expect(result.ok).toBe(true)
