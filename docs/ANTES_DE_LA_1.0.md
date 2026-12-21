@@ -148,7 +148,7 @@ Anotado el 2026-12-14. El desarrollador tiene un balance semanal bastante limpio
 Una clienta con una compra grande (muchos precios especiales cargados a mano) pide que la esperen, y hoy la cajera tiene que vaciar el carrito para atender a la siguiente. La idea es poder dejar ese carrito en espera, sin perder nada, cobrar a otras y retomarlo.
 
 - Temor: que las cajeras acumulen pestañas sin darse cuenta. Por eso, mejor algo acotado que pestañas libres.
-- **Decidido (el desarrollador aprobó la propuesta):** un solo lugar de espera (como mucho dos). Botón «Poner en espera» junto al carrito; arriba de la caja queda una franja chica «En espera: $45.300 · 12 productos · hace 5 min · Retomar». Si ya hay uno en espera, no deja poner otro sin retomarlo o descartarlo. Se guarda en la PC (sin lecturas de la nube) y sobrevive a cerrar la app. Al cerrar el turno con un carrito en espera, avisa.
+- **Decidido (el desarrollador aprobó la propuesta; el 2026-12-21 eligió dos lugares):** **dos lugares de espera**, cada uno con su franja. Botón «Poner en espera» junto al carrito; arriba de la caja queda una franja chica «En espera: $45.300 · 12 productos · hace 5 min · Retomar». Si ya hay uno en espera, no deja poner otro sin retomarlo o descartarlo. Se guarda en la PC (sin lecturas de la nube) y sobrevive a cerrar la app. Al cerrar el turno con un carrito en espera, avisa.
 - Ya existe algo parecido: Registrar pedido y después pasarlo a la caja. Sirve, pero es para retirar más tarde y ensucia Pedidos con esperas de cinco minutos.
 
 ## Avisos emergentes con mejor diseño (pedido del 2026-12-18, para charlar)
@@ -159,8 +159,18 @@ Los avisos de «venta confirmada», «gasto guardado», «pedido registrado», e
 - Con el mouse encima, la cuenta se pausa; al sacarlo, sigue.
 - Una cruz lo cierra al instante. El temporizador se cancela bien, para que no queden carteles fantasma ni cierres dobles.
 - Colores: verde para lo que salió bien, amarillo para avisos y rojo para errores o cosas importantes.
-- Ya existe `AppToast` (`src/components/ui/AppToast.tsx`): un solo mensaje, 3,2 s, sin tono, sin barra ni cruz. Conviene mejorar ese y no hacer otro. Antes de hacerlo, ver qué avisos de la app hoy son texto suelto en la pantalla y cuáles pasan a ser cartel. Falta charlar dónde aparece y si se apilan varios.
+- Ya existe `AppToast` (`src/components/ui/AppToast.tsx`): un solo mensaje, 3,2 s, sin tono, sin barra ni cruz. Conviene mejorar ese y no hacer otro. Antes de hacerlo, ver qué avisos de la app hoy son texto suelto en la pantalla y cuáles pasan a ser cartel.
+- **Decidido el 2026-12-21:** abajo a la derecha (no tapa el carrito ni los botones de arriba). Si salen varios, se apilan, como mucho 3; el más viejo se va primero.
 - Revisar en modo claro y en oscuro.
+
+## Efectivo por digital con recargo (pedido y decidido el 2026-12-21, sin hacer)
+
+Caja → Menú → Ingreso → Efectivo por digital. El local puede cobrarle un porcentaje al cliente por el servicio: si deja $100.000 en efectivo, se le acreditan $95.000 (5% de ejemplo).
+
+- **Dónde se configura:** la sección «Descuentos» pasa a llamarse **«Descuentos y recargos»** y suma un bloque «Efectivo por digital: X%». Lo pueden cambiar cajeras y jefes, con registro de quién, igual que los descuentos.
+- **En cada carga:** la ventanita muestra ese % ya puesto; la cajera lo puede cambiar o poner en 0 para esa vez (sugerido, no obligado).
+- **Qué escribe la cajera:** el efectivo que deja el cliente. La app muestra «Acreditar $95.000 · recargo $5.000». Al sobre van los $100.000.
+- A resolver al hacerlo (con Opus, es plata): cómo se guarda el recargo en el ingreso, cómo se ve en el Historial, el cierre y el Resumen, y cómo viaja a la nube sin lecturas de más. Redondeo de lo que se acredita a pesos enteros.
 
 ## Talones: recordarle a la cajera los talones sin venta de su turno (propuesta del 2026-12-18, sin hacer)
 
