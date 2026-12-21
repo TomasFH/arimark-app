@@ -8,6 +8,10 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 
 ## En preparación
 
+### Cebo
+
+- **La ventana de Sebo ya no se estira.** Antes, cada entrega de sebo o huesos sumaba una fila y la ventana crecía. Ahora es ancha y siempre del mismo tamaño: a la izquierda se anota y a la derecha están las entregas de la semana, que se desplazan solas. Arriba de la lista se ve el total de kilos de la semana y cuántas entregas hubo, y cada entrega muestra también el día en que se cargó.
+
 ### Caja
 
 - **Ticket sin PLU: la misma ventanita que el precio especial.** Antes, al elegir el producto de un ticket sin PLU, la app calculaba los kilos con el precio de lista; si el carnicero había tipeado otro precio en la balanza, los kilos quedaban mal (la plata sí daba bien). Ahora, al elegir el producto se abre «Precio de esta venta», la misma ventana del PLU de precio especial, con el precio de lista ya puesto. Si coincide con el del papel, Enter; si no, se escribe el precio por kilo del ticket y los kilos salen bien. «Cancelar» deja la línea sin producto, como antes.

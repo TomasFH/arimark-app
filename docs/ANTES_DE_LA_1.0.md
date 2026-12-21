@@ -104,6 +104,7 @@ Pantalla: Menú de la caja → Mercadería recibida (`src/routes/IngresosScreen.
 
 #### Cebo (caja)
 
+- ✅ **Hecho el 2026-12-21 (sin instalar):** ventana ancha de alto fijo, carga a la izquierda y entregas de la semana a la derecha con desplazamiento propio y total de kilos (`src/routes/CeboModal.tsx`).
 - Poco para mejorar, pero pasa lo mismo que con Vales: los registros se apilan en la ventana, que se estira o se llena de desplazamiento.
 - **Reforzado el 2026-12-17:** cada entrega de sebo o huesos de la semana suma una fila a la ventana, así que una semana con muchas entregas la estira y queda muy fea. La ventana tiene que tener un alto fijo y aguantar muchos registros (por ejemplo, lista con desplazamiento propio o lista y detalle al costado), como pide el criterio de toda la tanda.
 
