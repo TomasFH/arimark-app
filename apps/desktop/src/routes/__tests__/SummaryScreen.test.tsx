@@ -89,6 +89,11 @@ async function openSummaryTab(name: 'Resumen' | 'Ventas' | 'Gastos' | 'Mercader�
   await userEvent.setup().click(tab)
 }
 
+/** En Mercadería, toca la tarjeta de la izquierda para ver su tabla. */
+async function openMerchandiseKind(name: RegExp): Promise<void> {
+  await userEvent.setup().click(await screen.findByRole('button', { name }))
+}
+
 type OldPeriod = 'today' | 'week' | 'month' | 'previous'
 
 /** Abre el calendario del período. */
@@ -150,6 +155,10 @@ describe('SummaryScreen', () => {
       getAdminSummary: vi.fn().mockResolvedValue({
         ok: true,
         data: { shifts: [], visits: [], warning: null },
+      }),
+      getPeriodFiado: vi.fn().mockResolvedValue({
+        ok: true,
+        data: { newDebt: 0, collections: 0, unshifted: 0, incomplete: false },
       }),
     } as unknown as typeof window.hw
   })
@@ -305,6 +314,7 @@ describe('SummaryScreen', () => {
     render(<SummaryScreen onBack={vi.fn()} />)
     await waitFor(() => expect(window.hw.getAdminSummary).toHaveBeenCalled())
     await openSummaryTab('Mercadería')
+    await openMerchandiseKind(/Sebo y huesos/)
 
     const section = (await screen.findByRole('heading', { name: 'Sebo y huesos' })).closest('section')!
     expect(within(section).getByText('16/12')).toBeInTheDocument()
@@ -399,19 +409,26 @@ describe('SummaryScreen', () => {
         }
         : { shifts: [], visits: [], warning: null, fiado: { debtNow: null, payments: null } },
     }))
+    window.hw.getPeriodFiado = vi.fn().mockImplementation(async (payload: { storeId: string }) => ({
+      ok: true,
+      data: payload.storeId === 'norte'
+        ? { newDebt: 4_000, collections: 20_000, unshifted: 8_000, incomplete: false }
+        : { newDebt: 0, collections: 0, unshifted: 0, incomplete: false },
+    }))
     render(<SummaryScreen onBack={vi.fn()} />)
     expect(await screen.findByText('Vendió')).toBeInTheDocument()
     expect(screen.getByText('Vendió').parentElement?.textContent?.replace(/\D/g, '')).toBe('5000')
     await openSummaryTab('Fiados')
-    expect(await screen.findByText('Cobros del período')).toBeInTheDocument()
-    expect(screen.getByText('Cobros del período').parentElement?.textContent?.replace(/\D/g, '')).toBe('20000')
-    expect(screen.getByText('Total de fiados').parentElement?.textContent?.replace(/\D/g, '')).toBe('77000')
+    await waitFor(() => {
+      expect(screen.getByText('Cobros del período').parentElement?.textContent?.replace(/\D/g, '')).toBe('20000')
+    })
+    expect(screen.getByText('Total de fiados hoy').parentElement?.textContent?.replace(/\D/g, '')).toBe('77000')
     expect(screen.getByText('Hay cobros sin turno. No entran en efectivo ni en tarjeta.')).toBeInTheDocument()
     expect(screen.queryByText(/ya están en efectivo/i)).not.toBeInTheDocument()
     expect(screen.queryByText(/efectivo o tarjeta/i)).not.toBeInTheDocument()
 
     await choosePeriod(user, 'today')
-    expect(screen.getByText('Total de fiados').parentElement?.textContent?.replace(/\D/g, '')).toBe('77000')
+    expect(screen.getByText('Total de fiados hoy').parentElement?.textContent?.replace(/\D/g, '')).toBe('77000')
   })
 
   it('la fila de deuda de ahora pasa de pendiente al aviso de la caché', async () => {
@@ -436,7 +453,7 @@ describe('SummaryScreen', () => {
     expect(window.hw.getAdminSummary).toHaveBeenCalledTimes(callsBefore)
   })
 
-  it('el fiado del período no se pide hasta el botón', async () => {
+  it('el fiado del período se lee de la nube al entrar a Fiados, y el número es uno solo', async () => {
     const user = userEvent.setup()
     const week = mondayWeekRange(0)
     const monday = new Date(`${week.startYmd}T12:00:00.000-03:00`).toISOString()
@@ -471,43 +488,64 @@ describe('SummaryScreen', () => {
         : { newDebt: 500, collections: 300, unshifted: 0, incomplete: false },
     }))
     render(<SummaryScreen onBack={vi.fn()} />)
-    await openSummaryTab('Fiados')
-    expect(await screen.findByText('Fiado nuevo')).toBeInTheDocument()
-    expect(screen.getByText('Fiado nuevo').parentElement?.textContent?.replace(/\D/g, '')).toBe('9000')
-    expect(screen.getByText('Cobros del período').parentElement?.textContent).toMatch(/pendiente/)
+    await waitFor(() => expect(window.hw.getAdminSummary).toHaveBeenCalled())
+    // No se lee la nube hasta entrar a la pestaña.
     expect(window.hw.getPeriodFiado).not.toHaveBeenCalled()
-
-    await user.click(screen.getByRole('button', { name: 'Ver fiado del período' }))
+    await openSummaryTab('Fiados')
+    expect(screen.queryByRole('button', { name: 'Ver fiado del período' })).not.toBeInTheDocument()
+    // Nunca aparece el número de la PC (9.000): primero «Leyendo…», después el de la nube.
+    expect(screen.getByText('Fiado nuevo').parentElement?.textContent?.replace(/\D/g, '')).not.toBe('9000')
     await waitFor(() => {
       expect(screen.getByText('Fiado nuevo').parentElement?.textContent?.replace(/\D/g, '')).toBe('4500')
     })
     expect(screen.getByText('Cobros del período').parentElement?.textContent?.replace(/\D/g, '')).toBe('1500')
+    expect(screen.getByText('La deuda subió').parentElement?.textContent?.replace(/\D/g, '')).toBe('3000')
     expect(screen.getByText('Hay cobros sin turno. No entran en efectivo ni en tarjeta.')).toBeInTheDocument()
     const asked = vi.mocked(window.hw.getPeriodFiado).mock.calls.map(call => call[0])
     expect(asked.map(payload => payload.storeId).sort()).toEqual(['norte', 'sur'])
     expect(asked[0]?.startIso).toBe(asked[1]?.startIso)
     expect(asked[0]?.endIso).toBe(asked[1]?.endIso)
 
+    // Salir y volver a la pestaña no vuelve a pedir.
+    await openSummaryTab('Ventas')
+    await openSummaryTab('Fiados')
+    expect(window.hw.getPeriodFiado).toHaveBeenCalledTimes(2)
+
+    // Otro período se pide una vez.
     await choosePeriod(user, 'previous')
+    await waitFor(() => expect(window.hw.getPeriodFiado).toHaveBeenCalledTimes(4))
     await waitFor(() => {
-      expect(screen.getByText('Fiado nuevo').parentElement?.textContent?.replace(/\D/g, '')).toBe('9000')
+      expect(screen.getByText('Fiado nuevo').parentElement?.textContent?.replace(/\D/g, '')).toBe('4500')
     })
-    expect(screen.getByText('Cobros del período').parentElement?.textContent).toMatch(/pendiente/)
-    expect(window.hw.getPeriodFiado).toHaveBeenCalledTimes(asked.length)
+  })
+
+  it('si la nube no responde, avisa y Reintentar vuelve a pedir', async () => {
+    const user = userEvent.setup()
+    window.hw.getPeriodFiado = vi.fn()
+      .mockResolvedValueOnce({ ok: false, error: 'x', code: 'OFFLINE' })
+      .mockResolvedValue({ ok: true, data: { newDebt: 1_000, collections: 0, unshifted: 0, incomplete: false } })
+    render(<SummaryScreen onBack={vi.fn()} />)
+    await openSummaryTab('Fiados')
+    expect(await screen.findByText('Sin conexión: no se pudo leer el fiado del período.')).toBeInTheDocument()
+    expect(screen.getByText('Fiado nuevo').parentElement?.textContent).toMatch(/—/)
+    await user.click(screen.getByRole('button', { name: 'Reintentar' }))
+    await waitFor(() => {
+      expect(screen.getByText('Fiado nuevo').parentElement?.textContent?.replace(/\D/g, '')).toBe('2000')
+    })
+    expect(screen.queryByText(/Sin conexión/)).not.toBeInTheDocument()
   })
 
   it('si el período no entra en el tope, la fila dice incompleta', async () => {
-    const user = userEvent.setup()
     window.hw.getPeriodFiado = vi.fn().mockResolvedValue({
       ok: true,
       data: { newDebt: null, collections: null, unshifted: null, incomplete: true },
     })
     render(<SummaryScreen onBack={vi.fn()} />)
     await openSummaryTab('Fiados')
-    await user.click(await screen.findByRole('button', { name: 'Ver fiado del período' }))
     await waitFor(() => {
       expect(screen.getByText('Fiado nuevo').parentElement?.textContent).toMatch(/incompleta/)
     })
+    expect(screen.getByText(/Hay más de 500 movimientos/)).toBeInTheDocument()
     expect(screen.getByText('Cobros del período').parentElement?.textContent).toMatch(/incompleta/)
     expect(screen.getByText('Fiado nuevo').parentElement?.textContent?.replace(/\D/g, '')).toBe('')
   })
@@ -533,7 +571,7 @@ describe('SummaryScreen', () => {
     expect(window.hw.getDebts).not.toHaveBeenCalled()
     await openSummaryTab('Fiados')
     const list = await screen.findByRole('list', { name: 'Los que más deben' })
-    const names = within(list).getAllByRole('listitem').map(item => item.firstElementChild?.textContent)
+    const names = within(list).getAllByRole('listitem').map(item => item.firstElementChild?.firstElementChild?.textContent)
     expect(names).toEqual(['Beto', 'Dani', 'Caro', 'Eli', 'Fede'])
     expect(list).toHaveTextContent('Local Sur')
     expect(window.hw.getDebts).toHaveBeenCalledWith({ storeIdFilter: 'all' })
@@ -561,6 +599,7 @@ describe('SummaryScreen', () => {
   it('sin pollo dice que no hay, y no muestra cero', async () => {
     render(<SummaryScreen onBack={vi.fn()} />)
     await openSummaryTab('Mercadería')
+    await openMerchandiseKind(/Pollo/)
     const empty = await screen.findByText('No hay pollo en este período.')
     const section = empty.closest('section')
     expect(section?.textContent).not.toMatch(/0 caj/)
@@ -593,6 +632,7 @@ describe('SummaryScreen', () => {
     }))
     render(<SummaryScreen onBack={vi.fn()} />)
     await openSummaryTab('Mercadería')
+    await openMerchandiseKind(/Pollo/)
     expect(await screen.findByText('Kilos brutos')).toBeInTheDocument()
     expect(screen.getByText('Avícola del Norte')).toBeInTheDocument()
     expect(screen.getByText('Avícola del Sur')).toBeInTheDocument()
@@ -601,6 +641,7 @@ describe('SummaryScreen', () => {
     expect(screen.getByText('15')).toBeInTheDocument()
     expect(screen.getByText('304,3 kg')).toBeInTheDocument()
     expect(screen.getByText('17 cajones · 344,3 kg brutos')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Pollo/ })).toHaveTextContent('17 cajones344,3 kg brutos')
     expect(screen.queryByText('No hay pollo en este período.')).not.toBeInTheDocument()
   })
 
@@ -779,22 +820,23 @@ describe('SummaryScreen', () => {
     render(<SummaryScreen onBack={vi.fn()} />)
     await openSummaryTab('Gastos')
     expect(await screen.findByText(/La ficha llegó sin las filas de gastos/)).toBeInTheDocument()
-    expect(screen.getByText('Hielo').closest('[aria-hidden]')).toHaveAttribute('aria-hidden', 'true')
-    await user.click(await screen.findByRole('button', { name: 'Ver detalle de gastos' }))
-    expect(await screen.findByText('Hielo')).toBeInTheDocument()
-    expect(screen.getByText('Hielo').closest('[aria-hidden]')).toHaveAttribute('aria-hidden', 'false')
-    expect(screen.getByText('Gasto')).toBeInTheDocument()
-    expect(screen.getByText('Sin proveedor')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Ocultar detalle' }))
-    expect(screen.getByText('Hielo').closest('[aria-hidden]')).toHaveAttribute('aria-hidden', 'true')
-    await user.click(screen.getByRole('button', { name: 'Ver detalle de gastos' }))
-    await user.click(screen.getByRole('button', { name: 'Agrupado' }))
-    expect(screen.getByText('Por origen')).toBeInTheDocument()
-    expect(screen.getByText('Por concepto')).toBeInTheDocument()
-    expect(screen.getAllByText('Gastos').length).toBeGreaterThan(0)
+    expect(screen.queryByRole('button', { name: 'Ver detalle de gastos' })).not.toBeInTheDocument()
+    const list = screen.getByRole('heading', { name: 'Detalle de gastos' }).closest('section')!
+    expect(within(list).getByText('Hielo').closest('[role="row"]')).toHaveTextContent('Sin proveedor')
+    expect(screen.getByRole('button', { name: /Total de gastos/ })).toHaveTextContent('900')
+    expect(screen.getByRole('button', { name: /Otros gastos/ })).toHaveTextContent('1 gasto')
+    const bars = screen.getByRole('heading', { name: 'En qué se fue' }).closest('section')!
+    expect(within(bars).getByText('Hielo')).toBeInTheDocument()
+    await user.click(within(bars).getByRole('button', { name: 'Tipo' }))
+    expect(within(bars).getByText('Otros gastos')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Mercadería/ }))
+    expect(screen.getByRole('heading', { name: 'Mercadería' })).toBeInTheDocument()
+    expect(screen.getByText('No hay gastos de este tipo.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Total de gastos/ }))
+    expect(within(screen.getByRole('heading', { name: 'Detalle de gastos' }).closest('section')!).getByText('Hielo')).toBeInTheDocument()
   })
 
-  it('el botón pide solo los gastos de los turnos que están en pantalla', async () => {
+  it('al entrar a Gastos pide solo los gastos de los turnos que están en pantalla, una vez', async () => {
     const user = userEvent.setup()
     const todayId = '11111111-1111-4111-8111-111111111111'
     const otherDayId = '22222222-2222-4222-8222-222222222222'
@@ -816,19 +858,20 @@ describe('SummaryScreen', () => {
     window.hw.getSummaryExpenses = vi.fn().mockResolvedValue({ ok: true, data: [] })
 
     render(<SummaryScreen onBack={vi.fn()} />)
-    await openSummaryTab('Gastos')
     await choosePeriod(user, 'today')
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Ver detalle de gastos' })).toBeEnabled())
-    await user.click(screen.getByRole('button', { name: 'Ver detalle de gastos' }))
+    expect(window.hw.getSummaryExpenses).not.toHaveBeenCalled()
+    await openSummaryTab('Gastos')
 
-    expect(window.hw.getSummaryExpenses).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(window.hw.getSummaryExpenses).toHaveBeenCalledTimes(1))
     expect(window.hw.getSummaryExpenses).toHaveBeenCalledWith({
       shifts: [{ id: todayId, storeId: 'norte', startedAt: today }],
     })
+    await openSummaryTab('Ventas')
+    await openSummaryTab('Gastos')
+    expect(window.hw.getSummaryExpenses).toHaveBeenCalledTimes(1)
   })
 
   it('el detalle de gastos muestra el local del turno', async () => {
-    const user = userEvent.setup()
     const at = `${civilYmd()}T15:00:00.000Z`
     window.hw.getAdminSummary = vi.fn().mockImplementation(async (payload: { storeId: string }) => ({
       ok: true,
@@ -855,9 +898,9 @@ describe('SummaryScreen', () => {
 
     render(<SummaryScreen onBack={vi.fn()} />)
     await openSummaryTab('Gastos')
-    await user.click(await screen.findByRole('button', { name: 'Ver detalle de gastos' }))
-    expect((await screen.findByText('Hielo')).closest('[role="row"]')).toHaveTextContent('Local Norte')
-    expect(screen.getByText('Bolsas').closest('[role="row"]')).toHaveTextContent('Local Sur')
+    const list = (await screen.findByRole('heading', { name: 'Detalle de gastos' })).closest('section')!
+    expect((await within(list).findByText('Hielo')).closest('[role="row"]')).toHaveTextContent('Local Norte')
+    expect(within(list).getByText('Bolsas').closest('[role="row"]')).toHaveTextContent('Local Sur')
   })
 
   it('Hoy arma las horas con la ficha y no pide las ventas', async () => {
@@ -1072,6 +1115,7 @@ describe('SummaryScreen', () => {
     expect(screen.queryByText(/ganancia|pérdida|perdida/i)).not.toBeInTheDocument()
     expect(window.hw.getSummaryExpenses).toBeUndefined()
     await openSummaryTab('Mercadería')
+    await openMerchandiseKind(/Entre locales/)
     expect(await screen.findByRole('heading', { name: 'Pendiente entre locales' })).toBeInTheDocument()
     expect(screen.getByText(/Valor estimado/).textContent).toMatch(/15\.000/)
     const dates = summaryPeriodDates('week')
@@ -1126,6 +1170,7 @@ describe('SummaryScreen', () => {
     })
     render(<SummaryScreen onBack={vi.fn()} />)
     await openSummaryTab('Mercadería')
+    await openMerchandiseKind(/Entre locales/)
     const heading = await screen.findByRole('heading', { name: 'Pendiente entre locales' })
     const section = heading.closest('section')
     if (!section) throw new Error('Falta la sección de transferencias')
@@ -1164,7 +1209,6 @@ describe('SummaryScreen', () => {
   })
 
   it('la ficha sin el número queda sin dato y la media res sin precio avisa', async () => {
-    const user = userEvent.setup()
     const week = mondayWeekRange(0)
     const at = new Date(`${week.startYmd}T12:00:00.000-03:00`).toISOString()
     window.hw.getAdminSummary = vi.fn().mockImplementation(async (payload: { storeId: string }) => ({
@@ -1214,7 +1258,7 @@ describe('SummaryScreen', () => {
     expect(screen.getByText('Compras').nextElementSibling?.textContent?.replace(/\D/g, '')).toBe('0')
     const day = `${week.startYmd.slice(8, 10)}/${week.startYmd.slice(5, 7)}`
     await openSummaryTab('Mercadería')
-    await user.click(screen.getByRole('button', { name: new RegExp(day) }))
+    expect(screen.getByText(day)).toBeInTheDocument()
     expect(screen.getByText('sin precio')).toBeInTheDocument()
   })
 
@@ -1296,6 +1340,7 @@ describe('SummaryScreen', () => {
 
     await choosePeriod(user, 'previous')
     await openSummaryTab('Mercadería')
+    await openMerchandiseKind(/Entre locales/)
     await screen.findByRole('heading', { name: 'Detalle de transferencias' })
     expect(window.hw.listStoreTransfers).toHaveBeenCalledTimes(afterOld + 1)
 
@@ -1381,20 +1426,23 @@ describe('SummaryScreen', () => {
     expect(await screen.findByText('Compras')).toBeInTheDocument()
     expect(screen.getByText('Compras').nextElementSibling?.textContent?.replace(/\D/g, '')).toBe('500')
     await openSummaryTab('Mercadería')
+    await openMerchandiseKind(/Entre locales/)
     const heading = await screen.findByRole('heading', { name: 'Detalle de transferencias' })
     const section = heading.closest('section')
     if (!section) throw new Error('Falta la sección de transferencias')
-    const cancelled = within(section).getByText(/Asado/)
+    const cancelled = await within(section).findByText(/Asado/)
     expect(cancelled.closest('li')).toHaveClass('line-through')
     expect(within(section).getByText(/Cancelado/)).toBeInTheDocument()
     expect(within(section).getByText(/Vacío/).closest('li')).not.toHaveClass('line-through')
     expect(within(section).getByText(/Con diferencia/)).toBeInTheDocument()
     expect(within(section).getByText('Recibida 3 kg')).toBeInTheDocument()
-    expect(within(section).getByText(/Valor estimado/).textContent).toMatch(/15\.000/)
+    expect(within(section).getByText(/15\.000/)).toBeInTheDocument()
   })
 
   it('medias y pendientes abren mercadería desde el resumen', async () => {
     const user = userEvent.setup()
+    window.hw.getPendingStoreTransfers = vi.fn().mockResolvedValue({ ok: true, data: { rows: [], incomplete: false } })
+    window.hw.listStoreTransfers = vi.fn().mockResolvedValue({ ok: true, data: [] })
     render(<SummaryScreen onBack={vi.fn()} />)
     expect(await screen.findByText('Vendió')).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Detalle de gastos' })).not.toBeInTheDocument()
@@ -1403,6 +1451,7 @@ describe('SummaryScreen', () => {
     expect(await screen.findByRole('heading', { name: 'Medias reses' })).toBeInTheDocument()
     await user.click(screen.getByRole('tab', { name: 'Resumen' }))
     await user.click(screen.getByRole('button', { name: /Pendientes entre locales/ }))
-    expect(await screen.findByRole('heading', { name: 'Medias reses' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Entre locales' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Entre locales/ })).toHaveAttribute('aria-pressed', 'true')
   })
 })

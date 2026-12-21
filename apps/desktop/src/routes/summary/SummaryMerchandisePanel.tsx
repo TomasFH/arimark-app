@@ -1,77 +1,41 @@
-import { useState } from 'react'
+/**
+ * Pestaña Mercadería del Resumen: a la izquierda una tarjeta por tipo, todas del mismo tamaño,
+ * con su total; a la derecha la tabla del tipo elegido (como Fiados y Pedidos).
+ */
 import {
   boxAporteAmount,
-  civilYmd,
   formatKg3,
-  groupMediaResByDay,
   mediaResAverageKg,
   mediaResTotals,
   shiftCloseBoxText,
-  storeTransferLabel,
   summaryBoxLabel,
   summaryBoxTally,
   type ChickenVisit,
-  type MediaResDay,
   type MediaResVisit,
   type SummaryMoneyView,
 } from '@carniceria/shared'
 import { cx } from '../../components/ui'
-import { formatARS, toLocalTime } from '../../lib/datetime'
-import { PAYMENT_LABELS } from '../../lib/paymentMethod'
-import type { AdminSummaryResult, StoreTransferRow } from '../../types/hw-api'
+import { formatARS } from '../../lib/datetime'
+import type { StoreTransferRow } from '../../types/hw-api'
+import {
+  CeboTable,
+  ChickenTable,
+  DetailFrame,
+  PiecesTable,
+  TransfersDetail,
+  type SummaryCeboRow,
+} from './SummaryMerchandiseDetail'
 
-type CeboEntry = NonNullable<AdminSummaryResult['cebo']>['entries'][number]
+export type { SummaryCeboRow } from './SummaryMerchandiseDetail'
 
-function mediaResPriceText(cost: number | null | undefined): string {
-  return cost != null && cost > 0 ? formatARS(cost) : 'sin precio'
+export type MerchandiseKind = 'medias' | 'delantero' | 'pollo' | 'cebo' | 'entre'
+
+function plural(count: number, one: string, many: string): string {
+  return `${count} ${count === 1 ? one : many}`
 }
 
-function chickenHeading(totals: { crates: number; grossKg: number }): string {
-  const crates = `${totals.crates} ${totals.crates === 1 ? 'cajón' : 'cajones'}`
-  return `${crates} · ${formatKg3(totals.grossKg)} brutos`
-}
-
-function mediaHeading(
-  totals: { count: number; kg: number },
-  average: number | null,
-): string {
-  const base = `${totals.count} ${totals.count === 1 ? 'media' : 'medias'} · ${formatKg3(totals.kg)}`
-  if (average == null) return base
-  return `${base} · promedio ${formatKg3(average)}`
-}
-
-function pieceHeading(
-  totals: { count: number; kg: number },
-  average: number | null,
-): string {
-  const base = `${totals.count} ${totals.count === 1 ? 'pieza' : 'piezas'} · ${formatKg3(totals.kg)}`
-  if (average == null) return base
-  return `${base} · promedio ${formatKg3(average)}`
-}
-
-export interface SummaryCeboRow {
-  storeId: string
-  storeName: string
-  seboKg: number
-  bonesKg: number
-  entries: CeboEntry[]
-}
-
-/**
- * Columnas de la tabla: el título y las filas las comparten (subgrid),
- * así cada columna toma el ancho de su texto más largo y todo queda alineado.
- */
-function ceboGridCols(showStore: boolean): string {
-  return showStore
-    ? 'grid-cols-[auto_minmax(0,1fr)_auto_auto]'
-    : 'grid-cols-[minmax(0,1fr)_auto_auto]'
-}
-
-const CEBO_ROW = 'col-span-full grid grid-cols-subgrid'
-
-/** 0 kg se muestra como «—»: en esa entrega no hubo de ese tipo. */
-function ceboKgText(kg: number): string {
-  return kg > 0 ? formatKg3(kg) : '—'
+function withAverage(kg: number, average: number | null): string {
+  return average == null ? formatKg3(kg) : `${formatKg3(kg)} · promedio ${formatKg3(average)}`
 }
 
 function boxClass(kind: string): string {
@@ -80,28 +44,62 @@ function boxClass(kind: string): string {
   return 'text-muted'
 }
 
-function transferDayLabel(iso: string): string {
-  const ymd = civilYmd(new Date(iso))
-  return `${ymd.slice(8, 10)}/${ymd.slice(5, 7)}`
+interface KindCard {
+  kind: MerchandiseKind
+  label: string
+  /** Null = no hubo en el período: se muestra «—». */
+  value: string | null
+  detail: string
 }
 
-function transferQuantityText(quantity: number, unit: StoreTransferRow['unit']): string {
-  if (unit === 'kg') return formatKg3(quantity)
-  if (unit === 'u') return quantity === 1 ? '1 unidad' : `${quantity} unidades`
-  return quantity === 1 ? '1 cajón' : `${quantity} cajones`
+function KindButton({
+  card,
+  selected,
+  marked,
+  onSelect,
+}: {
+  card: KindCard
+  selected: boolean
+  marked: boolean
+  onSelect: () => void
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={selected}
+      onClick={onSelect}
+      className={cx(
+        'flex h-24 w-full min-w-0 flex-col justify-center rounded-xl border px-4 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
+        selected ? 'border-line-accent bg-accent-soft' : 'border-line bg-panel hover:bg-hover',
+      )}
+    >
+      <span className="flex min-w-0 items-center gap-2 text-xs font-medium text-muted">
+        {marked && <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full bg-ink" />}
+        <span className="min-w-0 flex-1 truncate">{card.label}</span>
+      </span>
+      <span
+        className={cx(
+          'mt-1 truncate text-2xl font-semibold tabular-nums tracking-tight',
+          card.value == null ? 'text-muted' : 'text-ink',
+        )}
+        title={card.value ?? undefined}
+      >
+        {card.value ?? '—'}
+      </span>
+      <span className="truncate text-xs text-muted" title={card.detail}>{card.detail}</span>
+    </button>
+  )
 }
 
 export function SummaryMerchandisePanel({
+  kind,
+  onKind,
   providers,
   providerFilter,
   onProvider,
-  days,
-  openDay,
-  onOpenDay,
-  totals,
-  average,
-  chicken,
+  visits,
   delantero,
+  chicken,
   chickenRows,
   cebo,
   showBoxes,
@@ -118,16 +116,15 @@ export function SummaryMerchandisePanel({
   transferDetailError,
   storeName,
 }: {
+  kind: MerchandiseKind
+  onKind: (kind: MerchandiseKind) => void
   providers: string[]
   providerFilter: string | null
   onProvider: (name: string | null) => void
-  days: MediaResDay[]
-  openDay: string | null
-  onOpenDay: (ymd: string | null) => void
-  totals: { count: number; kg: number }
-  average: number | null
-  chicken: { crates: number; grossKg: number }
+  /** Medias reses, ya filtradas por proveedor. */
+  visits: MediaResVisit[]
   delantero: MediaResVisit[]
+  chicken: { crates: number; grossKg: number }
   chickenRows: ChickenVisit[]
   cebo: SummaryCeboRow[]
   showBoxes: boolean
@@ -144,8 +141,8 @@ export function SummaryMerchandisePanel({
   transferDetailError: string | null
   storeName: Map<string, string>
 }) {
-  const [openPieceDay, setOpenPieceDay] = useState<string | null>(null)
-  const pieceDays = groupMediaResByDay(delantero)
+  const mediaTotals = mediaResTotals(visits)
+  const mediaAverage = mediaResAverageKg(visits)
   const pieceTotals = mediaResTotals(delantero)
   const pieceAverage = mediaResAverageKg(delantero)
   const ceboTotals = cebo.reduce(
@@ -153,260 +150,124 @@ export function SummaryMerchandisePanel({
     { seboKg: 0, bonesKg: 0 },
   )
   const ceboEmpty = ceboTotals.seboKg <= 0 && ceboTotals.bonesKg <= 0
-  const ceboDeliveries = cebo
-    .flatMap(row => row.entries.map(entry => ({ ...entry, storeName: row.storeName })))
-    .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
-  const [openCebo, setOpenCebo] = useState<string | null>(null)
+  const pendingKnown = pending != null && !pendingLoading && !pendingError
+
+  const cards: KindCard[] = [
+    {
+      kind: 'medias',
+      label: 'Medias reses',
+      value: mediaTotals.count > 0 ? plural(mediaTotals.count, 'media', 'medias') : null,
+      detail: mediaTotals.count > 0 ? withAverage(mediaTotals.kg, mediaAverage) : 'Sin medias',
+    },
+    {
+      kind: 'delantero',
+      label: 'Delantero',
+      value: pieceTotals.count > 0 ? plural(pieceTotals.count, 'pieza', 'piezas') : null,
+      detail: pieceTotals.count > 0 ? withAverage(pieceTotals.kg, pieceAverage) : 'Sin delantero',
+    },
+    {
+      kind: 'pollo',
+      label: 'Pollo',
+      value: chickenRows.length > 0 ? plural(chicken.crates, 'cajón', 'cajones') : null,
+      detail: chickenRows.length > 0 ? `${formatKg3(chicken.grossKg)} brutos` : 'Sin pollo',
+    },
+    {
+      kind: 'cebo',
+      label: 'Sebo y huesos',
+      value: ceboEmpty ? null : `Sebo ${formatKg3(ceboTotals.seboKg)}`,
+      detail: ceboEmpty ? 'Sin entregas' : `Huesos ${formatKg3(ceboTotals.bonesKg)}`,
+    },
+  ]
+  if (showTransfers) {
+    const moves = transferDetail ? plural(transferShown.length, 'movimiento', 'movimientos') : 'Cargando…'
+    cards.push({
+      kind: 'entre',
+      label: 'Entre locales',
+      value: pendingKnown ? plural(pendingShown.length, 'pendiente', 'pendientes') : null,
+      detail: pendingError ? 'No se pudo leer' : moves,
+    })
+  }
+  const shown = cards.some(card => card.kind === kind) ? kind : 'medias'
+
   return (
-    <div className="grid items-start gap-4 [grid-template-columns:repeat(auto-fit,minmax(320px,1fr))]">
-      <section className="min-w-0 space-y-3 rounded-xl border border-line bg-panel p-4">
-        <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
-          <h2 className="shrink-0 text-sm font-semibold text-ink">Medias reses</h2>
-          <p className="min-w-0 truncate text-sm font-semibold text-ink" title={mediaHeading(totals, average)}>
-            {mediaHeading(totals, average)}
-          </p>
+    <div className="space-y-4">
+      <div className="grid items-start gap-4 md:grid-cols-[15rem_minmax(0,1fr)]">
+        <div className="grid gap-2 md:sticky md:top-0" aria-label="Tipo de mercadería">
+          {cards.map(card => (
+            <KindButton
+              key={card.kind}
+              card={card}
+              selected={card.kind === shown}
+              marked={card.kind === 'entre' && pendingKnown && pendingShown.length > 0}
+              onSelect={() => onKind(card.kind)}
+            />
+          ))}
         </div>
-        {providers.length > 1 && (
-          <label className="block min-w-0">
-            <span className="sr-only">Proveedor</span>
-            <select
-              aria-label="Proveedor"
-              value={providerFilter ?? ''}
-              onChange={event => onProvider(event.target.value || null)}
-              className="h-9 w-full min-w-0 truncate rounded-lg border border-line bg-input px-2 text-sm text-ink focus:border-line-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
-            >
-              <option value="">Todos los proveedores</option>
-              {providers.map(name => (
-                <option key={name} value={name}>{name}</option>
-              ))}
-            </select>
-          </label>
-        )}
-        {days.length === 0 ? (
-          <p className="text-sm text-muted">No hay medias en este período.</p>
-        ) : (
-          <div>
-            <div className="grid grid-cols-[4.5rem_minmax(0,1fr)_auto] gap-2 px-1 text-xs font-medium text-muted">
-              <span>Día</span>
-              <span>Medias</span>
-              <span className="text-right">Kilos</span>
-            </div>
-            <ul>
-              {days.map(day => {
-                const open = openDay === day.ymd
-                const label = `${day.ymd.slice(8, 10)}/${day.ymd.slice(5, 7)}`
-                return (
-                  <li key={day.ymd} className="border-t border-line">
-                    <button
-                      type="button"
-                      aria-expanded={open}
-                      onClick={() => onOpenDay(open ? null : day.ymd)}
-                      className="grid w-full grid-cols-[4.5rem_minmax(0,1fr)_auto] items-center gap-2 px-1 py-2 text-left hover:bg-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
-                    >
-                      <span className="text-sm font-medium text-ink">{label}</span>
-                      <span className="min-w-0 truncate text-sm text-muted">{day.count}</span>
-                      <span className="text-right text-sm tabular-nums text-ink">{formatKg3(day.kg)}</span>
-                    </button>
-                    {open && (
-                      <ul className="space-y-2 px-1 pb-2">
-                        {day.visits.map(visit => (
-                          <li key={visit.id} className="min-w-0">
-                            <p className="truncate text-sm text-ink" title={`${visit.providerName} · ${visit.receivedByName}`}>
-                              {visit.providerName} · {visit.receivedByName}
-                            </p>
-                            {visit.pieces.length > 0 ? (
-                              <p className="text-sm text-muted">
-                                {visit.pieces.map(piece => formatKg3(piece.kg)).join(' · ')}
-                              </p>
-                            ) : (
-                              <p className="text-sm text-muted">{visit.count} · {formatKg3(visit.kg)}</p>
-                            )}
-                            <p className="text-sm text-muted">{mediaResPriceText(visit.cost)}</p>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </li>
-                )
-              })}
-            </ul>
-          </div>
-        )}
-      </section>
 
-      <section className="min-w-0 space-y-3 rounded-xl border border-line bg-panel p-4">
-        <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
-          <h2 className="shrink-0 text-sm font-semibold text-ink">Delantero</h2>
-          {(pieceTotals.count > 0 || pieceTotals.kg > 0) && (
-            <p className="min-w-0 truncate text-sm font-semibold text-ink" title={pieceHeading(pieceTotals, pieceAverage)}>
-              {pieceHeading(pieceTotals, pieceAverage)}
-            </p>
-          )}
-        </div>
-        {pieceDays.length === 0 ? (
-          <p className="text-sm text-muted">No hay delantero en este período.</p>
-        ) : (
-          <div>
-            <div className="grid grid-cols-[4.5rem_minmax(0,1fr)_auto] gap-2 px-1 text-xs font-medium text-muted">
-              <span>Día</span>
-              <span>Piezas</span>
-              <span className="text-right">Kilos</span>
-            </div>
-            <ul>
-              {pieceDays.map(day => {
-                const open = openPieceDay === day.ymd
-                const label = `${day.ymd.slice(8, 10)}/${day.ymd.slice(5, 7)}`
-                return (
-                  <li key={day.ymd} className="border-t border-line">
-                    <button
-                      type="button"
-                      aria-expanded={open}
-                      onClick={() => setOpenPieceDay(open ? null : day.ymd)}
-                      className="grid w-full grid-cols-[4.5rem_minmax(0,1fr)_auto] items-center gap-2 px-1 py-2 text-left hover:bg-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
-                    >
-                      <span className="text-sm font-medium text-ink">{label}</span>
-                      <span className="min-w-0 truncate text-sm text-muted">{day.count}</span>
-                      <span className="text-right text-sm tabular-nums text-ink">{formatKg3(day.kg)}</span>
-                    </button>
-                    {open && (
-                      <ul className="space-y-2 px-1 pb-2">
-                        {day.visits.map(visit => (
-                          <li key={visit.id} className="min-w-0">
-                            <p className="truncate text-sm text-ink" title={`${visit.providerName} · ${visit.receivedByName}`}>
-                              {visit.providerName} · {visit.receivedByName}
-                            </p>
-                            {visit.pieces.length > 0 ? (
-                              <p className="text-sm text-muted">
-                                {visit.pieces.map(piece => formatKg3(piece.kg)).join(' · ')}
-                              </p>
-                            ) : (
-                              <p className="text-sm text-muted">{visit.count} · {formatKg3(visit.kg)}</p>
-                            )}
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </li>
-                )
-              })}
-            </ul>
-          </div>
+        {shown === 'medias' && (
+          <DetailFrame
+            title="Medias reses"
+            summary={mediaTotals.count > 0 ? `${plural(mediaTotals.count, 'media', 'medias')} · ${withAverage(mediaTotals.kg, mediaAverage)}` : null}
+            tools={providers.length > 1 && (
+              <label className="w-56 min-w-0 shrink-0">
+                <span className="sr-only">Proveedor</span>
+                <select
+                  aria-label="Proveedor"
+                  value={providerFilter ?? ''}
+                  onChange={event => onProvider(event.target.value || null)}
+                  className="h-9 w-full min-w-0 truncate rounded-lg border border-line bg-input px-2 text-sm text-ink focus:border-line-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+                >
+                  <option value="">Todos los proveedores</option>
+                  {providers.map(name => (
+                    <option key={name} value={name}>{name}</option>
+                  ))}
+                </select>
+              </label>
+            )}
+          >
+            <PiecesTable visits={visits} countLabel="Medias" showPrice emptyText="No hay medias en este período." />
+          </DetailFrame>
         )}
-      </section>
-
-      <section className="min-w-0 space-y-3 rounded-xl border border-line bg-panel p-4">
-        <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
-          <h2 className="shrink-0 text-sm font-semibold text-ink">Pollo</h2>
-          {chickenRows.length > 0 && (
-            <p className="min-w-0 truncate text-sm font-semibold text-ink" title={chickenHeading(chicken)}>
-              {chickenHeading(chicken)}
-            </p>
-          )}
-        </div>
-        {chickenRows.length === 0 ? (
-          <p className="text-sm text-muted">No hay pollo en este período.</p>
-        ) : (
-          <div className="grid gap-x-4 grid-cols-[auto_minmax(0,1fr)_auto_auto_auto]">
-            <div className={cx(CEBO_ROW, 'px-1 text-xs font-medium text-muted')}>
-              <span>Fecha</span>
-              <span>Proveedor</span>
-              <span>Local</span>
-              <span className="text-right">Cajones</span>
-              <span className="text-right">Kilos brutos</span>
-            </div>
-            <ul className={CEBO_ROW}>
-              {chickenRows.map(visit => {
-                const label = `${visit.ymd.slice(8, 10)}/${visit.ymd.slice(5, 7)}`
-                const storeLabel = visit.storeName?.trim() ?? ''
-                return (
-                  <li key={visit.id} className={cx(CEBO_ROW, 'items-center border-t border-line px-1 py-2')}>
-                    <span className="text-sm font-medium text-ink">{label}</span>
-                    <span className="min-w-0 truncate text-sm text-ink" title={visit.providerName}>
-                      {visit.providerName}
-                    </span>
-                    <span className="text-sm text-muted" title={storeLabel}>
-                      {storeLabel}
-                    </span>
-                    <span className="text-right text-sm tabular-nums text-ink">{visit.crates}</span>
-                    <span className="text-right text-sm tabular-nums text-ink">{formatKg3(visit.grossKg)}</span>
-                  </li>
-                )
-              })}
-            </ul>
-          </div>
+        {shown === 'delantero' && (
+          <DetailFrame
+            title="Delantero"
+            summary={pieceTotals.count > 0 ? `${plural(pieceTotals.count, 'pieza', 'piezas')} · ${withAverage(pieceTotals.kg, pieceAverage)}` : null}
+          >
+            <PiecesTable visits={delantero} countLabel="Piezas" showPrice={false} emptyText="No hay delantero en este período." />
+          </DetailFrame>
         )}
-      </section>
-
-      <section className="min-w-0 space-y-3 rounded-xl border border-line bg-panel p-4">
-        <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
-          <h2 className="shrink-0 text-sm font-semibold text-ink">Sebo y huesos</h2>
-          {!ceboEmpty && (
-            <p className="min-w-0 truncate text-sm font-semibold text-ink">
-              {`Sebo ${formatKg3(ceboTotals.seboKg)} · Huesos ${formatKg3(ceboTotals.bonesKg)}`}
-            </p>
-          )}
-        </div>
-        {ceboEmpty ? (
-          <p className="text-sm text-muted">No hay sebo ni huesos en este período.</p>
-        ) : (
-          <div className={cx('grid gap-x-4', ceboGridCols(showStore))}>
-            <div className={cx(CEBO_ROW, 'px-1 text-xs font-medium text-muted')}>
-              <span>Día</span>
-              {showStore && <span>Local</span>}
-              <span className="text-right">Sebo</span>
-              <span className="text-right">Huesos</span>
-            </div>
-            <ul className={CEBO_ROW}>
-              {ceboDeliveries.map(entry => {
-                const open = openCebo === entry.id
-                const ymd = civilYmd(new Date(entry.createdAt))
-                const label = `${ymd.slice(8, 10)}/${ymd.slice(5, 7)}`
-                const loaded = `${entry.createdByName ? `Cargó ${entry.createdByName}` : 'Cargado'} · ${toLocalTime(entry.createdAt)}`
-                const charged = entry.amount != null && entry.paymentMethod
-                  ? `Cobrado ${formatARS(entry.amount)} · ${PAYMENT_LABELS[entry.paymentMethod]}`
-                  : null
-                return (
-                  <li key={entry.id} className={cx(CEBO_ROW, 'border-t border-line')}>
-                    <button
-                      type="button"
-                      aria-expanded={open}
-                      onClick={() => setOpenCebo(open ? null : entry.id)}
-                      className={cx(
-                        CEBO_ROW,
-                        'items-center px-1 py-2 text-left hover:bg-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
-                      )}
-                    >
-                      <span className="text-sm font-medium text-ink">{label}</span>
-                      {showStore && (
-                        <span className="min-w-0 truncate text-sm text-muted" title={entry.storeName}>{entry.storeName}</span>
-                      )}
-                      <span className="text-right text-sm tabular-nums text-ink">{ceboKgText(entry.seboKg)}</span>
-                      <span className="text-right text-sm tabular-nums text-ink">{ceboKgText(entry.bonesKg)}</span>
-                    </button>
-                    {open && (
-                      <div className="col-span-full min-w-0 space-y-1 px-1 pb-2">
-                        <p className="truncate text-sm text-muted" title={loaded}>{loaded}</p>
-                        {charged && <p className="truncate text-sm text-ink" title={charged}>{charged}</p>}
-                        {entry.notes && <p className="truncate text-sm text-muted" title={entry.notes}>{entry.notes}</p>}
-                      </div>
-                    )}
-                  </li>
-                )
-              })}
-              {showStore && cebo.filter(row => row.entries.length > 0).length > 1 && cebo
-                .filter(row => row.entries.length > 0)
-                .map(row => (
-                  <li key={`total-${row.storeId}`} className={cx(CEBO_ROW, 'items-center border-t border-line px-1 py-2')}>
-                    <span className="text-sm text-muted">Total</span>
-                    <span className="min-w-0 truncate text-sm text-muted" title={row.storeName}>{row.storeName}</span>
-                    <span className="text-right text-sm tabular-nums text-muted">{formatKg3(row.seboKg)}</span>
-                    <span className="text-right text-sm tabular-nums text-muted">{formatKg3(row.bonesKg)}</span>
-                  </li>
-                ))}
-            </ul>
-          </div>
+        {shown === 'pollo' && (
+          <DetailFrame
+            title="Pollo"
+            summary={chickenRows.length > 0 ? `${plural(chicken.crates, 'cajón', 'cajones')} · ${formatKg3(chicken.grossKg)} brutos` : null}
+          >
+            <ChickenTable rows={chickenRows} />
+          </DetailFrame>
         )}
-      </section>
+        {shown === 'cebo' && (
+          <DetailFrame
+            title="Sebo y huesos"
+            summary={ceboEmpty ? null : `Sebo ${formatKg3(ceboTotals.seboKg)} · Huesos ${formatKg3(ceboTotals.bonesKg)}`}
+          >
+            <CeboTable cebo={cebo} showStore={showStore} />
+          </DetailFrame>
+        )}
+        {shown === 'entre' && (
+          <DetailFrame title="Entre locales" summary={null}>
+            <TransfersDetail
+              pending={pending}
+              pendingShown={pendingShown}
+              pendingLoading={pendingLoading}
+              pendingError={pendingError}
+              transferShown={transferShown}
+              transferDetail={transferDetail}
+              transferDetailLoading={transferDetailLoading}
+              transferDetailError={transferDetailError}
+              storeName={storeName}
+            />
+          </DetailFrame>
+        )}
+      </div>
 
       {showBoxes && (
         <section className="min-w-0 space-y-3 rounded-xl border border-line bg-panel p-4">
@@ -436,65 +297,6 @@ export function SummaryMerchandisePanel({
               </ul>
             </>
           )}
-        </section>
-      )}
-
-      {showTransfers && (pending || pendingLoading || pendingError) && (
-        <section className="min-w-0 space-y-2 rounded-xl border border-line bg-panel p-4">
-          <h2 className="text-sm font-semibold text-ink">Pendiente entre locales</h2>
-          {pendingError && <p className="truncate text-sm text-danger" title={pendingError}>{pendingError}</p>}
-          {pendingLoading && !pendingError && <p className="text-sm text-muted">Cargando…</p>}
-          {pending && !pendingLoading && !pendingError && pendingShown.length === 0 && (
-            <p className="text-sm text-muted">No hay mercadería pendiente.</p>
-          )}
-          <ul className="space-y-2">
-            {pendingShown.map(row => {
-              const route = `${storeName.get(row.fromStoreId) ?? row.fromStoreId} → ${storeName.get(row.toStoreId) ?? row.toStoreId}`
-              return (
-                <li key={row.id} className="space-y-1">
-                  <div className="flex min-w-0 items-center gap-2">
-                    <p className="min-w-0 flex-1 truncate text-sm font-semibold text-ink" title={row.productName}>{row.productName}</p>
-                    <span className="shrink-0 text-xs text-muted">{storeTransferLabel(row)}</span>
-                  </div>
-                  <p className="truncate text-sm text-muted" title={route}>{`${transferQuantityText(row.quantity, row.unit)} · ${route}`}</p>
-                  {row.estimatedValue != null && (
-                    <p className="text-sm text-ink">{`Valor estimado ${formatARS(row.estimatedValue)}`}</p>
-                  )}
-                </li>
-              )
-            })}
-          </ul>
-          {pending?.incomplete && <p className="text-sm text-muted">incompleta</p>}
-        </section>
-      )}
-      {showTransfers && (transferDetail || transferDetailLoading || transferDetailError) && (
-        <section className="min-w-0 space-y-2 rounded-xl border border-line bg-panel p-4">
-          <h2 className="text-sm font-semibold text-ink">Detalle de transferencias</h2>
-          {transferDetailError && (
-            <p className="truncate text-sm text-danger" title={transferDetailError}>{transferDetailError}</p>
-          )}
-          {transferDetailLoading && !transferDetailError && <p className="text-sm text-muted">Cargando…</p>}
-          {transferDetail && !transferDetailLoading && !transferDetailError && transferShown.length === 0 && (
-            <p className="text-sm text-muted">No hay movimientos en este período.</p>
-          )}
-          <ul className="space-y-2">
-            {transferShown.map(row => {
-              const from = storeName.get(row.fromStoreId) ?? row.fromStoreId
-              const to = storeName.get(row.toStoreId) ?? row.toStoreId
-              const line = `${transferDayLabel(row.occurredAt)} · ${row.productName} · ${transferQuantityText(row.quantity, row.unit)} · ${from} → ${to} · ${storeTransferLabel(row)}`
-              return (
-                <li key={row.id} className={cx('space-y-1', row.status === 'cancelled' && 'line-through')}>
-                  <p className="min-w-0 truncate text-sm text-ink" title={line}>{line}</p>
-                  {row.hasDifference && row.receivedQuantity != null && (
-                    <p className="text-sm text-muted">{`Recibida ${transferQuantityText(row.receivedQuantity, row.unit)}`}</p>
-                  )}
-                  {row.estimatedValue != null && (
-                    <p className="text-sm text-ink">{`Valor estimado ${formatARS(row.estimatedValue)}`}</p>
-                  )}
-                </li>
-              )
-            })}
-          </ul>
         </section>
       )}
     </div>

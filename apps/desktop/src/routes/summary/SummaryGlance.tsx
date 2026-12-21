@@ -65,7 +65,7 @@ export function SummaryGlance({
   pendingLoading: boolean
   pendingError: string | null
   pendingKnown: boolean
-  onOpenMerchandise: () => void
+  onOpenMerchandise: (kind: 'medias' | 'entre') => void
 }) {
   const differenceText = account.difference == null
     ? (account.shiftsLeftOut > 0 ? 'incompleta' : 'sin dato')
@@ -85,7 +85,7 @@ export function SummaryGlance({
       <Figure label="Vendió" value={amountText(vendio)} />
       <Figure label="Gastos" value={amountText(gastos)} />
       <Figure label="Tarjeta y billetera" value={amountText(tarjeta)} />
-      <button type="button" onClick={onOpenMerchandise} className={cardButton}>
+      <button type="button" onClick={() => onOpenMerchandise('medias')} className={cardButton}>
         <p className="truncate text-xs font-medium text-muted">Medias y pollo</p>
         <p className="mt-3 truncate text-3xl font-semibold tabular-nums tracking-tight text-ink" title={mediaLabel}>{mediaLabel}</p>
         <p className="mt-1 truncate text-3xl font-semibold tabular-nums tracking-tight text-ink" title={chickenLabel}>{chickenLabel}</p>
@@ -120,7 +120,7 @@ export function SummaryGlance({
       </div>
       <button
         type="button"
-        onClick={onOpenMerchandise}
+        onClick={() => onOpenMerchandise('entre')}
         className={cx(
           'flex h-full min-w-0 flex-col rounded-xl border border-line px-4 py-4 text-left hover:bg-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
           pendingMarked
