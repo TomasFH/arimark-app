@@ -35,6 +35,7 @@ import {
   summarySoldByDay,
   sumCollections,
   type ChickenVisit,
+  type ExpenseOrigin,
   type SummaryExpenseInput,
   type SummaryPurchaseIntake,
   type SummaryFiadoSlice,
@@ -46,8 +47,7 @@ import {
 import HistoryStoreSelect from '../components/HistoryStoreSelect'
 import { AdminSectionHeader } from '../components/AdminSectionHeader'
 import { Button } from '../components/ui'
-import { formatARS } from '../lib/datetime'
-import { SummaryExpensesPanel } from './summary/SummaryExpensesPanel'
+import { SummaryExpensesPanel, type ExpenseGroupBy } from './summary/SummaryExpensesPanel'
 import { SUMMARY_TOP_DEBTORS, SummaryFiadoPanel, type SummaryDebtor } from './summary/SummaryFiadoPanel'
 import { accountKey, owes } from '../lib/debtsBoard'
 import { SummaryGlance } from './summary/SummaryGlance'
@@ -102,8 +102,12 @@ export default function SummaryScreen({ onBack, onLogout, onOpenDebts }: Props) 
   const transferWeeksRef = useRef(new Set<string>())
   const transferRowsRef = useRef(new Map<string, StoreTransferRow[]>())
   const [merchKind, setMerchKind] = useState<MerchandiseKind>('medias')
-  const [expenseView, setExpenseView] = useState<'fecha' | 'grupo'>('fecha')
-  const [expenseOpen, setExpenseOpen] = useState(false)
+  const [expenseGroupBy, setExpenseGroupBy] = useState<ExpenseGroupBy>('concepto')
+  const [expenseOrigin, setExpenseOrigin] = useState<ExpenseOrigin | null>(null)
+  /** Turnos cuyos gastos ya se pidieron desde la última carga del resumen. */
+  const expenseRequestedRef = useRef(new Set<string>())
+  /** Sube con cada carga del resumen: descarta una lectura de gastos que quedó vieja. */
+  const expenseGenerationRef = useRef(0)
   const [provider, setProvider] = useState<string | null>(null)
   const [preview, setPreview] = useState(false)
   const [section, setSection] = useState<SummarySectionId>('resumen')
@@ -175,7 +179,9 @@ export default function SummaryScreen({ onBack, onLogout, onOpenDebts }: Props) 
     setLoading(true)
     setLoadedExpenses(null)
     setExpenseError(null)
-    setExpenseOpen(false)
+    setExpenseLoading(false)
+    expenseRequestedRef.current = new Set()
+    expenseGenerationRef.current += 1
     setError(null)
     void Promise.all(targets.map(async store => ({
       store,
@@ -456,40 +462,6 @@ export default function SummaryScreen({ onBack, onLogout, onOpenDebts }: Props) 
     }
     return summarizeExpenses([...byId.values()], shownShifts)
   }, [selected, data, shownShifts, loadedExpenses])
-  const expenseTally = expenseDetail.rowTotal == null
-    ? null
-    : `${expenseDetail.rows.length} ${expenseDetail.rows.length === 1 ? 'gasto' : 'gastos'} · ${formatARS(expenseDetail.rowTotal)}`
-
-  function toggleExpenseDetail(): void {
-    if (expenseOpen) {
-      setExpenseOpen(false)
-      return
-    }
-    setExpenseOpen(true)
-    if (!previewOn) void loadExpenseDetail()
-  }
-
-  async function loadExpenseDetail(): Promise<void> {
-    const shifts = shownShifts.flatMap(shift => {
-      const storeId = (shift as SummaryShiftCard & { storeId?: string }).storeId ?? ''
-      if (!storeId) return []
-      return [{ id: shift.id, storeId, startedAt: shift.startedAt }]
-    })
-    setExpenseLoading(true)
-    setExpenseError(null)
-    try {
-      const result = await window.hw.getSummaryExpenses({ shifts })
-      if (!result.ok) {
-        setExpenseError(result.error ?? 'No se pudieron leer los gastos.')
-        return
-      }
-      setLoadedExpenses(result.data)
-    } catch {
-      setExpenseError('No se pudieron leer los gastos.')
-    } finally {
-      setExpenseLoading(false)
-    }
-  }
 
   async function loadPeriodFiado(): Promise<void> {
     if (previewOn) return
@@ -554,6 +526,36 @@ export default function SummaryScreen({ onBack, onLogout, onOpenDebts }: Props) 
   const ready = previewOn
     ? !loading
     : !loading && !storesError && !error && data != null
+  // El detalle de gastos se lee solo al entrar a Gastos, y solo los turnos que todavía no se pidieron.
+  // Las semanas cerradas quedan guardadas en la PC; la actual se vuelve a leer.
+  useEffect(() => {
+    if (section !== 'gastos' || previewOn || !ready || expenseError) return
+    const missing = shownShifts.flatMap(shift => {
+      const storeId = (shift as SummaryShiftCard & { storeId?: string }).storeId ?? ''
+      if (!storeId || expenseRequestedRef.current.has(shift.id)) return []
+      return [{ id: shift.id, storeId, startedAt: shift.startedAt }]
+    })
+    if (missing.length === 0) return
+    for (const shift of missing) expenseRequestedRef.current.add(shift.id)
+    const generation = expenseGenerationRef.current
+    setExpenseLoading(true)
+    void window.hw.getSummaryExpenses({ shifts: missing }).then(result => {
+      if (generation !== expenseGenerationRef.current) return
+      if (!result.ok) {
+        for (const shift of missing) expenseRequestedRef.current.delete(shift.id)
+        setExpenseError(result.error ?? 'No se pudieron leer los gastos.')
+        return
+      }
+      setLoadedExpenses(prev => [...(prev ?? []), ...result.data])
+    }).catch(() => {
+      if (generation !== expenseGenerationRef.current) return
+      for (const shift of missing) expenseRequestedRef.current.delete(shift.id)
+      setExpenseError('No se pudieron leer los gastos.')
+    }).finally(() => {
+      if (generation === expenseGenerationRef.current) setExpenseLoading(false)
+    })
+  }, [section, previewOn, ready, expenseError, shownShifts])
+
   const showHours = isDay && !previewOn
   const pendingShown = (pending?.rows ?? []).filter(row =>
     storeId === 'all' || row.fromStoreId === storeId || row.toStoreId === storeId,
@@ -693,14 +695,14 @@ export default function SummaryScreen({ onBack, onLogout, onOpenDebts }: Props) 
               )}
               {section === 'gastos' && (
                 <SummaryExpensesPanel
-                  tally={expenseTally}
-                  open={expenseOpen}
-                  view={expenseView}
-                  onView={setExpenseView}
-                  onToggle={toggleExpenseDetail}
+                  total={shown.gastos}
+                  origin={expenseOrigin}
+                  onOrigin={setExpenseOrigin}
+                  groupBy={expenseGroupBy}
+                  onGroupBy={setExpenseGroupBy}
                   loading={expenseLoading}
-                  canOpen={previewOn || (!expenseLoading && shownShifts.length > 0)}
                   error={expenseError}
+                  onRetry={() => setExpenseError(null)}
                   detail={expenseDetail}
                   showStore={showStore}
                 />

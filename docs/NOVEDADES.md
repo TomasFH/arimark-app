@@ -11,6 +11,7 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 ### Resumen
 
 - **Mercadería, más ordenada.** Antes, Medias reses, Delantero, Pollo, Sebo y huesos y lo de Entre locales eran recuadros sueltos, cada uno de un tamaño distinto. Ahora, a la izquierda hay una tarjeta por cada uno, todas iguales, con su total; al tocar una, a la derecha se ve su tabla, con una fila por cada ingreso (en las medias, con el peso de cada una y el precio). Lo pendiente y los movimientos entre locales quedan juntos en «Entre locales». Desde la pestaña Resumen, «Pendientes entre locales» abre directo esa tarjeta.
+- **Gastos se ve de entrada.** Antes había que tocar «Ver detalle de gastos» para ver la lista. Ahora, al entrar a Gastos, arriba están el total y cuánto se fue en Mercadería, Sueldos, Vales y Otros gastos, cada uno en una tarjeta del mismo tamaño; abajo, la lista por día (con el total de cada día) y, al costado, «En qué se fue», con barras por concepto, proveedor o tipo. Tocar una tarjeta deja solo esos gastos.
 
 ### Cebo
 

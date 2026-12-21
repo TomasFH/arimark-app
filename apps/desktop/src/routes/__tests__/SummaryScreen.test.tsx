@@ -788,22 +788,23 @@ describe('SummaryScreen', () => {
     render(<SummaryScreen onBack={vi.fn()} />)
     await openSummaryTab('Gastos')
     expect(await screen.findByText(/La ficha llegó sin las filas de gastos/)).toBeInTheDocument()
-    expect(screen.getByText('Hielo').closest('[aria-hidden]')).toHaveAttribute('aria-hidden', 'true')
-    await user.click(await screen.findByRole('button', { name: 'Ver detalle de gastos' }))
-    expect(await screen.findByText('Hielo')).toBeInTheDocument()
-    expect(screen.getByText('Hielo').closest('[aria-hidden]')).toHaveAttribute('aria-hidden', 'false')
-    expect(screen.getByText('Gasto')).toBeInTheDocument()
-    expect(screen.getByText('Sin proveedor')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Ocultar detalle' }))
-    expect(screen.getByText('Hielo').closest('[aria-hidden]')).toHaveAttribute('aria-hidden', 'true')
-    await user.click(screen.getByRole('button', { name: 'Ver detalle de gastos' }))
-    await user.click(screen.getByRole('button', { name: 'Agrupado' }))
-    expect(screen.getByText('Por origen')).toBeInTheDocument()
-    expect(screen.getByText('Por concepto')).toBeInTheDocument()
-    expect(screen.getAllByText('Gastos').length).toBeGreaterThan(0)
+    expect(screen.queryByRole('button', { name: 'Ver detalle de gastos' })).not.toBeInTheDocument()
+    const list = screen.getByRole('heading', { name: 'Detalle de gastos' }).closest('section')!
+    expect(within(list).getByText('Hielo').closest('[role="row"]')).toHaveTextContent('Sin proveedor')
+    expect(screen.getByRole('button', { name: /Total de gastos/ })).toHaveTextContent('900')
+    expect(screen.getByRole('button', { name: /Otros gastos/ })).toHaveTextContent('1 gasto')
+    const bars = screen.getByRole('heading', { name: 'En qué se fue' }).closest('section')!
+    expect(within(bars).getByText('Hielo')).toBeInTheDocument()
+    await user.click(within(bars).getByRole('button', { name: 'Tipo' }))
+    expect(within(bars).getByText('Otros gastos')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Mercadería/ }))
+    expect(screen.getByRole('heading', { name: 'Mercadería' })).toBeInTheDocument()
+    expect(screen.getByText('No hay gastos de este tipo.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Total de gastos/ }))
+    expect(within(screen.getByRole('heading', { name: 'Detalle de gastos' }).closest('section')!).getByText('Hielo')).toBeInTheDocument()
   })
 
-  it('el botón pide solo los gastos de los turnos que están en pantalla', async () => {
+  it('al entrar a Gastos pide solo los gastos de los turnos que están en pantalla, una vez', async () => {
     const user = userEvent.setup()
     const todayId = '11111111-1111-4111-8111-111111111111'
     const otherDayId = '22222222-2222-4222-8222-222222222222'
@@ -825,19 +826,20 @@ describe('SummaryScreen', () => {
     window.hw.getSummaryExpenses = vi.fn().mockResolvedValue({ ok: true, data: [] })
 
     render(<SummaryScreen onBack={vi.fn()} />)
-    await openSummaryTab('Gastos')
     await choosePeriod(user, 'today')
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Ver detalle de gastos' })).toBeEnabled())
-    await user.click(screen.getByRole('button', { name: 'Ver detalle de gastos' }))
+    expect(window.hw.getSummaryExpenses).not.toHaveBeenCalled()
+    await openSummaryTab('Gastos')
 
-    expect(window.hw.getSummaryExpenses).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(window.hw.getSummaryExpenses).toHaveBeenCalledTimes(1))
     expect(window.hw.getSummaryExpenses).toHaveBeenCalledWith({
       shifts: [{ id: todayId, storeId: 'norte', startedAt: today }],
     })
+    await openSummaryTab('Ventas')
+    await openSummaryTab('Gastos')
+    expect(window.hw.getSummaryExpenses).toHaveBeenCalledTimes(1)
   })
 
   it('el detalle de gastos muestra el local del turno', async () => {
-    const user = userEvent.setup()
     const at = `${civilYmd()}T15:00:00.000Z`
     window.hw.getAdminSummary = vi.fn().mockImplementation(async (payload: { storeId: string }) => ({
       ok: true,
@@ -864,9 +866,9 @@ describe('SummaryScreen', () => {
 
     render(<SummaryScreen onBack={vi.fn()} />)
     await openSummaryTab('Gastos')
-    await user.click(await screen.findByRole('button', { name: 'Ver detalle de gastos' }))
-    expect((await screen.findByText('Hielo')).closest('[role="row"]')).toHaveTextContent('Local Norte')
-    expect(screen.getByText('Bolsas').closest('[role="row"]')).toHaveTextContent('Local Sur')
+    const list = (await screen.findByRole('heading', { name: 'Detalle de gastos' })).closest('section')!
+    expect((await within(list).findByText('Hielo')).closest('[role="row"]')).toHaveTextContent('Local Norte')
+    expect(within(list).getByText('Bolsas').closest('[role="row"]')).toHaveTextContent('Local Sur')
   })
 
   it('Hoy arma las horas con la ficha y no pide las ventas', async () => {
@@ -1175,7 +1177,6 @@ describe('SummaryScreen', () => {
   })
 
   it('la ficha sin el número queda sin dato y la media res sin precio avisa', async () => {
-    const user = userEvent.setup()
     const week = mondayWeekRange(0)
     const at = new Date(`${week.startYmd}T12:00:00.000-03:00`).toISOString()
     window.hw.getAdminSummary = vi.fn().mockImplementation(async (payload: { storeId: string }) => ({

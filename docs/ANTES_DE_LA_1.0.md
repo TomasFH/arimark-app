@@ -56,7 +56,7 @@ Anotado el 2026-12-13 y el 2026-12-14. Una sesión (o varias) dedicada a redise�
 Pantallas: `src/routes/SummaryScreen.tsx` y `src/routes/summary/`.
 
 - ✅ **Mercadería.** Hecho el 2026-12-21 (sin instalar), opción A: tarjetas iguales a la izquierda (Medias reses, Delantero, Pollo, Sebo y huesos, Entre locales) y la tabla de la elegida a la derecha, una fila por ingreso.
-- **Gastos.** El detalle tiene que verse de entrada, sin tocar «Ver detalle de gastos». Se siente muy simple. Se busca algo con más vida, sin sumar colores.
+- ✅ **Gastos.** Hecho el 2026-12-21 (sin instalar), opción A: total y un tipo por tarjeta arriba (filtran), lista por día y barras «En qué se fue» al costado. El detalle se lee solo al entrar a la pestaña (mismas lecturas que tocar el botón de antes).
 - **Fiados (menos prioridad, es aceptable).** Muestra lo que tiene que mostrar, pero podría usar mejor el espacio y verse más llamativo con el diseño, no con colores.
 - **Fiados: los números tienen que estar de entrada.** Hoy al abrir se ven «Fiado nuevo» y «Cobros del período» armados con los turnos cerrados que ya tiene la PC. «Ver fiado del período» los vuelve a pedir a la nube, con todos los movimientos del período (incluidos los cobros sin turno). Por eso los números cambian al tocarlo y puede desaparecer la línea «Hay cobros sin turno…». El botón existe para ahorrar lecturas de la nube, pero confunde. Buscar cómo mostrar un solo número de entrada, sin gastar muchas lecturas (ver la memoria «Firestore Spark óptimo»). Caso visto: Camarones, semana del 7 al 13/12.
 - **Fiados: «Los que más deben» se queda.** Gusta así. Revisar que esté al día.
