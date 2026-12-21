@@ -151,7 +151,9 @@ Una clienta con una compra grande (muchos precios especiales cargados a mano) pi
 - **Decidido (el desarrollador aprobó la propuesta; el 2026-12-21 eligió dos lugares):** **dos lugares de espera**, cada uno con su franja. Botón «Poner en espera» junto al carrito; arriba de la caja queda una franja chica «En espera: $45.300 · 12 productos · hace 5 min · Retomar». Si ya hay uno en espera, no deja poner otro sin retomarlo o descartarlo. Se guarda en la PC (sin lecturas de la nube) y sobrevive a cerrar la app. Al cerrar el turno con un carrito en espera, avisa.
 - Ya existe algo parecido: Registrar pedido y después pasarlo a la caja. Sirve, pero es para retirar más tarde y ensucia Pedidos con esperas de cinco minutos.
 
-## Avisos emergentes con mejor diseño (pedido del 2026-12-18, para charlar)
+## Avisos emergentes con mejor diseño (hecho el 2026-12-21, falta probar e instalador)
+
+Se hizo con el cartel entero teñido del color; «Venta confirmada» muestra el importe.
 
 Los avisos de «venta confirmada», «gasto guardado», «pedido registrado», etc. tienen que ser un cartel que entra con una animación, se queda un rato y sale solo con otra animación.
 

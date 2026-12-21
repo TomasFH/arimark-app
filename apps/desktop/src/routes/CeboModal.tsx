@@ -10,6 +10,7 @@ import { formatARS, formatKg, toLocalTime } from '../lib/datetime'
 import { PAYMENT_LABELS, type PaymentMethod } from '../lib/paymentMethod'
 import { formatWeekRangeLabel, mondayWeekRange } from '@carniceria/shared'
 import { Button, Modal } from '../components/ui'
+import { showAppToast } from '../components/ui/AppToast'
 
 const NOTES_MAX = 300
 const AMOUNT_MAX = 999_999_999
@@ -167,6 +168,7 @@ export default function CeboModal({ onClose }: Props) {
       setError(r.error)
       return
     }
+    showAppToast(editingId ? 'Cebo modificado' : 'Cebo guardado')
     resetForm()
     setListLoading(true)
     const listed = await window.hw.listShiftCebo({ weekOffset })

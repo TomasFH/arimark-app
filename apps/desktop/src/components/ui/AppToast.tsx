@@ -1,46 +1,150 @@
 /**
- * Aviso corto, arriba al centro. Vive fuera de los modales: el modal puede cerrarse
- * y el cartel sigue hasta desaparecer. Colores del tema (claro y oscuro).
+ * Avisos emergentes, abajo a la derecha. Viven fuera de los modales: el modal puede
+ * cerrarse y el cartel sigue hasta desaparecer. Colores del tema (claro y oscuro).
+ * Se apilan hasta 3 (el más viejo se va primero). Con el mouse encima la cuenta se
+ * pausa; la cruz lo cierra al instante.
  */
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
-const TOAST_MS = 3200
+export type ToastTone = 'success' | 'warning' | 'danger'
 
-type Listener = (message: string) => void
+export const TOAST_DURATION_MS: Record<ToastTone, number> = {
+  success: 4000,
+  warning: 6000,
+  danger: 8000,
+}
+/** Lo que dura la animación de salida (ver `.animate-toast-out` en index.css). */
+export const TOAST_EXIT_MS = 180
+export const TOAST_MAX = 3
+
+interface Toast {
+  id: number
+  message: string
+  tone: ToastTone
+}
+
+type Listener = (toast: Toast) => void
 let listener: Listener | null = null
+let lastId = 0
 
-export function showAppToast(message: string): void {
-  listener?.(message)
+export function showAppToast(message: string, tone: ToastTone = 'success'): void {
+  lastId += 1
+  listener?.({ id: lastId, message, tone })
+}
+
+const TONE_STYLE: Record<ToastTone, { border: string; tint: string; ink: string; icon: string }> = {
+  success: {
+    border: 'border-[color:var(--success-ink)]',
+    tint: 'bg-success-soft',
+    ink: 'text-[color:var(--success-ink)]',
+    icon: 'M5 13l4 4L19 7',
+  },
+  warning: {
+    border: 'border-[color:var(--warning)]',
+    tint: 'bg-warning-soft',
+    ink: 'text-[color:var(--warning)]',
+    icon: 'M12 8v5m0 3.5v.01M10.3 4.2L2.6 18a2 2 0 001.7 3h15.4a2 2 0 001.7-3L13.7 4.2a2 2 0 00-3.4 0z',
+  },
+  danger: {
+    border: 'border-[color:var(--danger-ink)]',
+    tint: 'bg-danger-soft',
+    ink: 'text-[color:var(--danger-ink)]',
+    icon: 'M12 7v6m0 3.5v.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z',
+  },
+}
+
+function ToastCard({ toast, paused, onRemove }: { toast: Toast; paused: boolean; onRemove: (id: number) => void }) {
+  const duration = TOAST_DURATION_MS[toast.tone]
+  const remaining = useRef(duration)
+  const [leaving, setLeaving] = useState(false)
+  const style = TONE_STYLE[toast.tone]
+
+  // Cuenta regresiva: al pausar se guarda lo que faltaba y se sigue desde ahí.
+  useEffect(() => {
+    if (paused || leaving) return
+    const startedAt = Date.now()
+    const timer = window.setTimeout(() => setLeaving(true), remaining.current)
+    return () => {
+      window.clearTimeout(timer)
+      remaining.current = Math.max(0, remaining.current - (Date.now() - startedAt))
+    }
+  }, [paused, leaving])
+
+  useEffect(() => {
+    if (!leaving) return
+    const timer = window.setTimeout(() => onRemove(toast.id), TOAST_EXIT_MS)
+    return () => window.clearTimeout(timer)
+  }, [leaving, onRemove, toast.id])
+
+  return (
+    <div
+      role={toast.tone === 'danger' ? 'alert' : 'status'}
+      data-tone={toast.tone}
+      className={`pointer-events-auto overflow-hidden rounded-xl border bg-panel text-ink shadow-[0_12px_32px_rgba(28,28,30,0.18)] ${style.border} ${leaving ? 'animate-toast-out' : 'animate-toast-in'}`}
+    >
+      <div className={style.tint}>
+        <div className="flex min-w-0 items-center gap-2.5 py-2 pl-3 pr-2">
+          <svg className={`h-5 w-5 shrink-0 ${style.ink}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <path d={style.icon} />
+          </svg>
+          <p className="line-clamp-2 min-w-0 flex-1 text-sm font-medium" title={toast.message}>{toast.message}</p>
+          <button
+            type="button"
+            onClick={() => setLeaving(true)}
+            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-hover hover:text-ink"
+            aria-label="Cerrar aviso"
+            title="Cerrar"
+          >
+            <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
+              <path d="M6 6l12 12M18 6L6 18" />
+            </svg>
+          </button>
+        </div>
+        <div className={`h-1 motion-reduce:hidden ${style.ink}`} aria-hidden>
+          <div
+            data-testid="toast-bar"
+            className="toast-countdown h-full bg-current"
+            style={{ animationDuration: `${duration}ms`, animationPlayState: paused || leaving ? 'paused' : 'running' }}
+          />
+        </div>
+      </div>
+    </div>
+  )
 }
 
 export function AppToastHost() {
-  const [message, setMessage] = useState<string | null>(null)
+  const [toasts, setToasts] = useState<Toast[]>([])
+  const [paused, setPaused] = useState(false)
 
   useEffect(() => {
-    listener = setMessage
+    const add: Listener = toast => setToasts(prev => [...prev, toast].slice(-TOAST_MAX))
+    listener = add
     return () => {
-      if (listener === setMessage) listener = null
+      if (listener === add) listener = null
     }
   }, [])
 
-  useEffect(() => {
-    if (!message) return
-    const timer = window.setTimeout(() => setMessage(null), TOAST_MS)
-    return () => window.clearTimeout(timer)
-  }, [message])
+  const remove = useCallback((id: number) => {
+    setToasts(prev => prev.filter(t => t.id !== id))
+    // Si el cartel desaparece bajo el mouse no llega «salió»: se reanuda acá y el
+    // próximo movimiento encima de otro cartel vuelve a pausar.
+    setPaused(false)
+  }, [])
 
-  if (!message) return null
+  if (toasts.length === 0) return null
 
   return createPortal(
     <div
-      role="status"
-      className="pointer-events-none fixed left-1/2 top-6 z-[80] w-[min(24rem,calc(100vw-2rem))] -translate-x-1/2"
+      data-testid="toast-stack"
+      onMouseEnter={() => setPaused(true)}
+      onMouseMove={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+      className="pointer-events-none fixed bottom-4 right-4 z-[80] flex w-[min(24rem,calc(100vw-2rem))] flex-col gap-2"
     >
-      <div className="flex animate-toast-in items-center gap-3 rounded-2xl border border-success/30 bg-panel px-4 py-3 text-ink shadow-[0_12px_32px_rgba(28,28,30,0.18)]">
-        <span className="h-2 w-2 shrink-0 rounded-full bg-success" aria-hidden />
-        <p className="min-w-0 flex-1 truncate text-sm font-medium" title={message}>{message}</p>
-      </div>
+      {toasts.map(toast => (
+        <ToastCard key={toast.id} toast={toast} paused={paused} onRemove={remove} />
+      ))}
     </div>,
     document.body,
   )

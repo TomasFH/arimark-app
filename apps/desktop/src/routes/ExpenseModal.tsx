@@ -38,6 +38,7 @@ import {
   type PurchaseRecallChange,
 } from '@carniceria/shared'
 import { usePurchaseMemory, useVisitCatalog } from '../lib/useVisitCatalog'
+import { showAppToast } from '../components/ui/AppToast'
 
 interface Props {
   onRegistered: () => void
@@ -539,6 +540,7 @@ export default function ExpenseModal({ onRegistered, onSaved, onCancel, onDraftC
         : await window.hw.registerExpense(payload)
       setSaving(false)
       if (!r.ok) { showError(r.error, 'amount'); return }
+      showAppToast(isEditing ? 'Gasto modificado' : 'Gasto guardado')
       onSaved?.()
       onRegistered()
       return
@@ -615,7 +617,11 @@ export default function ExpenseModal({ onRegistered, onSaved, onCancel, onDraftC
     onSaved?.()
 
     // Al editar no mostramos comprobante (ya hay un registro previo)
-    if (isEditing) { onRegistered(); return }
+    if (isEditing) {
+      showAppToast('Gasto modificado')
+      onRegistered()
+      return
+    }
 
     // Mostrar comprobante fotográfico
     setReceipt({

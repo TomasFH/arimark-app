@@ -31,6 +31,7 @@ import { useBarcodeScanner } from '../lib/useBarcodeScanner'
 import { useCatalogSyncReload } from '../lib/useCatalogSyncReload'
 import type { EmployeeRow, EmployeeValeRow, ProductRow, ValeItem, WeeklyValeSummary } from '../types/hw-api'
 import { Button, Modal, ModalCloseButton } from '../components/ui'
+import { showAppToast } from '../components/ui/AppToast'
 
 type Mode = 'products' | 'advance'
 
@@ -86,7 +87,6 @@ export default function ValesModal({ onClose, onSaved, storeId, viewerRole, view
   const [loadingDetail, setLoadingDetail] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [success, setSuccess] = useState<string | null>(null)
 
   const [mode, setMode] = useState<Mode>('products')
   const [products, setProducts] = useState<ProductRow[]>([])
@@ -178,7 +178,6 @@ export default function ValesModal({ onClose, onSaved, storeId, viewerRole, view
   async function loadDetail(employeeId: string) {
     setLoadingDetail(true)
     setError(null)
-    setSuccess(null)
     const [valesRes, summaryRes] = await Promise.all([
       window.hw.listVales({ employeeId, weekStart, weekEnd }),
       window.hw.getWeeklyValeSummary({ employeeId, weekStart }),
@@ -326,25 +325,22 @@ export default function ValesModal({ onClose, onSaved, storeId, viewerRole, view
 
   async function handleCancelVale(id: string) {
     setError(null)
-    setSuccess(null)
     setCancellingId(id)
     const res = await window.hw.cancelVale({ id })
     setCancellingId(null)
     if (!res.ok) { setError(res.error ?? 'Error al anular el vale.'); return }
-    setSuccess('Vale anulado.')
+    showAppToast('Vale anulado', 'warning')
     if (selectedId) void loadDetail(selectedId)
   }
 
   function handleSelectEmployee(id: string) {
     setSelectedId(id)
-    setSuccess(null)
     resetForm()
   }
 
   async function handleRegister() {
     if (!selectedId || !selected) return
     setFormError(null)
-    setSuccess(null)
 
     if (mode === 'products') {
       if (draftItems.length === 0) { setFormError('Agregá al menos un producto o usá el modo Adelanto en efectivo.'); return }
@@ -367,7 +363,7 @@ export default function ValesModal({ onClose, onSaved, storeId, viewerRole, view
       }
       resetForm()
       const saved = res.data
-      setSuccess(saved.discountPercent
+      showAppToast(saved.discountPercent
         ? `Vale de ${formatARS(saved.amount)} registrado para ${selected.name} (${saved.discountPercent}% de descuento sobre ${formatARS(total)}).`
         : `Vale de ${formatARS(saved.amount)} registrado para ${selected.name}.`)
       onSaved?.()
@@ -385,7 +381,7 @@ export default function ValesModal({ onClose, onSaved, storeId, viewerRole, view
         return
       }
       resetForm()
-      setSuccess(`Adelanto de ${formatARS(amount)} registrado para ${selected.name}.`)
+      showAppToast(`Adelanto de ${formatARS(amount)} registrado para ${selected.name}.`)
       onSaved?.()
       await loadDetail(selectedId)
     }
@@ -794,7 +790,6 @@ export default function ValesModal({ onClose, onSaved, storeId, viewerRole, view
                   )}
 
                   {formError && <p className="text-xs text-danger">{formError}</p>}
-                  {success && <p className="text-xs text-success">{success}</p>}
 
                   <p className="text-[10px] text-subtle">
                     {mode === 'advance'

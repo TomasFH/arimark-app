@@ -15,6 +15,7 @@ import { summarizePaymentMethods, PAYMENT_LABELS } from '../lib/paymentMethod'
 import { tallyShiftCollections, ventaCountLabel } from '../lib/shiftSaleTally'
 import { Button, CollapseReveal, Modal } from '../components/ui'
 import { SaleAmountHitLine, SaleAmountSearchField, useSaleAmountSearch } from '../components/SaleAmountSearch'
+import { showAppToast } from '../components/ui/AppToast'
 
 function formatTime(iso: string): string {
   return new Date(iso).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })
@@ -333,6 +334,7 @@ export function CancelSaleDialog({ sale, onClose, onCancelled }: {
       setCancelError(r.error)
       return
     }
+    showAppToast('Venta anulada', 'warning')
     onCancelled()
   }
 

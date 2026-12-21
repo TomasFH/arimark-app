@@ -377,6 +377,7 @@ export default function OrderFormModal({
           if (alive.current) setFormError(result.error)
           return
         }
+        showAppToast('Pedido modificado')
         onSaved(result.data, 'edit')
       } else {
         const payload: CreateOrderPayload = {

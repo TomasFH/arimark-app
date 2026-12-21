@@ -7,6 +7,7 @@ import { isVisibleForAttendance, visitorCandidates, type TodayAttendanceMark } f
 import { todayLocalYmd, toLocalDate } from '../lib/datetime'
 import type { AttendanceStatus, EmployeeRow, StoreRow } from '../types/hw-api'
 import { ModalCloseButton, ModalLayer } from '../components/ui'
+import { showAppToast } from '../components/ui/AppToast'
 
 interface Props {
   onClose: () => void
@@ -39,7 +40,6 @@ export default function AttendanceModal({ onClose, storeId }: Props) {
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [success, setSuccess] = useState<string | null>(null)
   const [stores, setStores] = useState<StoreRow[]>([])
   const [chosenStoreId, setChosenStoreId] = useState(storeId ?? '')
   const [allEmployees, setAllEmployees] = useState<EmployeeRow[]>([])
@@ -54,7 +54,6 @@ export default function AttendanceModal({ onClose, storeId }: Props) {
   async function load(currentStoreId: string, visitors: Set<string>) {
     setLoading(true)
     setError(null)
-    setSuccess(null)
 
     const [empRes, attRes, storesRes] = await Promise.all([
       window.hw.listEmployees(),
@@ -137,7 +136,6 @@ export default function AttendanceModal({ onClose, storeId }: Props) {
       prev.map(r => (r.employeeId === employeeId ? { ...r, ...patch } : r)),
     )
     setError(null)
-    setSuccess(null)
   }
 
   const candidates = useMemo(() => {
@@ -161,7 +159,6 @@ export default function AttendanceModal({ onClose, storeId }: Props) {
 
   async function handleSave() {
     setError(null)
-    setSuccess(null)
 
     const toSave = rows.filter(r => r.status !== null)
     if (toSave.length === 0) {
@@ -196,8 +193,8 @@ export default function AttendanceModal({ onClose, storeId }: Props) {
       return
     }
 
-    setSuccess(`Asistencia guardada (${toSave.length}).`)
-    setTimeout(() => onClose(), 1200)
+    showAppToast(`Asistencia guardada (${toSave.length}).`)
+    onClose()
   }
 
   const dateLabel = toLocalDate(`${date}T12:00:00.000Z`)
@@ -351,11 +348,6 @@ export default function AttendanceModal({ onClose, storeId }: Props) {
           {error && (
             <div className="rounded-lg bg-danger/10 border border-danger/30 px-3 py-2">
               <p className="text-sm text-danger whitespace-pre-line">{error}</p>
-            </div>
-          )}
-          {success && (
-            <div className="rounded-lg bg-success/10 border border-success/30 px-3 py-2">
-              <p className="text-sm text-success">{success}</p>
             </div>
           )}
         </div>

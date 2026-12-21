@@ -34,6 +34,7 @@ import {
 } from '../lib/debtsBoard'
 import { DebtsTable } from './debts/DebtsTable'
 import { DebtAccountPanel } from './debts/DebtAccountPanel'
+import { showAppToast } from '../components/ui/AppToast'
 
 const PAYMENT_METHOD_LABELS: Record<NonNullable<DebtEventRow['paymentMethod']>, string> = {
   cash: 'Efectivo',
@@ -338,7 +339,6 @@ export default function DebtsScreen({ onBack, onLogout, isAdmin = false, initial
   }
 
   const [showCreate, setShowCreate] = useState(false)
-  const [notice, setNotice] = useState<string | null>(null)
 
   // Cargar locales al montar (solo admin)
   useEffect(() => {
@@ -386,6 +386,7 @@ export default function DebtsScreen({ onBack, onLogout, isAdmin = false, initial
       setPayError(res.error ?? 'Error al registrar el pago.')
       return
     }
+    showAppToast('Cobro registrado')
     setPayTarget(null)
     void loadAccounts({ silent: true })
   }
@@ -447,18 +448,12 @@ export default function DebtsScreen({ onBack, onLogout, isAdmin = false, initial
                 />
               </div>
             )}
-            <Button size="sm" onClick={() => { setShowCreate(true); setNotice(null) }}>
+            <Button size="sm" onClick={() => setShowCreate(true)}>
               Nuevo cliente
             </Button>
           </>
         }
       />
-
-      {notice && (
-        <div className="border-b border-line bg-panel px-6 py-2.5">
-          <p className="text-xs text-ink">{notice}</p>
-        </div>
-      )}
 
       {overdueAccounts.length > 0 && (
         <div className="border-b border-line bg-panel px-6 py-2.5">
@@ -588,7 +583,7 @@ export default function DebtsScreen({ onBack, onLogout, isAdmin = false, initial
           onClose={() => setShowCreate(false)}
           onCreated={initialDebt => {
             setShowCreate(false)
-            setNotice(
+            showAppToast(
               initialDebt > 0
                 ? 'Cliente creado con deuda inicial.'
                 : 'Cliente creado. Como no debe, está en «Todos».',
