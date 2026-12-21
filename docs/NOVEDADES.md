@@ -18,6 +18,10 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 - **«Venta confirmada» dice cuánto.** Antes solo decía «Venta confirmada». Ahora muestra el importe; si se pagó parte en efectivo y parte por digital, muestra los dos.
 - **Más cosas avisan.** Antes, al guardar un gasto, un ingreso, un cobro de fiado, un sueldo o una anulación, no decía nada. Ahora sí.
 
+### Carrito en espera
+
+- **Dejar una venta en espera.** Antes, si una clienta con una compra grande pedía que la esperen, había que vaciar el carrito para atender a la siguiente. Ahora, con «Poner en espera» (al lado de «Vaciar»), la venta queda guardada en una franja arriba de la caja con el importe, los productos y hace cuánto. «Retomar» la trae entera, con los precios cargados a mano y los totales de ticket; si ya había otra venta cargada, se intercambian. Hay dos lugares como máximo y la cruz descarta (pide confirmar). Queda guardado en esa PC aunque se cierre la app o cambie el turno, y «Cerrar caja» avisa si quedó alguna. El cobro de un pedido no se puede poner en espera.
+
 ### Caja
 
 - **Ticket sin PLU: la misma ventanita que el precio especial.** Antes, al elegir el producto de un ticket sin PLU, la app calculaba los kilos con el precio de lista; si el carnicero había tipeado otro precio en la balanza, los kilos quedaban mal (la plata sí daba bien). Ahora, al elegir el producto se abre «Precio de esta venta», la misma ventana del PLU de precio especial, con el precio de lista ya puesto. Si coincide con el del papel, Enter; si no, se escribe el precio por kilo del ticket y los kilos salen bien. «Cancelar» deja la línea sin producto, como antes.
