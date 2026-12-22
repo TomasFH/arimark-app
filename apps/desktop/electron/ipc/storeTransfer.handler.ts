@@ -7,12 +7,14 @@ import { z } from 'zod'
 import { v4 as uuidv4 } from 'uuid'
 import log from 'electron-log'
 import {
+  STORE_TRANSFER_ITEMS_MAX,
   STORE_TRANSFER_NAME_MAX,
   STORE_TRANSFER_NOTES_MAX,
   STORE_TRANSFER_QUANTITY_MAX,
   STORE_TRANSFER_UNITS,
   STORE_TRANSFER_VALUE_MAX,
   validateStoreTransferDraft,
+  type StoreTransferDraft,
 } from '@carniceria/shared'
 import { IPC } from './channels'
 import { getDb } from '../db/client'
@@ -23,6 +25,7 @@ import {
   cancelStoreTransferRow,
   confirmStoreTransferRow,
   createStoreTransfer,
+  writeAllStoreTransfers,
   type StoreTransferWriteError,
 } from '../db/storeTransfers'
 import type { IpcError, IpcResult, StoreTransferRow } from '../../src/types/hw-api'
@@ -30,23 +33,27 @@ import type { IpcError, IpcResult, StoreTransferRow } from '../../src/types/hw-a
 const unitSchema = z.enum(STORE_TRANSFER_UNITS)
 
 const createSchema = z.object({
-  productName: z.string().trim().min(1).max(STORE_TRANSFER_NAME_MAX),
-  quantity: z.number().positive().max(STORE_TRANSFER_QUANTITY_MAX),
-  unit: unitSchema,
+  items: z.array(z.object({
+    productName: z.string().trim().min(1).max(STORE_TRANSFER_NAME_MAX),
+    quantity: z.number().positive().max(STORE_TRANSFER_QUANTITY_MAX),
+    unit: unitSchema,
+    estimatedValue: z.number().int().min(0).max(STORE_TRANSFER_VALUE_MAX).nullable().optional(),
+  })).min(1).max(STORE_TRANSFER_ITEMS_MAX),
   fromStoreId: z.string().trim().min(1).max(128),
   toStoreId: z.string().trim().min(1).max(128),
   occurredAt: z.string().min(20).max(40),
   notes: z.string().max(STORE_TRANSFER_NOTES_MAX).nullable().optional(),
-  estimatedValue: z.number().int().min(0).max(STORE_TRANSFER_VALUE_MAX).nullable().optional(),
 })
 
 const confirmSchema = z.object({
-  id: z.string().uuid(),
-  receivedQuantity: z.number().min(0).max(STORE_TRANSFER_QUANTITY_MAX),
+  items: z.array(z.object({
+    id: z.string().uuid(),
+    receivedQuantity: z.number().min(0).max(STORE_TRANSFER_QUANTITY_MAX),
+  })).min(1).max(STORE_TRANSFER_ITEMS_MAX),
 })
 
 const cancelSchema = z.object({
-  id: z.string().uuid(),
+  ids: z.array(z.string().uuid()).min(1).max(STORE_TRANSFER_ITEMS_MAX),
 })
 
 const rangeSchema = z.object({
@@ -108,32 +115,45 @@ function scheduleStoreTransferPush(): void {
   )
 }
 
+let lastStampMs = 0
+
+/**
+ * Momento de alta del envío. Une a sus productos (`groupStoreTransfers`), así
+ * que dos envíos nunca comparten el mismo milisegundo.
+ */
+function nextShipmentStamp(): string {
+  lastStampMs = Math.max(Date.now(), lastStampMs + 1)
+  return new Date(lastStampMs).toISOString()
+}
+
 export function registerStoreTransferHandlers(): void {
-  ipcMain.handle(IPC.CREATE_STORE_TRANSFER, (_event, payload: unknown): IpcResult<{ id: string }> => {
+  ipcMain.handle(IPC.CREATE_STORE_TRANSFER, (_event, payload: unknown): IpcResult<{ ids: string[] }> => {
     const actor = readActor(IPC.CREATE_STORE_TRANSFER, createSchema, payload)
     if (!actor.ok) return actor
-    const draft = validateStoreTransferDraft({
-      productName: actor.data.productName,
-      quantity: actor.data.quantity,
-      unit: actor.data.unit,
-      fromStoreId: actor.data.fromStoreId,
-      toStoreId: actor.data.toStoreId,
-      occurredAt: actor.data.occurredAt,
-      notes: actor.data.notes ?? null,
-      estimatedValue: actor.data.estimatedValue ?? null,
-    })
-    if (!draft.ok) return fail(draft.reason)
+    const { items, ...shipment } = actor.data
+    const drafts: StoreTransferDraft[] = []
+    for (const item of items) {
+      const draft = validateStoreTransferDraft({
+        ...shipment,
+        ...item,
+        notes: shipment.notes ?? null,
+        estimatedValue: item.estimatedValue ?? null,
+      })
+      if (!draft.ok) return fail(draft.reason)
+      drafts.push(draft.draft)
+    }
 
     try {
-      const created = createStoreTransfer(getDb(), {
+      const createdAt = nextShipmentStamp()
+      const created = writeAllStoreTransfers(getDb(), drafts, (tx, draft) => createStoreTransfer(tx, {
         id: uuidv4(),
-        ...draft.draft,
+        ...draft,
         createdBy: actor.session.userId,
-        createdAt: new Date().toISOString(),
-      })
+        createdAt,
+      }))
       if (!created.ok) return fail(created.reason)
       scheduleStoreTransferPush()
-      return { ok: true, data: { id: created.id } }
+      return { ok: true, data: { ids: created.results.map(result => result.id) } }
     } catch (err) {
       log.error('[ipc:create-store-transfer] Error inesperado', err)
       return { ok: false, error: 'No se pudo guardar.' }
@@ -147,15 +167,14 @@ export function registerStoreTransferHandlers(): void {
       if (!actor.ok) return actor
       const now = new Date().toISOString()
       try {
-        const confirmed = confirmStoreTransferRow(getDb(), {
-          id: actor.data.id,
-          receivedQuantity: actor.data.receivedQuantity,
+        const confirmed = writeAllStoreTransfers(getDb(), actor.data.items, (tx, item) => confirmStoreTransferRow(tx, {
+          ...item,
           actorId: actor.session.userId,
           confirmedAt: now,
-        })
+        }))
         if (!confirmed.ok) return fail(confirmed.reason)
         scheduleStoreTransferPush()
-        return { ok: true, data: { hasDifference: confirmed.hasDifference } }
+        return { ok: true, data: { hasDifference: confirmed.results.some(result => result.hasDifference) } }
       } catch (err) {
         log.error('[ipc:confirm-store-transfer] Error inesperado', err)
         return { ok: false, error: 'No se pudo confirmar.' }
@@ -212,19 +231,20 @@ export function registerStoreTransferHandlers(): void {
     }
   })
 
-  ipcMain.handle(IPC.CANCEL_STORE_TRANSFER, (_event, payload: unknown): IpcResult<{ id: string }> => {
+  ipcMain.handle(IPC.CANCEL_STORE_TRANSFER, (_event, payload: unknown): IpcResult<{ ids: string[] }> => {
     const actor = readActor(IPC.CANCEL_STORE_TRANSFER, cancelSchema, payload)
     if (!actor.ok) return actor
     try {
-      const cancelled = cancelStoreTransferRow(getDb(), {
-        id: actor.data.id,
+      const cancelledAt = new Date().toISOString()
+      const cancelled = writeAllStoreTransfers(getDb(), actor.data.ids, (tx, id) => cancelStoreTransferRow(tx, {
+        id,
         actorId: actor.session.userId,
         role: actor.session.role,
-        cancelledAt: new Date().toISOString(),
-      })
+        cancelledAt,
+      }))
       if (!cancelled.ok) return fail(cancelled.reason)
       scheduleStoreTransferPush()
-      return { ok: true, data: { id: actor.data.id } }
+      return { ok: true, data: { ids: actor.data.ids } }
     } catch (err) {
       log.error('[ipc:cancel-store-transfer] Error inesperado', err)
       return { ok: false, error: 'No se pudo cancelar.' }

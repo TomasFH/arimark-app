@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { transferOccurredAt } from '@carniceria/shared'
+import { groupStoreTransfers, transferOccurredAt } from '@carniceria/shared'
 import { createInMemoryDb } from '../../db/__tests__/helpers/inMemoryDb'
 import { debtEvents, expenses, merchandiseIntakes, storeTransfers, stores, users } from '../../db/schema'
 
@@ -62,16 +62,14 @@ const ADMIN = {
 }
 
 function draft(overrides: Record<string, unknown> = {}) {
+  const { productName = 'Vacío', quantity = 4, unit = 'kg', estimatedValue = null, ...shipment } = overrides
   return {
-    productName: 'Vacío',
-    quantity: 4,
-    unit: 'kg',
+    items: [{ productName, quantity, unit, estimatedValue }],
     fromStoreId: 'norte',
     toStoreId: 'sur',
     occurredAt: WHEN,
     notes: null,
-    estimatedValue: null,
-    ...overrides,
+    ...shipment,
   }
 }
 
@@ -158,25 +156,83 @@ describe('storeTransfer.handler', () => {
     })
   })
 
+  describe('envío con varios productos', () => {
+    const shipment = {
+      ...draft(),
+      notes: 'flete',
+      items: [
+        { productName: 'Asado', quantity: 50, unit: 'kg', estimatedValue: 1_000_000 },
+        { productName: 'Vacío', quantity: 12.5, unit: 'kg', estimatedValue: null },
+        { productName: 'Pollo', quantity: 3, unit: 'cajon', estimatedValue: 150_000 },
+      ],
+    }
+    const create = (): string[] =>
+      (getHandler('ipc:create-store-transfer')(null, shipment).data as { ids: string[] }).ids
+
+    it('los productos comparten el momento de alta, y dos envíos seguidos no se mezclan', () => {
+      create()
+      create()
+      const rows = db.select().from(storeTransfers).all()
+      expect(rows).toHaveLength(6)
+      const groups = groupStoreTransfers(rows)
+      expect(groups.map(group => group.rows.map(row => row.productName))).toEqual([
+        ['Asado', 'Vacío', 'Pollo'],
+        ['Asado', 'Vacío', 'Pollo'],
+      ])
+      expect(pushUnsyncedStoreTransfers).toHaveBeenCalledTimes(2)
+    })
+
+    it('si un producto no es válido, no se guarda ninguno', () => {
+      const result = getHandler('ipc:create-store-transfer')(null, {
+        ...shipment,
+        items: [...shipment.items, { productName: 'Maple', quantity: 1.5, unit: 'u' }],
+      })
+      expect(result).toMatchObject({ ok: false, code: 'QUANTITY' })
+      expect(db.select().from(storeTransfers).all()).toHaveLength(0)
+    })
+
+    it('confirma todo junto; si uno ya no está pendiente, no confirma ninguno', () => {
+      const [asado, vacio, pollo] = create() as [string, string, string]
+      getHandler('ipc:confirm-store-transfer')(null, { items: [{ id: pollo, receivedQuantity: 3 }] })
+      const stale = getHandler('ipc:confirm-store-transfer')(null, {
+        items: [{ id: asado, receivedQuantity: 50 }, { id: pollo, receivedQuantity: 3 }],
+      })
+      expect(stale).toMatchObject({ ok: false, code: 'NOT_PENDING' })
+      expect(db.select().from(storeTransfers).all().find(row => row.id === asado)?.status).toBe('pending')
+
+      const ok = getHandler('ipc:confirm-store-transfer')(null, {
+        items: [{ id: asado, receivedQuantity: 49 }, { id: vacio, receivedQuantity: 12.5 }],
+      })
+      expect(ok).toEqual({ ok: true, data: { hasDifference: true } })
+      expect(db.select().from(storeTransfers).all().map(row => row.status)).toEqual(['confirmed', 'confirmed', 'confirmed'])
+    })
+
+    it('cancela el envío entero', () => {
+      const ids = create()
+      expect(getHandler('ipc:cancel-store-transfer')(null, { ids })).toEqual({ ok: true, data: { ids } })
+      expect(db.select().from(storeTransfers).all().every(row => row.status === 'cancelled')).toBe(true)
+    })
+  })
+
   describe('confirmación', () => {
     function createOne(): string {
       const created = getHandler('ipc:create-store-transfer')(null, draft()) as {
         ok: boolean
-        data: { id: string }
+        data: { ids: string[] }
       }
       expect(created.ok).toBe(true)
       vi.mocked(getDb).mockClear()
       vi.mocked(pushUnsyncedStoreTransfers).mockClear()
-      return created.data.id
+      return created.data.ids[0]!
     }
 
     it('confirma con diferencia y la segunda vez no cambia la cantidad', () => {
       const id = createOne()
       vi.mocked(getActiveSession).mockReturnValue(OTHER)
-      const first = getHandler('ipc:confirm-store-transfer')(null, { id, receivedQuantity: 3.5 })
+      const first = getHandler('ipc:confirm-store-transfer')(null, { items: [{ id, receivedQuantity: 3.5 }] })
       expect(first).toEqual({ ok: true, data: { hasDifference: true } })
       expect(pushUnsyncedStoreTransfers).toHaveBeenCalledTimes(1)
-      const second = getHandler('ipc:confirm-store-transfer')(null, { id, receivedQuantity: 4 })
+      const second = getHandler('ipc:confirm-store-transfer')(null, { items: [{ id, receivedQuantity: 4 }] })
       expect(second).toMatchObject({ ok: false, code: 'NOT_PENDING' })
       expect(pushUnsyncedStoreTransfers).toHaveBeenCalledTimes(1)
       expect(db.select().from(storeTransfers).all()[0]).toMatchObject({
@@ -190,7 +246,7 @@ describe('storeTransfer.handler', () => {
 
     it('un payload malformado no toca la base', () => {
       createOne()
-      const result = getHandler('ipc:confirm-store-transfer')(null, { id: 'no-es-uuid', receivedQuantity: 1 })
+      const result = getHandler('ipc:confirm-store-transfer')(null, { items: [{ id: 'no-es-uuid', receivedQuantity: 1 }] })
       expect(result).toMatchObject({ ok: false, code: 'INVALID_PAYLOAD' })
       expect(getDb).not.toHaveBeenCalled()
       expect(pushUnsyncedStoreTransfers).not.toHaveBeenCalled()
@@ -200,7 +256,7 @@ describe('storeTransfer.handler', () => {
     it('sin sesión no toca la base', () => {
       const id = createOne()
       vi.mocked(getActiveSession).mockReturnValue(null)
-      const result = getHandler('ipc:confirm-store-transfer')(null, { id, receivedQuantity: 4 })
+      const result = getHandler('ipc:confirm-store-transfer')(null, { items: [{ id, receivedQuantity: 4 }] })
       expect(result).toMatchObject({ ok: false, code: 'NO_SESSION' })
       expect(getDb).not.toHaveBeenCalled()
       expect(pushUnsyncedStoreTransfers).not.toHaveBeenCalled()
@@ -212,17 +268,17 @@ describe('storeTransfer.handler', () => {
     function createOne(): string {
       const created = getHandler('ipc:create-store-transfer')(null, draft()) as {
         ok: boolean
-        data: { id: string }
+        data: { ids: string[] }
       }
       vi.mocked(getDb).mockClear()
       vi.mocked(pushUnsyncedStoreTransfers).mockClear()
-      return created.data.id
+      return created.data.ids[0]!
     }
 
     it('la cancela quien la creó', () => {
       const id = createOne()
-      const result = getHandler('ipc:cancel-store-transfer')(null, { id })
-      expect(result).toEqual({ ok: true, data: { id } })
+      const result = getHandler('ipc:cancel-store-transfer')(null, { ids: [id] })
+      expect(result).toEqual({ ok: true, data: { ids: [id] } })
       expect(pushUnsyncedStoreTransfers).toHaveBeenCalledWith('lic-1')
       expect(db.select().from(storeTransfers).all()[0]?.status).toBe('cancelled')
       expect(others()).toEqual({ expenses: 0, debts: 0, intakes: 0 })
@@ -231,13 +287,13 @@ describe('storeTransfer.handler', () => {
     it('otra cajera no puede, y un admin sí si sigue pendiente', () => {
       const id = createOne()
       vi.mocked(getActiveSession).mockReturnValue(OTHER)
-      const denied = getHandler('ipc:cancel-store-transfer')(null, { id })
+      const denied = getHandler('ipc:cancel-store-transfer')(null, { ids: [id] })
       expect(denied).toMatchObject({ ok: false, code: 'FORBIDDEN' })
       expect(db.select().from(storeTransfers).all()[0]?.status).toBe('pending')
 
       vi.mocked(getActiveSession).mockReturnValue(ADMIN)
-      const allowed = getHandler('ipc:cancel-store-transfer')(null, { id })
-      expect(allowed).toEqual({ ok: true, data: { id } })
+      const allowed = getHandler('ipc:cancel-store-transfer')(null, { ids: [id] })
+      expect(allowed).toEqual({ ok: true, data: { ids: [id] } })
       expect(db.select().from(storeTransfers).all()[0]).toMatchObject({
         status: 'cancelled',
         updatedBy: 'admin-1',
@@ -246,16 +302,16 @@ describe('storeTransfer.handler', () => {
 
     it('un confirmado no se puede cancelar', () => {
       const id = createOne()
-      getHandler('ipc:confirm-store-transfer')(null, { id, receivedQuantity: 4 })
+      getHandler('ipc:confirm-store-transfer')(null, { items: [{ id, receivedQuantity: 4 }] })
       vi.mocked(getActiveSession).mockReturnValue(ADMIN)
-      const result = getHandler('ipc:cancel-store-transfer')(null, { id })
+      const result = getHandler('ipc:cancel-store-transfer')(null, { ids: [id] })
       expect(result).toMatchObject({ ok: false, code: 'NOT_PENDING' })
       expect(db.select().from(storeTransfers).all()[0]?.status).toBe('confirmed')
     })
 
     it('un payload malformado no toca la base', () => {
       createOne()
-      const result = getHandler('ipc:cancel-store-transfer')(null, { id: 12 })
+      const result = getHandler('ipc:cancel-store-transfer')(null, { ids: [12] })
       expect(result).toMatchObject({ ok: false, code: 'INVALID_PAYLOAD' })
       expect(getDb).not.toHaveBeenCalled()
       expect(pushUnsyncedStoreTransfers).not.toHaveBeenCalled()
@@ -265,7 +321,7 @@ describe('storeTransfer.handler', () => {
     it('sin sesión no toca la base', () => {
       const id = createOne()
       vi.mocked(getActiveSession).mockReturnValue(null)
-      const result = getHandler('ipc:cancel-store-transfer')(null, { id })
+      const result = getHandler('ipc:cancel-store-transfer')(null, { ids: [id] })
       expect(result).toMatchObject({ ok: false, code: 'NO_SESSION' })
       expect(getDb).not.toHaveBeenCalled()
       expect(pushUnsyncedStoreTransfers).not.toHaveBeenCalled()

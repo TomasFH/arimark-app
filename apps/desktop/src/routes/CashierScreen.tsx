@@ -1868,7 +1868,7 @@ export default function CashierScreen({
                       {onViewTransfers && (
                         <ListRow
                           dense
-                          title="Entre locales"
+                          title="Mercadería entre locales"
                           leading={menuLeading(<IconTransfer />)}
                           onClick={() => { onViewTransfers(); closeMenu() }}
                         />

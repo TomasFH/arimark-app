@@ -50,6 +50,26 @@ function kgLine(product: ProductRow | undefined, fallbackName: string, kg: numbe
   }
 }
 
+/** Medias reses o delantero: el kilo de cada pieza, sin precio (lo anota un jefe). */
+function piecesLine(name: 'Media res' | 'Delantero', weightsKg: number[]) {
+  return { ...kgLine(undefined, name, 1, 0), catalogUnit: null, kg: null, weightsKg }
+}
+
+/** Pollo: cajones por precio, con el kilo de cada cajón. */
+function chickenLine(cratesKg: number[], cratePrice: number) {
+  return {
+    ...kgLine(undefined, 'Pollo', 1, cratePrice),
+    catalogUnit: 'unit' as const,
+    purchasePackLabel: 'Cajón',
+    kg: null,
+    packCount: cratesKg.length,
+    weightsKg: cratesKg,
+    costUnit: 'pack' as const,
+  }
+}
+
+const MEDIA_WEIGHTS = [104.5, 98, 112.35, 95.8, 101, 107.6, 99.25, 110, 93.4, 105.15]
+
 function errorText(result: { ok: boolean; error?: string }): string {
   return result.ok ? '' : (result.error ?? 'error sin detalle')
 }
@@ -87,6 +107,39 @@ export async function seedDevScreens(api: DevScreensApi, sessionStoreId: string,
       label: 'Fiambres: otra visita pagada por digital',
       payload: { provider: '[dev] Fiambres Sur', lines: [kgLine(product(5), 'Morcilla', 15, 4200)], amount: 63_000, paymentChannel: 'digital', acceptPriceUpdates: false },
     },
+    {
+      label: 'Distribuidora: ocho productos en una visita',
+      payload: {
+        provider: '[dev] Distribuidora La Esquina',
+        lines: Array.from({ length: 8 }, (_, i) => kgLine(product(6 + i), `Producto ${i + 1}`, 5 + i * 2.5, 6000 + i * 500)),
+        amount: 0,
+        acceptPriceUpdates: false,
+      },
+    },
+    {
+      label: 'Frigorífico: 7 medias reses',
+      payload: { provider: '[dev] Frigorífico', visitKind: 'media_res', lines: [piecesLine('Media res', MEDIA_WEIGHTS.slice(0, 7))], acceptPriceUpdates: false },
+    },
+    {
+      label: 'Frigorífico: 10 medias reses y 4 delanteros',
+      payload: {
+        provider: '[dev] Frigorífico',
+        visitKind: 'media_res',
+        lines: [piecesLine('Media res', MEDIA_WEIGHTS), piecesLine('Delantero', [64.5, 61.2, 66, 59.85])],
+        acceptPriceUpdates: false,
+      },
+    },
+    {
+      label: 'Avícola: 12 cajones de pollo',
+      payload: {
+        provider: '[dev] Avícola',
+        visitKind: 'chicken',
+        lines: [chickenLine(Array.from({ length: 12 }, (_, i) => 18.5 + (i % 5) * 0.65), 52_000)],
+        amount: 400_000,
+        newDebtAmount: 224_000,
+        acceptPriceUpdates: false,
+      },
+    },
   ]
   let visitsOk = 0
   for (const visit of visits) {
@@ -94,7 +147,7 @@ export async function seedDevScreens(api: DevScreensApi, sessionStoreId: string,
     if (result.ok) visitsOk += 1
     else report.skipped.push(`Mercadería (${visit.label}): ${errorText(result)}`)
   }
-  if (visitsOk > 0) report.done.push(`${visitsOk} visitas de mercadería, de 4 proveedores`)
+  if (visitsOk > 0) report.done.push(`${visitsOk} visitas de mercadería, de 7 proveedores (con 7 y 10 medias reses)`)
 
   const providersResult = await api.listProviders()
   const fiambres = providersResult.ok ? providersResult.data.find(p => p.name === '[dev] Fiambres Sur') : undefined
@@ -136,35 +189,52 @@ export async function seedDevScreens(api: DevScreensApi, sessionStoreId: string,
     }
   }
   if (other) {
-    const names = ['Asado', 'Vacío', 'Pollo', 'Chorizo', 'Matambre', 'Bondiola', 'Costilla', 'Nalga']
+    const names = ['Asado', 'Vacío', 'Pollo', 'Chorizo', 'Matambre', 'Bondiola', 'Costilla', 'Nalga', 'Milanesa de carne', 'Tapa de asado con hueso para parrilla']
+    // Cuántos productos lleva cada envío: de uno solo a ocho.
+    const sizes = [3, 1, 5, 2, 8, 1, 4, 2, 6, 3, 1, 2]
     let transfersOk = 0
     let transferError = ''
-    const ids: string[] = []
-    for (let i = 0; i < 14; i++) {
+    const shipments: Array<{ ids: string[]; quantities: number[] }> = []
+    for (let i = 0; i < sizes.length; i++) {
       const outgoing = i % 2 === 0
+      const items = Array.from({ length: sizes[i]! }, (_, k) => {
+        const crates = names[(i + k) % names.length] === 'Pollo'
+        return {
+          productName: names[(i + k) % names.length]!,
+          quantity: crates ? 2 + k : 3 + ((i + k) * 1.5) % 22,
+          unit: crates ? 'cajon' as const : 'kg' as const,
+          estimatedValue: k % 4 === 3 ? null : 20_000 + (i + k) * 7_500,
+        }
+      })
       const result = await api.createStoreTransfer({
-        productName: names[i % names.length]!,
-        quantity: i % 5 === 0 ? 2 : 3 + (i * 1.5) % 12,
-        unit: i % 5 === 0 ? 'cajon' : 'kg',
+        items,
         fromStoreId: outgoing ? sessionStoreId : other.id,
         toStoreId: outgoing ? other.id : sessionStoreId,
         // La app guarda el envío como «medianoche del día» en hora de Argentina.
         occurredAt: transferOccurredAt(civilYmd(new Date(now.getTime() - (i % 6) * DAY_MS))) ?? '',
-        notes: '[dev] envío de prueba',
-        estimatedValue: 20_000 + i * 7_500,
+        notes: i % 3 === 0 ? '[dev] lo llevó el flete de la mañana' : '[dev] envío de prueba',
       })
       if (result.ok) {
         transfersOk += 1
-        ids.push(result.data.id)
+        shipments.push({ ids: result.data.ids, quantities: items.map(item => item.quantity) })
       } else {
         transferError = errorText(result)
       }
     }
-    // Algunos quedan recibidos (uno con diferencia) y uno cancelado; el resto, pendientes.
-    if (ids[1]) await api.confirmStoreTransfer({ id: ids[1], receivedQuantity: 4.5 })
-    if (ids[3]) await api.confirmStoreTransfer({ id: ids[3], receivedQuantity: 1 })
-    if (ids[4]) await api.cancelStoreTransfer({ id: ids[4] })
-    if (transfersOk > 0) report.done.push(`${transfersOk} envíos entre locales (pendientes, recibidos y uno cancelado)`)
+    // Cuatro ya llegaron (dos con diferencia) y uno se canceló; el resto, pendientes.
+    for (const [index, difference] of [[1, 0], [2, 1], [3, 0], [8, 2]] as const) {
+      const shipment = shipments[index]
+      if (!shipment) continue
+      const confirmed = await api.confirmStoreTransfer({
+        items: shipment.ids.map((id, k) => ({
+          id,
+          receivedQuantity: k === 0 ? Math.max(0, shipment.quantities[k]! - difference) : shipment.quantities[k]!,
+        })),
+      })
+      if (!confirmed.ok) transferError = errorText(confirmed)
+    }
+    if (shipments[4]) await api.cancelStoreTransfer({ ids: shipments[4].ids })
+    if (transfersOk > 0) report.done.push(`${transfersOk} envíos entre locales, de 1 a 8 productos (pendientes, recibidos y uno cancelado)`)
     if (transferError) report.skipped.push(`Entre locales: ${transferError}`)
   }
 
@@ -186,14 +256,19 @@ export async function seedDevScreens(api: DevScreensApi, sessionStoreId: string,
     for (let i = 0; i < 12; i++) {
       const p = product(i)
       const withProducts = p && i % 3 !== 0
-      const quantity = 0.5 + (i % 4) * 0.75
-      const subtotal = p ? Math.round(quantity * (p.price ?? 0)) : 0
+      // De uno a cinco productos por vale.
+      const items = Array.from({ length: 1 + i % 5 }, (_, k) => product(i + k)).flatMap((item, k) => {
+        if (!item) return []
+        const quantity = 0.5 + ((i + k) % 4) * 0.75
+        const unitPrice = item.price ?? 0
+        return [{ productId: item.id, productName: item.name, unit: 'kg' as const, quantity, unitPrice, subtotal: Math.round(quantity * unitPrice) }]
+      })
       const result = withProducts && p
         ? await api.registerVale({
           employeeId: employee.id,
-          amount: subtotal,
+          amount: items.reduce((sum, item) => sum + item.subtotal, 0),
           description: '[dev] vale con productos',
-          items: [{ productId: p.id, productName: p.name, unit: 'kg', quantity, unitPrice: p.price ?? 0, subtotal }],
+          items,
         })
         : await api.registerVale({ employeeId: employee.id, amount: 5_000 + i * 2_500, description: '[dev] adelanto en efectivo' })
       if (result.ok) valesOk += 1

@@ -406,6 +406,7 @@ export type {
   SummaryPayment,
 } from './summaryFiado'
 export {
+  STORE_TRANSFER_ITEMS_MAX,
   STORE_TRANSFER_NAME_MAX,
   STORE_TRANSFER_NOTES_MAX,
   STORE_TRANSFER_PENDING_LIMIT,
@@ -414,7 +415,9 @@ export {
   STORE_TRANSFER_VALUE_MAX,
   cancelStoreTransfer,
   confirmStoreTransfer,
+  groupStoreTransfers,
   pendingStoreTransfers,
+  storeTransferGroupLabel,
   storeTransferIsPending,
   storeTransferLabel,
   transferOccurredAt,

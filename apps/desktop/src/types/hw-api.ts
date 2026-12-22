@@ -2446,21 +2446,23 @@ export interface HwApi {
     paymentMethod?: 'cash' | 'debit' | 'wallet' | 'credit'
   }) => Promise<IpcResult<{ id: string }>>
 
+  /** Un envío, con uno o varios productos. Entra entero o no entra. */
   createStoreTransfer: (payload: {
-    productName: string
-    quantity: number
-    unit: 'kg' | 'u' | 'cajon'
+    items: Array<{
+      productName: string
+      quantity: number
+      unit: 'kg' | 'u' | 'cajon'
+      estimatedValue?: number | null
+    }>
     fromStoreId: string
     toStoreId: string
     occurredAt: string
     notes?: string | null
-    estimatedValue?: number | null
-  }) => Promise<IpcResult<{ id: string }>>
+  }) => Promise<IpcResult<{ ids: string[] }>>
   confirmStoreTransfer: (payload: {
-    id: string
-    receivedQuantity: number
+    items: Array<{ id: string; receivedQuantity: number }>
   }) => Promise<IpcResult<{ hasDifference: boolean }>>
-  cancelStoreTransfer: (payload: { id: string }) => Promise<IpcResult<{ id: string }>>
+  cancelStoreTransfer: (payload: { ids: string[] }) => Promise<IpcResult<{ ids: string[] }>>
   listStoreTransfers: (payload: {
     startIso: string
     endIso: string

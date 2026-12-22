@@ -3,6 +3,7 @@
  * de la app sobre una base en memoria y todo entra sin errores.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { groupStoreTransfers } from '@carniceria/shared'
 import { createInMemoryDb } from '../../db/__tests__/helpers/inMemoryDb'
 import { ceboEntries, employeeVales, merchandiseIntakes, products, providerDebtEvents, providers, shifts, storeTransfers, stores, users } from '../../db/schema'
 
@@ -87,11 +88,11 @@ describe('datos de prueba para pantallas', () => {
   it('carga mercadería con deuda, sebo, envíos y vales sin saltear nada', async () => {
     const report = await seedDevScreens(api, 'store-001', new Date(now))
     expect(report.skipped).toEqual([])
-    expect(db.select().from(merchandiseIntakes).all()).toHaveLength(6)
-    expect(db.select().from(providers).all()).toHaveLength(4)
+    expect(db.select().from(merchandiseIntakes).all()).toHaveLength(10)
+    expect(db.select().from(providers).all()).toHaveLength(7)
     expect(db.select().from(providerDebtEvents).all().length).toBeGreaterThan(0)
     expect(db.select().from(ceboEntries).all()).toHaveLength(18)
-    expect(db.select().from(storeTransfers).all()).toHaveLength(14)
+    expect(groupStoreTransfers(db.select().from(storeTransfers).all())).toHaveLength(12)
     expect(db.select().from(employeeVales).all()).toHaveLength(24)
   })
 })

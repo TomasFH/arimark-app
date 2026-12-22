@@ -443,7 +443,7 @@ function ScreensSampleBlock({ onLog, onDataChanged, storeId }: { onLog: (entry: 
       <p className="text-[10px] font-bold uppercase tracking-wide text-muted">Datos para probar pantallas</p>
       <p className="text-[10px] text-muted leading-relaxed">
         Visitas de mercadería con deuda (Mercadería recibida y Proveedores), 18 entregas de sebo,
-        14 envíos entre locales y vales de dos empleados. Se cargan como los cargaría una cajera,
+        12 envíos entre locales (de 1 a 8 productos) y vales de dos empleados. Se cargan como los cargaría una cajera,
         en el turno abierto. Mejor con un jefe (crea local y empleados si faltan). Cada clic suma más.
       </p>
       <button

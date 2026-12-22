@@ -12,6 +12,9 @@ export const STORE_TRANSFER_NOTES_MAX = 300
 export const STORE_TRANSFER_QUANTITY_MAX = 99_999
 export const STORE_TRANSFER_VALUE_MAX = 999_999_999
 
+/** Productos que entran en un mismo envío. */
+export const STORE_TRANSFER_ITEMS_MAX = 40
+
 /** Si el período trae más que esto, la lista se muestra incompleta. */
 export const STORE_TRANSFER_PENDING_LIMIT = 100
 
@@ -124,6 +127,42 @@ export function storeTransferLabel(row: {
   if (row.status === 'pending') return 'Pendiente'
   if (row.hasDifference) return 'Con diferencia'
   return 'Confirmado'
+}
+
+interface StoreTransferGroupInput {
+  fromStoreId: string
+  toStoreId: string
+  createdAt: string
+  createdBy: string
+}
+
+/**
+ * Junta los productos que salieron en un mismo envío.
+ *
+ * Cada producto es una fila propia (también en la nube). Los de un envío se
+ * guardan juntos, con el mismo `createdAt`, la misma persona y el mismo
+ * recorrido: eso los une, sin un dato más. Los envíos viejos, de un producto,
+ * quedan como un envío de uno. Respeta el orden en que llegan las filas.
+ */
+export function groupStoreTransfers<T extends StoreTransferGroupInput>(rows: T[]): Array<{ key: string; rows: T[] }> {
+  const groups = new Map<string, T[]>()
+  for (const row of rows) {
+    const key = [row.createdAt, row.createdBy, row.fromStoreId, row.toStoreId].join('|')
+    const group = groups.get(key)
+    if (group) group.push(row)
+    else groups.set(key, [row])
+  }
+  return [...groups].map(([key, grouped]) => ({ key, rows: grouped }))
+}
+
+/** El estado del envío entero: mientras falte recibir algo, está pendiente. */
+export function storeTransferGroupLabel(
+  rows: Array<{ status: StoreTransferStatus; hasDifference: boolean }>,
+): StoreTransferLabel {
+  if (rows.some(storeTransferIsPending)) return 'Pendiente'
+  const received = rows.filter(row => row.status === 'confirmed')
+  if (received.length === 0) return 'Cancelado'
+  return received.some(row => row.hasDifference) ? 'Con diferencia' : 'Confirmado'
 }
 
 /** Pendiente cuenta. Confirmado y cancelado no. */

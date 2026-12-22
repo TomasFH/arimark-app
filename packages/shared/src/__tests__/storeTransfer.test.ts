@@ -3,7 +3,9 @@ import {
   STORE_TRANSFER_PENDING_LIMIT,
   cancelStoreTransfer,
   confirmStoreTransfer,
+  groupStoreTransfers,
   pendingStoreTransfers,
+  storeTransferGroupLabel,
   storeTransferIsPending,
   storeTransferLabel,
   transferOccurredAt,
@@ -113,5 +115,32 @@ describe('storeTransfer', () => {
     expect(page.rows).toHaveLength(100)
     expect(page.rows.some(row => row.status !== 'pending')).toBe(false)
     expect(page.rows.some(row => row.id === 'p-extra')).toBe(false)
+  })
+})
+
+describe('envío con varios productos', () => {
+  const row = (id: string, createdAt: string, extra: object = {}) =>
+    ({ id, createdAt, createdBy: 'ana', fromStoreId: 'norte', toStoreId: 'sur', ...extra })
+
+  it('junta por momento de alta, persona y recorrido', () => {
+    const groups = groupStoreTransfers([
+      row('a', 't1'),
+      row('b', 't1'),
+      row('c', 't2'),
+      row('d', 't1', { createdBy: 'luis' }),
+      row('e', 't1', { fromStoreId: 'sur', toStoreId: 'norte' }),
+    ])
+    expect(groups.map(group => group.rows.map(item => item.id))).toEqual([['a', 'b'], ['c'], ['d'], ['e']])
+  })
+
+  it('el estado del envío mira todos sus productos', () => {
+    const pending = { status: 'pending' as const, hasDifference: false }
+    const same = { status: 'confirmed' as const, hasDifference: false }
+    const less = { status: 'confirmed' as const, hasDifference: true }
+    const cancelled = { status: 'cancelled' as const, hasDifference: false }
+    expect(storeTransferGroupLabel([same, pending])).toBe('Pendiente')
+    expect(storeTransferGroupLabel([same, less])).toBe('Con diferencia')
+    expect(storeTransferGroupLabel([same, cancelled])).toBe('Confirmado')
+    expect(storeTransferGroupLabel([cancelled])).toBe('Cancelado')
   })
 })

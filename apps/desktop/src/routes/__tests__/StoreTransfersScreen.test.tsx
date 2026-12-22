@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, waitFor, fireEvent } from '@testing-library/react'
+import { render, screen, waitFor, within, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { mondayWeekRange, transferOccurredAt } from '@carniceria/shared'
 import StoreTransfersScreen from '../StoreTransfersScreen'
@@ -39,12 +39,13 @@ describe('StoreTransfersScreen', () => {
         ],
       }),
       listStoreTransfers: vi.fn().mockResolvedValue({ ok: true, data: [ROW] }),
-      createStoreTransfer: vi.fn().mockResolvedValue({ ok: true, data: { id: 'nuevo' } }),
+      createStoreTransfer: vi.fn().mockResolvedValue({ ok: true, data: { ids: ['nuevo'] } }),
       confirmStoreTransfer: vi.fn().mockResolvedValue({ ok: true, data: { hasDifference: false } }),
       getAllProducts: vi.fn().mockResolvedValue({ ok: true, data: [] }),
       getUiSettings: vi.fn().mockResolvedValue({ ok: true, data: { zoomFactor: 1, colorScheme: 'light' } }),
       setUiSettings: vi.fn().mockResolvedValue({ ok: true }),
       onUiSettingsChanged: vi.fn(() => () => undefined),
+      cancelStoreTransfer: vi.fn().mockResolvedValue({ ok: true, data: { ids: [] } }),
     } as unknown as typeof window.hw
   })
 
@@ -73,7 +74,7 @@ describe('StoreTransfersScreen', () => {
 
   it('filtra los pendientes y muestra la cantidad de cada grupo', async () => {
     const user = userEvent.setup()
-    const done: StoreTransferRow = { ...ROW, id: '22222222-2222-4222-8222-222222222222', productName: 'Asado', status: 'confirmed', receivedQuantity: 4 }
+    const done: StoreTransferRow = { ...ROW, id: '22222222-2222-4222-8222-222222222222', productName: 'Asado', status: 'confirmed', receivedQuantity: 4, createdAt: '2026-11-20T16:00:00.000Z' }
     vi.mocked(window.hw.listStoreTransfers).mockResolvedValue({ ok: true, data: [ROW, done] })
     render(<StoreTransfersScreen session={{ userId: 'ana', role: 'cashier', storeId: 'norte' }} onBack={vi.fn()} onLogout={vi.fn()} />)
     await screen.findByText('Asado')
@@ -94,24 +95,88 @@ describe('StoreTransfersScreen', () => {
     await user.type(screen.getByLabelText('Cantidad'), '2')
     await user.selectOptions(screen.getByLabelText('Sale de'), 'norte')
     await user.selectOptions(screen.getByLabelText('Llega a'), 'sur')
-    await user.click(screen.getByRole('button', { name: 'Guardar' }))
+    await user.click(screen.getByRole('button', { name: 'Guardar envío' }))
 
     await waitFor(() => expect(window.hw.createStoreTransfer).toHaveBeenCalled())
     expect(window.hw.createStoreTransfer).toHaveBeenCalledWith(expect.objectContaining({
-      productName: 'Asado',
-      quantity: 2,
-      unit: 'kg',
+      items: [{ productName: 'Asado', quantity: 2, unit: 'kg', estimatedValue: null }],
       fromStoreId: 'norte',
       toStoreId: 'sur',
-      estimatedValue: null,
     }))
 
-    await user.type(screen.getByLabelText('Cantidad recibida de Vacío'), '4')
-    await user.click(screen.getByRole('button', { name: 'Confirmar' }))
+    // Ya viene con lo que se mandó.
+    expect(screen.getByLabelText('Cuánto llegó de Vacío')).toHaveValue('4')
+    await user.click(screen.getByRole('button', { name: 'Confirmar llegada' }))
     await waitFor(() => expect(window.hw.confirmStoreTransfer).toHaveBeenCalledWith({
-      id: ROW.id,
-      receivedQuantity: 4,
+      items: [{ id: ROW.id, receivedQuantity: 4 }],
     }))
+  })
+
+  it('manda varios productos en un solo envío y deja sacar uno', async () => {
+    const user = userEvent.setup()
+    render(<StoreTransfersScreen session={{ userId: 'ana', role: 'cashier', storeId: 'norte' }} onBack={vi.fn()} onLogout={vi.fn()} />)
+    await screen.findByText('Vacío')
+    const add = async (name: string, quantity: string) => {
+      await user.type(screen.getByLabelText('Producto'), name)
+      await user.type(screen.getByLabelText('Cantidad'), quantity)
+      await user.click(screen.getByRole('button', { name: '+ Agregar otro producto' }))
+    }
+    await add('Asado', '50')
+    await add('Nalga', '10')
+    await add('Pollo', '3')
+    await user.click(screen.getByRole('button', { name: 'Quitar Nalga' }))
+    // El último queda escrito sin tocar «Agregar» y viaja igual.
+    await user.type(screen.getByLabelText('Producto'), 'Chorizo')
+    await user.type(screen.getByLabelText('Cantidad'), '5')
+    await user.click(screen.getByRole('button', { name: 'Guardar envío' }))
+    await waitFor(() => expect(window.hw.createStoreTransfer).toHaveBeenCalledTimes(1))
+    const payload = vi.mocked(window.hw.createStoreTransfer).mock.calls[0]![0]
+    expect(payload.items.map(item => [item.productName, item.quantity])).toEqual([['Asado', 50], ['Pollo', 3], ['Chorizo', 5]])
+    expect(screen.queryByRole('list', { name: 'Productos del envío' })).not.toBeInTheDocument()
+  })
+
+  it('no deja elegir el mismo local dos veces y con dos locales completa el otro', async () => {
+    const user = userEvent.setup()
+    render(<StoreTransfersScreen session={{ userId: 'ana', role: 'cashier', storeId: 'norte' }} onBack={vi.fn()} onLogout={vi.fn()} />)
+    await screen.findByText('Vacío')
+    const to = screen.getByLabelText('Llega a')
+    await waitFor(() => expect(to).toHaveValue('sur'))
+    expect(within(to).queryByRole('option', { name: 'Norte' })).not.toBeInTheDocument()
+    await user.selectOptions(screen.getByLabelText('Sale de'), 'sur')
+    expect(to).toHaveValue('norte')
+  })
+
+  it('si falta algo, lleva al campo y lo explica', async () => {
+    const user = userEvent.setup()
+    render(<StoreTransfersScreen session={{ userId: 'ana', role: 'cashier', storeId: 'norte' }} onBack={vi.fn()} onLogout={vi.fn()} />)
+    await screen.findByText('Vacío')
+    await waitFor(() => expect(screen.getByLabelText('Llega a')).toHaveValue('sur'))
+    await user.type(screen.getByLabelText('Producto'), 'Asado')
+    await user.click(screen.getByRole('button', { name: 'Guardar envío' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('Falta la cantidad.')
+    expect(screen.getByLabelText('Cantidad')).toHaveFocus()
+    expect(window.hw.createStoreTransfer).not.toHaveBeenCalled()
+  })
+
+  it('junta los productos de un envío y lo confirma entero, con lo que llegó distinto', async () => {
+    const user = userEvent.setup()
+    const second: StoreTransferRow = { ...ROW, id: '33333333-3333-4333-8333-333333333333', productName: 'Asado', quantity: 10 }
+    vi.mocked(window.hw.listStoreTransfers).mockResolvedValue({ ok: true, data: [ROW, second] })
+    render(<StoreTransfersScreen session={{ userId: 'ana', role: 'cashier', storeId: 'norte' }} onBack={vi.fn()} onLogout={vi.fn()} />)
+    await screen.findByText('Vacío')
+    expect(screen.getByRole('tab', { name: 'Todos (1)' })).toBeInTheDocument()
+    const asado = screen.getByLabelText('Cuánto llegó de Asado')
+    await user.clear(asado)
+    await user.click(screen.getByRole('button', { name: 'Confirmar llegada' }))
+    expect(window.hw.confirmStoreTransfer).not.toHaveBeenCalled()
+    expect(asado).toHaveFocus()
+    await user.type(asado, '9,5')
+    await user.click(screen.getByRole('button', { name: 'Confirmar llegada' }))
+    await waitFor(() => expect(window.hw.confirmStoreTransfer).toHaveBeenCalledWith({
+      items: [{ id: ROW.id, receivedQuantity: 4 }, { id: second.id, receivedQuantity: 9.5 }],
+    }))
+    await user.click(screen.getByRole('button', { name: 'Cancelar envío' }))
+    await waitFor(() => expect(window.hw.cancelStoreTransfer).toHaveBeenCalledWith({ ids: [ROW.id, second.id] }))
   })
 
   it('sugiere el corte del catálogo y no la oferta', async () => {
@@ -194,12 +259,9 @@ describe('StoreTransfersScreen', () => {
 
     await user.selectOptions(screen.getByLabelText('Sale de'), 'norte')
     await user.selectOptions(screen.getByLabelText('Llega a'), 'sur')
-    await user.click(screen.getByRole('button', { name: 'Guardar' }))
+    await user.click(screen.getByRole('button', { name: 'Guardar envío' }))
     await waitFor(() => expect(window.hw.createStoreTransfer).toHaveBeenCalledWith(expect.objectContaining({
-      productName: 'Aceite',
-      quantity: 3,
-      unit: 'u',
-      estimatedValue: 15000,
+      items: [{ productName: 'Aceite', quantity: 3, unit: 'u', estimatedValue: 15000 }],
     })))
   })
 })

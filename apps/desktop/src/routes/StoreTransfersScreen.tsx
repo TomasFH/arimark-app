@@ -1,26 +1,32 @@
 /**
- * Alta, lista y confirmación de transferencias entre locales.
+ * Mercadería entre locales: cargar un envío (uno o varios productos), ver los
+ * de la semana y confirmar lo que llegó.
  * Abrir la pantalla no vuelve a pedir Firestore si este rango ya se leyó
  * en la sesión. Actualizar sí.
  */
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import {
+  STORE_TRANSFER_ITEMS_MAX,
   civilYmd,
   formatWeekRangeLabel,
+  groupStoreTransfers,
   matchVisitMerchProducts,
   mondayWeekRange,
   normalizeCatalogSearch,
   productsForCatalogIntake,
-  storeTransferLabel,
+  storeTransferGroupLabel,
+  storeTransferIsPending,
   transferOccurredAt,
   type StoreTransferUnit,
 } from '@carniceria/shared'
 import { AdminSectionHeader } from '../components/AdminSectionHeader'
 import DecimalInput from '../components/DecimalInput'
 import NumericInput from '../components/NumericInput'
+import TransferStatusTag from '../components/TransferStatusTag'
 import { Button, SuggestLayer, SuggestPopover } from '../components/ui'
 import { formatARS } from '../lib/datetime'
-import { formatIntegerWithDots, parseDecimalInput, parseNumericInput } from '../lib/numericInput'
+import { formatIntegerWithDots, formatKgQuantity, parseDecimalInput, parseNumericInput } from '../lib/numericInput'
+import { transferQuantityText } from '../lib/transferText'
 import type { AdminProductRow, SessionInfo, StoreRow, StoreTransferRow } from '../types/hw-api'
 import { showAppToast } from '../components/ui/AppToast'
 
@@ -32,14 +38,22 @@ interface Props {
   onLogout: () => void
 }
 
-function quantityText(quantity: number, unit: StoreTransferUnit): string {
-  if (unit === 'kg') return `${quantity} kg`
-  if (unit === 'u') return quantity === 1 ? '1 unidad' : `${quantity} unidades`
-  return quantity === 1 ? '1 cajón' : `${quantity} cajones`
-}
-
 function parseQuantity(raw: string, unit: StoreTransferUnit): number | null {
   return unit === 'kg' ? parseDecimalInput(raw) : parseNumericInput(raw)
+}
+
+function quantityInputText(quantity: number, unit: StoreTransferUnit): string {
+  return unit === 'kg' ? formatKgQuantity(quantity) : formatIntegerWithDots(String(quantity))
+}
+
+const UNIT_SHORT: Record<StoreTransferUnit, string> = { kg: 'kg', u: 'unid.', cajon: 'caj.' }
+
+/** Lo último cargado, arriba. */
+function shipmentsOf(rows: StoreTransferRow[]): StoreTransferRow[][] {
+  return groupStoreTransfers(rows)
+    .map(group => group.rows)
+    .sort((a, b) =>
+      b[0]!.occurredAt.localeCompare(a[0]!.occurredAt) || b[0]!.createdAt.localeCompare(a[0]!.createdAt))
 }
 
 export default function StoreTransfersScreen({ session, onBack, onLogout }: Props) {
@@ -99,16 +113,14 @@ export default function StoreTransfersScreen({ session, onBack, onLogout }: Prop
   }
 
   const caption = formatWeekRangeLabel(week.startYmd, week.endInclusiveYmd)
-  const pendingCount = rows.filter(row => row.status === 'pending').length
-  const visibleRows = useMemo(
-    () => (filter === 'pending' ? rows.filter(row => row.status === 'pending') : rows),
-    [rows, filter],
-  )
+  const shipments = useMemo(() => shipmentsOf(rows), [rows])
+  const pendingShipments = shipments.filter(shipment => shipment.some(storeTransferIsPending))
+  const visible = filter === 'pending' ? pendingShipments : shipments
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-app text-ink">
       <AdminSectionHeader
-        title="Entre locales"
+        title="Mercadería entre locales"
         subtitle={caption}
         onBack={onBack}
         onLogout={onLogout}
@@ -120,7 +132,7 @@ export default function StoreTransfersScreen({ session, onBack, onLogout }: Prop
       />
       <SuggestLayer className="min-h-0 flex-1">
         <div className="flex h-full min-h-0 gap-4 px-6 py-4">
-          <aside className="flex min-h-0 w-[22rem] shrink-0 flex-col rounded-xl border border-line bg-panel">
+          <aside className="flex min-h-0 w-[clamp(22rem,34%,34rem)] shrink-0 flex-col rounded-xl border border-line bg-panel">
             <TransferForm
               stores={stores}
               defaultFromStoreId={session.storeId ?? ''}
@@ -132,10 +144,10 @@ export default function StoreTransfersScreen({ session, onBack, onLogout }: Prop
             <div className="flex shrink-0 items-center justify-between gap-3 border-b border-line px-4 py-3">
               <div className="flex gap-1" role="tablist" aria-label="Filtrar envíos">
                 <FilterTab active={filter === 'all'} onClick={() => setFilter('all')}>
-                  {`Todos (${rows.length})`}
+                  {`Todos (${shipments.length})`}
                 </FilterTab>
                 <FilterTab active={filter === 'pending'} onClick={() => setFilter('pending')}>
-                  {`Pendientes (${pendingCount})`}
+                  {`Pendientes (${pendingShipments.length})`}
                 </FilterTab>
               </div>
               <div className="flex min-w-0 items-center gap-2">
@@ -150,23 +162,26 @@ export default function StoreTransfersScreen({ session, onBack, onLogout }: Prop
             <div className="min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]">
               {error && <p className="truncate px-4 py-3 text-sm text-danger" title={error}>{error}</p>}
               {loading && <p className="px-4 py-3 text-sm text-muted">Cargando…</p>}
-              {!loading && visibleRows.length === 0 && (
+              {!loading && visible.length === 0 && (
                 <p className="px-4 py-3 text-sm text-muted">
                   {filter === 'pending' ? 'No hay envíos pendientes en esta semana.' : 'No hay mercadería en esta semana.'}
                 </p>
               )}
               <ul className="divide-y divide-line">
-                {visibleRows.map(row => (
-                  <li key={row.id} className="px-4 py-3">
-                    <TransferRow
-                      row={row}
-                      session={session}
-                      fromName={storeName.get(row.fromStoreId) ?? row.fromStoreId}
-                      toName={storeName.get(row.toStoreId) ?? row.toStoreId}
-                      onChanged={() => reloadList(false)}
-                    />
-                  </li>
-                ))}
+                {visible.map(shipment => {
+                  const first = shipment[0]!
+                  return (
+                    <li key={first.id} className="px-4 py-3">
+                      <Shipment
+                        rows={shipment}
+                        session={session}
+                        fromName={storeName.get(first.fromStoreId) ?? first.fromStoreId}
+                        toName={storeName.get(first.toStoreId) ?? first.toStoreId}
+                        onChanged={() => reloadList(false)}
+                      />
+                    </li>
+                  )
+                })}
               </ul>
             </div>
           </section>
@@ -192,8 +207,18 @@ function FilterTab({ active, onClick, children }: { active: boolean; onClick: ()
   )
 }
 
-const PRODUCT_FIELD =
-  'w-full rounded-lg border border-line bg-input px-3 py-2 text-sm text-ink placeholder:text-subtle focus:outline-none focus:border-line-accent'
+const FIELD_BASE =
+  'h-9 w-full min-w-0 rounded-lg border bg-input px-2.5 text-sm text-ink placeholder:text-subtle focus:outline-none focus:border-line-accent'
+
+type FormField = 'from' | 'to' | 'date' | 'product' | 'quantity' | 'value'
+
+interface ShipmentLine {
+  key: number
+  productName: string
+  quantity: number
+  unit: StoreTransferUnit
+  estimatedValue: number | null
+}
 
 interface TransferCatalogProduct {
   id: string
@@ -241,18 +266,28 @@ function TransferForm({
   const [unit, setUnit] = useState<StoreTransferUnit>('kg')
   const [quantityRaw, setQuantityRaw] = useState('')
   const [fromStoreId, setFromStoreId] = useState(defaultFromStoreId)
-  const [toStoreId, setToStoreId] = useState('')
+  const [pickedToStoreId, setPickedToStoreId] = useState('')
   const [date, setDate] = useState(civilYmd())
   const [notes, setNotes] = useState('')
   const [valueRaw, setValueRaw] = useState('')
   const [unitPrice, setUnitPrice] = useState<number | null>(null)
   const valueEditedRef = useRef(false)
+  const [lines, setLines] = useState<ShipmentLine[]>([])
+  const nextLineKey = useRef(0)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [badField, setBadField] = useState<FormField | null>(null)
+  const formRef = useRef<HTMLFormElement>(null)
   const [catalog, setCatalog] = useState<TransferCatalogProduct[]>([])
   const [highlight, setHighlight] = useState(0)
   const [listHidden, setListHidden] = useState(false)
   const productRef = useRef<HTMLInputElement>(null)
+
+  // El destino es siempre otro local. Si queda uno solo posible, es ese.
+  const destinations = stores.filter(store => store.id !== fromStoreId)
+  const toStoreId = destinations.some(store => store.id === pickedToStoreId)
+    ? pickedToStoreId
+    : fromStoreId && destinations.length === 1 ? destinations[0]!.id : ''
 
   useEffect(() => {
     if (!fromStoreId || typeof window.hw.getAllProducts !== 'function') {
@@ -351,259 +386,354 @@ function TransferForm({
     }
   }
 
-  async function save(): Promise<void> {
-    const occurredAt = transferOccurredAt(date)
+  function problem(field: FormField, text: string): null {
+    setBadField(field)
+    setError(text)
+    // La lista de productos abierta taparía el campo que hay que completar.
+    setListHidden(true)
+    formRef.current?.querySelector<HTMLElement>(`[data-field="${field}"]`)?.focus()
+    return null
+  }
+
+  function clearProblem(): void {
+    setBadField(null)
+    setError(null)
+  }
+
+  /** El producto que se está escribiendo, listo para sumar; o marca lo que falta. */
+  function readLine(): ShipmentLine | null {
+    const name = productName.trim()
+    if (!name) return problem('product', 'Elegí el producto.')
     const quantity = parseQuantity(quantityRaw, unit)
-    if (!occurredAt || quantity == null) {
-      setError('Revisá la fecha y la cantidad.')
+    if (quantity == null || quantity <= 0) return problem('quantity', 'Falta la cantidad.')
+    const estimatedValue = valueRaw.trim() === '' ? null : parseNumericInput(valueRaw)
+    if (valueRaw.trim() !== '' && estimatedValue == null) return problem('value', 'El valor estimado no es válido.')
+    return { key: nextLineKey.current++, productName: name, quantity, unit, estimatedValue }
+  }
+
+  function clearLine(): void {
+    setProductName('')
+    setQuantityRaw('')
+    setValueRaw('')
+    setUnitPrice(null)
+    valueEditedRef.current = false
+  }
+
+  function addLine(): void {
+    if (lines.length >= STORE_TRANSFER_ITEMS_MAX) {
+      setError(`Un envío lleva hasta ${STORE_TRANSFER_ITEMS_MAX} productos.`)
       return
     }
-    const estimatedValue = valueRaw.trim() === '' ? null : parseNumericInput(valueRaw)
-    if (valueRaw.trim() !== '' && estimatedValue == null) {
-      setError('El valor estimado no es válido.')
-      return
+    const line = readLine()
+    if (!line) return
+    clearProblem()
+    setLines(prev => [...prev, line])
+    clearLine()
+    productRef.current?.focus()
+  }
+
+  async function save(): Promise<void> {
+    clearProblem()
+    if (!fromStoreId) { problem('from', 'Elegí de qué local sale.'); return }
+    if (!toStoreId) { problem('to', 'Elegí a qué local llega.'); return }
+    const occurredAt = transferOccurredAt(date)
+    if (!occurredAt) { problem('date', 'Revisá la fecha.'); return }
+    // Lo que quedó escrito sin tocar «Agregar» también viaja.
+    const typing = productName.trim() !== '' || quantityRaw !== ''
+    let items = lines
+    if (typing || lines.length === 0) {
+      const line = readLine()
+      if (!line) return
+      items = [...lines, line]
     }
     setSaving(true)
-    setError(null)
     const result = await window.hw.createStoreTransfer({
-      productName,
-      quantity,
-      unit,
+      items: items.map(({ key: _key, ...item }) => item),
       fromStoreId,
       toStoreId,
       occurredAt,
       notes: notes.trim() === '' ? null : notes.trim(),
-      estimatedValue,
     })
     setSaving(false)
     if (!result.ok) {
       setError(result.error ?? 'No se pudo guardar.')
       return
     }
-    setProductName('')
-    setQuantityRaw('')
+    setLines([])
+    clearLine()
     setNotes('')
-    setValueRaw('')
-    setUnitPrice(null)
-    valueEditedRef.current = false
-    showAppToast('Envío guardado')
+    showAppToast(items.length === 1 ? 'Envío guardado' : `Envío guardado con ${items.length} productos`)
     onCreated()
+  }
+
+  function fieldClass(field: FormField): string {
+    return `${FIELD_BASE} ${badField === field ? 'border-danger' : 'border-line'}`
+  }
+
+  const quantityProps = {
+    'data-field': 'quantity',
+    value: quantityRaw,
+    onChange: changeQuantity,
+    onFocus: () => setListHidden(true),
+    className: fieldClass('quantity'),
   }
 
   return (
     <form
+      ref={formRef}
       className="flex min-h-0 flex-1 flex-col"
       onSubmit={event => {
         event.preventDefault()
         void save()
       }}
     >
-      <h2 className="shrink-0 border-b border-line px-4 py-3 text-sm font-semibold text-ink">Mercadería que pasa</h2>
+      <h2 className="shrink-0 border-b border-line px-4 py-3 text-sm font-semibold text-ink">Nuevo envío</h2>
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4 [scrollbar-gutter:stable]">
-      <label className="block space-y-1">
-        <span className="text-xs text-muted">Producto</span>
-        <input
-          ref={productRef}
-          value={productName}
-          onChange={event => {
-            setProductName(event.target.value)
-            setHighlight(0)
-            setListHidden(false)
-            setUnitPrice(null)
-            if (!valueEditedRef.current) setValueRaw('')
-          }}
-          onKeyDownCapture={handleProductKeyDown}
-          placeholder="Buscar producto…"
-          maxLength={80}
-          required
-          autoComplete="off"
-          className={PRODUCT_FIELD}
-        />
-        <SuggestPopover anchorRef={productRef} open={listOpen}>
-          <ul className="w-full">
-            {suggestions.map((suggestion, index) => {
-              const marked = index === current
-              return (
-                <li
-                  key={suggestion.id}
-                  ref={marked ? node => node?.scrollIntoView?.({ block: 'nearest' }) : undefined}
-                  data-merch-marked={marked ? 'true' : undefined}
-                  className={`w-full ${marked ? 'bg-accent-soft' : ''}`}
+        <div className="grid grid-cols-2 gap-3">
+          <label className="col-span-2 flex min-w-0 items-center gap-3">
+            <span className="w-12 shrink-0 text-xs text-muted">Sale de</span>
+            <select
+              aria-label="Sale de"
+              data-field="from"
+              value={fromStoreId}
+              onChange={event => setFromStoreId(event.target.value)}
+              className={fieldClass('from')}
+            >
+              <option value="" disabled hidden>Elegir local</option>
+              {stores.map(store => (
+                <option key={store.id} value={store.id}>{store.name}</option>
+              ))}
+            </select>
+          </label>
+          <label className="col-span-2 flex min-w-0 items-center gap-3">
+            <span className="w-12 shrink-0 text-xs text-muted">Llega a</span>
+            <select
+              aria-label="Llega a"
+              data-field="to"
+              value={toStoreId}
+              onChange={event => setPickedToStoreId(event.target.value)}
+              className={fieldClass('to')}
+            >
+              <option value="" disabled hidden>Elegir local</option>
+              {destinations.map(store => (
+                <option key={store.id} value={store.id}>{store.name}</option>
+              ))}
+            </select>
+          </label>
+          <label className="block min-w-0 space-y-1">
+            <span className="block text-xs text-muted">Fecha</span>
+            <input
+              type="date"
+              aria-label="Fecha"
+              data-field="date"
+              value={date}
+              onChange={event => setDate(event.target.value)}
+              className={fieldClass('date')}
+            />
+          </label>
+          <label className="block min-w-0 space-y-1">
+            <span className="block text-xs text-muted">Nota</span>
+            <input
+              value={notes}
+              onChange={event => setNotes(event.target.value)}
+              maxLength={300}
+              className={`${FIELD_BASE} border-line`}
+            />
+          </label>
+        </div>
+
+        <div className="space-y-3 rounded-lg border border-line bg-app p-3">
+          <label className="block space-y-1">
+            <span className="block text-xs text-muted">Producto</span>
+            <input
+              ref={productRef}
+              data-field="product"
+              value={productName}
+              onChange={event => {
+                setProductName(event.target.value)
+                setHighlight(0)
+                setListHidden(false)
+                setUnitPrice(null)
+                if (!valueEditedRef.current) setValueRaw('')
+              }}
+              onKeyDownCapture={handleProductKeyDown}
+              placeholder="Buscar producto…"
+              maxLength={80}
+              autoComplete="off"
+              className={fieldClass('product')}
+            />
+            <SuggestPopover anchorRef={productRef} open={listOpen}>
+              <ul className="w-full">
+                {suggestions.map((suggestion, index) => {
+                  const marked = index === current
+                  return (
+                    <li
+                      key={suggestion.id}
+                      ref={marked ? node => node?.scrollIntoView?.({ block: 'nearest' }) : undefined}
+                      data-merch-marked={marked ? 'true' : undefined}
+                      className={`w-full ${marked ? 'bg-accent-soft' : ''}`}
+                    >
+                      <button
+                        type="button"
+                        tabIndex={-1}
+                        className={`flex w-full min-w-0 items-center gap-2 px-3 py-2 text-left text-sm ${
+                          marked ? 'bg-accent-soft text-ink' : 'hover:bg-hover'
+                        }`}
+                        onMouseDown={event => {
+                          event.preventDefault()
+                          chooseProduct(suggestion.name, suggestion.unit, suggestion.price)
+                        }}
+                        onMouseEnter={() => setHighlight(index)}
+                      >
+                        <span className="min-w-0 flex-1 truncate" title={suggestion.title}>{suggestion.label}</span>
+                        {suggestion.pluNumber != null && (
+                          <span className="shrink-0 text-xs text-muted">PLU {suggestion.pluNumber}</span>
+                        )}
+                      </button>
+                    </li>
+                  )
+                })}
+              </ul>
+            </SuggestPopover>
+          </label>
+          <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.2fr)] gap-2">
+            <label className="block space-y-1">
+              <span className="block text-xs text-muted">Cantidad</span>
+              {unit === 'kg'
+                ? <DecimalInput {...quantityProps} weightMode maxDecimals={3} />
+                : <NumericInput {...quantityProps} />}
+            </label>
+            <label className="block space-y-1">
+              <span className="block text-xs text-muted">Unidad</span>
+              <select
+                aria-label="Unidad"
+                value={unit}
+                onChange={event => {
+                  setUnit(event.target.value as StoreTransferUnit)
+                  setQuantityRaw('')
+                  setUnitPrice(null)
+                  if (!valueEditedRef.current) setValueRaw('')
+                }}
+                className={`${FIELD_BASE} border-line`}
+              >
+                <option value="kg">kg</option>
+                <option value="u">unidades</option>
+                <option value="cajon">cajones</option>
+              </select>
+            </label>
+            <label className="block space-y-1">
+              <span className="block truncate text-xs text-muted" title="No es una compra ni un gasto">Valor (opcional)</span>
+              <NumericInput
+                aria-label="Valor estimado"
+                data-field="value"
+                value={valueRaw}
+                onChange={next => {
+                  valueEditedRef.current = true
+                  setValueRaw(next)
+                }}
+                className={fieldClass('value')}
+              />
+            </label>
+          </div>
+          <Button type="button" variant="secondary" size="sm" className="w-full" disabled={saving} onClick={addLine}>
+            + Agregar otro producto
+          </Button>
+        </div>
+
+        {lines.length > 0 && (
+          <ul aria-label="Productos del envío" className="divide-y divide-line rounded-lg border border-line">
+            {lines.map(line => (
+              <li key={line.key} className="flex min-w-0 items-center gap-3 px-3 py-2 text-sm">
+                <span className="min-w-0 flex-1 truncate font-medium text-ink" title={line.productName}>{line.productName}</span>
+                <span className="shrink-0 tabular-nums text-ink">{transferQuantityText(line.quantity, line.unit)}</span>
+                {line.estimatedValue != null && (
+                  <span className="shrink-0 tabular-nums text-muted">{formatARS(line.estimatedValue)}</span>
+                )}
+                <button
+                  type="button"
+                  aria-label={`Quitar ${line.productName}`}
+                  disabled={saving}
+                  onClick={() => setLines(prev => prev.filter(other => other.key !== line.key))}
+                  className="shrink-0 rounded px-1 text-base leading-none text-muted hover:text-danger-ink"
                 >
-                  <button
-                    type="button"
-                    tabIndex={-1}
-                    className={`flex w-full min-w-0 items-center gap-2 px-3 py-2 text-left text-sm ${
-                      marked ? 'bg-accent-soft text-ink' : 'hover:bg-hover'
-                    }`}
-                    onMouseDown={event => {
-                      event.preventDefault()
-                      chooseProduct(suggestion.name, suggestion.unit, suggestion.price)
-                    }}
-                    onMouseEnter={() => setHighlight(index)}
-                  >
-                    <span className="min-w-0 flex-1 truncate" title={suggestion.title}>{suggestion.label}</span>
-                    {suggestion.pluNumber != null && (
-                      <span className="shrink-0 text-xs text-muted">PLU {suggestion.pluNumber}</span>
-                    )}
-                  </button>
-                </li>
-              )
-            })}
+                  ×
+                </button>
+              </li>
+            ))}
           </ul>
-        </SuggestPopover>
-      </label>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <label className="block space-y-1">
-          <span className="text-xs text-muted">Cantidad</span>
-          {unit === 'kg' ? (
-            <DecimalInput
-              value={quantityRaw}
-              onChange={changeQuantity}
-              weightMode
-              className="h-9 w-full rounded-lg border border-line bg-input px-2 text-sm text-ink"
-            />
-          ) : (
-            <NumericInput
-              value={quantityRaw}
-              onChange={changeQuantity}
-              className="h-9 w-full rounded-lg border border-line bg-input px-2 text-sm text-ink"
-            />
-          )}
-        </label>
-        <label className="block space-y-1">
-          <span className="text-xs text-muted">Unidad</span>
-          <select
-            aria-label="Unidad"
-            value={unit}
-            onChange={event => {
-              setUnit(event.target.value as StoreTransferUnit)
-              setQuantityRaw('')
-              setUnitPrice(null)
-              if (!valueEditedRef.current) setValueRaw('')
-            }}
-            className="h-9 w-full rounded-lg border border-line bg-input px-2 text-sm text-ink"
-          >
-            <option value="kg">kg</option>
-            <option value="u">unidades</option>
-            <option value="cajon">cajones</option>
-          </select>
-        </label>
-      </div>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <label className="block space-y-1">
-          <span className="text-xs text-muted">Sale de</span>
-          <select
-            aria-label="Sale de"
-            value={fromStoreId}
-            onChange={event => setFromStoreId(event.target.value)}
-            className="h-9 w-full min-w-0 truncate rounded-lg border border-line bg-input px-2 text-sm text-ink"
-          >
-            <option value="">Elegir local</option>
-            {stores.map(store => (
-              <option key={store.id} value={store.id}>{store.name}</option>
-            ))}
-          </select>
-        </label>
-        <label className="block space-y-1">
-          <span className="text-xs text-muted">Llega a</span>
-          <select
-            aria-label="Llega a"
-            value={toStoreId}
-            onChange={event => setToStoreId(event.target.value)}
-            className="h-9 w-full min-w-0 truncate rounded-lg border border-line bg-input px-2 text-sm text-ink"
-          >
-            <option value="">Elegir local</option>
-            {stores.map(store => (
-              <option key={store.id} value={store.id}>{store.name}</option>
-            ))}
-          </select>
-        </label>
-      </div>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <label className="block space-y-1">
-          <span className="text-xs text-muted">Fecha</span>
-          <input
-            type="date"
-            aria-label="Fecha"
-            value={date}
-            onChange={event => setDate(event.target.value)}
-            className="h-9 w-full rounded-lg border border-line bg-input px-2 text-sm text-ink"
-          />
-        </label>
-        <label className="block space-y-1">
-          <span className="text-xs text-muted">Valor estimado</span>
-          <NumericInput
-            aria-label="Valor estimado"
-            value={valueRaw}
-            onChange={next => {
-              valueEditedRef.current = true
-              setValueRaw(next)
-            }}
-            className="h-9 w-full rounded-lg border border-line bg-input px-2 text-sm text-ink"
-          />
-        </label>
-      </div>
-      <p className="text-xs text-muted">El valor es opcional. No es una compra ni un gasto.</p>
-      <label className="block space-y-1">
-        <span className="text-xs text-muted">Nota</span>
-        <input
-          value={notes}
-          onChange={event => setNotes(event.target.value)}
-          maxLength={300}
-          className="h-9 w-full rounded-lg border border-line bg-input px-2 text-sm text-ink"
-        />
-      </label>
+        )}
       </div>
       <div className="shrink-0 space-y-2 border-t border-line p-4">
-        {error && <p className="truncate text-sm text-danger" title={error}>{error}</p>}
-        <Button type="submit" disabled={saving} className="w-full">Guardar</Button>
+        {error && <p role="alert" className="truncate text-sm text-danger-ink" title={error}>{error}</p>}
+        <Button type="submit" disabled={saving} className="w-full">Guardar envío</Button>
       </div>
     </form>
   )
 }
 
-function TransferRow({
-  row,
+/** Tres columnas fijas: así los números quedan alineados entre envíos. */
+const SHIPMENT_GRID = 'grid grid-cols-[minmax(0,1fr)_7rem_8rem_11rem] items-center gap-x-4'
+
+function Shipment({
+  rows,
   session,
   fromName,
   toName,
   onChanged,
 }: {
-  row: StoreTransferRow
+  rows: StoreTransferRow[]
   session: Pick<SessionInfo, 'userId' | 'role'>
   fromName: string
   toName: string
   onChanged: () => void
 }) {
-  const [receivedRaw, setReceivedRaw] = useState('')
+  /** Arranca en lo que se mandó: se toca solo lo que llegó distinto. */
+  const [received, setReceived] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [badId, setBadId] = useState<string | null>(null)
+  const listRef = useRef<HTMLUListElement>(null)
+  const first = rows[0]!
   const route = `${fromName} → ${toName}`
-  const canCancel = row.status === 'pending' && (session.role === 'admin' || session.userId === row.createdBy)
-  const label = storeTransferLabel(row)
+  const day = civilYmd(new Date(first.occurredAt))
+  const pending = rows.filter(storeTransferIsPending)
+  const canCancel = pending.length > 0 && (session.role === 'admin' || session.userId === first.createdBy)
+  const values = rows.flatMap(row => (row.estimatedValue != null && row.status !== 'cancelled' ? [row.estimatedValue] : []))
+
+  function receivedText(row: StoreTransferRow): string {
+    return received[row.id] ?? quantityInputText(row.quantity, row.unit)
+  }
 
   async function confirm(): Promise<void> {
-    const receivedQuantity = parseQuantity(receivedRaw, row.unit)
-    if (receivedQuantity == null) {
-      setError('La cantidad recibida no es válida.')
-      return
+    const items: Array<{ id: string; receivedQuantity: number }> = []
+    for (const row of pending) {
+      const typed = received[row.id]
+      const receivedQuantity = typed == null ? row.quantity : parseQuantity(typed, row.unit)
+      if (receivedQuantity == null) {
+        setBadId(row.id)
+        setError(`Falta cuánto llegó de ${row.productName}. Si no llegó, poné 0.`)
+        listRef.current?.querySelector<HTMLElement>(`[data-row="${row.id}"]`)?.focus()
+        return
+      }
+      items.push({ id: row.id, receivedQuantity })
     }
     setBusy(true)
     setError(null)
-    const result = await window.hw.confirmStoreTransfer({ id: row.id, receivedQuantity })
+    setBadId(null)
+    const result = await window.hw.confirmStoreTransfer({ items })
     setBusy(false)
     if (!result.ok) {
       setError(result.error ?? 'No se pudo confirmar.')
       return
     }
+    showAppToast(result.data.hasDifference ? 'Envío recibido con diferencia' : 'Envío recibido', result.data.hasDifference ? 'warning' : 'success')
     onChanged()
   }
 
   async function cancel(): Promise<void> {
     setBusy(true)
     setError(null)
-    const result = await window.hw.cancelStoreTransfer({ id: row.id })
+    const result = await window.hw.cancelStoreTransfer({ ids: pending.map(row => row.id) })
     setBusy(false)
     if (!result.ok) {
       setError(result.error ?? 'No se pudo cancelar.')
@@ -614,49 +744,79 @@ function TransferRow({
   }
 
   return (
-    <div className="space-y-2">
+    <article aria-label={`Envío ${route}`} className="space-y-2">
       <div className="flex min-w-0 items-center gap-3">
-        <p className="min-w-0 flex-1 truncate text-sm font-semibold text-ink" title={row.productName}>{row.productName}</p>
-        <span className="shrink-0 text-sm text-ink">{quantityText(row.quantity, row.unit)}</span>
-        <span className="shrink-0 rounded-full border border-line px-2 py-0.5 text-xs text-muted">{label}</span>
-      </div>
-      <div className="flex min-w-0 items-center gap-3 text-sm text-muted">
-        <p className="min-w-0 flex-1 truncate" title={route}>{route}</p>
-        {row.estimatedValue != null && (
-          <p className="shrink-0 text-ink">{`Valor estimado ${formatARS(row.estimatedValue)}`}</p>
+        <p className="min-w-0 flex-1 truncate text-sm font-semibold text-ink" title={route}>
+          {route}
+          <span className="ml-2 font-normal text-muted">
+            {`${day.slice(8, 10)}/${day.slice(5, 7)}`}
+            {rows.length > 1 && ` · ${rows.length} productos`}
+          </span>
+        </p>
+        {values.length > 0 && (
+          <span className="shrink-0 text-sm text-muted">
+            {'Valor estimado '}
+            <span className="tabular-nums text-ink">{formatARS(values.reduce((sum, value) => sum + value, 0))}</span>
+          </span>
         )}
+        <TransferStatusTag label={storeTransferGroupLabel(rows)} />
       </div>
-      {row.notes && <p className="truncate text-sm text-muted" title={row.notes}>{row.notes}</p>}
-      {row.status === 'pending' && (
-        <div className="flex items-end gap-2">
-          <label className="w-44 space-y-1">
-            <span className="text-xs text-muted">Cantidad recibida</span>
-            {row.unit === 'kg' ? (
-              <DecimalInput
-                aria-label={`Cantidad recibida de ${row.productName}`}
-                value={receivedRaw}
-                onChange={setReceivedRaw}
-                weightMode
-                className="h-9 w-full rounded-lg border border-line bg-input px-2 text-sm text-ink"
-              />
-            ) : (
-              <NumericInput
-                aria-label={`Cantidad recibida de ${row.productName}`}
-                value={receivedRaw}
-                onChange={setReceivedRaw}
-                className="h-9 w-full rounded-lg border border-line bg-input px-2 text-sm text-ink"
-              />
-            )}
-          </label>
-          <Button type="button" size="sm" disabled={busy} onClick={() => { void confirm() }}>Confirmar</Button>
+
+      <div className="rounded-lg border border-line bg-app px-3">
+        <div className={`${SHIPMENT_GRID} py-1.5 text-xs text-muted`}>
+          <span>Producto</span>
+          <span className="text-right">Se mandó</span>
+          <span className="text-right">Valor</span>
+          <span className="text-right">Llegó</span>
+        </div>
+        <ul ref={listRef}>
+          {rows.map(row => {
+            const cancelled = row.status === 'cancelled'
+            const inputProps = {
+              'aria-label': `Cuánto llegó de ${row.productName}`,
+              'data-row': row.id,
+              value: receivedText(row),
+              onChange: (next: string) => setReceived(prev => ({ ...prev, [row.id]: next })),
+              disabled: busy,
+              className: `h-8 w-24 rounded-lg border bg-input px-2 text-right text-sm tabular-nums text-ink focus:border-line-accent focus:outline-none ${badId === row.id ? 'border-danger' : 'border-line'}`,
+            }
+            return (
+              <li key={row.id} className={`${SHIPMENT_GRID} min-h-[2.75rem] border-t border-line py-1.5 text-sm`}>
+                <span className={`min-w-0 truncate font-medium ${cancelled ? 'text-muted line-through' : 'text-ink'}`} title={row.productName}>{row.productName}</span>
+                <span className="text-right tabular-nums text-ink">{transferQuantityText(row.quantity, row.unit)}</span>
+                <span className="text-right tabular-nums text-muted">{row.estimatedValue != null ? formatARS(row.estimatedValue) : '—'}</span>
+                {row.status === 'pending' ? (
+                  <span className="flex items-center justify-end gap-2">
+                    {row.unit === 'kg'
+                      ? <DecimalInput {...inputProps} weightMode maxDecimals={3} />
+                      : <NumericInput {...inputProps} />}
+                    <span className="w-9 text-xs text-muted">{UNIT_SHORT[row.unit]}</span>
+                  </span>
+                ) : (
+                  <span className={`text-right tabular-nums ${row.hasDifference ? 'font-semibold text-danger-ink' : 'text-ink'}`}>
+                    {row.receivedQuantity != null ? transferQuantityText(row.receivedQuantity, row.unit) : '—'}
+                  </span>
+                )}
+              </li>
+            )
+          })}
+        </ul>
+      </div>
+
+      {(first.notes || pending.length > 0) && (
+        <div className="flex min-w-0 items-center gap-2">
+          <p className="min-w-0 flex-1 truncate text-sm text-muted" title={first.notes ?? undefined}>{first.notes}</p>
           {canCancel && (
             <Button type="button" size="sm" variant="secondary" disabled={busy} onClick={() => { void cancel() }}>
-              Cancelar
+              Cancelar envío
             </Button>
+          )}
+          {pending.length > 0 && (
+            <Button type="button" size="sm" disabled={busy} onClick={() => { void confirm() }}>Confirmar llegada</Button>
           )}
         </div>
       )}
-      {error && <p className="truncate text-sm text-danger" title={error}>{error}</p>}
-    </div>
+      {error && <p role="alert" className="truncate text-sm text-danger-ink" title={error}>{error}</p>}
+    </article>
   )
 }

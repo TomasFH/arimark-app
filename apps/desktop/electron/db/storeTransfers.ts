@@ -1,6 +1,6 @@
 /**
  * Alta, confirmación y cancelación de una transferencia.
- * Una sola transacción por acto. No toca gastos, deuda ni ingresos.
+ * Una sola transacción por acto: un envío de varios productos entra entero o no entra. No toca gastos, deuda ni ingresos.
  */
 import { and, eq, inArray } from 'drizzle-orm'
 import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3'
@@ -44,8 +44,33 @@ function openStores(
   return Boolean(from && to && !from.archivedAt && !to.archivedAt)
 }
 
-export function createStoreTransfer(
+class WriteRejected extends Error {
+  constructor(readonly reason: StoreTransferWriteError) {
+    super(reason)
+  }
+}
+
+/** Corre `write` por cada producto del envío. Si uno no se puede, no queda ninguno. */
+export function writeAllStoreTransfers<I, T extends object>(
   db: StoreTransferDb,
+  inputs: I[],
+  write: (tx: StoreTransferDb | StoreTransferTx, input: I) => WriteResult<T>,
+): { ok: true; results: T[] } | { ok: false; reason: StoreTransferWriteError } {
+  try {
+    const results = db.transaction(tx => inputs.map(input => {
+      const result = write(tx, input)
+      if (!result.ok) throw new WriteRejected(result.reason)
+      return result
+    }))
+    return { ok: true, results }
+  } catch (err) {
+    if (err instanceof WriteRejected) return { ok: false, reason: err.reason }
+    throw err
+  }
+}
+
+export function createStoreTransfer(
+  db: StoreTransferDb | StoreTransferTx,
   input: {
     id: string
     productName: string
@@ -96,7 +121,7 @@ export function createStoreTransfer(
 }
 
 export function confirmStoreTransferRow(
-  db: StoreTransferDb,
+  db: StoreTransferDb | StoreTransferTx,
   input: {
     id: string
     receivedQuantity: number
@@ -129,7 +154,7 @@ export function confirmStoreTransferRow(
 }
 
 export function cancelStoreTransferRow(
-  db: StoreTransferDb,
+  db: StoreTransferDb | StoreTransferTx,
   input: {
     id: string
     actorId: string
