@@ -1068,7 +1068,7 @@ DT-06 (un turno vivo en PC+celu a la vez) **no** es este FEAT. Acá el relevo es
 - No cambiar el flujo de “monto entregado / caja fuerte” del arqueo; el cambio es solo lo que queda en la registradora.
 - No es stock (Fase 8).
 
-**Implementado 2026-09-11:** migración `0042_cash_handover` (`kind` en `bill_denominations`: closing/opening/expected; flags y metadatos de handover en `shifts`). Apertura PC/celu precarga el último cierre del local; `openingCash` = total de la grilla (editable). Producción: conteo obligatorio + modal si todas en 0. Dev: “Omitir conteo”. `shiftSync` / payloads móviles suben `openingBills` / `closingBills` / `handoverExpectedBills` en el doc del turno. Historial admin: dejó vs encontró.
+**Implementado 2026-09-11:** migración `0042_cash_handover` (`kind` en `bill_denominations`: closing/opening/expected; flags y metadatos de handover en `shifts`). Apertura PC/celu precarga el último cierre del local; `openingCash` = total de la grilla (editable). Producción: conteo obligatorio + modal si todas en 0. Dev: “Omitir conteo”. **Desde el 22/12/2026, en la PC el conteo al abrir es opcional:** alcanza con el monto escrito, como al cerrar. `shiftSync` / payloads móviles suben `openingBills` / `closingBills` / `handoverExpectedBills` en el doc del turno. Historial admin: dejó vs encontró.
 
 ---
 

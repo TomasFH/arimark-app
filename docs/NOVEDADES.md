@@ -29,9 +29,19 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 
 - **Todo a la vista, en dos paneles.** Antes era una columna angosta en el medio y había que bajar. Ahora, a la izquierda, lo que pasó en el turno; a la derecha, la entrega, cuánto queda en la caja y las notas, con los botones siempre visibles.
 - **El contador de billetes aparece solo si se pide.** Antes ocupaba media pantalla aunque no se usara. Ahora se abre con «Contar billetes».
+- **Se puede sumar en «Queda en la caja».** Antes había que hacer la cuenta aparte. Ahora se escribe `45000+12000+3500` y la app pone el resultado.
+
+### Contador de billetes
+
+- **La cantidad y el monto van juntos.** Antes había que elegir «Por cantidad» o «Por monto». Ahora cada billete tiene los dos campos: se escribe uno y el otro se completa solo. También se puede sumar (`10+2`), y Enter pasa al billete siguiente. Es igual en Cerrar caja, Abrir turno y el Menú.
+
+### Abrir turno
+
+- **El contador aparece solo si se pide.** Antes ocupaba media pantalla y, si no se contaba, preguntaba si la caja estaba vacía. Ahora alcanza con el cambio inicial; en su lugar se ve lo que dejó el turno anterior. Si se cuenta, el total pasa solo al cambio inicial.
 
 ### Caja cerrada
 
+- **Dice de quién fue el turno.** Antes decía solo «Turno mañana». Ahora también aparece el nombre de quien cerró, y sale en la imagen.
 - **Se ve enseguida si la caja dio bien.** Antes, al terminar de cerrar el turno salía una ventana angosta con unas 25 líneas iguales. Ahora ocupa toda la pantalla: a la derecha, en grande, si dio bien, faltó o sobró, con la cuenta debajo; a la izquierda, el resto del turno en tarjetas. Está toda la información de antes.
 - **La imagen del cierre se copia sola.** Antes había que sacar la captura a mano. Ahora, al aparecer «Caja cerrada», queda copiada, lista para pegar en WhatsApp. Reemplaza lo último que se haya copiado.
 - **«Entrega» en lugar de «A los dueños».** «Entregado al cerrar» es lo que se entrega en ese momento; «Total entregado» suma también las entregas parciales y el efectivo por digital.
@@ -117,7 +127,8 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 - **La venta cargada ya no se pierde al ir a otra pantalla.** Antes, si había productos cargados y se entraba a «Cerrar caja», Historial, Mercadería recibida o Entre locales, al volver la venta estaba vacía. Ahora, al volver, sigue todo como estaba.
 - **Ticket sin PLU: la misma ventanita que el precio especial.** Antes, al elegir el producto de un ticket sin PLU, la app calculaba los kilos con el precio de lista; si el carnicero había tipeado otro precio en la balanza, los kilos quedaban mal (la plata sí daba bien). Ahora, al elegir el producto se abre «Precio de esta venta», la misma ventana del PLU de precio especial, con el precio de lista ya puesto. Si coincide con el del papel, Enter; si no, se escribe el precio por kilo del ticket y los kilos salen bien. «Cancelar» deja la línea sin producto, como antes.
 - **Si hay un ticket sin producto, Cobrar explica por qué no se puede.** Antes, al apretar F1 se repetía el mismo texto en un recuadro rojo. Ahora sale un aviso arriba.
-- **«Asignar producto» se ve más grande y en rojo.** Al intentar cobrar sin producto, el cursor va directo ahí.
+- **«Asignar producto» se ve más grande y en rojo.** Al intentar cobrar sin producto, el carrito baja solo hasta el primero que falta, lo marca y pone el cursor ahí. Antes había que buscarlo a mano.
+- **Las flechas mueven el carrito.** Antes, al bajar con las flechas, el producto marcado podía quedar fuera de la vista.
 
 ### Efectivo por digital
 
