@@ -655,7 +655,7 @@ export default function SummaryScreen({ onBack, onLogout, onOpenDebts }: Props) 
               id={`summary-panel-${section}`}
               aria-labelledby={`summary-tab-${section}`}
               aria-busy={settling || loading}
-              className={`min-h-0 min-w-0 flex-1 overflow-y-auto transition-opacity duration-150 [scrollbar-gutter:stable] ${settling ? 'opacity-60' : ''}`}
+              className={`min-h-0 min-w-0 flex-1 overflow-y-auto transition-opacity duration-150 [scrollbar-gutter:stable] ${section === 'gastos' ? 'xl:flex xl:flex-col' : ''} ${settling ? 'opacity-60' : ''}`}
             >
           {!previewOn && storesReady && stores.length === 0 && !loading && !storesError && (
             <p className="text-sm text-ink">No hay locales.</p>

@@ -20,6 +20,9 @@ const ORIGIN_ORDER: ExpenseOrigin[] = ['Mercadería', 'Salario', 'Vale', 'Gasto'
 /** Los renglones de «En qué se fue» que se ven sin tocar «Ver todos». */
 const SPENDING_VISIBLE = 10
 
+const PANEL = 'flex max-h-full min-w-0 flex-col rounded-xl border border-line bg-panel p-4'
+const PANEL_SCROLL = 'xl:-mr-2 xl:min-h-0 xl:overflow-y-auto xl:overscroll-contain xl:pr-2 xl:[scrollbar-gutter:stable]'
+
 const EXPENSE_COLS = 'grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_auto_minmax(0,0.9fr)_fit-content(9rem)]'
 const EXPENSE_COLS_ONE_STORE = 'grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_auto_minmax(0,1.2fr)]'
 
@@ -127,7 +130,7 @@ function FigureButton({
 function ExpenseList({ rows, showStore }: { rows: ExpenseRow[]; showStore: boolean }) {
   return (
     <div className={cx('grid gap-x-4', showStore ? EXPENSE_COLS : EXPENSE_COLS_ONE_STORE)} role="table">
-      <div className="col-span-full grid grid-cols-subgrid items-end px-2 pb-2 text-sm font-medium text-muted" role="row">
+      <div className="col-span-full grid grid-cols-subgrid items-end bg-panel px-2 pb-2 text-sm xl:sticky xl:top-0 xl:z-10 font-medium text-muted" role="row">
         <span>Concepto</span>
         <span>Proveedor</span>
         <span className="text-right">Monto</span>
@@ -170,12 +173,12 @@ function ExpenseBars({ rows, origin }: { rows: ExpenseRow[]; origin: ExpenseOrig
   const top = bars[0]?.amount ?? 0
   const shown = all ? bars : bars.slice(0, SPENDING_VISIBLE)
   return (
-    <section aria-labelledby="summary-expense-bars" className="min-w-0 rounded-xl border border-line bg-panel p-4">
-      <h3 id="summary-expense-bars" className="mb-3 truncate text-base font-semibold text-ink">En qué se fue</h3>
+    <section aria-labelledby="summary-expense-bars" className={PANEL}>
+      <h3 id="summary-expense-bars" className="mb-3 shrink-0 truncate text-base font-semibold text-ink">En qué se fue</h3>
       {bars.length === 0 ? (
         <p className="text-base text-muted">Sin gastos.</p>
       ) : (
-        <ul className="space-y-3">
+        <ul className={cx('space-y-3', PANEL_SCROLL)}>
           {shown.map(bar => (
             <li key={bar.key} className="min-w-0">
               <div className="flex min-w-0 items-baseline gap-2">
@@ -197,7 +200,7 @@ function ExpenseBars({ rows, origin }: { rows: ExpenseRow[]; origin: ExpenseOrig
         <button
           type="button"
           onClick={() => setAll(value => !value)}
-          className="mt-3 rounded text-sm text-ink underline underline-offset-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+          className="mt-3 shrink-0 self-start rounded text-sm text-ink underline underline-offset-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
         >
           {all ? 'Ver menos' : `Ver todos (${bars.length})`}
         </button>
@@ -232,8 +235,10 @@ export function SummaryExpensesPanel({
   const rows = origin ? detail.rows.filter(row => row.origin === origin) : detail.rows
 
   return (
-    <div className="space-y-4">
-      <div className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(170px,1fr))]">
+    // En pantalla ancha las tarjetas quedan fijas y cada panel se desplaza solo.
+    // En angosta los paneles van uno abajo del otro y se desplaza todo junto.
+    <div className="space-y-4 xl:flex xl:min-h-0 xl:flex-1 xl:flex-col">
+      <div className="grid shrink-0 gap-3 [grid-template-columns:repeat(auto-fit,minmax(170px,1fr))]">
         <FigureButton
           label="Total de gastos"
           value={total == null ? null : formatARS(total)}
@@ -274,9 +279,9 @@ export function SummaryExpensesPanel({
         </p>
       )}
 
-      <div className="grid items-start gap-4 grid-cols-[minmax(0,1fr)] xl:grid-cols-[minmax(0,1fr)_20rem]">
-        <section aria-labelledby="summary-expense-list" className="min-w-0 rounded-xl border border-line bg-panel p-4">
-          <div className="mb-3 flex min-w-0 items-baseline gap-2">
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 xl:min-h-[18rem] xl:flex-1 xl:grid-cols-[minmax(0,1fr)_20rem] xl:grid-rows-[minmax(0,1fr)]">
+        <section aria-labelledby="summary-expense-list" className={PANEL}>
+          <div className="mb-3 flex min-w-0 shrink-0 items-baseline gap-2">
             <h2 id="summary-expense-list" className="min-w-0 flex-1 truncate text-base font-semibold text-ink">
               {origin ? ORIGIN_LABELS[origin] : 'Detalle de gastos'}
             </h2>
@@ -287,12 +292,12 @@ export function SummaryExpensesPanel({
               ? <p className="py-6 text-center text-base text-muted">No hay gastos de este tipo.</p>
               : loading || detail.gap ? null : <p className="py-6 text-center text-base text-muted">No hay gastos en este período.</p>
           ) : (
-            <ExpenseList rows={rows} showStore={showStore} />
+            <div key={origin ?? 'todos'} className={PANEL_SCROLL}>
+              <ExpenseList rows={rows} showStore={showStore} />
+            </div>
           )}
         </section>
-        <div className="xl:sticky xl:top-0">
-          <ExpenseBars key={origin ?? 'todos'} rows={rows} origin={origin} />
-        </div>
+        <ExpenseBars key={origin ?? 'todos'} rows={rows} origin={origin} />
       </div>
     </div>
   )
