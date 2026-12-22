@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { AppToastHost } from '../../components/ui/AppToast'
 import CashierScreen from '../CashierScreen'
@@ -177,6 +177,32 @@ describe('CashierScreen — precio abierto al escanear', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('No se puede cobrar: hay un ticket sin producto.')
     expect(screen.getAllByText('Asigná un producto del catálogo a cada ticket.')).toHaveLength(1)
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('al cobrar marca el primer ticket sin producto, lo trae a la vista y pone el cursor ahí', async () => {
+    const user = userEvent.setup()
+    const scrolled: Element[] = []
+    const original = Element.prototype.scrollIntoView
+    Element.prototype.scrollIntoView = function () { scrolled.push(this) }
+    try {
+      await openCashier()
+      scanBarcode(kretzBarcode(5, 21000))
+      await screen.findByText(/1 kg @/)
+      scanBarcode(kretzBarcode(777, 21000))
+      await screen.findByText('Asignar producto')
+      scanBarcode(kretzBarcode(778, 10500))
+      await waitFor(() => expect(screen.getAllByText('Asignar producto')).toHaveLength(2))
+
+      const rows = Array.from(document.querySelectorAll('[data-cart-line]'))
+      const first = rows.find(row => row.querySelector('[data-assign-product]'))!
+      await user.click(screen.getByRole('button', { name: 'Cobrar' }))
+
+      expect(document.querySelector('[data-cart-marked="true"]')).toBe(first)
+      expect(scrolled).toEqual([first])
+      expect(first.querySelector('[data-assign-product]')).toHaveFocus()
+    } finally {
+      Element.prototype.scrollIntoView = original
+    }
   })
 
   it('un precio de lista mayor a 0 entra sin preguntar', async () => {

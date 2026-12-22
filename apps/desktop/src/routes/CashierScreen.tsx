@@ -911,12 +911,18 @@ export default function CashierScreen({
     setCart(prev => prev.filter(i => i.localId !== localId))
   }
 
+  /** Marca un renglón y, si quedó tapado por el scroll del carrito, lo trae a la vista. */
+  function markCartLine(index: number): HTMLElement | null {
+    const item = displayCart[index]
+    if (!item) return null
+    setSelectedLine(index)
+    const row = document.querySelector<HTMLElement>(`[data-cart-line="${item.localId}"]`)
+    row?.scrollIntoView?.({ block: 'nearest' })
+    return row
+  }
+
   function moveCartMark(delta: number) {
-    setSelectedLine(current => {
-      if (displayCart.length === 0) return 0
-      const base = Math.min(Math.max(current, 0), displayCart.length - 1)
-      return Math.min(displayCart.length - 1, Math.max(0, base + delta))
-    })
+    markCartLine(Math.min(displayCart.length - 1, Math.max(0, markedIndex + delta)))
   }
 
   function removeTicketTotal(totalId: string) {
@@ -1058,10 +1064,11 @@ export default function CashierScreen({
 
   // ── Sale handlers ──────────────────────────────────────────────────────────
 
-  /** El renglón chico ya lo dice; si igual se intenta cobrar, sale un aviso que lo explica. */
+  /** Avisa por qué no se puede cobrar y lleva al primer ticket sin producto, de arriba para abajo. */
   function warnPendingCatalog() {
     showAppToast('No se puede cobrar: hay un ticket sin producto. Asignale uno para seguir.', 'danger')
-    document.querySelector<HTMLInputElement>('[data-assign-product]')?.focus()
+    const row = markCartLine(displayCart.findIndex(item => !item.productId))
+    row?.querySelector<HTMLInputElement>('[data-assign-product]')?.focus({ preventScroll: true })
   }
 
   async function handleConfirmSale(
@@ -1221,6 +1228,7 @@ export default function CashierScreen({
     return (
       <div
         key={item.localId}
+        data-cart-line={item.localId}
         data-cart-marked={index === markedIndex ? 'true' : undefined}
         className={cx(
           'group flex items-center gap-3 min-w-0 rounded-xl px-3 py-3 transition-colors',
