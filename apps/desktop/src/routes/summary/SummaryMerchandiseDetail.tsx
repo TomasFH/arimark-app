@@ -116,7 +116,7 @@ export function PiecesTable({
         <span>Día</span>
         <span>Proveedor</span>
         <span>Recibió</span>
-        <span className="text-right">{countLabel}</span>
+        <span className="text-center">{countLabel}</span>
         <span className="px-2">Peso de cada una (kg)</span>
         <span className="text-right">Kilos</span>
         {showPrice && <span className="text-right">Precio</span>}
@@ -128,7 +128,7 @@ export function PiecesTable({
               <span className="text-base font-medium tabular-nums text-ink">{dayLabel(visit.ymd)}</span>
               <span className="line-clamp-2 min-w-0 text-base leading-snug text-ink" title={visit.providerName}>{visit.providerName}</span>
               <span className="min-w-0 truncate text-base text-muted" title={visit.receivedByName}>{visit.receivedByName}</span>
-              <span className="text-right text-base tabular-nums text-ink">{visit.count}</span>
+              <span className="text-center text-base tabular-nums text-ink">{visit.count}</span>
               <span className="min-w-0"><PieceWeights visit={visit} /></span>
               <span className="text-right text-base font-medium tabular-nums text-ink">{formatKg3(visit.kg)}</span>
               {showPrice && (
