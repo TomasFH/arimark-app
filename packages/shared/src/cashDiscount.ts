@@ -75,8 +75,19 @@ export function remainderIncludesCash(
   return payments.some(p => p.paymentMethod === 'cash' && p.amount > 0)
 }
 
+/** Mercadería que no quedó cubierta por una seña digital. */
+function goodsPayableInCash(input: {
+  itemTotal: number
+  depositAmount: number
+  depositDigitalAmount: number
+}): number {
+  const digital = Math.min(Math.max(0, input.depositAmount), Math.max(0, input.depositDigitalAmount))
+  return Math.max(0, Math.round(input.itemTotal) - Math.round(digital))
+}
+
 /**
- * Condiciones de la regla + seña. No mira el mix del saldo
+ * ¿Puede llegar al mínimo lo que se paga en efectivo? La seña digital ya cubrió
+ * su parte sin descuento: cuenta el resto de la compra. No mira el mix del saldo
  * (eso va en `remainderIncludesCash`).
  */
 export function cashDiscountPreconditions(input: {
@@ -88,9 +99,8 @@ export function cashDiscountPreconditions(input: {
 }): boolean {
   if (input.isDebt) return false
   if (input.rule.percent <= 0) return false
-  if (Math.round(input.itemTotal) < input.rule.minAmount) return false
-  if (input.depositAmount > 0 && input.depositDigitalAmount > 0) return false
-  return true
+  const payableInCash = goodsPayableInCash(input)
+  return payableInCash > 0 && payableInCash >= input.rule.minAmount
 }
 
 export function quoteCashDiscount(input: {
@@ -105,32 +115,38 @@ export function quoteCashDiscount(input: {
    * El % sale solo de la mercadería que ese efectivo cubre, y solo si esa
    * mercadería llega al mínimo. La seña en efectivo se suma: también es
    * efectivo, aunque el resto se pague todo digital (cashAmount 0).
-   * Sin este dato, un saldo todo en efectivo descuenta el ticket entero.
+   * Sin este dato, el saldo va todo en efectivo: descuenta el ticket entero
+   * menos la seña digital.
    */
   cashAmount?: number
   /**
    * Descuento de esta venta fuera de la regla del local.
-   * Ignora mínimo, efectivo y seña digital. El fiado sigue sin descuento.
+   * Va sobre toda la compra: ignora mínimo, efectivo y seña digital. El fiado sigue sin descuento.
    */
   force?: boolean
 }): CashDiscountQuote {
   const itemTotal = Math.round(input.itemTotal)
   const deposit = Math.max(0, Math.round(input.depositAmount ?? 0))
   const isDebt = input.isDebt === true
+  const depositDigital = Math.min(deposit, Math.max(0, Math.round(input.depositDigitalAmount ?? 0)))
   const pre = cashDiscountPreconditions({
     rule: input.rule,
     itemTotal,
     isDebt,
     depositAmount: deposit,
-    depositDigitalAmount: Math.max(0, Math.round(input.depositDigitalAmount ?? 0)),
+    depositDigitalAmount: depositDigital,
   })
+  const payableInCash = goodsPayableInCash({ itemTotal, depositAmount: deposit, depositDigitalAmount: depositDigital })
   const forced = input.force === true && !isDebt && input.rule.percent > 0
   const cashTendered = input.cashAmount
-  let discountBase = itemTotal
+  let discountBase = forced ? itemTotal : payableInCash
   let eligible = forced || (pre && input.remainderIncludesCash)
   if (!forced && typeof cashTendered === 'number') {
-    const goods = goodsCoveredByCash(Math.max(0, cashTendered) + deposit, input.rule.percent, itemTotal)
-    // Con seña digital `pre` ya es false: acá la seña es toda en efectivo.
+    const goods = goodsCoveredByCash(
+      Math.max(0, cashTendered) + deposit - depositDigital,
+      input.rule.percent,
+      payableInCash,
+    )
     eligible = pre && goods >= input.rule.minAmount
     discountBase = eligible ? goods : 0
   }
@@ -155,7 +171,7 @@ export function quoteCashDiscount(input: {
  * además de la seña. 0 si alcanza con la seña en efectivo.
  * Busca con `quoteCashDiscount`, así nunca dice algo distinto de lo que se cobra.
  * null si no hay descuento o mínimo, o si no se puede alcanzar: la venta no llega,
- * la seña lo impide o haría falta más efectivo que lo que queda por cobrar.
+ * o no llega sin la parte que cubrió una seña digital.
  */
 export function minCashForDiscount(input: {
   rule: CashDiscountRule

@@ -52,7 +52,7 @@ describe('PaymentModal — línea del descuento en cobro dividido', () => {
 
   it.each([
     ['la venta no llega al mínimo', { itemTotal: 59999 }],
-    ['la seña fue digital', { depositAmount: 20000, depositDigitalAmount: 20000 }],
+    ['sin la seña digital no llega', { itemTotal: 70000, depositAmount: 20000, depositDigitalAmount: 20000 }],
     ['la seña en efectivo ya alcanza', { itemTotal: 100000, depositAmount: 60000 }],
     ['no hay descuento cargado', { cashDiscountRule: { minAmount: 60000, percent: 0 } }],
   ])('no aparece si %s', (_case, props) => {
@@ -228,7 +228,7 @@ describe('PaymentModal — «?» del aviso: por qué cambia el precio', () => {
 
   it.each([
     ['la venta no llega', { itemTotal: 50000 }, 'Esta es de $ 50.000: no llega.'],
-    ['la seña fue digital', { depositAmount: 20000, depositDigitalAmount: 20000 }, 'la seña no fue en efectivo.'],
+    ['sin la seña digital no llega', { itemTotal: 70000, depositAmount: 20000, depositDigitalAmount: 20000 }, 'Sin la seña digital quedan $ 50.000: no llega.'],
   ])('explica por qué no sale solo: %s', async (_case, props, text) => {
     await openWhy(props)
     expect(textOf(why())).toContain(text)
@@ -332,6 +332,22 @@ describe('PaymentModal — «?» del descuento por efectivo', () => {
       [{ paymentMethod: 'cash', amount: 60000 }, { paymentMethod: 'debit', amount: 11111 }],
       undefined,
       10,
+    ])
+  })
+
+  it('la seña digital va aparte, sin descuento', async () => {
+    const { user } = open({ itemTotal: 100000, depositAmount: 20000, depositDigitalAmount: 20000 })
+    expect(textOf(grayLine())).toBe('10% de descuento desde $ 54.000 en efectivo')
+    await user.type(amounts()[0], '60000')
+    expect(textOf(greenLine())).toBe('$ 60.000 en efectivo pagan $ 66.667 de la compra · Descuento por efectivo: $ 6.667')
+    await user.click(helpButton()!)
+    expect(table()).toEqual([
+      ['En efectivo (10% menos)', '$ 66.667', '$ 60.000'],
+      ['En débito (sin descuento)', '$ 13.333', '$ 13.333'],
+      ['Seña digital (sin descuento)', '$ 20.000', '$ 20.000'],
+      ['Total', '$ 100.000', '$ 93.333'],
+      ['Seña ya pagada', '', '−$ 20.000'],
+      ['A cobrar', '', '$ 73.333'],
     ])
   })
 

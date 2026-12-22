@@ -48,7 +48,7 @@ describe('quoteCashDiscount — ejemplo acordado', () => {
     expect(saleTotalFromQuote(quote, 100000)).toBe(90000)
   })
 
-  it('seña digital anula el descuento: cobra 80000', () => {
+  it('seña digital: descuenta los 80000 en efectivo, cobra 72000', () => {
     const quote = quoteCashDiscount({
       rule: RULE,
       itemTotal: 100000,
@@ -56,9 +56,10 @@ describe('quoteCashDiscount — ejemplo acordado', () => {
       depositDigitalAmount: 20000,
       remainderIncludesCash: true,
     })
-    expect(quote.eligible).toBe(false)
-    expect(quote.amountDue).toBe(80000)
-    expect(saleTotalFromQuote(quote, 100000)).toBe(100000)
+    expect(quote.discountBase).toBe(80000)
+    expect(quote.discountAmount).toBe(8000)
+    expect(quote.amountDue).toBe(72000)
+    expect(saleTotalFromQuote(quote, 100000)).toBe(92000)
   })
 
   it('saldo 100% digital no aplica', () => {
@@ -321,8 +322,11 @@ describe('minCashForDiscount', () => {
     expect(minCashForDiscount({ rule: { minAmount: 0, percent: 10 }, itemTotal: 300000 })).toBeNull()
   })
 
-  it('la seña lo puede impedir', () => {
-    expect(minCashForDiscount({ rule, itemTotal: 300000, depositAmount: 20000, depositDigitalAmount: 20000 })).toBeNull()
+  it('la seña digital no cuenta para llegar, y puede impedirlo', () => {
+    const deposit = { depositAmount: 20000, depositDigitalAmount: 20000 }
+    expect(minCashForDiscount({ rule, itemTotal: 300000, ...deposit })?.cash).toBe(54000)
+    expect(minCashForDiscount({ rule, itemTotal: 80000, ...deposit })?.cash).toBe(54000)
+    expect(minCashForDiscount({ rule, itemTotal: 79999, ...deposit })).toBeNull()
   })
 
   it('la seña en efectivo cuenta para llegar', () => {
@@ -350,9 +354,29 @@ describe('quoteCashDiscount — seña en efectivo con una parte digital', () => 
     expect(quoteWith(50000, 0, { cashAmount: undefined, remainderIncludesCash: true }).amountDue).toBe(40000)
   })
 
-  it('si la seña no alcanza sola, o fue digital, no descuenta', () => {
+  it('si la seña no alcanza sola, no descuenta', () => {
     expect(quoteWith(53000, 0)).toMatchObject({ eligible: false, amountDue: 47000 })
-    expect(quoteWith(60000, 20000, { depositDigitalAmount: 60000 })).toMatchObject({ eligible: false, amountDue: 40000 })
+  })
+
+  it('la seña digital no suma para el mínimo, pero tampoco anula el descuento', () => {
+    const allCash = { cashAmount: undefined, remainderIncludesCash: true }
+    // $1.000 de seña digital: los otros $99.000 en efectivo llevan su 10%.
+    expect(quoteWith(1000, 0, { ...allCash, depositDigitalAmount: 1000 })).toMatchObject({ discountBase: 99000, amountDue: 89100 })
+    // Quedan $40.000: no llega a los $60.000.
+    expect(quoteWith(60000, 0, { ...allCash, depositDigitalAmount: 60000 })).toMatchObject({ eligible: false, amountDue: 40000 })
+    // $54.000 cubren justo $60.000; el resto va digital.
+    expect(quoteWith(20000, 54000, { depositDigitalAmount: 20000 })).toMatchObject({ discountBase: 60000, amountDue: 74000 })
+    expect(quoteWith(20000, 53999, { depositDigitalAmount: 20000 })).toMatchObject({ eligible: false, amountDue: 80000 })
+  })
+
+  it('seña mitad efectivo y mitad digital: cuenta solo la parte en efectivo', () => {
+    // $10.000 de la seña + $44.000 de ahora = $54.000 en efectivo.
+    expect(quoteWith(20000, 44000, { depositDigitalAmount: 10000 })).toMatchObject({ discountBase: 60000, amountDue: 74000 })
+  })
+
+  it('el fiado nunca descuenta, tampoco con seña', () => {
+    expect(quoteWith(60000, 0, { isDebt: true })).toMatchObject({ eligible: false, amountDue: 40000 })
+    expect(quoteWith(60000, 0, { isDebt: true, force: true })).toMatchObject({ eligible: false, amountDue: 40000 })
   })
 
   it('una seña mayor al total con descuento deja $0, y la venta vale lo que se cobró', () => {
@@ -362,8 +386,8 @@ describe('quoteCashDiscount — seña en efectivo con una parte digital', () => 
   it('pagar todo el resto en efectivo da lo mismo dividido o no', () => {
     for (const percent of [5, 10, 15, 20]) {
       for (let itemTotal = 60000; itemTotal < 400000; itemTotal += 7919) {
-        for (const depositAmount of [0, 12345, 20000, 50000]) {
-          const input = { rule: { minAmount: 60000, percent }, itemTotal, depositAmount, remainderIncludesCash: true }
+        for (const [depositAmount, depositDigitalAmount] of [[0, 0], [12345, 0], [20000, 20000], [50000, 0], [50000, 17777]]) {
+          const input = { rule: { minAmount: 60000, percent }, itemTotal, depositAmount, depositDigitalAmount, remainderIncludesCash: true }
           const full = quoteCashDiscount(input)
           expect(quoteCashDiscount({ ...input, cashAmount: full.amountDue }).amountDue).toBe(full.amountDue)
         }

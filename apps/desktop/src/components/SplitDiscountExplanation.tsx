@@ -10,8 +10,8 @@ export interface SplitDiscountCase {
   rule: CashDiscountRule
   itemTotal: number
   deposit: number
-  /** La seña se pagó, en todo o en parte, con un medio digital. */
-  depositIsDigital: boolean
+  /** Parte de la seña que se pagó con un medio digital. */
+  depositDigital: number
   /** Efectivo ya cargado. */
   cash: number
   plain: CashDiscountQuote
@@ -23,23 +23,23 @@ export interface SplitDiscountCase {
 }
 
 /** Desde cuánto efectivo hay descuento, y cuánto falta o por qué esta venta no llega. */
-function cashRuleText({ rule, itemTotal, deposit, depositIsDigital, cash, automatic, automaticOff }: SplitDiscountCase): string {
+function cashRuleText({ rule, itemTotal, deposit, depositDigital, cash, automatic, automaticOff }: SplitDiscountCase): string {
   const base = 'El descuento es para quien paga en efectivo'
   if (automatic) {
     const now = cash > 0
       ? `Faltan ${formatARS(automatic.cash - cash)}.`
       : 'Todavía no hay efectivo cargado.'
-    return `${base}, desde ${formatARS(automatic.cash)}${deposit > 0 ? ' más la seña' : ''}. ${now}`
+    return `${base}, desde ${formatARS(automatic.cash)}${deposit > depositDigital ? ' más la seña' : ''}. ${now}`
   }
   const from = rule.minAmount > 0 ? `${base}, en compras desde ${formatARS(rule.minAmount)}.` : `${base}.`
-  if (deposit > 0 && depositIsDigital) return `${from} Acá no corresponde: la seña no fue en efectivo.`
   if (itemTotal < rule.minAmount) return `${from} Esta es de ${formatARS(itemTotal)}: no llega.`
+  if (itemTotal - depositDigital < rule.minAmount) return `${from} Sin la seña digital quedan ${formatARS(itemTotal - depositDigital)}: no llega.`
   if (automaticOff) return `${from} En este cobro está destildado.`
   return from
 }
 
 export default function SplitDiscountExplanation({ onClose, ...sale }: SplitDiscountCase & { onClose: () => void }) {
-  const { itemTotal, deposit, cash, plain, manual, automatic } = sale
+  const { itemTotal, deposit, depositDigital, cash, plain, manual, automatic } = sale
   const columns = [
     { label: 'Sin descuento', quote: plain, cash },
     { label: 'Con descuento', quote: manual, cash },
@@ -76,7 +76,7 @@ export default function SplitDiscountExplanation({ onClose, ...sale }: SplitDisc
         </p>
         {automatic && (
           <p>
-            <strong className="font-semibold text-ink">{formatARS(automatic.cash)} en efectivo{deposit > 0 && ' más la seña'}</strong> pagan {formatARS(automatic.quote.discountBase)} de la compra.
+            <strong className="font-semibold text-ink">{formatARS(automatic.cash)} en efectivo{deposit > depositDigital && ' más la seña'}</strong> pagan {formatARS(automatic.quote.discountBase)} de la compra.
           </p>
         )}
       </div>

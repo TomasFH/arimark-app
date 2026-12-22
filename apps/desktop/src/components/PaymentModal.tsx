@@ -290,6 +290,7 @@ export default function PaymentModal({
         quote,
         itemTotal,
         deposit: depositAmount,
+        depositDigital: depositDigitalAmount,
         digitalRows: mode === 'split'
           ? rows
             .filter(r => r.method !== 'cash')
@@ -308,7 +309,7 @@ export default function PaymentModal({
       }
     : mode !== 'split' && !showApplyControl && !exceptionActive && cashPreview.eligible
       ? {
-          lead: `Si cobrás con efectivo: ${cashPreview.discountPercent}% sobre ${formatARS(itemTotal)}`,
+          lead: `Si cobrás con efectivo: ${cashPreview.discountPercent}% sobre ${formatARS(cashPreview.discountBase)}`,
           discounted: cashPreview.discountedTotal,
           deposit: depositAmount,
           due: cashPreview.amountDue,
@@ -670,7 +671,7 @@ export default function PaymentModal({
       )}
       {showSplitMinCash && (
         <p className="text-sm text-muted">
-          {applyPercent}% de descuento desde <strong className="font-semibold text-ink">{formatARS(splitMinCash.cash)}</strong> en efectivo{depositAmount > 0 && ', más la seña'}
+          {applyPercent}% de descuento desde <strong className="font-semibold text-ink">{formatARS(splitMinCash.cash)}</strong> en efectivo{depositAmount > depositDigitalAmount && ', más la seña'}
         </p>
       )}
       {cashBreakdown && (
@@ -1072,7 +1073,7 @@ export default function PaymentModal({
         rule={rule}
         itemTotal={itemTotal}
         deposit={depositAmount}
-        depositIsDigital={depositDigitalAmount > 0}
+        depositDigital={depositDigitalAmount}
         cash={splitCashAmount}
         plain={plainQuote}
         manual={quoteCashDiscount({
