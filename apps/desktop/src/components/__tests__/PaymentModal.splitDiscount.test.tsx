@@ -81,6 +81,7 @@ describe('PaymentModal — aviso del descuento a mano en cobro dividido', () => 
     const dialog = warning()!
     expect(manual()).not.toBeChecked()
     expect(within(dialog).getAllByRole('button').map(textOf)).toEqual([
+      '?',
       '',
       'Sin descuento$ 300.000',
       'Con descuento$ 270.000$ 30.000 menos',
@@ -182,5 +183,69 @@ describe('PaymentModal — aviso del descuento a mano en cobro dividido', () => 
     await user.type(amounts()[0], '45000')
     expect(screen.queryByText('toda la venta, también lo digital')).not.toBeInTheDocument()
     expect(screen.getByText(/Descuento: 10%/)).toHaveClass('text-success-ink')
+  })
+})
+
+describe('PaymentModal — «?» del aviso: por qué cambia el precio', () => {
+  const why = () => screen.queryByRole('dialog', { name: '¿Por qué cambia el precio?' })
+  async function openWhy(props: Parameters<typeof open>[0], cash?: string) {
+    const all = open(props)
+    if (cash) await all.user.type(amounts()[0], cash)
+    await all.user.click(manual())
+    await all.user.click(screen.getByRole('button', { name: '¿Por qué cambia el precio?' }))
+    return all
+  }
+  const table = () => within(why()!).getAllByRole('row').map(row => [...row.children].map(textOf))
+
+  it('compara las tres opciones de la pregunta, con los números de la venta', async () => {
+    await openWhy({}, '53500')
+    expect(textOf(why())).toContain('El descuento es para quien paga en efectivo, desde $ 54.000. Faltan $ 500.')
+    expect(textOf(why())).toContain('Con descuento: 10% de toda la venta, también lo digital.')
+    expect(textOf(why())).toContain('Con $ 54.000 en efectivo: 10% de $ 60.000, lo que cubre ese efectivo.')
+    expect(table()).toEqual([
+      ['', 'Sin descuento', 'Con descuento', '$ 54.000 en efectivo'],
+      ['Compra', '$ 300.000', '$ 300.000', '$ 300.000'],
+      ['Descuento', '—', '−$ 30.000', '−$ 6.000'],
+      ['A cobrar', '$ 300.000', '$ 270.000', '$ 294.000'],
+      ['Efectivo', '$ 53.500', '$ 53.500', '$ 54.000'],
+      ['Digital', '$ 246.500', '$ 216.500', '$ 240.000'],
+    ])
+  })
+
+  it('con seña la muestra, y sin efectivo no reparte el cobro', async () => {
+    await openWhy({ depositAmount: 20000 })
+    expect(textOf(why())).toContain('Todavía no hay efectivo cargado.')
+    expect(table().slice(1)).toEqual([
+      ['Compra', '$ 300.000', '$ 300.000', '$ 300.000'],
+      ['Descuento', '—', '−$ 30.000', '−$ 6.000'],
+      ['Seña', '−$ 20.000', '−$ 20.000', '−$ 20.000'],
+      ['A cobrar', '$ 280.000', '$ 250.000', '$ 274.000'],
+    ])
+  })
+
+  it.each([
+    ['la venta no llega', { itemTotal: 50000 }, 'Esta es de $ 50.000: no llega.'],
+    ['la seña fue digital', { depositAmount: 20000, depositDigitalAmount: 20000 }, 'la seña no fue en efectivo.'],
+    ['la seña deja poco por cobrar', { itemTotal: 100000, depositAmount: 50000 }, 'con la seña, queda poco por cobrar.'],
+  ])('explica por qué no sale solo: %s', async (_case, props, text) => {
+    await openWhy(props)
+    expect(textOf(why())).toContain(text)
+    expect(table()[0]).toEqual(['', 'Sin descuento', 'Con descuento'])
+  })
+
+  it('Esc y «Volver» vuelven a la pregunta sin aplicar nada, y Enter no hace nada', async () => {
+    const { user, onConfirm, onClose } = await openWhy({})
+    await user.keyboard('{Enter}')
+    expect(why()).toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    expect(why()).not.toBeInTheDocument()
+    expect(warning()).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: '¿Por qué cambia el precio?' }))
+    await user.click(within(why()!).getByRole('button', { name: 'Volver' }))
+    expect(warning()).toBeInTheDocument()
+    expect(manual()).not.toBeChecked()
+    expect(onConfirm).not.toHaveBeenCalled()
+    expect(onClose).not.toHaveBeenCalled()
   })
 })

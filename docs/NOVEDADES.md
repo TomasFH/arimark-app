@@ -23,7 +23,7 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 
 - **Las formas de pago van arriba, con color.** Quedan siempre a la vista, y el total está al lado del título.
 - **Cobro dividido dice desde cuánto efectivo hay descuento.** Antes decía cuánto quedaría si se pagaba todo en efectivo, y no era el caso. Ahora dice, por ejemplo, «10% de descuento desde $ 54.000 en efectivo». Si no se puede llegar, no aparece.
-- **Aviso al poner un descuento a mano en Cobro dividido.** Antes se aplicaba sin avisar que también baja lo que se paga con medios digitales. Ahora pregunta con dos botones grandes, «Sin descuento» y «Con descuento», cada uno con lo que se va a cobrar, y dice cuánto efectivo más hay que pedir para que el descuento salga solo. Si se aplica, queda una línea en rojo que lo recuerda. Las cuentas son las mismas de siempre.
+- **Aviso al poner un descuento a mano en Cobro dividido.** Antes se aplicaba sin avisar que también baja lo que se paga con medios digitales. Ahora pregunta con dos botones grandes, «Sin descuento» y «Con descuento», cada uno con lo que se va a cobrar, y dice cuánto efectivo más hay que pedir para que el descuento salga solo. Con el botón «?» se ve por qué cambia el precio, con la cuenta de esa venta. Si se aplica, queda una línea en rojo que lo recuerda. Las cuentas son las mismas de siempre.
 - **En Cobro dividido, el botón que completa el monto es igual de alto que los campos.** Antes era más bajo.
 - **La nota aparece al tocarla.** Antes el campo estaba siempre abierto. Si cambió un precio y falta explicarlo, el botón se ve rojo y dice «¿Por qué cambió el precio?». No obliga a escribir.
 

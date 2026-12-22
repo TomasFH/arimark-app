@@ -1025,18 +1025,22 @@ export default function PaymentModal({
     </Modal>
     {askException && (
       <SplitDiscountWarning
-        percent={rule.percent}
+        rule={rule}
+        itemTotal={itemTotal}
+        deposit={depositAmount}
+        depositIsDigital={depositDigitalAmount > 0}
         cash={splitCashAmount}
-        dueWithout={plainQuote.amountDue}
-        dueWith={quoteCashDiscount({
+        plain={plainQuote}
+        manual={quoteCashDiscount({
           rule,
           itemTotal,
           depositAmount,
           depositDigitalAmount,
           remainderIncludesCash: false,
           force: true,
-        }).amountDue}
-        automatic={splitMinCash && { cash: splitMinCash.cash, due: splitMinCash.quote.amountDue }}
+        })}
+        automatic={splitMinCash}
+        automaticOff={!applyDiscount}
         onApply={() => applyException(true)}
         onClose={() => setAskException(false)}
       />
