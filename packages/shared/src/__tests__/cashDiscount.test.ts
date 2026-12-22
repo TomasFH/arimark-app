@@ -3,6 +3,7 @@ import {
   quoteButcherValeDiscount,
   exceptionalDiscountLabel,
   goodsCoveredByCash,
+  minCashForDiscount,
   quoteCashDiscount,
   remainderIncludesCash,
   removeDiscountBlock,
@@ -286,5 +287,46 @@ describe('quoteButcherValeDiscount', () => {
 
   it('porcentajes fuera de rango se acotan a 0–100', () => {
     expect(quoteButcherValeDiscount({ minAmount: 0, percentAbove: 150, percentBelow: 0 }, 1000).total).toBe(0)
+  })
+})
+
+describe('minCashForDiscount', () => {
+  const rule = { minAmount: 60000, percent: 10 }
+
+  it('venta de $300.000 con mínimo $60.000 al 10%: desde $54.000, total $294.000', () => {
+    const min = minCashForDiscount({ rule, itemTotal: 300000 })
+    expect(min?.cash).toBe(54000)
+    expect(min?.quote.amountDue).toBe(294000)
+  })
+
+  it('es justo el borde: con un peso menos el descuento no sale', () => {
+    for (const percent of [1, 7, 10, 15, 33, 50, 99]) {
+      for (const minAmount of [1, 999, 40000, 60000, 123457]) {
+        const input = { rule: { minAmount, percent }, itemTotal: 500000, remainderIncludesCash: true }
+        const min = minCashForDiscount(input)
+        expect(min).not.toBeNull()
+        expect(quoteCashDiscount({ ...input, cashAmount: min!.cash }).eligible).toBe(true)
+        expect(quoteCashDiscount({ ...input, cashAmount: min!.cash - 1 }).eligible).toBe(false)
+      }
+    }
+  })
+
+  it('la venta justa en el mínimo se alcanza pagando todo en efectivo', () => {
+    expect(minCashForDiscount({ rule, itemTotal: 60000 })?.cash).toBe(54000)
+    expect(minCashForDiscount({ rule, itemTotal: 59999 })).toBeNull()
+  })
+
+  it('no hay mínimo que mostrar sin descuento o sin mínimo', () => {
+    expect(minCashForDiscount({ rule: { minAmount: 60000, percent: 0 }, itemTotal: 300000 })).toBeNull()
+    expect(minCashForDiscount({ rule: { minAmount: 0, percent: 10 }, itemTotal: 300000 })).toBeNull()
+  })
+
+  it('la seña lo puede impedir', () => {
+    expect(minCashForDiscount({ rule, itemTotal: 300000, depositAmount: 20000, depositDigitalAmount: 20000 })).toBeNull()
+    // Quedan $44.000 por cobrar: menos que los $54.000 que hacen falta.
+    expect(minCashForDiscount({ rule, itemTotal: 100000, depositAmount: 50000 })).toBeNull()
+    // Justo: con $54.000 se cobran $94.000 − $40.000 de seña.
+    expect(minCashForDiscount({ rule, itemTotal: 100000, depositAmount: 40000 })?.cash).toBe(54000)
+    expect(minCashForDiscount({ rule, itemTotal: 100000, depositAmount: 40001 })).toBeNull()
   })
 })

@@ -186,7 +186,8 @@ describe('PaymentModal — descuento de esta venta', () => {
     expect(covered?.className ?? '').not.toContain('bg-success/10')
 
     await user.click(screen.getByRole('checkbox', { name: 'Descuento en esta venta' }))
-    expect(screen.getByText(/Descuento: 10%/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Aplicar igual' }))
+    expect(screen.getByText('toda la venta, también lo digital')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Confirmar cobro/ })).toHaveTextContent(/72\.000/)
     expect(screen.getByText('Exceso')).toBeInTheDocument()
     expect(screen.getByText(/8\.000/)).toBeInTheDocument()

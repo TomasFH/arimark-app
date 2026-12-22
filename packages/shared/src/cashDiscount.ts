@@ -143,6 +143,33 @@ export function quoteCashDiscount(input: {
   }
 }
 
+/**
+ * El menor efectivo con el que el descuento sale solo en un cobro dividido.
+ * Busca con `quoteCashDiscount`, así nunca dice algo distinto de lo que se cobra.
+ * null si no hay descuento o mínimo, o si no se puede alcanzar: la venta no llega,
+ * la seña lo impide o haría falta más efectivo que lo que queda por cobrar.
+ */
+export function minCashForDiscount(input: {
+  rule: CashDiscountRule
+  itemTotal: number
+  depositAmount?: number
+  depositDigitalAmount?: number
+}): { cash: number; quote: CashDiscountQuote } | null {
+  if (input.rule.minAmount <= 0) return null
+  const quoteWith = (cash: number) =>
+    quoteCashDiscount({ ...input, remainderIncludesCash: true, cashAmount: cash })
+  let low = 1
+  let high = Math.round(input.itemTotal)
+  if (high < low || !quoteWith(high).eligible) return null
+  while (low < high) {
+    const middle = Math.floor((low + high) / 2)
+    if (quoteWith(middle).eligible) high = middle
+    else low = middle + 1
+  }
+  const quote = quoteWith(low)
+  return low <= quote.amountDue ? { cash: low, quote } : null
+}
+
 /** Marca corta del historial. Solo si el tilde de excepción estuvo activo. */
 export function exceptionalDiscountLabel(percent: number): string {
   const pct = typeof percent === 'number' && Number.isFinite(percent)

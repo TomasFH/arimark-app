@@ -19,6 +19,8 @@ Empezó con la 0.7.12. Para versiones anteriores, ver Novedades.
 - Control de talones: ahora se puede explicar un talón sin venta.
 - Proveedores: ahora hay un buscador.
 - Empleados: ahora hay un buscador y se puede filtrar por local.
+- Cobro dividido: ahora dice desde cuánto efectivo hay descuento.
+- Cobro dividido: ahora avisa cuánta plata de menos se cobra al poner un descuento a mano.
 - Caja: ahora se puede elegir el tamaño (Chico, Normal, Grande o Muy grande). Por ahora, solo en la caja y Cobrar venta.
 
 **Cambió**

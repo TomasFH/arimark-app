@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   cashDiscountPreconditions,
+  minCashForDiscount,
   quoteCashDiscount,
   saleSurchargeAmount,
   type CashDiscountRule,
@@ -8,6 +9,7 @@ import {
 import NumericInput from './NumericInput'
 import BagsPanel from './BagsPanel'
 import SurchargeControl from './SurchargeControl'
+import SplitDiscountWarning from './SplitDiscountWarning'
 import { TOOLBAR_ACTIVE, TOOLBAR_BUTTON, TOOLBAR_IDLE } from './toolbarButtonClasses'
 import { parseNumericInput, formatIntegerWithDots } from '../lib/numericInput'
 import { formatARS } from '../lib/datetime'
@@ -163,6 +165,8 @@ export default function PaymentModal({
   /** Prende o apaga la regla en un cobro que ya es elegible. No es la excepción. */
   const [applyDiscount, setApplyDiscount] = useState(true)
   const [exceptionDiscount, setExceptionDiscount] = useState(false)
+  /** Aviso abierto antes de aplicar un descuento a mano en cobro dividido. */
+  const [askException, setAskException] = useState(false)
   const [applyPercentText, setApplyPercentText] = useState(() => String(rule.percent))
   const [exceptionPercentText, setExceptionPercentText] = useState(() => String(rule.percent))
 
@@ -249,6 +253,20 @@ export default function PaymentModal({
     remainderIncludesCash: true,
   })
   const chargeTotal = quote.amountDue + surchargeAmount
+  /** Con cuánto efectivo sale solo el descuento. Si lo destildaron, ya no sale solo. */
+  const splitMinCash = mode === 'split' && discountAllowed && applyDiscount
+    ? minCashForDiscount({
+        rule: { ...rule, percent: applyPercent },
+        itemTotal,
+        depositAmount,
+        depositDigitalAmount,
+      })
+    : null
+  const exceptionActive = showExceptionControl && exceptionDiscount
+  /** Descuento a mano que también cae sobre lo que se paga con medios digitales. */
+  const discountOnDigital = mode === 'split' && exceptionActive && quote.eligible
+    && splitCashAmount < quote.amountDue
+  const showSplitMinCash = splitMinCash != null && !showApplyControl && !exceptionActive
   const discountHint = !discountAllowed
     ? null
     : quote.eligible
@@ -258,7 +276,7 @@ export default function PaymentModal({
         deposit: depositAmount,
         due: quote.amountDue,
       }
-    : !showApplyControl && !(showExceptionControl && exceptionDiscount) && cashPreview.eligible
+    : mode !== 'split' && !showApplyControl && !exceptionActive && cashPreview.eligible
       ? {
           lead: `Si cobrás con efectivo: ${cashPreview.discountPercent}% sobre ${formatARS(itemTotal)}`,
           discounted: cashPreview.discountedTotal,
@@ -279,8 +297,17 @@ export default function PaymentModal({
   }
 
   function handleExceptionToggle(checked: boolean) {
+    if (checked && mode === 'split' && rule.percent > 0) {
+      setAskException(true)
+      return
+    }
+    applyException(checked)
+  }
+
+  function applyException(checked: boolean) {
     if (checked) setExceptionPercentText(String(rule.percent))
     setExceptionDiscount(checked)
+    setAskException(false)
   }
 
   function handleSurchargeToggle(checked: boolean) {
@@ -523,7 +550,7 @@ export default function PaymentModal({
 
   /** Descuento, recargo, bolsas, nota y dividir: siempre debajo de lo que se cobra. */
   const saleOptions = (
-    <div className="mt-4 space-y-2.5 short:mt-2 short:space-y-2">
+    <div className="mt-4 space-y-2.5 short:mt-1.5 short:space-y-1">
       <div className="flex min-w-0 flex-wrap items-start gap-2">
         {(showApplyControl || showExceptionControl) && (
           <div className={cx(TOOLBAR_BUTTON, discountChecked ? TOOLBAR_ACTIVE : TOOLBAR_IDLE)}>
@@ -609,9 +636,16 @@ export default function PaymentModal({
           Hay productos con un precio distinto al de la lista. Queda anotado para los jefes.
         </p>
       )}
+      {showSplitMinCash && (
+        <p className="text-sm text-muted">
+          {applyPercent}% de descuento desde <strong className="font-semibold text-ink">{formatARS(splitMinCash.cash)}</strong> en efectivo
+        </p>
+      )}
       {discountHint != null && (
-        <p className="text-sm text-success-ink">
-          {discountHint.lead}
+        <p className={cx('text-sm', discountOnDigital ? 'text-danger-ink' : 'text-success-ink')}>
+          {discountOnDigital
+            ? <>{quote.discountPercent}% sobre <strong className="font-semibold">toda la venta, también lo digital</strong></>
+            : discountHint.lead}
           {' · '}Queda {formatARS(discountHint.discounted)}
           {discountHint.deposit > 0 ? ` · seña ${formatARS(discountHint.deposit)}` : ''}
           {' · '}<span className="font-semibold">A cobrar {formatARS(discountHint.due)}</span>
@@ -694,6 +728,7 @@ export default function PaymentModal({
   })()
 
   return (
+    <>
     <Modal
       open
       onClose={onClose}
@@ -849,8 +884,8 @@ export default function PaymentModal({
       )}
 
       {mode === 'split' && (
-        <div className="space-y-3 short:space-y-1.5">
-          {splitHasCashPayment && !quote.eligible && preconditionsOk && (
+        <div className="space-y-3 short:space-y-1">
+          {splitHasCashPayment && !quote.eligible && preconditionsOk && !showSplitMinCash && (
             <p className="text-xs text-muted">
               El {rule.percent}% es solo sobre lo que se paga en efectivo, y esa parte tiene que cubrir al menos {formatARS(rule.minAmount)} de la compra.
             </p>
@@ -957,7 +992,7 @@ export default function PaymentModal({
             )
           })}
 
-          <Button variant="ghost" size="sm" onClick={addRow} className="px-0">
+          <Button variant="ghost" size="sm" onClick={addRow} className="px-0 short:!h-6">
             + Agregar otro medio de pago
           </Button>
 
@@ -988,5 +1023,24 @@ export default function PaymentModal({
       )}
       {saleOptions}
     </Modal>
+    {askException && (
+      <SplitDiscountWarning
+        percent={rule.percent}
+        cash={splitCashAmount}
+        dueWithout={plainQuote.amountDue}
+        dueWith={quoteCashDiscount({
+          rule,
+          itemTotal,
+          depositAmount,
+          depositDigitalAmount,
+          remainderIncludesCash: false,
+          force: true,
+        }).amountDue}
+        automatic={splitMinCash && { cash: splitMinCash.cash, due: splitMinCash.quote.amountDue }}
+        onApply={() => applyException(true)}
+        onClose={() => setAskException(false)}
+      />
+    )}
+    </>
   )
 }

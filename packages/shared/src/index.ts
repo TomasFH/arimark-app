@@ -191,6 +191,7 @@ export {
   parseCashDiscountSchedule,
   quoteButcherValeDiscount,
   goodsCoveredByCash,
+  minCashForDiscount,
   quoteCashDiscount,
   remainderIncludesCash,
   removeDiscountBlock,
