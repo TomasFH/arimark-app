@@ -47,7 +47,7 @@ describe('StaffScreen — acceso celular del carnicero', () => {
     vi.restoreAllMocks()
   })
 
-  it('en la ficha del carnicero ofrece Dar acceso y Revocar según tenga cuenta', async () => {
+  it('en la ficha del carnicero no ofrece dar acceso al celular; revocar solo si ya lo tiene', async () => {
     const user = userEvent.setup()
     render(<StaffScreen onBack={() => {}} />)
 
@@ -55,40 +55,14 @@ describe('StaffScreen — acceso celular del carnicero', () => {
     expect(screen.getByText('Elegí un empleado de la lista')).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: /Carnicero Uno/ }))
-    expect(await screen.findByRole('button', { name: 'Dar acceso al celular' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Eliminar' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Dar acceso al celular' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Revocar acceso' })).not.toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: /Carnicero Con Acceso/ }))
     expect(await screen.findByRole('button', { name: 'Revocar acceso' })).toBeInTheDocument()
     expect(screen.getAllByTitle('carnicero@negocio.com').length).toBeGreaterThan(0)
     expect(screen.queryByRole('button', { name: 'Dar acceso al celular' })).not.toBeInTheDocument()
-  })
-
-  it('restablece el acceso existente sin pedir email', async () => {
-    const user = userEvent.setup()
-    vi.mocked(window.hw.grantButcherAccess).mockResolvedValue({ ok: true, data: { uid: 'uid-abc' } })
-    render(<StaffScreen onBack={() => {}} />)
-
-    await user.click(await screen.findByRole('button', { name: /Carnicero Uno/ }))
-    await user.click(await screen.findByRole('button', { name: 'Dar acceso al celular' }))
-
-    expect(window.hw.grantButcherAccess).toHaveBeenCalledWith({ employeeId: 'emp-1' })
-    expect(screen.queryByPlaceholderText('nombre@ejemplo.com')).not.toBeInTheDocument()
-  })
-
-  it('pide email solo si no hay cuenta previa', async () => {
-    const user = userEvent.setup()
-    vi.mocked(window.hw.grantButcherAccess).mockResolvedValue({
-      ok: false,
-      error: 'Ingresá el email para crear la cuenta.',
-      code: 'EMAIL_REQUIRED',
-    })
-    render(<StaffScreen onBack={() => {}} />)
-
-    await user.click(await screen.findByRole('button', { name: /Carnicero Uno/ }))
-    await user.click(await screen.findByRole('button', { name: 'Dar acceso al celular' }))
-
-    expect(await screen.findByPlaceholderText('nombre@ejemplo.com')).toBeInTheDocument()
   })
 
   it('el buscador filtra la lista por nombre', async () => {
