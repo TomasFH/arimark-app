@@ -1145,7 +1145,7 @@ La app no habla con Mercado Pago ni Postnet; no se registra salida digital (no e
 
 #### Cuentas (ejemplo acordado)
 
-Ítems $100.000, seña $20.000 en efectivo, 10 %. El % se aplica sobre el **total de ítems** (no sobre el saldo): descuento sobre los **100.000** → $90.000; el cliente paga **$70.000**. Si esa seña hubiera sido digital, no hay descuento (pagaría $80.000).
+Ítems $100.000, seña $20.000 en efectivo, 10 %. El % se aplica sobre el **total de ítems** (no sobre el saldo): descuento sobre los **100.000** → $90.000; el cliente paga **$70.000**. Si esa seña hubiera sido digital, el descuento va solo sobre los otros $80.000 y paga $72.000 (cambiado el 2026-12-22; antes no había descuento).
 
 Fórmula si aplica:
 
@@ -1159,8 +1159,10 @@ Los pagos del cobro cubren `aCobrarAhora` (hoy el refine de `sale.handler.ts` es
 
 #### Cuándo aplica (regla activa e `itemTotal >= mínimo`)
 
-- La seña, si existe, tiene que ser **100 % efectivo** (`digitalAmountFromDeposit === 0` en `depositPayments.ts`). Seña digital o mixta → sin descuento.
+- La seña, si existe, tiene que ser **100 % efectivo** (`digitalAmountFromDeposit === 0` en `depositPayments.ts`). Seña digital o mixta → sin descuento. **Ya no rige: ver el cambio del 2026-12-22, abajo.**
 - El saldo se cobra **con efectivo**. Puede haber un renglón digital/débito por el **faltante** (cliente que no llega en billetes). **No** hay umbral automático de “qué tan chico”: lo decide la cajera. Si el saldo se cobra **solo** digital/crédito, no hay descuento.
+- **Cambio del 2026-12-22 (decidido por el desarrollador):** la seña en efectivo es efectivo y siempre lleva el descuento, también en Cobro dividido y con el saldo todo digital. Con una parte digital: `mercadería = (seña + efectivo de ahora) / (1 − %)`, y tiene que llegar al mínimo. Ejemplos con $100.000, 10 % y mínimo $60.000: seña $20.000 + $60.000 en efectivo → $11.111 digital; seña $60.000 y el resto digital → $33.333. El descuento nunca deja lo que falta por debajo de $0.
+- **Regla general (mismo día):** todo lo pagado en efectivo, en la seña o ahora, lleva descuento si la mercadería que cubre llega al mínimo. Lo digital se paga completo, también la seña digital, que no suma para el mínimo pero tampoco anula el descuento. Los fiados y el cobro de deudas nunca llevan.
 - Fiado: sin este descuento.
 
 #### UI cobro

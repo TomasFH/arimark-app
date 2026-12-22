@@ -8,6 +8,28 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 
 ## En preparación
 
+### Tamaño de pantalla (prueba: solo la caja y Cobrar venta)
+
+- **Se elige un tamaño en lugar de un porcentaje.** Antes, el zoom agrandaba todo, también los espacios, y las pantallas se cortaban. Ahora, en Menú → Ajustes, se elige Chico, Normal, Grande o Muy grande: crece sobre todo la letra. Cada usuaria tiene el suyo en cada PC. Con un tamaño elegido, Ctrl + y Ctrl − pasan al siguiente o al anterior, y Ctrl 0 vuelve a Normal. Quien no elija ninguno sigue con el zoom que tenía.
+
+### Caja
+
+- **Los botones van en un solo renglón.** Antes había títulos y botones repartidos en varios. Ahora Vaciar, Poner en espera, Bolsas y Manual están juntos arriba de la lista, y queda más lugar para los productos.
+- **Los nombres largos se leen mejor.** Antes compartían el renglón con las etiquetas «manual» y «precio cambiado». Ahora el nombre usa todo el ancho y las etiquetas van abajo.
+- **La carga manual va en una fila.** Antes ocupaba varios renglones. Los importes se calculan igual.
+- **El total siempre se ve entero.** Si es muy largo, se achica un poco en vez de cortarse.
+
+### Cobrar venta
+
+- **Las formas de pago van arriba, con color.** Quedan siempre a la vista, y el total está al lado del título.
+- **Cobro dividido dice desde cuánto efectivo hay descuento.** Antes decía cuánto quedaría si se pagaba todo en efectivo, y no era el caso. Ahora dice, por ejemplo, «10% de descuento desde $ 54.000 en efectivo». Si no se puede llegar, no aparece.
+- **El descuento por efectivo se explica mejor en Cobro dividido.** Antes decía «10% sobre $ 66.667» y no se sabía de dónde salía ese número. Ahora dice «$ 60.000 en efectivo pagan $ 66.667 de la compra · Descuento por efectivo: $ 6.667». Con el botón «?» se ve la cuenta: el descuento es solo por la parte en efectivo y lo digital se paga completo.
+- **Al cobrar un pedido, todo lo pagado en efectivo lleva el descuento si llega al mínimo, también la seña.** Antes, la seña en efectivo solo contaba si el resto también se pagaba en efectivo con «Efectivo». Ahora cuenta igual en Cobro dividido y cuando el resto se paga con débito, billetera o crédito. Por ejemplo, en una compra de $ 100.000 con $ 60.000 de seña en efectivo, el resto en débito son $ 33.333; antes eran $ 40.000. La seña y el efectivo de ahora se suman para llegar al mínimo. Además, si la seña era digital, antes no había ningún descuento; ahora lo lleva lo que se paga en efectivo: con $ 20.000 de seña digital y el resto en efectivo se cobran $ 72.000 en lugar de $ 80.000. La parte digital se paga completa, y los fiados siguen sin descuento.
+- **Si la seña ya cubre todo, el cobro se puede confirmar.** Antes daba error.
+- **Aviso al poner un descuento a mano en Cobro dividido.** Antes se aplicaba sin avisar que también baja lo que se paga con medios digitales. Ahora pregunta con dos botones grandes, «Sin descuento» y «Con descuento», cada uno con lo que se va a cobrar, y dice cuánto efectivo más hay que pedir para que el descuento salga solo. Con el botón «?» se ve por qué cambia el precio, con la cuenta de esa venta. Si se aplica, queda una línea en rojo que lo recuerda. Las cuentas son las mismas de siempre.
+- **En Cobro dividido, el botón que completa el monto es igual de alto que los campos.** Antes era más bajo.
+- **La nota aparece al tocarla.** Antes el campo estaba siempre abierto. Si cambió un precio y falta explicarlo, el botón se ve rojo y dice «¿Por qué cambió el precio?». No obliga a escribir.
+
 ### Proveedores
 
 - **La pantalla Proveedores aprovecha todo el ancho.** Antes, cada proveedor se abría como una fila que se estiraba hacia abajo y el resto de la pantalla quedaba vacío; para ver la cuenta había que abrir una ventana. Ahora la lista está a la izquierda y, al tocar un proveedor, su cuenta aparece a la derecha, con los movimientos, el saldo por local y los botones de saldar, registrar y ajustar. Editar, compensar entre locales y eliminar están en el menú de arriba de la cuenta.

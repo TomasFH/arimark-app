@@ -186,7 +186,8 @@ describe('PaymentModal — descuento de esta venta', () => {
     expect(covered?.className ?? '').not.toContain('bg-success/10')
 
     await user.click(screen.getByRole('checkbox', { name: 'Descuento en esta venta' }))
-    expect(screen.getByText(/Descuento: 10%/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /^Con descuento/ }))
+    expect(screen.getByText('toda la venta, también lo digital')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Confirmar cobro/ })).toHaveTextContent(/72\.000/)
     expect(screen.getByText('Exceso')).toBeInTheDocument()
     expect(screen.getByText(/8\.000/)).toBeInTheDocument()
@@ -305,15 +306,15 @@ describe('PaymentModal — descuento de esta venta', () => {
     await user.click(screen.getByRole('button', { name: /Dividir en varios medios de pago/ }))
     const amounts = screen.getAllByPlaceholderText('0')
     await user.type(amounts[0], '36000')
-    expect(screen.getByText(/Desc\. efectivo/)).toBeInTheDocument()
+    expect(screen.getByText(/Descuento por efectivo/)).toBeInTheDocument()
 
     await user.click(screen.getByRole('checkbox', { name: 'Aplicar descuento' }))
     expect(screen.queryByLabelText('Descuento de esta venta')).not.toBeInTheDocument()
-    expect(screen.queryByText(/Desc\. efectivo/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Descuento por efectivo/)).not.toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Cobro dividido' }).parentElement).toHaveTextContent(/40\.000/)
   })
 
-  it('la seña digital no habilita el descuento de la regla', async () => {
+  it('con seña digital, el resto en efectivo lleva el descuento', async () => {
     const user = userEvent.setup()
     render(
       <PaymentModal
@@ -326,14 +327,10 @@ describe('PaymentModal — descuento de esta venta', () => {
       />,
     )
 
-    expect(screen.queryByText(/Si cobrás con efectivo/)).not.toBeInTheDocument()
-    expect(screen.queryByRole('checkbox', { name: 'Aplicar descuento' })).not.toBeInTheDocument()
-    expect(screen.getByRole('checkbox', { name: 'Descuento en esta venta' })).not.toBeChecked()
+    expect(screen.getByText(/Si cobrás con efectivo: 10% sobre \$\s80\.000/)).toHaveTextContent(/A cobrar \$\s72\.000/)
 
     await user.click(screen.getByRole('button', { name: 'Efectivo' }))
-    expect(screen.queryByRole('checkbox', { name: 'Aplicar descuento' })).not.toBeInTheDocument()
-    expect(screen.getByRole('checkbox', { name: 'Descuento en esta venta' })).not.toBeChecked()
-    expect(screen.getByRole('button', { name: /Paga justo/ })).toHaveTextContent(/80\.000/)
-    expect(screen.queryByText(/70\.000/)).not.toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: 'Aplicar descuento' })).toBeChecked()
+    expect(screen.getByRole('button', { name: /Paga justo/ })).toHaveTextContent(/72\.000/)
   })
 })

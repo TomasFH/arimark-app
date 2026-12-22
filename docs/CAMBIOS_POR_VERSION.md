@@ -19,6 +19,10 @@ Empezó con la 0.7.12. Para versiones anteriores, ver Novedades.
 - Control de talones: ahora se puede explicar un talón sin venta.
 - Proveedores: ahora hay un buscador.
 - Empleados: ahora hay un buscador y se puede filtrar por local.
+- Cobro dividido: ahora dice desde cuánto efectivo hay descuento.
+- Cobro dividido: ahora se entiende mejor el descuento por efectivo, y con «?» se ve la cuenta.
+- Cobro dividido: ahora avisa cuánta plata de menos se cobra al poner un descuento a mano, y con «?» explica por qué.
+- Caja: ahora se puede elegir el tamaño (Chico, Normal, Grande o Muy grande). Por ahora, solo en la caja y Cobrar venta.
 
 **Cambió**
 - Diseño nuevo, más ancho y ordenado: Proveedores, Resumen, Cerrar caja, Caja cerrada, Historial de turnos, Pagar sueldos, Registrar pedido, Empleados, Gestión de locales, Vales, Sebo y Mercadería entre locales.
@@ -30,6 +34,11 @@ Empezó con la 0.7.12. Para versiones anteriores, ver Novedades.
 - Caja: con un ticket sin número de producto, ahora se pone el precio por kilo.
 - Catálogo: «Editar precios y números» va directo a los precios.
 - Control de talones: al volver, sigue donde quedó.
+- Caja: los botones van en un renglón y la carga manual, en una fila.
+- Caja: los nombres largos de los productos se leen mejor.
+- Cobrar venta: las formas de pago van arriba, con color, y la nota se abre al tocarla.
+- Cobrar un pedido: todo lo que se paga en efectivo, también la seña, ahora lleva el descuento aunque haya una parte digital.
+- Cobro dividido: el botón que completa el monto ahora es igual de alto que los campos.
 - «Entre locales» ahora se llama «Mercadería entre locales».
 - «Descuentos» ahora se llama «Descuentos y recargos».
 
@@ -39,6 +48,7 @@ Empezó con la 0.7.12. Para versiones anteriores, ver Novedades.
 - El botón «Actualizar» donde no hacía falta.
 
 **Arreglado**
+- Cobrar un pedido: si la seña cubre todo, ahora se puede confirmar.
 - La venta cargada ya no se borra al ir a otra pantalla.
 - Un pago a un proveedor ya no aparece partido en dos.
 - Consultar turno: las ventas ya no se ven por detrás del encabezado.

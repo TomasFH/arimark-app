@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { bagQuantityInCart } from '../lib/bags'
 import { formatARS } from '../lib/datetime'
+import { TOOLBAR_ACTIVE, TOOLBAR_BUTTON, TOOLBAR_IDLE } from './toolbarButtonClasses'
 import type { ProductRow } from '../types/hw-api'
 
 interface Line {
@@ -19,7 +20,7 @@ interface Props {
 }
 
 const stepButtonClass =
-  'inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-line bg-panel text-ink transition-colors hover:bg-hover disabled:cursor-not-allowed disabled:opacity-40'
+  'inline-flex h-9 w-9 short:h-8 short:w-8 shrink-0 items-center justify-center rounded-lg border border-line bg-panel text-ink transition-colors hover:bg-hover disabled:cursor-not-allowed disabled:opacity-40'
 
 function listPrice(product: ProductRow): number | null {
   const price = product.price
@@ -107,32 +108,30 @@ export default function BagsPanel({ products, lines, onAdd, onRemove, shortcuts 
     row?.scrollIntoView?.({ block: 'nearest' })
   }, [open, current])
 
+  // `contents`: el botón va en la fila de quien lo usa y la lista ocupa el renglón de abajo.
   return (
-    <div className="min-w-0">
+    <div className="contents">
       <button
         type="button"
         onClick={() => setOpen(value => !value)}
+        aria-label="Añadir bolsas"
         aria-expanded={open}
         aria-keyshortcuts="F7"
-        className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-colors ${
-          open
-            ? 'border-accent bg-accent-soft text-ink'
-            : 'border-line bg-panel text-ink hover:bg-hover'
-        }`}
+        className={`${TOOLBAR_BUTTON} ${open ? TOOLBAR_ACTIVE : TOOLBAR_IDLE}`}
       >
         <svg className="h-3.5 w-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8} aria-hidden>
           <path strokeLinecap="round" strokeLinejoin="round" d="M12 5v14M5 12h14" />
         </svg>
-        <span className="whitespace-nowrap">
-          Añadir bolsas <span className="font-medium text-muted" aria-hidden>(F7)</span>
+        <span>
+          Bolsas <span className="font-medium text-muted tight:hidden" aria-hidden>(F7)</span>
         </span>
       </button>
       {open && (
-        <div className="mt-2 min-w-0 rounded-lg border border-line bg-raised">
+        <div className="order-last min-w-0 basis-full rounded-lg border border-line bg-raised">
           {bags.length === 0 ? (
             <p className="px-2.5 py-2 text-xs text-muted">No hay bolsas en el catálogo.</p>
           ) : (
-            <ul ref={listRef} aria-label="Bolsas" className="max-h-48 min-w-0 space-y-0.5 overflow-y-auto p-1">
+            <ul ref={listRef} aria-label="Bolsas" className="max-h-48 min-w-0 short:max-h-32 space-y-0.5 overflow-y-auto p-1">
               {bags.map((product, index) => {
                 const price = listPrice(product)
                 const inCart = bagQuantityInCart(lines, product.id)
@@ -142,7 +141,7 @@ export default function BagsPanel({ products, lines, onAdd, onRemove, shortcuts 
                   <li
                     key={product.id}
                     data-bag-marked={index === current ? 'true' : undefined}
-                    className={`flex min-w-0 items-center gap-2 rounded-md px-1.5 py-1 ${
+                    className={`flex min-w-0 items-center gap-2 rounded-md px-1.5 py-1 short:py-0.5 ${
                       index === current ? 'bg-accent-soft' : ''
                     }`}
                   >
@@ -168,7 +167,7 @@ export default function BagsPanel({ products, lines, onAdd, onRemove, shortcuts 
                         </svg>
                       </button>
                       <span
-                        className="w-7 text-center font-mono text-sm font-semibold tabular-nums text-ink"
+                        className="w-[calc(1.75rem*var(--letter))] text-center font-mono text-sm font-semibold tabular-nums text-ink"
                         aria-label={`Cantidad de ${product.name}`}
                       >
                         {quantityLabel(product.unit, inCart)}

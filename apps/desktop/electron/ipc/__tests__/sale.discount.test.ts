@@ -137,7 +137,7 @@ describe('sale.handler — descuento efectivo', () => {
     expect(saved?.discountAmount).toBe(10000)
   })
 
-  it('seña digital no aplica descuento: cobra 80000', async () => {
+  it('seña digital: descuenta solo lo pagado en efectivo, cobra 72000', async () => {
     db.insert(orders).values({
       id: '22222222-2222-4222-8222-222222222222',
       storeId: 'store-001',
@@ -157,19 +157,69 @@ describe('sale.handler — descuento efectivo', () => {
       orderId: '22222222-2222-4222-8222-222222222222',
       depositCredit: 20000,
     }) as { ok: boolean; code?: string }
+    // 70000 sería descontar también la seña digital.
     expect(discounted.ok).toBe(false)
     expect(discounted.code).toBe('INVALID_PAYLOAD')
 
     const ok = await handler({}, {
       items,
-      payments: [{ paymentMethod: 'cash', amount: 80000 }],
+      payments: [{ paymentMethod: 'cash', amount: 72000 }],
       orderId: '22222222-2222-4222-8222-222222222222',
       depositCredit: 20000,
     }) as { ok: boolean; data: { total: number } }
     expect(ok.ok).toBe(true)
-    // Cobra 80000, pero la venta vale 100000: la seña va adentro.
-    expect(ok.data.total).toBe(100000)
-    expect(db.select().from(sales).all()[0]?.discountAmount).toBe(0)
+    // Cobra 72000 y la venta vale 92000: la seña va adentro.
+    expect(ok.data.total).toBe(92000)
+    expect(db.select().from(sales).all()[0]?.discountAmount).toBe(8000)
+  })
+
+  describe('seña en efectivo con una parte digital', () => {
+    const orderId = '44444444-4444-4444-8444-444444444444'
+    const pay = async (deposit: number, payments: Array<{ paymentMethod: string; amount: number }>, more = {}) => {
+      db.insert(orders).values({
+        id: orderId, storeId: 'store-001', customerName: 'Juan', items: 'Asado', pickupDate: '2026-09-11',
+        status: 'ready', depositAmount: deposit, depositMethod: 'cash', createdAt: now, createdBy: 'user-001',
+      }).run()
+      return await getHandler('ipc:create-sale')({}, {
+        items, payments, orderId, depositCredit: deposit, ...more,
+      }) as { ok: boolean; code?: string }
+    }
+    const saved = () => db.select().from(sales).all()[0]
+
+    it.each([
+      ['seña 20000 + 60000 en efectivo + 11111 débito', 20000, [{ paymentMethod: 'cash', amount: 60000 }, { paymentMethod: 'debit', amount: 11111 }], 91111, 8889],
+      ['seña 60000 + 33333 débito', 60000, [{ paymentMethod: 'debit', amount: 33333 }], 93333, 6667],
+      ['seña 50000 + 40000 en efectivo', 50000, [{ paymentMethod: 'cash', amount: 40000 }], 90000, 10000],
+      ['seña 90000: no queda nada por cobrar', 90000, [], 90000, 10000],
+      ['seña 95000: no queda nada por cobrar', 95000, [], 95000, 5000],
+    ])('%s', async (_case, deposit, payments, total, discount) => {
+      expect((await pay(deposit, payments)).ok).toBe(true)
+      expect(saved()).toMatchObject({ total, discountAmount: discount })
+    })
+
+    it('seña mixta: 10000 en efectivo + 10000 digital, y 44000 en efectivo + 30000 débito', async () => {
+      db.insert(orders).values({
+        id: orderId, storeId: 'store-001', customerName: 'Juan', items: 'Asado', pickupDate: '2026-09-11', status: 'ready',
+        depositAmount: 20000, depositPayments: JSON.stringify([{ method: 'cash', amount: 10000 }, { method: 'wallet', amount: 10000 }]),
+        createdAt: now, createdBy: 'user-001',
+      }).run()
+      const result = await getHandler('ipc:create-sale')({}, {
+        items, orderId, depositCredit: 20000,
+        payments: [{ paymentMethod: 'cash', amount: 44000 }, { paymentMethod: 'debit', amount: 30000 }],
+      }) as { ok: boolean }
+      expect(result.ok).toBe(true)
+      expect(saved()).toMatchObject({ total: 94000, discountAmount: 6000 })
+    })
+
+    it('destildado cobra sin descuento', async () => {
+      expect((await pay(60000, [{ paymentMethod: 'debit', amount: 40000 }], { discountPercent: 0 })).ok).toBe(true)
+      expect(saved()).toMatchObject({ total: 100000, discountAmount: 0 })
+    })
+
+    it('sin pagos, si falta cobrar algo, la rechaza', async () => {
+      expect(await pay(60000, [])).toMatchObject({ ok: false, code: 'INVALID_PAYLOAD' })
+      expect(saved()).toBeUndefined()
+    })
   })
 
   it('100% digital no aplica descuento', async () => {

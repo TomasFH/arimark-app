@@ -50,8 +50,9 @@ Con «Muy grande», las cajeras leerían como hoy al 190 % y tendrían el lugar 
 ### Pasos (cada uno con su commit y sus pruebas)
 
 1. **Prueba en dos pantallas:** la caja y «Cobrar venta», en los cuatro tamaños, en claro y en oscuro. El desarrollador la aprueba antes de seguir. Si la idea no convence, se cambia acá, no después de tocar todo.
+   - **Estado (2026-12-22):** hecho en la rama `claude/tamano-de-pantalla-d14ee2`, **idea aprobada por el desarrollador el mismo día**. No se cambió ningún número de la tabla. La letra propia crece solo en la caja y en Cobrar venta (clase `letter-scale`); el resto de la app usa solo el zoom del tamaño. Quien no eligió tamaño sigue con su porcentaje: pasarlo solo a un tamaño, y Normal por defecto, quedan para el paso 3.
 2. **La base:** los tamaños de letra de `tailwind.config.ts` pasan a depender del Tamaño elegido, y los 260 en píxeles fijos pasan a esa escala. Nada de menos de 12 px.
-3. **El selector:** Chico / Normal / Grande / Muy grande en Ajustes de la caja y en la tuerca de los jefes, por usuaria. Ctrl + y Ctrl − cambian de tamaño; Ctrl 0 vuelve a Normal. Quien ya tenía zoom arranca en el tamaño más parecido.
+3. **El selector:** Chico / Normal / Grande / Muy grande en Ajustes de la caja y en la tuerca de los jefes, por usuaria. Ctrl + y Ctrl − cambian de tamaño; Ctrl 0 vuelve a Normal. Quien ya tenía zoom arranca en el tamaño más parecido (menos de 130 %, Chico; de 130 % a 150 %, Normal; 160 % y 170 %, Grande; 180 % o más, Muy grande). Quien nunca lo cambió arranca en Normal. El desarrollador también acepta que se reinicien.
 4. **Pantalla por pantalla,** por grupos, corrigiendo lo que se corte y emparejando letra chica con letra grande:
    - a. Caja, carga manual, Cobrar venta, Fiado.
    - b. Abrir turno, Cerrar caja, Caja cerrada, Consultar turno.

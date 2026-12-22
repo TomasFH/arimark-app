@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   cashDiscountPreconditions,
+  minCashForDiscount,
   quoteCashDiscount,
   saleSurchargeAmount,
   type CashDiscountRule,
@@ -8,10 +9,15 @@ import {
 import NumericInput from './NumericInput'
 import BagsPanel from './BagsPanel'
 import SurchargeControl from './SurchargeControl'
+import SplitDiscountWarning from './SplitDiscountWarning'
+import CashDiscountExplanation, { CASH_DISCOUNT_HELP } from './CashDiscountExplanation'
+import HelpButton from './HelpButton'
+import { TOOLBAR_ACTIVE, TOOLBAR_BUTTON, TOOLBAR_IDLE } from './toolbarButtonClasses'
 import { parseNumericInput, formatIntegerWithDots } from '../lib/numericInput'
 import { formatARS } from '../lib/datetime'
+import { cashSourceText, splitCashBreakdown } from '../lib/splitCashDiscount'
 import type { ProductRow, SalePaymentPayload } from '../types/hw-api'
-import { Button, Modal, ModalCloseButton, useModalDismiss } from './ui'
+import { Button, Modal, ModalCloseButton, cx, useModalDismiss } from './ui'
 
 export type PaymentMethod = 'cash' | 'debit' | 'wallet' | 'credit'
 
@@ -85,6 +91,13 @@ const METHOD_LABELS: Record<PaymentMethod, string> = {
   credit: 'Crédito',
 }
 
+const METHOD_TILES: { method: PaymentMethod; shortcut: string; tone: string; title?: string }[] = [
+  { method: 'cash', shortcut: 'F1', tone: 'bg-pay-cash-soft text-pay-cash' },
+  { method: 'debit', shortcut: 'F2', tone: 'bg-pay-debit-soft text-pay-debit' },
+  { method: 'wallet', shortcut: 'F3', tone: 'bg-pay-wallet-soft text-pay-wallet' },
+  { method: 'credit', shortcut: 'F9', tone: 'bg-pay-credit-soft text-pay-credit', title: 'Uso excepcional' },
+]
+
 const METHOD_ICONS: Record<PaymentMethod, string> = {
   cash: '💵',
   debit: '💳',
@@ -92,13 +105,15 @@ const METHOD_ICONS: Record<PaymentMethod, string> = {
   credit: '🏦',
 }
 
+/** Alto de cada fila de Cobro dividido: el mismo para el medio, el monto y el botón. */
+const splitRowHeight = 'h-[calc(1.375rem+1.25rem*var(--letter))]'
 const fieldClass =
   'w-full rounded-xl border border-line bg-input px-3 py-2.5 text-sm text-ink placeholder:text-subtle focus:outline-none focus:border-line-accent'
 /** Aviso verde del cobro. /10 y /30 sobre var(--success) no existen y el borde cae al color del texto. */
 const successNoticeClass =
   'border-line-strong bg-[color-mix(in_srgb,var(--success)_12%,transparent)]'
 const tileClass =
-  'flex h-full flex-col items-center justify-center gap-1.5 rounded-xl border border-line bg-raised px-3 py-4 text-center transition-colors hover:border-line-strong hover:bg-hover'
+  'flex min-w-0 flex-col items-center justify-center gap-1.5 rounded-xl border border-transparent px-2 py-5 text-center transition-colors hover:border-current short:gap-0.5 short:py-1.5'
 const presetIdle =
   'rounded-lg border border-line bg-raised py-2.5 text-sm font-semibold text-ink transition-colors hover:bg-hover'
 const presetActive =
@@ -138,6 +153,8 @@ export default function PaymentModal({
   const [clientCash, setClientCash] = useState('')
   const cashAmountRef = useRef<HTMLInputElement>(null)
   const [notes, setNotes] = useState('')
+  const [noteOpen, setNoteOpen] = useState(false)
+  const notesRef = useRef<HTMLTextAreaElement>(null)
   /** Método seleccionado pendiente de confirmación (digital-confirm / credit-detail). */
   const [pendingMethod, setPendingMethod] = useState<PaymentMethod | null>(initialMethod ?? null)
   /** Cuotas para crédito — string para permitir tipeo libre. */
@@ -151,6 +168,9 @@ export default function PaymentModal({
   /** Prende o apaga la regla en un cobro que ya es elegible. No es la excepción. */
   const [applyDiscount, setApplyDiscount] = useState(true)
   const [exceptionDiscount, setExceptionDiscount] = useState(false)
+  /** Aviso abierto antes de aplicar un descuento a mano en cobro dividido. */
+  const [askException, setAskException] = useState(false)
+  const [explainCash, setExplainCash] = useState(false)
   const [applyPercentText, setApplyPercentText] = useState(() => String(rule.percent))
   const [exceptionPercentText, setExceptionPercentText] = useState(() => String(rule.percent))
 
@@ -178,7 +198,6 @@ export default function PaymentModal({
       .reduce((sum, r) => sum + (parseNumericInput(r.amount) ?? 0), 0)
     : 0
   const splitHasCashPayment = splitCashAmount > 0
-  const remainderCash = mode === 'cash-detail' || splitHasCashPayment
   const splitQuote = mode === 'split'
     ? quoteCashDiscount({
         rule: { ...rule, percent: applyPercent },
@@ -189,8 +208,19 @@ export default function PaymentModal({
         cashAmount: splitCashAmount,
       })
     : null
+  /** Todo digital, pero con una seña en efectivo que alcanza sola para el descuento. */
+  const digitalMode = mode === 'digital-confirm' || mode === 'credit-detail'
+  const quoteDepositCash = (percent: number) => quoteCashDiscount({
+    rule: { ...rule, percent },
+    itemTotal,
+    depositAmount,
+    depositDigitalAmount,
+    remainderIncludesCash: false,
+    cashAmount: 0,
+  })
+  const depositEarnsDiscount = digitalMode && quoteDepositCash(rule.percent).discountAmount > 0
   const showApplyControl = discountAllowed
-    && ((mode === 'cash-detail' && preconditionsOk) || (splitQuote?.eligible === true))
+    && ((mode === 'cash-detail' && preconditionsOk) || depositEarnsDiscount || (splitQuote?.eligible === true))
   const showExceptionControl = discountAllowed
     && !showApplyControl && !(mode === 'single' && preconditionsOk)
   const showPercentField =
@@ -218,14 +248,16 @@ export default function PaymentModal({
         : showExceptionControl && exceptionDiscount
           ? exceptionQuote
           : plainQuote)
-    : showApplyControl && applyDiscount && remainderCash
-    ? quoteCashDiscount({
-        rule: { ...rule, percent: applyPercent },
-        itemTotal,
-        depositAmount,
-        depositDigitalAmount,
-        remainderIncludesCash: true,
-      })
+    : showApplyControl && applyDiscount
+    ? (digitalMode
+        ? quoteDepositCash(applyPercent)
+        : quoteCashDiscount({
+            rule: { ...rule, percent: applyPercent },
+            itemTotal,
+            depositAmount,
+            depositDigitalAmount,
+            remainderIncludesCash: true,
+          }))
     : showExceptionControl && exceptionDiscount
       ? exceptionQuote
       : plainQuote
@@ -237,7 +269,36 @@ export default function PaymentModal({
     remainderIncludesCash: true,
   })
   const chargeTotal = quote.amountDue + surchargeAmount
-  const discountHint = !discountAllowed
+  /** Con cuánto efectivo sale solo el descuento. Si lo destildaron, ya no sale solo. */
+  const splitMinCash = mode === 'split' && discountAllowed && applyDiscount
+    ? minCashForDiscount({
+        rule: { ...rule, percent: applyPercent },
+        itemTotal,
+        depositAmount,
+        depositDigitalAmount,
+      })
+    : null
+  const exceptionActive = showExceptionControl && exceptionDiscount
+  /** Descuento a mano que también cae sobre lo que se paga con medios digitales. */
+  const discountOnDigital = mode === 'split' && exceptionActive && quote.eligible
+    && splitCashAmount < quote.amountDue
+  const showSplitMinCash = splitMinCash != null && !showApplyControl && !exceptionActive
+  /** Descuento que salió solo con una parte digital: es únicamente por lo pagado en efectivo. */
+  const partialCashDiscount = (mode === 'split' || digitalMode) && showApplyControl && applyDiscount && quote.discountAmount > 0
+  const cashBreakdown = partialCashDiscount
+    ? splitCashBreakdown({
+        quote,
+        itemTotal,
+        deposit: depositAmount,
+        depositDigital: depositDigitalAmount,
+        digitalRows: mode === 'split'
+          ? rows
+            .filter(r => r.method !== 'cash')
+            .map(r => ({ name: METHOD_LABELS[r.method].toLowerCase(), amount: parseNumericInput(r.amount) ?? 0 }))
+          : [{ name: METHOD_LABELS[pendingMethod ?? 'debit'].toLowerCase(), amount: 0 }],
+      })
+    : null
+  const discountHint = !discountAllowed || ((mode === 'split' || digitalMode) && showApplyControl)
     ? null
     : quote.eligible
     ? {
@@ -246,9 +307,9 @@ export default function PaymentModal({
         deposit: depositAmount,
         due: quote.amountDue,
       }
-    : !showApplyControl && !(showExceptionControl && exceptionDiscount) && cashPreview.eligible
+    : mode !== 'split' && !showApplyControl && !exceptionActive && cashPreview.eligible
       ? {
-          lead: `Si cobrás con efectivo: ${cashPreview.discountPercent}% sobre ${formatARS(itemTotal)}`,
+          lead: `Si cobrás con efectivo: ${cashPreview.discountPercent}% sobre ${formatARS(cashPreview.discountBase)}`,
           discounted: cashPreview.discountedTotal,
           deposit: depositAmount,
           due: cashPreview.amountDue,
@@ -267,8 +328,17 @@ export default function PaymentModal({
   }
 
   function handleExceptionToggle(checked: boolean) {
+    if (checked && mode === 'split' && rule.percent > 0) {
+      setAskException(true)
+      return
+    }
+    applyException(checked)
+  }
+
+  function applyException(checked: boolean) {
     if (checked) setExceptionPercentText(String(rule.percent))
     setExceptionDiscount(checked)
+    setAskException(false)
   }
 
   function handleSurchargeToggle(checked: boolean) {
@@ -292,19 +362,21 @@ export default function PaymentModal({
     return true
   }
 
-  function confirmWithNotes(payments: SalePaymentPayload[]) {
+  function confirmWithNotes(allPayments: SalePaymentPayload[]) {
     if (surchargeBlocked()) return
+    // Si la seña ya cubre todo no queda ningún pago: uno de $0 se rechaza.
+    const payments = allPayments.filter(p => p.amount > 0)
     const trimmed = notes.trim()
     const note = trimmed || undefined
     if (surchargePercent > 0) {
       onConfirm(payments, note, undefined, undefined, surchargePercent)
       return
     }
-    if (showApplyControl && remainderCash && applyDiscount) {
+    if (showApplyControl && applyDiscount) {
       onConfirm(payments, note, applyPercent)
       return
     }
-    if (showApplyControl && remainderCash && !applyDiscount) {
+    if (showApplyControl) {
       onConfirm(payments, note, 0)
       return
     }
@@ -460,6 +532,10 @@ export default function PaymentModal({
     return () => document.removeEventListener('keydown', onKey)
   }, [])
 
+  useEffect(() => {
+    if (noteOpen) notesRef.current?.focus()
+  }, [noteOpen])
+
   // El modal enfoca el panel al abrirse y le saca el autoFocus a este campo.
   // Este efecto corre después, solo en efectivo, y no toca los demás modos.
   useEffect(() => {
@@ -498,6 +574,126 @@ export default function PaymentModal({
       prominent={surchargeProminent}
       missing={surchargeMissing}
     />
+  )
+
+  const noteLabel = priceChanged ? '¿Por qué cambió el precio?' : 'Notas de la venta'
+  const noteText = notes.trim()
+  // Cerrada y con el precio cambiado, pide la nota en rojo. No obliga.
+  const noteWanted = priceChanged && noteText === ''
+
+  /** Descuento, recargo, bolsas, nota y dividir: siempre debajo de lo que se cobra. */
+  const saleOptions = (
+    <div className="mt-4 space-y-2.5 short:mt-1.5 short:space-y-1">
+      <div className="flex min-w-0 flex-wrap items-start gap-2">
+        {(showApplyControl || showExceptionControl) && (
+          <div className={cx(TOOLBAR_BUTTON, discountChecked ? TOOLBAR_ACTIVE : TOOLBAR_IDLE)}>
+            <label className="flex h-full cursor-pointer select-none items-center gap-2">
+              <input
+                type="checkbox"
+                checked={showApplyControl ? applyDiscount : exceptionDiscount}
+                onChange={e => {
+                  if (showApplyControl) setApplyDiscount(e.target.checked)
+                  else handleExceptionToggle(e.target.checked)
+                }}
+                aria-label={showApplyControl ? 'Aplicar descuento' : 'Descuento en esta venta'}
+                className="h-4 w-4 shrink-0 accent-accent"
+              />
+              Descuento
+            </label>
+            {showPercentField && (
+              <>
+                <NumericInput
+                  id="sale-discount-percent"
+                  value={showApplyControl ? applyPercentText : exceptionPercentText}
+                  onChange={handleSalePercentChange}
+                  aria-label="Descuento de esta venta"
+                  className="w-[calc(3rem*var(--letter))] rounded-md border border-line bg-input px-2 py-0.5 text-right text-sm text-ink focus:outline-none focus:border-line-accent"
+                />
+                <span>%</span>
+              </>
+            )}
+          </div>
+        )}
+        {!surchargeProminent && !discountChecked && surchargeControl}
+        {onAddBag && onRemoveBag && (
+          <BagsPanel
+            products={products}
+            lines={cartLines}
+            onAdd={onAddBag}
+            onRemove={onRemoveBag}
+          />
+        )}
+        <button
+          type="button"
+          onClick={() => setNoteOpen(open => !open)}
+          aria-expanded={noteOpen}
+          title={noteText || noteLabel}
+          className={cx(
+            TOOLBAR_BUTTON,
+            noteWanted
+              ? 'border-danger/40 bg-danger-soft text-danger-ink'
+              : noteOpen || noteText !== '' ? TOOLBAR_ACTIVE : TOOLBAR_IDLE,
+          )}
+        >
+          {priceChanged ? noteLabel : 'Nota'}
+          {noteText !== '' && <span className="font-medium text-muted" aria-hidden>✓</span>}
+        </button>
+        {mode === 'single' && (
+          <button
+            type="button"
+            onClick={() => setMode('split')}
+            aria-keyshortcuts="F5"
+            aria-label="Dividir en varios medios de pago"
+            className={cx(TOOLBAR_BUTTON, TOOLBAR_IDLE, 'ml-auto')}
+          >
+            Dividir <span className="font-medium text-muted" aria-hidden>(F5)</span>
+          </button>
+        )}
+      </div>
+
+      {noteOpen && (
+        <textarea
+          ref={notesRef}
+          id="sale-notes"
+          aria-label={noteLabel}
+          value={notes}
+          onChange={e => setNotes(e.target.value)}
+          placeholder={priceChanged ? 'ej. precio del pedido, precio a un familiar… (opcional)' : 'ej. pedido para retirar… (opcional)'}
+          rows={2}
+          maxLength={500}
+          className={`${fieldClass} resize-none`}
+        />
+      )}
+      {priceChanged && !noteOpen && (
+        <p className="text-xs text-danger-ink">
+          Hay productos con un precio distinto al de la lista. Queda anotado para los jefes.
+        </p>
+      )}
+      {showSplitMinCash && (
+        <p className="text-sm text-muted">
+          {applyPercent}% de descuento desde <strong className="font-semibold text-ink">{formatARS(splitMinCash.cash)}</strong> en efectivo{depositAmount > depositDigitalAmount && ', más la seña'}
+        </p>
+      )}
+      {cashBreakdown && (
+        <div className="flex min-w-0 items-center gap-2">
+          <p className="min-w-0 text-sm text-success-ink">
+            {formatARS(cashBreakdown.cashPays)}{cashSourceText(cashBreakdown)} pagan {formatARS(cashBreakdown.cashCovers)} de la compra{' · '}
+            <span className="font-semibold">Descuento por efectivo: {formatARS(quote.discountAmount)}</span>
+          </p>
+          <HelpButton label={CASH_DISCOUNT_HELP} onClick={() => setExplainCash(true)} />
+        </div>
+      )}
+      {discountHint != null && (
+        <p className={cx('text-sm', discountOnDigital ? 'text-danger-ink' : 'text-success-ink')}>
+          {discountOnDigital
+            ? <>{quote.discountPercent}% sobre <strong className="font-semibold">toda la venta, también lo digital</strong></>
+            : discountHint.lead}
+          {' · '}Queda {formatARS(discountHint.discounted)}
+          {discountHint.deposit > 0 ? ` · seña ${formatARS(discountHint.deposit)}` : ''}
+          {' · '}<span className="font-semibold">A cobrar {formatARS(discountHint.due)}</span>
+        </p>
+      )}
+    </div>
   )
 
   const footer = (() => {
@@ -574,11 +770,13 @@ export default function PaymentModal({
   })()
 
   return (
+    <>
     <Modal
       open
       onClose={onClose}
       closeOnEscape={false}
       size="md"
+      className="letter-scale !max-w-[calc(42rem*var(--letter))]"
       footer={footer}
       header={(
         <div className="flex min-w-0 flex-1 items-center gap-2">
@@ -587,12 +785,10 @@ export default function PaymentModal({
               ←
             </Button>
           )}
-          <div className="min-w-0 flex-1">
-            <h2 className="truncate text-base font-semibold tracking-tight text-ink" title={headerTitle}>
-              {headerTitle}
-            </h2>
-            <p className="text-2xl font-bold tabular-nums text-ink">{formatARS(chargeTotal)}</p>
-          </div>
+          <h2 className="min-w-0 flex-1 truncate text-base font-semibold tracking-tight text-ink" title={headerTitle}>
+            {headerTitle}
+          </h2>
+          <p className="shrink-0 text-3xl font-bold tabular-nums tracking-tight text-ink">{formatARS(chargeTotal)}</p>
           <ModalCloseButton onClick={onClose} />
         </div>
       )}
@@ -600,127 +796,26 @@ export default function PaymentModal({
       {surchargeProminent && (
         <div className="mb-3">{surchargeControl}</div>
       )}
-      <div className="mb-2 flex min-w-0 flex-wrap items-start gap-x-5 gap-y-1">
-      {(showApplyControl || showExceptionControl) && (
-        <label className="flex cursor-pointer select-none items-center gap-2">
-          <input
-            type="checkbox"
-            checked={showApplyControl ? applyDiscount : exceptionDiscount}
-            onChange={e => {
-              if (showApplyControl) setApplyDiscount(e.target.checked)
-              else handleExceptionToggle(e.target.checked)
-            }}
-            className="h-3.5 w-3.5 shrink-0 rounded border-line bg-raised text-accent focus:ring-accent focus:ring-offset-panel"
-          />
-          <span
-            className="min-w-0 truncate text-xs text-muted"
-            title={showApplyControl ? 'Aplicar descuento' : 'Descuento en esta venta'}
-          >
-            {showApplyControl ? 'Aplicar descuento' : 'Descuento en esta venta'}
-          </span>
-        </label>
-      )}
-      {!surchargeProminent && !discountChecked && surchargeControl}
-      </div>
-      {showPercentField && (
-        <div className="mb-3 flex items-center gap-2 min-w-0">
-          <label
-            htmlFor="sale-discount-percent"
-            className="min-w-0 flex-1 truncate text-xs text-muted"
-            title="Descuento de esta venta"
-          >
-            Descuento de esta venta
-          </label>
-          <div className="flex shrink-0 items-center gap-1">
-            <NumericInput
-              id="sale-discount-percent"
-              value={showApplyControl ? applyPercentText : exceptionPercentText}
-              onChange={handleSalePercentChange}
-              aria-label="Descuento de esta venta"
-              className="w-14 rounded-md border border-line bg-input px-2 py-1 text-right text-xs text-ink focus:outline-none focus:border-line-accent"
-            />
-            <span className="text-xs text-muted">%</span>
-          </div>
-        </div>
-      )}
-      {discountHint != null && (
-        <div className="mb-3 space-y-0.5 text-xs text-success">
-          <p>{discountHint.lead}</p>
-          <p>
-            Queda {formatARS(discountHint.discounted)}
-            {discountHint.deposit > 0 ? ` · seña ${formatARS(discountHint.deposit)}` : ''}
-          </p>
-          <p className="font-semibold">A cobrar {formatARS(discountHint.due)}</p>
-        </div>
-      )}
-      {onAddBag && onRemoveBag && (
-        <div className="mb-4">
-          <BagsPanel
-            products={products}
-            lines={cartLines}
-            onAdd={onAddBag}
-            onRemove={onRemoveBag}
-          />
-        </div>
-      )}
-
-      <div className="mb-4">
-        {priceChanged && (
-          <p className="mb-1.5 text-xs text-danger">
-            Hay productos con un precio distinto al de la lista. Queda anotado para los jefes.
-          </p>
-        )}
-        <label htmlFor="sale-notes" className="mb-1 block text-xs text-muted">
-          {priceChanged ? '¿Por qué cambió el precio?' : 'Notas de la venta'} <span className="text-subtle">(opcional)</span>
-        </label>
-        <textarea
-          id="sale-notes"
-          value={notes}
-          onChange={e => setNotes(e.target.value)}
-          placeholder={priceChanged ? 'ej. le dejé el precio del pedido, precio a un familiar…' : 'ej. pedido para retirar…'}
-          rows={2}
-          maxLength={500}
-          className={`${fieldClass} resize-none`}
-        />
-      </div>
 
       {mode === 'single' && (
-        <>
-          <div className="grid grid-cols-2 items-stretch gap-3">
-            <button type="button" onClick={() => handleSingleMethod('cash')} className={tileClass} aria-keyshortcuts="F1">
-              <span className="text-3xl" aria-hidden>{METHOD_ICONS.cash}</span>
-              <span className="text-sm font-semibold text-ink">Efectivo <span className="font-medium text-muted" aria-hidden>(F1)</span></span>
-            </button>
-            <button type="button" onClick={() => handleSingleMethod('debit')} className={tileClass} aria-keyshortcuts="F2">
-              <span className="text-3xl" aria-hidden>{METHOD_ICONS.debit}</span>
-              <span className="text-sm font-semibold text-ink">Débito <span className="font-medium text-muted" aria-hidden>(F2)</span></span>
-            </button>
-            <button type="button" onClick={() => handleSingleMethod('wallet')} className={tileClass} aria-keyshortcuts="F3">
-              <span className="text-3xl" aria-hidden>{METHOD_ICONS.wallet}</span>
-              <span className="text-sm font-semibold text-ink">Billetera Virtual <span className="font-medium text-muted" aria-hidden>(F3)</span></span>
-            </button>
+        <div className="grid grid-cols-4 gap-3">
+          {METHOD_TILES.map(({ method, shortcut, tone, title }) => (
             <button
+              key={method}
               type="button"
-              onClick={() => handleSingleMethod('credit')}
-              aria-keyshortcuts="F9"
-              title="Uso excepcional"
-              className={tileClass}
+              onClick={() => handleSingleMethod(method)}
+              aria-keyshortcuts={shortcut}
+              title={title}
+              className={cx(tileClass, tone)}
             >
-              <span className="text-3xl" aria-hidden>{METHOD_ICONS.credit}</span>
-              <span className="text-sm font-semibold text-danger">Crédito <span className="font-medium" aria-hidden>(F9)</span></span>
+              <span className="text-3xl leading-none" aria-hidden>{METHOD_ICONS[method]}</span>
+              <span className="text-base font-semibold leading-tight">{METHOD_LABELS[method]}</span>
+              <span className="rounded-md border border-[color-mix(in_srgb,currentColor_25%,transparent)] px-1.5 text-xs font-semibold" aria-hidden>
+                {shortcut}
+              </span>
             </button>
-          </div>
-          <div className="mt-4">
-            <button
-              type="button"
-              onClick={() => setMode('split')}
-              aria-keyshortcuts="F5"
-              className="text-xs text-muted underline underline-offset-2 transition-colors hover:text-ink"
-            >
-              Dividir en varios medios de pago <span aria-hidden>(F5)</span>
-            </button>
-          </div>
-        </>
+          ))}
+        </div>
       )}
 
       {mode === 'cash-detail' && (
@@ -758,8 +853,8 @@ export default function PaymentModal({
           {cashChange > 0.005 && (
             <div className={`rounded-xl border ${successNoticeClass} p-4`}>
               <div className="flex items-center justify-between gap-2">
-                <span className="text-sm text-success">Vuelto a entregar</span>
-                <span className="text-2xl font-bold tabular-nums text-success">{formatARS(cashChange)}</span>
+                <span className="text-sm text-success-ink">Vuelto a entregar</span>
+                <span className="text-2xl font-bold tabular-nums text-success-ink">{formatARS(cashChange)}</span>
               </div>
             </div>
           )}
@@ -773,8 +868,8 @@ export default function PaymentModal({
       )}
 
       {mode === 'digital-confirm' && pendingMethod && (
-        <div className="space-y-5">
-          <div className="rounded-xl border border-line bg-raised p-5 text-center space-y-2">
+        <div className="space-y-5 short:space-y-2">
+          <div className="space-y-2 rounded-xl border border-line bg-raised p-5 text-center short:space-y-0 short:p-2">
             <p className="text-4xl" aria-hidden>{METHOD_ICONS[pendingMethod]}</p>
             <p className="text-base font-semibold text-ink">{METHOD_LABELS[pendingMethod]}</p>
             <p className="text-3xl font-bold tabular-nums text-ink">{formatARS(chargeTotal)}</p>
@@ -786,10 +881,10 @@ export default function PaymentModal({
       )}
 
       {mode === 'credit-detail' && (
-        <div className="space-y-5">
+        <div className="space-y-5 short:space-y-2">
           <div>
-            <p className="mb-3 text-sm text-ink">¿En cuántas cuotas?</p>
-            <div className="mb-3 grid grid-cols-3 gap-2">
+            <p className="mb-3 text-sm short:mb-2 text-ink">¿En cuántas cuotas?</p>
+            <div className="mb-3 grid grid-cols-6 gap-2 short:mb-2">
               {CREDIT_PRESET_INSTALLMENTS.map(n => (
                 <button
                   key={n}
@@ -810,7 +905,7 @@ export default function PaymentModal({
           </div>
 
           {installmentsValid && installments > 1 && (
-            <div className="space-y-1 rounded-xl border border-line bg-raised p-4">
+            <div className="space-y-1 rounded-xl border border-line bg-raised p-4 short:hidden">
               <div className="flex justify-between text-sm">
                 <span className="text-muted">Total</span>
                 <span className="font-semibold text-ink">{formatARS(chargeTotal)}</span>
@@ -831,8 +926,8 @@ export default function PaymentModal({
       )}
 
       {mode === 'split' && (
-        <div className="space-y-3">
-          {splitHasCashPayment && !quote.eligible && preconditionsOk && (
+        <div className="space-y-3 short:space-y-1">
+          {splitHasCashPayment && !quote.eligible && preconditionsOk && !showSplitMinCash && (
             <p className="text-xs text-muted">
               El {rule.percent}% es solo sobre lo que se paga en efectivo, y esa parte tiene que cubrir al menos {formatARS(rule.minAmount)} de la compra.
             </p>
@@ -853,7 +948,7 @@ export default function PaymentModal({
 
             return (
               <div key={row.id} className="space-y-1.5">
-                <div className={`grid items-center gap-2 ${showRemove ? 'grid-cols-[minmax(0,10.5rem)_minmax(0,1fr)_9.25rem_2rem]' : 'grid-cols-[minmax(0,10.5rem)_minmax(0,1fr)_9.25rem]'}`}>
+                <div className={`grid items-center gap-2 ${showRemove ? 'grid-cols-[minmax(0,calc(10.5rem*var(--letter)))_minmax(0,1fr)_calc(9.25rem*var(--letter))_2rem]' : 'grid-cols-[minmax(0,calc(10.5rem*var(--letter)))_minmax(0,1fr)_calc(9.25rem*var(--letter))]'}`}>
                   <select
                     value={row.method}
                     onChange={e => {
@@ -861,7 +956,7 @@ export default function PaymentModal({
                       if (next === 'cash' && cashAlreadyUsed && !isCashRow) return
                       updateRow(row.id, { method: next, installments: undefined })
                     }}
-                    className="w-full min-w-0 rounded-xl border border-line bg-input px-2 py-2.5 text-sm text-ink focus:outline-none focus:border-line-accent"
+                    className={`${splitRowHeight} w-full min-w-0 rounded-xl border border-line bg-input px-2 text-sm text-ink focus:outline-none focus:border-line-accent`}
                   >
                     <option value="cash" disabled={cashAlreadyUsed && !isCashRow}>
                       {cashAlreadyUsed && !isCashRow ? 'Efectivo (ya usado)' : 'Efectivo'}
@@ -879,19 +974,18 @@ export default function PaymentModal({
                       onFocus={() => setFocusedRowId(row.id)}
                       onBlur={() => setFocusedRowId(null)}
                       placeholder="0"
-                      className={`${fieldClass} py-2.5 pl-7 pr-3`}
+                      className={`${fieldClass} ${splitRowHeight} pl-7 pr-3`}
                     />
                   </div>
 
-                  <div className="flex h-10 w-full items-center justify-stretch">
+                  <div className={`${splitRowHeight} w-full`}>
                     {showFillBtn && (
                       <Button
                         type="button"
                         variant="secondary"
-                        size="sm"
                         onClick={() => fillRowRemainder(row.id)}
                         title="Completar con el monto restante"
-                        className="w-full truncate px-2"
+                        className="!h-full w-full truncate !px-2"
                       >
                         ← {formatARS(rowRem)}
                       </Button>
@@ -914,13 +1008,13 @@ export default function PaymentModal({
 
                 {isCreditRow && (
                   <div className="ml-1 flex flex-wrap items-center gap-1.5 border-l border-line pl-2">
-                    <span className="shrink-0 text-[11px] text-muted">Cuotas:</span>
+                    <span className="shrink-0 text-xs text-muted">Cuotas:</span>
                     {CREDIT_PRESET_INSTALLMENTS.map(n => (
                       <button
                         key={n}
                         type="button"
                         onClick={() => updateRow(row.id, { installments: n })}
-                        className={`rounded-lg px-2 py-0.5 text-[11px] font-semibold transition-colors ${
+                        className={`rounded-lg px-2 py-0.5 text-xs font-semibold transition-colors ${
                           rowInstallments === n
                             ? 'bg-accent-soft text-accent'
                             : 'bg-raised text-muted hover:bg-hover hover:text-ink'
@@ -930,7 +1024,7 @@ export default function PaymentModal({
                       </button>
                     ))}
                     {rowPerInstallment !== null && (
-                      <span className="ml-1 text-[11px] text-muted">
+                      <span className="ml-1 text-xs text-muted">
                         = {formatARS(rowPerInstallment)}/cuota
                       </span>
                     )}
@@ -940,14 +1034,14 @@ export default function PaymentModal({
             )
           })}
 
-          <Button variant="ghost" size="sm" onClick={addRow} className="px-0">
+          <Button variant="ghost" size="sm" onClick={addRow} className="px-0 short:!h-6">
             + Agregar otro medio de pago
           </Button>
 
           <div
-            className={`rounded-xl border p-3.5 ${
+            className={`rounded-xl border p-3.5 short:py-1.5 ${
               balanceCovered
-                ? `${successNoticeClass} text-success`
+                ? `${successNoticeClass} text-success-ink`
                 : balanceExcess
                   ? 'border-danger/30 bg-danger/10 text-danger'
                   : 'border-line bg-raised text-ink'
@@ -962,13 +1056,40 @@ export default function PaymentModal({
               </span>
             </div>
             {focusedRowId !== null && !totalCovered && (
-              <p className="mt-1 text-[10px] text-muted">
+              <p className="mt-1 text-xs text-muted">
                 Saldo pendiente para este campo — se actualiza al confirmar el monto
               </p>
             )}
           </div>
         </div>
       )}
+      {saleOptions}
     </Modal>
+    {explainCash && cashBreakdown && (
+      <CashDiscountExplanation breakdown={cashBreakdown} onClose={() => setExplainCash(false)} />
+    )}
+    {askException && (
+      <SplitDiscountWarning
+        rule={rule}
+        itemTotal={itemTotal}
+        deposit={depositAmount}
+        depositDigital={depositDigitalAmount}
+        cash={splitCashAmount}
+        plain={plainQuote}
+        manual={quoteCashDiscount({
+          rule,
+          itemTotal,
+          depositAmount,
+          depositDigitalAmount,
+          remainderIncludesCash: false,
+          force: true,
+        })}
+        automatic={splitMinCash}
+        automaticOff={!applyDiscount}
+        onApply={() => applyException(true)}
+        onClose={() => setAskException(false)}
+      />
+    )}
+    </>
   )
 }

@@ -10,6 +10,7 @@ import { z } from 'zod'
 import fs from 'fs'
 import path from 'path'
 import log from 'electron-log'
+import { DEFAULT_SCREEN_SIZE, SCREEN_SIZES, SCREEN_SIZE_IDS, stepScreenSize, type ScreenSize } from '@carniceria/shared'
 import { IPC } from './channels'
 import type { IpcResult } from '../../src/types/hw-api'
 import { notifyRenderer } from '../licensing/notifyRenderer'
@@ -20,17 +21,22 @@ import { getActiveSession, onActiveUserChange } from '../activeSession'
 // ---------------------------------------------------------------------------
 
 export const colorSchemeSchema = z.enum(['light', 'dark'])
+const screenSizeSchema = z.enum(SCREEN_SIZE_IDS)
 
 /** Lo que ve la pantalla: el zoom ya es el de la usuaria que está adentro. */
 export const uiSettingsSchema = z.object({
   zoomFactor: z.number().min(0.6).max(2.0).default(1.0),
+  /** Tamaño elegido. Sin él, la usuaria sigue con el zoom en porcentaje. */
+  screenSize: screenSizeSchema.optional(),
   colorScheme: colorSchemeSchema.default('light'),
 })
 
-/** Lo que se guarda en el archivo de la PC: un zoom por usuaria + el esquema de color (por PC). */
+/** Lo que se guarda en el archivo de la PC: un zoom o un tamaño por usuaria + el esquema de color (por PC). */
 const storedSchema = z.object({
   colorScheme: colorSchemeSchema.default('light'),
   zoomByUser: z.record(z.string(), z.number().min(0.6).max(2.0)).default({}),
+  /** Quien eligió un tamaño no usa su zoom de `zoomByUser`. */
+  screenSizeByUser: z.record(z.string(), screenSizeSchema).default({}),
   /** Marca del reinicio de zooms: el zoom viejo (uno por PC) se descarta una sola vez. */
   zoomPerUserMigrated: z.boolean().default(false),
 })
@@ -92,11 +98,23 @@ function currentZoomKey(): string | null {
 function zoomOf(stored: StoredSettings): number {
   const key = currentZoomKey()
   if (key === null) return LOGIN_ZOOM
+  const size = stored.screenSizeByUser[key]
+  if (size) return SCREEN_SIZES[size].zoom
   return stored.zoomByUser[key] ?? DEFAULT_ZOOM
 }
 
+function screenSizeOf(stored: StoredSettings): ScreenSize | undefined {
+  const key = currentZoomKey()
+  return key === null ? undefined : stored.screenSizeByUser[key]
+}
+
 function toUiSettings(stored: StoredSettings): UiSettings {
-  return { zoomFactor: zoomOf(stored), colorScheme: stored.colorScheme }
+  const screenSize = screenSizeOf(stored)
+  return {
+    zoomFactor: zoomOf(stored),
+    colorScheme: stored.colorScheme,
+    ...(screenSize ? { screenSize } : {}),
+  }
 }
 
 /** Zoom y esquema de color tal como los ve la usuaria de ahora. */
@@ -107,10 +125,31 @@ export function readSettings(): UiSettings {
 /**
  * Guarda el zoom de la usuaria de ahora. En la pantalla de ingreso no se
  * guarda: Ctrl + / Ctrl − cambian el tamaño solo hasta que alguien entra.
+ * Elegir un porcentaje deja sin efecto el tamaño que tuviera.
  */
 function saveZoomForCurrentUser(stored: StoredSettings, zoom: number): StoredSettings {
   const key = currentZoomKey()
-  const updated: StoredSettings = key === null ? stored : { ...stored, zoomByUser: { ...stored.zoomByUser, [key]: zoom } }
+  if (key === null) {
+    writeStored(stored)
+    return stored
+  }
+  const screenSizeByUser = { ...stored.screenSizeByUser }
+  delete screenSizeByUser[key]
+  const updated: StoredSettings = {
+    ...stored,
+    zoomByUser: { ...stored.zoomByUser, [key]: zoom },
+    screenSizeByUser,
+  }
+  writeStored(updated)
+  return updated
+}
+
+/** Guarda el tamaño de la usuaria de ahora. En la pantalla de ingreso no se guarda. */
+function saveScreenSizeForCurrentUser(stored: StoredSettings, size: ScreenSize): StoredSettings {
+  const key = currentZoomKey()
+  const updated: StoredSettings = key === null
+    ? stored
+    : { ...stored, screenSizeByUser: { ...stored.screenSizeByUser, [key]: size } }
   writeStored(updated)
   return updated
 }
@@ -152,6 +191,14 @@ export function applyInitialZoom(): void {
   applyZoomToAll(readSettings().zoomFactor)
 }
 
+function changeScreenSize(next: ScreenSize): void {
+  const stored = readStored()
+  if (next === screenSizeOf(stored)) return
+  const settings = toUiSettings(saveScreenSizeForCurrentUser(stored, next))
+  applyZoomToAll(settings.zoomFactor)
+  notifyRenderer(IPC.UI_SETTINGS_CHANGED, settings)
+}
+
 function changeZoom(next: number): void {
   if (currentZoomKey() === null) return
   const stored = readStored()
@@ -161,9 +208,21 @@ function changeZoom(next: number): void {
   notifyRenderer(IPC.UI_SETTINGS_CHANGED, toUiSettings(updated))
 }
 
-function adjustZoom(delta: number): void {
-  const current = zoomOf(readStored())
-  changeZoom(Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, Math.round((current + delta) * 100) / 100)))
+/** Con un tamaño elegido, pasa al siguiente. Con el zoom en porcentaje, 10 puntos. */
+function adjustZoom(direction: 1 | -1): void {
+  const stored = readStored()
+  const size = screenSizeOf(stored)
+  if (size) {
+    changeScreenSize(stepScreenSize(size, direction))
+    return
+  }
+  const next = zoomOf(stored) + direction * STEP
+  changeZoom(Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, Math.round(next * 100) / 100)))
+}
+
+function resetZoom(): void {
+  if (screenSizeOf(readStored())) changeScreenSize(DEFAULT_SCREEN_SIZE)
+  else changeZoom(DEFAULT_ZOOM)
 }
 
 /**
@@ -194,13 +253,13 @@ export function hookZoomShortcuts(webContents: WebContents): void {
 
     if (input.code === 'Equal' || input.code === 'NumpadAdd') {
       event.preventDefault()
-      adjustZoom(+STEP)
+      adjustZoom(1)
     } else if (input.code === 'Minus' || input.code === 'NumpadSubtract') {
       event.preventDefault()
-      adjustZoom(-STEP)
+      adjustZoom(-1)
     } else if (input.code === 'Digit0' || input.code === 'Numpad0') {
       event.preventDefault()
-      changeZoom(DEFAULT_ZOOM)
+      resetZoom()
     }
   })
 }
@@ -229,13 +288,18 @@ export function registerUiSettingsHandlers(): void {
       return { ok: false, error: 'Payload inválido', code: 'INVALID_PAYLOAD' }
     }
     // Merge parcial: un cambio de zoom no debe resetear colorScheme (y viceversa).
-    const parsed = uiSettingsSchema.safeParse({ ...readSettings(), ...payload })
+    const current = readSettings()
+    const parsed = uiSettingsSchema.safeParse({ ...current, ...payload })
     if (!parsed.success) {
       log.error('[ipc:set-ui-settings] Payload inválido', parsed.error)
       return { ok: false, error: 'Payload inválido', code: 'INVALID_PAYLOAD' }
     }
-    const stored = readStored()
-    const updated = saveZoomForCurrentUser({ ...stored, colorScheme: parsed.data.colorScheme }, parsed.data.zoomFactor)
+    const stored = { ...readStored(), colorScheme: parsed.data.colorScheme }
+    // Un porcentaje distinto del actual reemplaza al tamaño; si no, el tamaño manda.
+    const pickedZoom = payload.zoomFactor !== undefined && parsed.data.zoomFactor !== current.zoomFactor
+    const updated = parsed.data.screenSize && !pickedZoom
+      ? saveScreenSizeForCurrentUser(stored, parsed.data.screenSize)
+      : saveZoomForCurrentUser(stored, parsed.data.zoomFactor)
     const settings = toUiSettings(updated)
     applyZoomToAll(settings.zoomFactor)
     applyWindowChrome(settings.colorScheme)

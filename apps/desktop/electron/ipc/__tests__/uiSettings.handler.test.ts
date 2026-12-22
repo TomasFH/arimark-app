@@ -21,7 +21,7 @@ vi.mock('electron-log', () => ({
 vi.mock('fs')
 
 import { ipcMain, BrowserWindow } from 'electron'
-import { registerUiSettingsHandlers, readSettings, applyInitialZoom, uiSettingsSchema } from '../uiSettings.handler'
+import { registerUiSettingsHandlers, readSettings, applyInitialZoom, hookZoomShortcuts, uiSettingsSchema } from '../uiSettings.handler'
 import { setActiveSession, type ActiveSession } from '../../activeSession'
 
 const SETTINGS_PATH = path.join('/tmp/test-ui-settings', 'ui-settings.json')
@@ -304,6 +304,73 @@ describe('uiSettings.handler', () => {
       expect(readSettings().colorScheme).toBe('dark')
       setActiveSession(null)
       expect(readSettings().colorScheme).toBe('dark')
+    })
+  })
+
+  // -------------------------------------------------------------------------
+  // Tamaño por usuaria (Chico / Normal / Grande / Muy grande)
+  // -------------------------------------------------------------------------
+
+  describe('tamaño por usuaria', () => {
+    function setup(extra: Record<string, unknown>) {
+      let content = stored(extra)
+      vi.mocked(fs.readFileSync).mockImplementation(() => content)
+      vi.mocked(fs.writeFileSync).mockImplementation((_p, data) => { content = String(data) })
+      const setZoomFactor = vi.fn()
+      vi.mocked(BrowserWindow.getAllWindows).mockReturnValue([{ webContents: { setZoomFactor } } as never])
+      registerUiSettingsHandlers()
+      setActiveSession(session('ana'))
+      return { setZoomFactor, set: (payload: unknown) => getHandler('ipc:set-ui-settings')({}, payload) }
+    }
+
+    function press(code: string): void {
+      let onInput: ((event: unknown, input: unknown) => void) | undefined
+      hookZoomShortcuts({ on: (_name: string, cb: typeof onInput) => { onInput = cb } } as never)
+      onInput?.({ preventDefault: vi.fn() }, { control: true, type: 'keyDown', code })
+    }
+
+    it('elegir un tamaño aplica su zoom y queda guardado solo para ella', () => {
+      const { setZoomFactor, set } = setup({ zoomByUser: { ana: 1.9, bea: 1.8 } })
+      expect(set({ screenSize: 'xlarge' })).toEqual({
+        ok: true, data: { zoomFactor: 1.4, screenSize: 'xlarge', colorScheme: 'light' },
+      })
+      expect(setZoomFactor).toHaveBeenLastCalledWith(1.4)
+      setActiveSession(session('bea'))
+      expect(readSettings()).toEqual({ zoomFactor: 1.8, colorScheme: 'light' })
+      setActiveSession(null)
+      expect(readSettings()).toEqual({ zoomFactor: 1.2, colorScheme: 'light' })
+    })
+
+    it('rechaza un tamaño que no existe', () => {
+      const { set } = setup({})
+      expect(set({ screenSize: 'gigante' })).toMatchObject({ ok: false, code: 'INVALID_PAYLOAD' })
+    })
+
+    it('cambiar el tema no toca el tamaño; elegir otro porcentaje lo reemplaza', () => {
+      const { set } = setup({ screenSizeByUser: { ana: 'large' } })
+      // La tuerca de los jefes manda el objeto entero.
+      set({ ...readSettings(), colorScheme: 'dark' })
+      expect(readSettings()).toEqual({ zoomFactor: 1.3, screenSize: 'large', colorScheme: 'dark' })
+      set({ ...readSettings(), zoomFactor: 1.5 })
+      expect(readSettings()).toEqual({ zoomFactor: 1.5, colorScheme: 'dark' })
+    })
+
+    it('con un tamaño elegido, Ctrl + y Ctrl − cambian de tamaño y Ctrl 0 vuelve a Normal', () => {
+      setup({ screenSizeByUser: { ana: 'large' } })
+      press('Equal')
+      expect(readSettings().screenSize).toBe('xlarge')
+      press('Equal')
+      expect(readSettings().screenSize).toBe('xlarge')
+      press('Digit0')
+      expect(readSettings().screenSize).toBe('normal')
+      press('Minus')
+      expect(readSettings().screenSize).toBe('small')
+    })
+
+    it('sin tamaño elegido, Ctrl + sigue moviendo el porcentaje', () => {
+      setup({ zoomByUser: { ana: 1.4 } })
+      press('Equal')
+      expect(readSettings()).toEqual({ zoomFactor: 1.5, colorScheme: 'light' })
     })
   })
 })
