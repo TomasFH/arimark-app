@@ -28,7 +28,7 @@ Orden acordado el 2026-12-12 (a la noche): **primero el 4 (deudas de proveedores
 
 ## Tamaño de pantalla (lo próximo, decidido el 2026-12-22)
 
-- Que las cajeras lean grande sin usar el zoom y sin que se rompan las pantallas. Lo decidido, el plan y las preguntas están en `docs/TAMANO_DE_PANTALLA.md`.
+- Que las cajeras lean grande sin usar el zoom y sin que se rompan las pantallas. Lo decidido y el plan están en `docs/TAMANO_DE_PANTALLA.md`.
 
 ## Tanda de rediseño (antes de la 1.0)
 
@@ -47,7 +47,7 @@ Anotado el 2026-12-13 y el 2026-12-14. Una sesión (o varias) dedicada a redise�
 
 ### Balanzas: revisar la configuración desde la app (pedido 2026-12-16)
 
-- Antes de la 1.0, probar con una Kretz enchufada (por TeamViewer) la receta de `docs/BALANZAS_CONFIGURAR_DESDE_LA_APP.md`: primero solo lecturas, después un cambio por vez con ticket de prueba. Puede que no entre en la app hasta después de la 1.0; lo importante es saber si anda.
+- Antes de la 1.0, probar con una Kretz enchufada (por TeamViewer) la receta de `docs/BALANZAS_CONFIGURAR_DESDE_LA_APP.md`: primero solo lecturas, después un cambio por vez con ticket de prueba. Puede que no entre en la app hasta después de la 1.0; lo importante es saber si anda. **El 2026-12-22 el desarrollador aclaró que no frena la 1.0:** si no sobra tiempo, la prueba también queda para después.
 
 ### Prioridad alta
 

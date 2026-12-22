@@ -26,7 +26,7 @@ Las cajeras usan la app con zoom cerca del 190 % (pantalla algo lejos, lentes). 
 - Afecta a casi toda la app: hay que mirar cada pantalla y ventana, y que quede igual o mejor.
 - Ejemplo de lo que busca: lo que se hizo en el Resumen de los jefes, donde había letra muy chica al lado de otra grande.
 
-## Plan (propuesto el 2026-12-22, falta que lo apruebe)
+## Plan (2026-12-22)
 
 ### Cómo está hoy
 
@@ -40,7 +40,8 @@ Cada tamaño junta dos cosas: un zoom moderado y una letra más grande. Así la 
 
 | Tamaño | Letra como hoy al | Zoom real | Letra aparte | Lugar en la pantalla |
 |---|---|---|---|---|
-| Normal | 140 % | 120 % | × 1,17 | 1600 × 900 |
+| Chico | 120 % | 105 % | × 1,14 | 1829 × 1029 |
+| Normal (por defecto) | 140 % | 120 % | × 1,17 | 1600 × 900 |
 | Grande | 165 % | 130 % | × 1,27 | 1477 × 831 |
 | Muy grande | 190 % | 140 % | × 1,36 | 1371 × 771 |
 
@@ -48,9 +49,9 @@ Con «Muy grande», las cajeras leerían como hoy al 190 % y tendrían el lugar 
 
 ### Pasos (cada uno con su commit y sus pruebas)
 
-1. **Prueba en dos pantallas:** la caja y «Cobrar venta», en los tres tamaños, en claro y en oscuro. El desarrollador la aprueba antes de seguir. Si la idea no convence, se cambia acá, no después de tocar todo.
+1. **Prueba en dos pantallas:** la caja y «Cobrar venta», en los cuatro tamaños, en claro y en oscuro. El desarrollador la aprueba antes de seguir. Si la idea no convence, se cambia acá, no después de tocar todo.
 2. **La base:** los tamaños de letra de `tailwind.config.ts` pasan a depender del Tamaño elegido, y los 260 en píxeles fijos pasan a esa escala. Nada de menos de 12 px.
-3. **El selector:** Normal / Grande / Muy grande en Ajustes de la caja y en la tuerca de los jefes, por usuaria. Ctrl + y Ctrl − cambian de tamaño; Ctrl 0 vuelve a Normal. Quien ya tenía zoom arranca en el tamaño más parecido.
+3. **El selector:** Chico / Normal / Grande / Muy grande en Ajustes de la caja y en la tuerca de los jefes, por usuaria. Ctrl + y Ctrl − cambian de tamaño; Ctrl 0 vuelve a Normal. Quien ya tenía zoom arranca en el tamaño más parecido.
 4. **Pantalla por pantalla,** por grupos, corrigiendo lo que se corte y emparejando letra chica con letra grande:
    - a. Caja, carga manual, Cobrar venta, Fiado.
    - b. Abrir turno, Cerrar caja, Caja cerrada, Consultar turno.
@@ -64,10 +65,10 @@ Con «Muy grande», las cajeras leerían como hoy al 190 % y tendrían el lugar 
 
 De los bocetos ya aprobados salen también, en 4a: formas de pago arriba y con color, nota cerrada, y carga manual en una fila.
 
-**Cómo se revisa cada pantalla:** los tres tamaños, en claro y en oscuro, simulando 1920 × 1080 y 1366 × 768, con listas largas y nombres largos. No se toca ninguna cuenta ni nada que guarde plata.
+**Cómo se revisa cada pantalla:** los cuatro tamaños, en claro y en oscuro, simulando 1920 × 1080 y 1366 × 768, con listas largas y nombres largos. No se toca ninguna cuenta ni nada que guarde plata.
 
-### Preguntas para arrancar
+### Respondido por el desarrollador (2026-12-22)
 
-1. **¿Los tres tamaños son 140 %, 165 % y 190 %?** En el boceto, «Grande» era como 190 % y «Muy grande», más todavía. Recomendado: 140 / 165 / 190, para que «Muy grande» sea lo que ya usan.
-2. **¿Se va el zoom en porcentaje?** Recomendado: sí. Quedan solo los tres tamaños, así nadie vuelve al 200 % y rompe las pantallas.
-3. **¿Va en la 0.9.0?** Recomendado: no. La 0.9.0 sale el 26/12 desde `pre-1.0` y esto va en el instalador siguiente.
+1. **Tamaños:** 140 / 165 / 190 para empezar. No hay forma de saberlo hasta verlo: se confirma con la prueba del paso 1.
+2. **El zoom en porcentaje se va.** Quedan los tamaños, más uno **«Chico»** por si alguien usa una pantalla muy grande. **Por defecto, Normal** (lo que hoy es 140 %).
+3. **0.9.0:** la idea es tenerlo listo para el 26/12 e incluirlo. Si no se llegó a probar del todo, la 0.9.0 sale sin esto. Por eso queda en su rama, sin unir a `pre-1.0`, hasta que él lo apruebe.
