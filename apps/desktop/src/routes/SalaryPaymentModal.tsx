@@ -502,7 +502,7 @@ export default function SalaryPaymentModal({ onClose, onPaid, isBoss = false }: 
                               setVoidReason('')
                               setVoidingId(payment.id)
                             }}
-                            className="shrink-0 rounded-md border border-danger/30 px-3 py-1.5 text-sm text-danger hover:bg-danger/10 transition-colors"
+                            className="shrink-0 rounded-lg border border-[color:color-mix(in_srgb,var(--danger-ink)_65%,transparent)] px-4 py-2 text-sm font-semibold text-danger-ink hover:bg-danger-soft transition-colors"
                           >
                             Anular pago
                           </button>
