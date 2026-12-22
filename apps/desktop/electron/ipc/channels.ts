@@ -8,6 +8,8 @@ export const IPC = {
   /** El usuario pidió cerrar la ventana (Alt+F4 o la X). */
   APP_QUIT_REQUESTED: 'ipc:app-quit-requested',
   CONFIRM_APP_QUIT: 'ipc:confirm-app-quit',
+  /** Copia una imagen de la ventana al portapapeles. */
+  COPY_SCREEN_IMAGE: 'ipc:copy-screen-image',
   GET_INIT_STATUS: 'ipc:get-init-status',
 
   // Hardware status

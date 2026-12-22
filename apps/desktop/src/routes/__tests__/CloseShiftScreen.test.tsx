@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import CloseShiftScreen from '../CloseShiftScreen'
 import type { CloseShiftPayload, ShiftSummary } from '../../types/hw-api'
@@ -54,6 +54,7 @@ describe('CloseShiftScreen — monto que queda', () => {
       getShiftSummary: vi.fn().mockResolvedValue({ ok: true, data: summary }),
       getDraftStockCount: vi.fn().mockResolvedValue({ ok: true, data: null }),
       closeShift: vi.fn().mockResolvedValue({ ok: true }),
+      copyScreenImage: vi.fn().mockResolvedValue({ ok: true }),
     } as unknown as typeof window.hw
   })
 
@@ -103,6 +104,8 @@ describe('CloseShiftScreen — monto que queda', () => {
     expect(await screen.findByRole('heading', { name: 'Caja cerrada' })).toBeInTheDocument()
     expect(screen.getByText('Queda en la caja')).toBeInTheDocument()
     expect(screen.getByRole('status')).toHaveTextContent('Faltó$30.000')
+    expect(window.hw.copyScreenImage).not.toHaveBeenCalled()
+    await waitFor(() => expect(window.hw.copyScreenImage).toHaveBeenCalledTimes(1))
     expect(onConfirmed).not.toHaveBeenCalled()
     expect(lastClosePayload()).toMatchObject({ closingCash: 0 })
     expect(lastClosePayload().billDenominations).toBeUndefined()

@@ -122,7 +122,7 @@ function salesLines(input: CloseRecapInput): CloseRecapLine[] {
   return lines
 }
 
-function ownersLines(input: CloseRecapInput, deliveredLabel: string): CloseRecapLine[] {
+function deliveryLines(input: CloseRecapInput, deliveredLabel: string): CloseRecapLine[] {
   const partial = input.partialDeliveredTotal ?? 0
   const sobre = input.sobreAparteTotal ?? 0
   if (partial <= 0 && sobre <= 0) return []
@@ -133,7 +133,7 @@ function ownersLines(input: CloseRecapInput, deliveredLabel: string): CloseRecap
   pushIfAny(lines, 'Entregas parciales', partial)
   pushIfAny(lines, 'Efectivo por digital', sobre)
   lines.push({
-    label: 'Total a los dueños',
+    label: 'Total entregado',
     value: formatRecapMoney(input.deliveredAmount + partial + sobre),
     total: true,
   })
@@ -167,7 +167,7 @@ function debtAndDepositLines(input: CloseRecapInput): CloseRecapLine[] {
 }
 
 export function buildCloseShiftRecap(input: CloseRecapInput): CloseShiftRecap {
-  const deliveredLabel = input.deliveredTo ? `Entregado a ${input.deliveredTo}` : 'Monto entregado'
+  const deliveredLabel = input.deliveredTo ? `Entregado al cerrar a ${input.deliveredTo}` : 'Entregado al cerrar'
   const account: CloseRecapLine[] = [
     { label: 'Efectivo esperado', value: formatRecapMoney(input.cashInHand) },
   ]
@@ -186,7 +186,7 @@ export function buildCloseShiftRecap(input: CloseRecapInput): CloseShiftRecap {
     left: { label: 'Queda en la caja', value: formatRecapMoney(input.countedRegister) },
     groups: [
       { title: `Ventas (${input.salesCount})`, lines: salesLines(input) },
-      { title: 'A los dueños', lines: ownersLines(input, deliveredLabel) },
+      { title: 'Entrega', lines: deliveryLines(input, deliveredLabel) },
       { title: 'Otros movimientos', lines: movementLines(input) },
       { title: 'Fiados y señas', lines: debtAndDepositLines(input) },
     ].filter(group => group.lines.length > 0),

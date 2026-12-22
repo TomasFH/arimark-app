@@ -52,25 +52,25 @@ describe('buildCloseShiftRecap', () => {
     expect(recap.notes).toBe('')
   })
 
-  it('suma las entregas parciales y el efectivo por digital al total a los dueños', () => {
+  it('suma las entregas parciales y el efectivo por digital al total entregado', () => {
     const recap = buildCloseShiftRecap(base({ partialDeliveredTotal: 3_000, deliveredAmount: 2_000, sobreAparteTotal: 500 }))
-    const owners = recap.groups.find(g => g.title === 'A los dueños')?.lines ?? []
-    expect(valueOf(owners, 'Monto entregado')).toBe(formatRecapMoney(2_000))
-    expect(valueOf(owners, 'Entregas parciales')).toBe(formatRecapMoney(3_000))
-    expect(valueOf(owners, 'Efectivo por digital')).toBe(formatRecapMoney(500))
-    expect(valueOf(owners, 'Total a los dueños')).toBe(formatRecapMoney(5_500))
+    const delivery = recap.groups.find(g => g.title === 'Entrega')?.lines ?? []
+    expect(valueOf(delivery, 'Entregado al cerrar')).toBe(formatRecapMoney(2_000))
+    expect(valueOf(delivery, 'Entregas parciales')).toBe(formatRecapMoney(3_000))
+    expect(valueOf(delivery, 'Efectivo por digital')).toBe(formatRecapMoney(500))
+    expect(valueOf(delivery, 'Total entregado')).toBe(formatRecapMoney(5_500))
   })
 
-  it('la entrega al cerrar arma la cuenta y, sola, no repite la tarjeta de los dueños', () => {
+  it('la entrega al cerrar arma la cuenta y, sola, no repite la tarjeta de la entrega', () => {
     const recap = buildCloseShiftRecap(base({
       deliveredAmount: 5_000, deliveredTo: 'Marcos', countedRegister: 9_000, diff: -1_000,
     }))
     expect(recap.account).toEqual([
       { label: 'Efectivo esperado', value: formatRecapMoney(15_000) },
-      { label: 'Entregado a Marcos', value: `− ${formatRecapMoney(5_000)}`, freeText: true },
+      { label: 'Entregado al cerrar a Marcos', value: `− ${formatRecapMoney(5_000)}`, freeText: true },
       { label: 'Debería quedar', value: formatRecapMoney(10_000), total: true },
     ])
-    expect(recap.groups.some(g => g.title === 'A los dueños')).toBe(false)
+    expect(recap.groups.some(g => g.title === 'Entrega')).toBe(false)
   })
 
   it('muestra lo vendido a cuenta de proveedor, solo si hubo', () => {

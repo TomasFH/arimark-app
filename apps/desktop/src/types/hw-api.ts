@@ -2022,6 +2022,8 @@ export interface HwApi {
   /** Alt+F4 o la X: el main pide confirmación antes de cerrar. */
   onAppQuitRequested: (cb: () => void) => () => void
   confirmAppQuit: () => Promise<IpcResult>
+  /** Copia al portapapeles una imagen de lo que se ve en la ventana. */
+  copyScreenImage: () => Promise<IpcResult>
 
   /** Retorna el estado de inicialización (licencia, activación, config del negocio) */
   getInitStatus: () => Promise<IpcResult<InitStatus>>

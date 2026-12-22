@@ -10,6 +10,7 @@ const hw: HwApi = {
     return () => ipcRenderer.removeListener(IPC.APP_QUIT_REQUESTED, listener)
   },
   confirmAppQuit: () => ipcRenderer.invoke(IPC.CONFIRM_APP_QUIT),
+  copyScreenImage: () => ipcRenderer.invoke(IPC.COPY_SCREEN_IMAGE),
 
   getInitStatus: () => ipcRenderer.invoke(IPC.GET_INIT_STATUS),
 

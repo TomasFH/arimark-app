@@ -126,7 +126,7 @@ export default function PartialDeliveryModal({ onCancel, onSaved }: Props) {
     >
       <p className="mb-4 text-sm text-muted">
         Plata que se lleva un jefe antes del cierre. Se resta de la caja ahora y, al cerrar,
-        se suma a lo entregado a los dueños.
+        se suma al total entregado.
       </p>
 
       <div className="mb-4 space-y-1">

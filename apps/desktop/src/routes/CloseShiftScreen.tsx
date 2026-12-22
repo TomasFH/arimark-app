@@ -26,14 +26,16 @@ import {
 import { buildCloseShiftRecap, type CloseRecapLine, type CloseShiftRecap } from '../lib/closeShiftRecap'
 import { ventaCountLabel } from '../lib/shiftSaleTally'
 import type { BillLine, ShiftSummary } from '../types/hw-api'
+import { showAppToast } from '../components/ui/AppToast'
+import { copyScreenImage } from '../lib/copyScreen'
 
 import { heldCartTotal, loadHeldCarts } from '../lib/heldCarts'
 
 const BILL_MODE_KEY = 'close-shift-bill-mode'
 
-/** Gris con tilde si dio bien; rojo si faltó; ámbar si sobró (como en el Historial). */
+/** Verde con tilde si dio bien; rojo si faltó; ámbar si sobró (como en el Historial). */
 const LIVE_STATUS_TONE: Record<ShiftCashStatus['kind'], string> = {
-  ok: 'text-muted',
+  ok: 'text-success-ink',
   short: 'text-danger',
   over: 'text-warning',
 }
@@ -506,7 +508,7 @@ export default function CloseShiftScreen({ onConfirmed, onCancel, storeId }: Pro
                   </div>
                 )}
                 <div className="flex items-baseline justify-between gap-3">
-                  <span className="min-w-0 truncate text-ink" title="Lo que se entrega ahora, más lo entregado durante el turno, más el sobre">Total a los dueños</span>
+                  <span className="min-w-0 truncate text-ink" title="Lo que se entrega ahora, más lo entregado durante el turno, más el sobre">Total entregado</span>
                   <span className="shrink-0 font-semibold tabular-nums text-ink">
                     {fmt(totalToOwners)}
                   </span>
@@ -680,7 +682,7 @@ export default function CloseShiftScreen({ onConfirmed, onCancel, storeId }: Pro
                   </div>
                 )}
                 <div className="flex justify-between gap-3">
-                  <span className="min-w-0 truncate text-ink">Total a los dueños</span>
+                  <span className="min-w-0 truncate text-ink">Total entregado</span>
                   <span className="shrink-0 font-semibold text-ink">
                     {fmt(totalToOwners)}
                   </span>
@@ -713,20 +715,36 @@ export default function CloseShiftScreen({ onConfirmed, onCancel, storeId }: Pro
 // Componentes internos
 // ---------------------------------------------------------------------------
 
+const COPY_IMAGE_DELAY_MS = 400
+
 /** Resumen final: a la izquierda el detalle del turno; a la derecha cómo dio la caja y la cuenta. */
 function ClosedRecap({ recap, onFinish }: { recap: CloseShiftRecap; onFinish: () => void }) {
+  const rootRef = useRef<HTMLDivElement>(null)
+
+  // La imagen queda copiada sola, lista para pegar en WhatsApp. Espera a que se vaya la ventana de confirmar.
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      if (!rootRef.current) return
+      void copyScreenImage(rootRef.current).then(copied => {
+        if (copied) showAppToast('Imagen copiada. Pegala en WhatsApp con Ctrl + V.')
+        else showAppToast('La imagen no se copió. Sacá la captura a mano.', 'warning')
+      })
+    }, COPY_IMAGE_DELAY_MS)
+    return () => clearTimeout(timer)
+  }, [])
+
   const { result } = recap
   // Con cantidad impar, la última tarjeta (o las notas) ocupa el renglón entero.
   const lastFillsRow = (recap.groups.length + (recap.notes ? 1 : 0)) % 2 === 1
   return (
-    <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-app text-ink">
+    <div ref={rootRef} className="flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-app text-ink">
       <div className="flex shrink-0 items-baseline justify-between gap-4 border-b border-line bg-panel px-6 py-3">
         <h1 className="text-2xl font-bold">Caja cerrada</h1>
         <p className="text-base text-muted">{recap.shiftLabel} · quedó registrado</p>
       </div>
 
       <div className="mx-auto flex min-h-0 w-full max-w-[1600px] flex-1">
-        <div className="min-h-0 min-w-0 flex-1 overflow-y-auto p-4">
+        <div data-capture-fit className="min-h-0 min-w-0 flex-1 overflow-y-auto p-4">
           <div className={`grid grid-cols-2 gap-4 ${lastFillsRow ? '[&>*:last-child]:col-span-2' : ''}`}>
             {recap.groups.map(group => (
               <section key={group.title} className="min-w-0 rounded-xl border border-line bg-panel p-4">
@@ -744,7 +762,7 @@ function ClosedRecap({ recap, onFinish }: { recap: CloseShiftRecap; onFinish: ()
         </div>
 
         <aside className="flex min-h-0 w-80 shrink-0 flex-col border-l border-line bg-panel xl:w-[26rem]">
-          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
+          <div data-capture-fit className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
             <div role="status" className={`rounded-xl px-5 py-4 ${RESULT_TONE[result.kind]}`}>
               {result.kind === 'ok' ? (
                 <>
