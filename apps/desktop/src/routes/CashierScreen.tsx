@@ -1060,7 +1060,8 @@ export default function CashierScreen({
 
   /** El renglón chico ya lo dice; si igual se intenta cobrar, sale un aviso que lo explica. */
   function warnPendingCatalog() {
-    showAppToast('No se puede cobrar: hay un ticket sin producto. Buscalo en «Asignar producto».', 'danger')
+    showAppToast('No se puede cobrar: hay un ticket sin producto. Asignale uno para seguir.', 'danger')
+    document.querySelector<HTMLInputElement>('[data-assign-product]')?.focus()
   }
 
   async function handleConfirmSale(

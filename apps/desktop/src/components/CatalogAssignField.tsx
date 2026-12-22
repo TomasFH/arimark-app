@@ -59,8 +59,11 @@ export default function CatalogAssignField({ products, onAssign }: Props) {
 
   return (
     <div className="relative mt-1 min-w-0">
-      <label className="mb-0.5 block text-[10px] text-muted">Asignar producto</label>
+      <label className="mb-1 block text-sm font-medium text-ink">Asignar producto</label>
       <input
+        data-assign-product
+        aria-label="Asignar producto"
+        placeholder="Nombre o PLU"
         type="text"
         value={query}
         maxLength={40}
@@ -76,7 +79,7 @@ export default function CatalogAssignField({ products, onAssign }: Props) {
           blurTimer.current = setTimeout(() => setOpen(false), 150)
         }}
         onKeyDownCapture={handleKeyDownCapture}
-        className="w-full min-w-0 rounded-md border border-line bg-app px-2 py-1 text-xs text-ink focus:border-line-accent focus:outline-none"
+        className="w-full min-w-0 rounded-lg border border-danger bg-input px-3 py-1.5 text-sm text-ink placeholder:text-muted focus:border-line-accent focus:outline-none"
       />
       {listOpen && (
         <ul className="mt-1 max-h-40 w-full overflow-y-auto rounded-md border border-line bg-panel">
@@ -98,12 +101,12 @@ export default function CatalogAssignField({ products, onAssign }: Props) {
                     marked ? 'bg-accent-soft' : 'hover:bg-hover'
                   }`}
                 >
-                  <span className="shrink-0 text-[10px] font-bold text-muted">{product.pluNumber}</span>
-                  <span className="min-w-0 flex-1 truncate text-[10px] text-ink" title={product.name}>
+                  <span className="shrink-0 text-xs font-bold text-muted">{product.pluNumber}</span>
+                  <span className="min-w-0 flex-1 truncate text-sm text-ink" title={product.name}>
                     {product.name}
                   </span>
                   {product.price != null && (
-                    <span className="shrink-0 text-[10px] text-muted">
+                    <span className="shrink-0 text-xs text-muted">
                       {formatARS(product.price)}/{product.unit === 'unit' ? 'u.' : 'kg'}
                     </span>
                   )}
