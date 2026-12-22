@@ -618,7 +618,7 @@ export default function SpecialCustomersScreen({ onBack, onLogout, isAdmin = fal
           enabled={!formSaving}
           className="fixed inset-0 z-40 bg-black/70 flex items-end sm:items-center justify-center p-0 sm:p-4"
         >
-          <div className="w-full sm:max-w-lg bg-raised rounded-t-2xl sm:rounded-2xl border border-line max-h-[92vh] overflow-y-auto">
+          <div className="w-full sm:max-w-lg bg-panel rounded-t-2xl sm:rounded-2xl border border-line max-h-[92vh] overflow-y-auto">
             <div className="px-5 py-4 border-b border-line flex items-center justify-between gap-2 min-w-0">
               <h2 className="min-w-0 flex-1 truncate text-base font-semibold" title={editingCustomer ? 'Editar cliente especial' : 'Nuevo cliente especial'}>
                 {editingCustomer ? 'Editar cliente especial' : 'Nuevo cliente especial'}

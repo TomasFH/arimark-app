@@ -270,7 +270,7 @@ export default function StockCountHistoryScreen({ onBack, onLogout }: Props) {
           onClose={() => setDetail(null)}
           className="fixed inset-0 z-40 flex items-center justify-center bg-black/70 p-4"
         >
-          <div className="w-full max-w-lg max-h-[85vh] flex flex-col rounded-xl border border-line bg-raised shadow-2xl">
+          <div className="w-full max-w-lg max-h-[85vh] flex flex-col rounded-xl border border-line bg-panel shadow-2xl">
             <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-line">
               <div className="min-w-0 flex-1">
                 <h2 className="text-sm font-bold truncate">Detalle del conteo</h2>
@@ -285,7 +285,7 @@ export default function StockCountHistoryScreen({ onBack, onLogout }: Props) {
               </div>
               <ModalCloseButton onClick={() => setDetail(null)} />
             </div>
-            <div className="shrink-0 px-4 pt-3 pb-2 bg-raised border-b border-line">
+            <div className="shrink-0 px-4 pt-3 pb-2 bg-panel border-b border-line">
               {!detailLoading && detail && (
                 <input
                   type="text"

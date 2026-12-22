@@ -524,7 +524,7 @@ export default function PluManagerPanel() {
           enabled={!deleting}
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-4"
         >
-          <div className="w-full max-w-sm rounded-2xl border border-red-900/60 bg-app p-5 shadow-2xl">
+          <div className="w-full max-w-sm rounded-2xl border border-red-900/60 bg-panel p-5 shadow-2xl">
             <div className="flex items-start gap-2 min-w-0">
               <p className="min-w-0 flex-1 text-sm font-semibold text-ink">Confirmar borrado de PLU</p>
               <ModalCloseButton onClick={() => setDeleteCandidate(null)} disabled={deleting} />

@@ -153,7 +153,7 @@ export default function ProductsListModal({ storeId, storeName, onClose, onOpenF
       onClose={onClose}
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm"
     >
-      <div className="flex flex-col bg-raised border border-line rounded-xl shadow-2xl w-full max-w-4xl max-h-[80vh]">
+      <div className="flex flex-col bg-panel border border-line rounded-xl shadow-2xl w-full max-w-4xl max-h-[80vh]">
         <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-3">
           <div className="min-w-0 flex-1">
             <h2 className="text-sm font-bold text-ink">Catálogo de productos</h2>
@@ -225,39 +225,39 @@ export default function ProductsListModal({ storeId, storeName, onClose, onOpenF
                   <thead>
                     <tr>
                       <th
-                        className="bg-raised px-5 py-2 text-left font-semibold text-muted cursor-pointer hover:text-ink select-none shadow-[0_1px_0_0] shadow-[var(--border)]"
+                        className="bg-panel px-5 py-2 text-left font-semibold text-muted cursor-pointer hover:text-ink select-none shadow-[0_1px_0_0] shadow-[var(--border)]"
                         onClick={() => handleSort('pluNumber')}
                       >
                         PLU <SortIcon col="pluNumber" />
                       </th>
                       <th
-                        className="bg-raised px-3 py-2 text-left font-semibold text-muted cursor-pointer hover:text-ink select-none shadow-[0_1px_0_0] shadow-[var(--border)]"
+                        className="bg-panel px-3 py-2 text-left font-semibold text-muted cursor-pointer hover:text-ink select-none shadow-[0_1px_0_0] shadow-[var(--border)]"
                         onClick={() => handleSort('name')}
                       >
                         Producto <SortIcon col="name" />
                       </th>
                       <th
-                        className="bg-raised px-3 py-2 text-right font-semibold text-muted cursor-pointer hover:text-ink select-none shadow-[0_1px_0_0] shadow-[var(--border)]"
+                        className="bg-panel px-3 py-2 text-right font-semibold text-muted cursor-pointer hover:text-ink select-none shadow-[0_1px_0_0] shadow-[var(--border)]"
                         onClick={() => handleSort('price')}
                       >
                         Precio <SortIcon col="price" />
                       </th>
                       <th
-                        className="bg-raised px-3 py-2 text-left font-semibold text-muted cursor-pointer hover:text-ink select-none shadow-[0_1px_0_0] shadow-[var(--border)]"
+                        className="bg-panel px-3 py-2 text-left font-semibold text-muted cursor-pointer hover:text-ink select-none shadow-[0_1px_0_0] shadow-[var(--border)]"
                         onClick={() => handleSort('category')}
                       >
                         Cat. <SortIcon col="category" />
                       </th>
-                      <th className="bg-raised px-3 py-2 text-right font-semibold text-muted shadow-[0_1px_0_0] shadow-[var(--border)]">
+                      <th className="bg-panel px-3 py-2 text-right font-semibold text-muted shadow-[0_1px_0_0] shadow-[var(--border)]">
                         Unidad
                       </th>
                       <th
-                        className="bg-raised px-2 py-2 text-center font-semibold text-muted cursor-pointer hover:text-ink select-none shadow-[0_1px_0_0] shadow-[var(--border)]"
+                        className="bg-panel px-2 py-2 text-center font-semibold text-muted cursor-pointer hover:text-ink select-none shadow-[0_1px_0_0] shadow-[var(--border)]"
                         onClick={() => handleSort('available')}
                       >
                         Disp. <SortIcon col="available" />
                       </th>
-                      <th className="bg-raised px-3 py-2 shadow-[0_1px_0_0] shadow-[var(--border)]" />
+                      <th className="bg-panel px-3 py-2 shadow-[0_1px_0_0] shadow-[var(--border)]" />
                     </tr>
                   </thead>
                 </table>

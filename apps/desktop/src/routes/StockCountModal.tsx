@@ -486,7 +486,7 @@ export default function StockCountModal({ onClose, storeId, countDate, onSaved }
       overlay={!saving}
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4"
     >
-      <div className="flex flex-col bg-raised border border-line rounded-xl shadow-2xl w-full max-w-3xl max-h-[90vh]">
+      <div className="flex flex-col bg-panel border border-line rounded-xl shadow-2xl w-full max-w-3xl max-h-[90vh]">
         <div className="flex items-center justify-between gap-2 min-w-0 border-b border-line px-5 py-3">
           <div className="min-w-0 flex-1">
             <h2 className="text-sm font-bold text-ink truncate">Conteo de stock</h2>
@@ -520,7 +520,7 @@ export default function StockCountModal({ onClose, storeId, countDate, onSaved }
           </div>
         ) : (
           <>
-            <div className="shrink-0 px-4 pt-3 pb-2 bg-raised border-b border-line space-y-2">
+            <div className="shrink-0 px-4 pt-3 pb-2 bg-panel border-b border-line space-y-2">
               {needsStorePicker && (
                 <div
                   ref={storePickerRef}
@@ -829,7 +829,7 @@ export default function StockCountModal({ onClose, storeId, countDate, onSaved }
           enabled={!saving}
           className="fixed inset-0 z-[60] bg-black/70 flex items-center justify-center p-4"
         >
-          <div className="bg-raised rounded-2xl border border-line w-full max-w-sm p-6 space-y-4 shadow-xl">
+          <div className="bg-panel rounded-2xl border border-line w-full max-w-sm p-6 space-y-4 shadow-xl">
             <div className="flex items-start gap-2 min-w-0">
             <h2 className="min-w-0 flex-1 text-base font-semibold text-ink">
               {countStatus === 'final' ? '¿Guardar los cambios?' : '¿Finalizar el conteo?'}
@@ -868,7 +868,7 @@ export default function StockCountModal({ onClose, storeId, countDate, onSaved }
           enabled={!saving}
           className="fixed inset-0 z-[60] bg-black/70 flex items-center justify-center p-4"
         >
-          <div className="bg-raised rounded-2xl border border-line w-full max-w-sm p-6 space-y-4 shadow-xl">
+          <div className="bg-panel rounded-2xl border border-line w-full max-w-sm p-6 space-y-4 shadow-xl">
             <div className="flex items-start gap-2 min-w-0">
             <h2 className="min-w-0 flex-1 text-base font-semibold text-ink">
               {countStatus === 'final' ? '¿Descartar los cambios?' : '¿Borrar lo anotado?'}
