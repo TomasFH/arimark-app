@@ -125,8 +125,9 @@ function FigureButton({
 
 function ExpenseList({ rows, showStore }: { rows: ExpenseRow[]; showStore: boolean }) {
   return (
+    // Los títulos y la fecha del día que se está mirando quedan fijos arriba.
     <div className={cx('grid gap-x-4', showStore ? EXPENSE_COLS : EXPENSE_COLS_ONE_STORE)} role="table">
-      <div className="col-span-full grid grid-cols-subgrid items-end bg-panel px-2 pb-2 text-sm xl:sticky xl:top-0 xl:z-10 font-medium text-muted" role="row">
+      <div className="col-span-full grid grid-cols-subgrid sticky top-0 z-10 h-8 items-center border-b border-line bg-panel px-2 text-sm font-medium text-muted" role="row">
         <span>Concepto</span>
         <span>Proveedor</span>
         <span className="text-right">Monto</span>
@@ -135,7 +136,7 @@ function ExpenseList({ rows, showStore }: { rows: ExpenseRow[]; showStore: boole
       </div>
       {expenseDays(rows).map(day => (
         <div key={day.ymd} className="col-span-full grid grid-cols-subgrid">
-          <p className="col-span-full grid grid-cols-subgrid items-baseline border-t border-line bg-app/60 px-2 py-1.5 text-sm font-semibold tabular-nums text-muted">
+          <p className="col-span-full grid grid-cols-subgrid sticky top-[31px] z-[5] items-baseline border-b border-line-strong bg-app px-2 py-2 text-sm font-semibold tabular-nums text-ink">
             <span className="col-span-2">{dayLabel(day.ymd)}</span>
             <span className="whitespace-nowrap text-right">{formatARS(day.total)}</span>
           </p>
@@ -145,7 +146,7 @@ function ExpenseList({ rows, showStore }: { rows: ExpenseRow[]; showStore: boole
               <div
                 key={row.id}
                 role="row"
-                className="col-span-full grid grid-cols-subgrid items-center border-t border-line px-2 py-2"
+                className="col-span-full grid grid-cols-subgrid items-center border-b border-line px-2 py-2"
               >
                 <span className="line-clamp-2 min-w-0 text-base leading-snug text-ink" title={row.concept}>{row.concept}</span>
                 <span className="line-clamp-2 min-w-0 text-base leading-snug text-muted" title={row.providerName}>{row.providerName}</span>
@@ -277,7 +278,8 @@ export function SummaryExpensesPanel({
               ? <p className="py-6 text-center text-base text-muted">No hay gastos de este tipo.</p>
               : loading || detail.gap ? null : <p className="py-6 text-center text-base text-muted">No hay gastos en este período.</p>
           ) : (
-            <div key={origin ?? 'todos'} className={PANEL_SCROLL}>
+            // El margen de la barra es el alto de los títulos: arranca donde empieza la lista.
+            <div key={origin ?? 'todos'} className={cx(PANEL_SCROLL, 'xl:[&::-webkit-scrollbar-track]:mt-8')}>
               <ExpenseList rows={rows} showStore={showStore} />
             </div>
           )}
