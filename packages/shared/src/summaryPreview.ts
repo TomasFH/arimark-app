@@ -115,7 +115,7 @@ const EXPENSE_SAMPLES: Array<{ concept: string; providerName: string | null; amo
   { concept: 'Vale: Mauri', providerName: null, amount: 30_000, notes: 'Adelanto' },
   { concept: 'Mercadería: Pollo', providerName: 'Avícola del Norte', amount: 246_000, notes: null },
   { concept: 'Limpieza', providerName: null, amount: 9_800, notes: 'Lavandina y detergente' },
-  { concept: 'Flete', providerName: null, amount: 25_000, notes: null },
+  { concept: 'Flete', providerName: null, amount: 25_000, notes: 'Lo pidieron de urgencia porque el camión del frigorífico no llegaba. Fueron dos viajes: el primero a la mañana con las medias y el segundo a la tarde con los cajones de pollo. El fletero cobra aparte si espera más de media hora, así que conviene avisarle con tiempo la próxima vez.' },
   { concept: 'Vale: Lucho', providerName: null, amount: 15_000, notes: null },
   { concept: 'Mercadería: Chorizo, Morcilla, Salchicha parrillera', providerName: 'Fiambres del Sur Distribuidora', amount: 97_300, notes: null },
   { concept: 'Luz', providerName: 'Edesur', amount: 86_400, notes: null },

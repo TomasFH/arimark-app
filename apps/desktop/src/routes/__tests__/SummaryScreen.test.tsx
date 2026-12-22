@@ -842,8 +842,6 @@ describe('SummaryScreen', () => {
     expect(screen.getByRole('button', { name: /Otros gastos/ })).toHaveTextContent('1 gasto')
     const bars = screen.getByRole('heading', { name: 'En qué se fue' }).closest('section')!
     expect(within(bars).getByText('Hielo')).toBeInTheDocument()
-    await user.click(within(bars).getByRole('button', { name: 'Tipo' }))
-    expect(within(bars).getByText('Otros gastos')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /Mercadería/ }))
     expect(screen.getByRole('heading', { name: 'Mercadería' })).toBeInTheDocument()
     expect(screen.getByText('No hay gastos de este tipo.')).toBeInTheDocument()

@@ -3,11 +3,10 @@
  * abajo la lista por fecha y, al costado, en qué se fue la plata con barras.
  * Tocar una tarjeta de tipo filtra la lista y las barras.
  */
-import { type ExpenseOrigin, type ExpenseRow, type ExpenseSummaryView } from '@carniceria/shared'
-import { cx } from '../../components/ui'
+import { useState } from 'react'
+import { expenseGroupKey, type ExpenseOrigin, type ExpenseRow, type ExpenseSummaryView } from '@carniceria/shared'
+import { NoteText, cx } from '../../components/ui'
 import { formatARS } from '../../lib/datetime'
-
-export type ExpenseGroupBy = 'concepto' | 'proveedor' | 'tipo'
 
 const ORIGIN_LABELS: Record<ExpenseOrigin, string> = {
   Mercadería: 'Mercadería',
@@ -18,11 +17,8 @@ const ORIGIN_LABELS: Record<ExpenseOrigin, string> = {
 
 const ORIGIN_ORDER: ExpenseOrigin[] = ['Mercadería', 'Salario', 'Vale', 'Gasto']
 
-const GROUP_LABELS: Record<ExpenseGroupBy, string> = {
-  concepto: 'Concepto',
-  proveedor: 'Proveedor',
-  tipo: 'Tipo',
-}
+/** Los renglones de «En qué se fue» que se ven sin tocar «Ver todos». */
+const SPENDING_VISIBLE = 10
 
 const EXPENSE_COLS = 'grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_auto_minmax(0,0.9fr)_fit-content(9rem)]'
 const EXPENSE_COLS_ONE_STORE = 'grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_auto_minmax(0,1.2fr)]'
@@ -48,17 +44,49 @@ function expenseDays(rows: ExpenseRow[]): { ymd: string; rows: ExpenseRow[]; tot
   return days
 }
 
-/** Grupos de mayor a menor, para las barras. */
-export function expenseBars(rows: ExpenseRow[], by: ExpenseGroupBy): { key: string; label: string; amount: number }[] {
-  const groups = new Map<string, { key: string; label: string; amount: number }>()
-  for (const row of rows) {
-    const label = by === 'concepto' ? row.concept : by === 'proveedor' ? row.providerName : ORIGIN_LABELS[row.origin]
-    const key = label.trim().toLowerCase().replace(/\s+/g, ' ')
-    const current = groups.get(key) ?? { key, label, amount: 0 }
-    current.amount += row.amount
-    groups.set(key, current)
+export interface ExpenseSpending {
+  key: string
+  label: string
+  /** Qué fue, debajo del nombre. Null si el nombre ya lo dice. */
+  detail: string | null
+  amount: number
+}
+
+function spendingOf(row: ExpenseRow, byPerson: boolean): { key: string; label: string; detail: string | null } {
+  if (row.origin === 'Salario' || row.origin === 'Vale') {
+    const person = row.concept.replace(/^[^:]*:\s*/, '') || row.concept
+    return byPerson
+      ? { key: `persona:${expenseGroupKey(person)}`, label: person, detail: null }
+      : { key: `tipo:${row.origin}`, label: ORIGIN_LABELS[row.origin], detail: person }
   }
-  return [...groups.values()].sort((a, b) => b.amount - a.amount || a.label.localeCompare(b.label, 'es'))
+  if (row.providerName !== 'Sin proveedor') {
+    return {
+      key: `proveedor:${expenseGroupKey(row.providerName)}`,
+      label: row.providerName,
+      detail: row.origin === 'Mercadería' ? 'Mercadería' : row.concept,
+    }
+  }
+  if (row.origin === 'Mercadería') return { key: 'mercaderia', label: 'Mercadería sin proveedor', detail: null }
+  return { key: `concepto:${expenseGroupKey(row.concept)}`, label: row.concept, detail: null }
+}
+
+/**
+ * En qué se fue la plata, de mayor a menor. Cada gasto entra en un solo renglón,
+ * así la suma da el total: el proveedor si tiene; si no, el concepto. Los sueldos
+ * y los vales van juntos, salvo al mirar solo ese tipo, que se ve cada persona.
+ */
+export function expenseSpending(rows: ExpenseRow[], origin: ExpenseOrigin | null): ExpenseSpending[] {
+  const groups = new Map<string, { key: string; label: string; amount: number; details: Map<string, string> }>()
+  for (const row of rows) {
+    const { key, label, detail } = spendingOf(row, origin != null)
+    const group = groups.get(key) ?? { key, label, amount: 0, details: new Map<string, string>() }
+    group.amount += row.amount
+    if (detail) group.details.set(expenseGroupKey(detail), detail)
+    groups.set(key, group)
+  }
+  return [...groups.values()]
+    .map(({ key, label, amount, details }) => ({ key, label, amount, detail: [...details.values()].join(', ') || null }))
+    .sort((a, b) => b.amount - a.amount || a.label.localeCompare(b.label, 'es'))
 }
 
 function FigureButton({
@@ -123,7 +151,7 @@ function ExpenseList({ rows, showStore }: { rows: ExpenseRow[]; showStore: boole
                 <span className="line-clamp-2 min-w-0 text-base leading-snug text-ink" title={row.concept}>{row.concept}</span>
                 <span className="line-clamp-2 min-w-0 text-base leading-snug text-muted" title={row.providerName}>{row.providerName}</span>
                 <span className="whitespace-nowrap text-right text-base font-medium tabular-nums text-ink">{formatARS(row.amount)}</span>
-                <span className="line-clamp-2 min-w-0 text-base leading-snug text-muted" title={note}>{note}</span>
+                <NoteText text={note} className="text-base text-muted" />
                 {showStore && (
                   <span className="line-clamp-2 min-w-0 text-base leading-snug text-muted" title={row.storeName}>{row.storeName}</span>
                 )}
@@ -136,48 +164,25 @@ function ExpenseList({ rows, showStore }: { rows: ExpenseRow[]; showStore: boole
   )
 }
 
-function ExpenseBars({
-  rows,
-  groupBy,
-  onGroupBy,
-}: {
-  rows: ExpenseRow[]
-  groupBy: ExpenseGroupBy
-  onGroupBy: (by: ExpenseGroupBy) => void
-}) {
-  const bars = expenseBars(rows, groupBy)
+function ExpenseBars({ rows, origin }: { rows: ExpenseRow[]; origin: ExpenseOrigin | null }) {
+  const [all, setAll] = useState(false)
+  const bars = expenseSpending(rows, origin)
   const top = bars[0]?.amount ?? 0
+  const shown = all ? bars : bars.slice(0, SPENDING_VISIBLE)
   return (
     <section aria-labelledby="summary-expense-bars" className="min-w-0 rounded-xl border border-line bg-panel p-4">
-      <div className="mb-3 flex min-w-0 items-center gap-2">
-        <h3 id="summary-expense-bars" className="min-w-0 flex-1 truncate text-sm font-semibold text-ink">En qué se fue</h3>
-        <div role="group" aria-label="Agrupar por" className="flex shrink-0 rounded-lg border border-line p-0.5">
-          {(Object.keys(GROUP_LABELS) as ExpenseGroupBy[]).map(by => (
-            <button
-              key={by}
-              type="button"
-              aria-pressed={groupBy === by}
-              onClick={() => onGroupBy(by)}
-              className={cx(
-                'rounded-md px-2 py-0.5 text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
-                groupBy === by ? 'bg-hover font-semibold text-ink' : 'text-muted hover:text-ink',
-              )}
-            >
-              {GROUP_LABELS[by]}
-            </button>
-          ))}
-        </div>
-      </div>
+      <h3 id="summary-expense-bars" className="mb-3 truncate text-base font-semibold text-ink">En qué se fue</h3>
       {bars.length === 0 ? (
         <p className="text-base text-muted">Sin gastos.</p>
       ) : (
         <ul className="space-y-3">
-          {bars.map(bar => (
+          {shown.map(bar => (
             <li key={bar.key} className="min-w-0">
               <div className="flex min-w-0 items-baseline gap-2">
                 <span className="min-w-0 flex-1 truncate text-base text-ink" title={bar.label}>{bar.label}</span>
                 <span className="shrink-0 text-base font-medium tabular-nums text-ink">{formatARS(bar.amount)}</span>
               </div>
+              {bar.detail && <p className="truncate text-sm text-muted" title={bar.detail}>{bar.detail}</p>}
               <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-hover" aria-hidden="true">
                 <div
                   className="h-full rounded-full bg-[color:var(--text-subtle)]"
@@ -188,6 +193,15 @@ function ExpenseBars({
           ))}
         </ul>
       )}
+      {bars.length > SPENDING_VISIBLE && (
+        <button
+          type="button"
+          onClick={() => setAll(value => !value)}
+          className="mt-3 rounded text-sm text-ink underline underline-offset-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+        >
+          {all ? 'Ver menos' : `Ver todos (${bars.length})`}
+        </button>
+      )}
     </section>
   )
 }
@@ -196,8 +210,6 @@ export function SummaryExpensesPanel({
   total,
   origin,
   onOrigin,
-  groupBy,
-  onGroupBy,
   loading,
   error,
   onRetry,
@@ -208,8 +220,6 @@ export function SummaryExpensesPanel({
   total: number | null
   origin: ExpenseOrigin | null
   onOrigin: (origin: ExpenseOrigin | null) => void
-  groupBy: ExpenseGroupBy
-  onGroupBy: (by: ExpenseGroupBy) => void
   loading: boolean
   error: string | null
   onRetry: () => void
@@ -281,7 +291,7 @@ export function SummaryExpensesPanel({
           )}
         </section>
         <div className="xl:sticky xl:top-0">
-          <ExpenseBars rows={rows} groupBy={groupBy} onGroupBy={onGroupBy} />
+          <ExpenseBars key={origin ?? 'todos'} rows={rows} origin={origin} />
         </div>
       </div>
     </div>

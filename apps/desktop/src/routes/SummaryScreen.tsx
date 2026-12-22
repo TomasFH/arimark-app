@@ -47,7 +47,7 @@ import {
 import HistoryStoreSelect from '../components/HistoryStoreSelect'
 import { AdminSectionHeader } from '../components/AdminSectionHeader'
 import { Button } from '../components/ui'
-import { SummaryExpensesPanel, type ExpenseGroupBy } from './summary/SummaryExpensesPanel'
+import { SummaryExpensesPanel } from './summary/SummaryExpensesPanel'
 import { SUMMARY_TOP_DEBTORS, SummaryFiadoPanel, type SummaryDebtor } from './summary/SummaryFiadoPanel'
 import { accountKey, owes } from '../lib/debtsBoard'
 import { SummaryGlance } from './summary/SummaryGlance'
@@ -104,7 +104,6 @@ export default function SummaryScreen({ onBack, onLogout, onOpenDebts }: Props) 
   const transferWeeksRef = useRef(new Set<string>())
   const transferRowsRef = useRef(new Map<string, StoreTransferRow[]>())
   const [merchKind, setMerchKind] = useState<MerchandiseKind>('medias')
-  const [expenseGroupBy, setExpenseGroupBy] = useState<ExpenseGroupBy>('concepto')
   const [expenseOrigin, setExpenseOrigin] = useState<ExpenseOrigin | null>(null)
   /** Turnos cuyos gastos ya se pidieron desde la última carga del resumen. */
   const expenseRequestedRef = useRef(new Set<string>())
@@ -724,8 +723,6 @@ export default function SummaryScreen({ onBack, onLogout, onOpenDebts }: Props) 
                   total={shown.gastos}
                   origin={expenseOrigin}
                   onOrigin={setExpenseOrigin}
-                  groupBy={expenseGroupBy}
-                  onGroupBy={setExpenseGroupBy}
                   loading={expenseLoading}
                   error={expenseError}
                   onRetry={() => setExpenseError(null)}
