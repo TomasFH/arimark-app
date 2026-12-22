@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import ValesModal from '../ValesModal'
 import type { EmployeeRow, ProductRow } from '../../types/hw-api'
@@ -133,5 +133,32 @@ describe('ValesModal — precio abierto', () => {
     expect(screen.queryByRole('dialog', { name: 'Precio de esta venta' })).not.toBeInTheDocument()
     expect(screen.queryByText('Prueba')).not.toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Vales / adelantos' })).toBeInTheDocument()
+  })
+})
+
+describe('ValesModal — vales de la semana', () => {
+  it('muestra lo último arriba y resalta el que se acaba de cargar', async () => {
+    const user = userEvent.setup()
+    installHw()
+    const vale = (id: string, amount: number, paidAt: string) => ({
+      id, employeeId: butcher.id, amount, description: `vale ${id}`, items: null, paidAt, cancelledAt: null,
+    })
+    const saved = [vale('a', 1000, '2026-10-19T12:00:00.000Z'), vale('b', 2000, '2026-10-20T12:00:00.000Z')]
+    vi.mocked(window.hw.listVales).mockImplementation(async () => ({ ok: true, data: [...saved] }) as never)
+    vi.mocked(window.hw.registerVale).mockImplementation(async () => {
+      const added = vale('c', 3000, '2026-10-21T12:00:00.000Z')
+      saved.push(added)
+      return { ok: true, data: added } as never
+    })
+    render(<ValesModal onClose={() => {}} storeId="s1" viewerRole="admin" viewerName="Admin" />)
+    const list = await screen.findByRole('region', { name: 'Vales de la semana' })
+    await waitFor(() => expect(within(list).getAllByRole('listitem')[0]).toHaveTextContent('vale b'))
+
+    await user.click(screen.getByRole('tab', { name: 'Adelanto en efectivo' }))
+    await user.type(screen.getAllByPlaceholderText('0')[0]!, '3000')
+    await user.click(screen.getByRole('button', { name: 'Registrar vale' }))
+    await waitFor(() => expect(within(list).getAllByRole('listitem')[0]).toHaveTextContent('vale c'))
+    expect(within(list).getAllByRole('listitem')[0]).toHaveAttribute('data-just-added', 'true')
+    expect(within(list).getAllByRole('listitem')[1]).not.toHaveAttribute('data-just-added')
   })
 })

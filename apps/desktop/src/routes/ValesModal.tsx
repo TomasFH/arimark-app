@@ -8,6 +8,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
+  formatKg3,
   isVisibleForVales,
   namesMatch,
   quoteButcherValeDiscount,
@@ -43,6 +44,9 @@ interface DraftItem {
   /** Importe del ticket. La cantidad × precio puede no cerrar por el redondeo. */
   subtotalOverride?: number
 }
+
+/** Cuánto queda resaltado el vale recién cargado. */
+const JUST_ADDED_MS = 4000
 
 interface Props {
   onClose: () => void
@@ -103,6 +107,8 @@ export default function ValesModal({ onClose, onSaved, storeId, viewerRole, view
   const [openPrice, setOpenPrice] = useState<OpenPriceRequest | null>(null)
   const productInputRef = useRef<HTMLInputElement>(null)
   const [cancellingId, setCancellingId] = useState<string | null>(null)
+  const [justAddedId, setJustAddedId] = useState<string | null>(null)
+  const valesListRef = useRef<HTMLDivElement>(null)
   const nextDraftId = useRef(0)
 
   // Modo adelanto
@@ -122,6 +128,14 @@ export default function ValesModal({ onClose, onSaved, storeId, viewerRole, view
     })
   }, [])
 
+  useEffect(() => {
+    if (!justAddedId) return
+    const timer = setTimeout(() => setJustAddedId(null), JUST_ADDED_MS)
+    return () => clearTimeout(timer)
+  }, [justAddedId])
+
+  // Lo último cargado, arriba: se ve sin bajar.
+  const recentVales = [...vales].sort((a, b) => b.paidAt.localeCompare(a.paidAt))
   const selected = employees.find(e => e.id === selectedId) ?? null
   const selectedProduct = products.find(p => p.id === selectedProductId) ?? null
   const draftTotal = draftItems.reduce((sum, d) => {
@@ -175,8 +189,8 @@ export default function ValesModal({ onClose, onSaved, storeId, viewerRole, view
     }
   }
 
-  async function loadDetail(employeeId: string) {
-    setLoadingDetail(true)
+  async function loadDetail(employeeId: string, opts?: { silent?: boolean }) {
+    if (!opts?.silent) setLoadingDetail(true)
     setError(null)
     const [valesRes, summaryRes] = await Promise.all([
       window.hw.listVales({ employeeId, weekStart, weekEnd }),
@@ -333,6 +347,13 @@ export default function ValesModal({ onClose, onSaved, storeId, viewerRole, view
     if (selectedId) void loadDetail(selectedId)
   }
 
+  /** Vuelve a leer la semana y muestra el vale recién cargado arriba, resaltado. */
+  async function showNewVale(employeeId: string, valeId: string) {
+    await loadDetail(employeeId, { silent: true })
+    setJustAddedId(valeId)
+    if (valesListRef.current) valesListRef.current.scrollTop = 0
+  }
+
   function handleSelectEmployee(id: string) {
     setSelectedId(id)
     resetForm()
@@ -367,7 +388,7 @@ export default function ValesModal({ onClose, onSaved, storeId, viewerRole, view
         ? `Vale de ${formatARS(saved.amount)} registrado para ${selected.name} (${saved.discountPercent}% de descuento sobre ${formatARS(total)}).`
         : `Vale de ${formatARS(saved.amount)} registrado para ${selected.name}.`)
       onSaved?.()
-      await loadDetail(selectedId)
+      await showNewVale(selectedId, saved.id)
     } else {
       const amount = parseNumericInput(advanceAmountText)
       if (amount === null || amount <= 0) { setFormError('Ingresá un monto válido mayor a 0.'); return }
@@ -383,7 +404,7 @@ export default function ValesModal({ onClose, onSaved, storeId, viewerRole, view
       resetForm()
       showAppToast(`Adelanto de ${formatARS(amount)} registrado para ${selected.name}.`)
       onSaved?.()
-      await loadDetail(selectedId)
+      await showNewVale(selectedId, res.data.id)
     }
   }
 
@@ -424,7 +445,7 @@ export default function ValesModal({ onClose, onSaved, storeId, viewerRole, view
     >
       <div className="-mx-5 -my-4 flex h-[calc(100%+2rem)] min-w-0">
           {/* Lista empleados */}
-          <div className="w-40 shrink-0 border-r border-line overflow-y-auto">
+          <div className="w-40 shrink-0 overflow-y-auto border-r border-line bg-app">
             {loadingList && <p className="text-xs text-muted p-3">Cargando…</p>}
             {!loadingList && employees.length === 0 && (
               <p className="text-xs text-muted p-3">Nadie para vales en este local.</p>
@@ -436,8 +457,8 @@ export default function ValesModal({ onClose, onSaved, storeId, viewerRole, view
                   key={emp.id}
                   type="button"
                   onClick={() => handleSelectEmployee(emp.id)}
-                  className={`w-full text-left px-3 py-2.5 border-b border-line transition-colors min-w-0 ${
-                    active ? 'bg-hover bg-accent-soft text-ink' : 'text-muted hover:bg-hover hover:text-ink'
+                  className={`w-full min-w-0 border-b border-l-[3px] border-b-line px-3 py-2.5 text-left transition-colors ${
+                    active ? 'border-l-accent bg-accent-soft text-ink' : 'border-l-transparent text-muted hover:bg-hover hover:text-ink'
                   }`}
                 >
                   <span className="block text-xs font-medium truncate" title={emp.name}>{emp.name}</span>
@@ -516,18 +537,18 @@ export default function ValesModal({ onClose, onSaved, storeId, viewerRole, view
                   {loadingDetail ? (
                     <p className="text-xs text-muted">Cargando semana…</p>
                   ) : summary ? (
-                    <div className="grid w-96 shrink-0 grid-cols-3 gap-2 text-center">
-                      <div className="rounded-lg bg-raised border border-line px-2 py-2">
-                        <p className="text-[10px] text-muted">Sueldo</p>
-                        <p className="text-xs font-medium text-ink tabular-nums">{formatARS(summary.weeklyWage)}</p>
+                    <div className="grid w-[27rem] shrink-0 grid-cols-3 gap-2 text-center">
+                      <div className="rounded-lg border border-line bg-app px-2 py-1.5">
+                        <p className="text-xs text-muted">Sueldo</p>
+                        <p className="text-lg font-semibold leading-tight text-ink tabular-nums">{formatARS(summary.weeklyWage)}</p>
                       </div>
-                      <div className="rounded-lg bg-raised border border-line px-2 py-2">
-                        <p className="text-[10px] text-muted">Vales</p>
-                        <p className="text-xs font-medium text-ink tabular-nums">{formatARS(summary.totalVales)}</p>
+                      <div className="rounded-lg border border-warning/30 bg-warning-soft px-2 py-1.5">
+                        <p className="text-xs text-muted">Vales</p>
+                        <p className="text-lg font-semibold leading-tight text-warning tabular-nums">{formatARS(summary.totalVales)}</p>
                       </div>
-                      <div className="rounded-lg bg-raised border border-line px-2 py-2">
-                        <p className="text-[10px] text-muted">Neto</p>
-                        <p className="text-xs font-medium text-success tabular-nums">{formatARS(summary.netToPay)}</p>
+                      <div className="rounded-lg border border-success/30 bg-success-soft px-2 py-1.5">
+                        <p className="text-xs text-muted">Neto</p>
+                        <p className="text-lg font-semibold leading-tight text-success-ink tabular-nums">{formatARS(summary.netToPay)}</p>
                       </div>
                     </div>
                   ) : null}
@@ -536,7 +557,7 @@ export default function ValesModal({ onClose, onSaved, storeId, viewerRole, view
                 <div className="flex min-h-0 flex-1">
                   {/* Carga del vale nuevo */}
                   <section aria-label="Nuevo vale" className="flex min-h-0 w-80 shrink-0 flex-col border-r border-line px-4 py-3">
-                    <div className="grid shrink-0 grid-cols-2 overflow-hidden rounded-lg bg-app" role="tablist">
+                    <div className="grid shrink-0 grid-cols-2 gap-1 rounded-lg border border-line bg-app p-1" role="tablist">
                       {(['products', 'advance'] as Mode[]).map(m => (
                         <button
                           key={m}
@@ -545,10 +566,8 @@ export default function ValesModal({ onClose, onSaved, storeId, viewerRole, view
                           aria-selected={mode === m}
                           onClick={() => { setMode(m); resetForm() }}
                           disabled={saving}
-                          className={`py-2 text-[11px] font-semibold transition-colors ${
-                            m === 'products' ? 'border-r border-line' : ''
-                          } ${
-                            mode === m ? 'bg-panel text-ink' : 'text-muted hover:bg-hover hover:text-ink'
+                          className={`rounded-md py-1.5 text-[11px] font-semibold transition-colors ${
+                            mode === m ? 'bg-accent text-accent-fg' : 'text-muted hover:bg-hover hover:text-ink'
                           }`}
                         >
                           {m === 'products' ? 'Con productos' : 'Adelanto en efectivo'}
@@ -654,7 +673,7 @@ export default function ValesModal({ onClose, onSaved, storeId, viewerRole, view
 
                         {/* Ítems agregados: la lista se desplaza sola, el total queda fijo */}
                         {draftItems.length > 0 && (
-                          <div className="flex min-h-0 flex-1 flex-col rounded-lg border border-line bg-raised p-2">
+                          <div className="flex min-h-0 flex-1 flex-col rounded-lg border border-line bg-app p-2">
                             <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto">
                               {draftItems.map(d => {
                                 const item = draftItemToValeItem(d)
@@ -748,33 +767,51 @@ export default function ValesModal({ onClose, onSaved, storeId, viewerRole, view
                   </section>
 
                   {/* Vales de la semana: la lista se desplaza sola */}
-                  <section aria-label="Vales de la semana" className="flex min-h-0 min-w-0 flex-1 flex-col px-4 py-3">
-                    <p className="shrink-0 border-b border-line pb-2 text-sm font-semibold text-ink">
+                  <section aria-label="Vales de la semana" className="flex min-h-0 min-w-0 flex-1 flex-col bg-app py-3 pl-4 pr-2">
+                    <p className="shrink-0 pb-2 text-sm font-semibold text-ink">
                       Vales de la semana
                       {!loadingDetail && vales.length > 0 && (
                         <span className="ml-1.5 text-xs font-normal text-muted">({vales.length})</span>
                       )}
                     </p>
-                    <div className="min-h-0 flex-1 overflow-y-auto">
+                    <div ref={valesListRef} className="min-h-0 flex-1 overflow-y-auto pr-3 [scrollbar-gutter:stable]">
                       {loadingDetail ? null : vales.length === 0 ? (
                         <p className="pt-3 text-xs text-subtle">Ningún vale esta semana.</p>
                       ) : (
-                        <ul className="divide-y divide-line">
-                          {vales.map(v => (
-                            <li key={v.id} className="py-2">
+                        <ul className="space-y-2">
+                          {recentVales.map(v => (
+                            <li
+                              key={v.id}
+                              data-just-added={v.id === justAddedId ? 'true' : undefined}
+                              className={`rounded-lg border px-3 py-2 transition-colors duration-700 ${
+                                v.id === justAddedId ? 'border-success bg-success-soft' : 'border-line bg-panel'
+                              }`}
+                            >
                               <div className="flex items-start gap-3 min-w-0">
                                 <div className="min-w-0 flex-1">
-                                  <p className="text-[10px] text-subtle">{toLocalDateTime(v.paidAt)}</p>
+                                  <p className="flex items-center gap-2 text-[10px] text-muted">
+                                    <span className={`rounded px-1.5 py-0.5 font-medium ${
+                                      v.items && v.items.length > 0 ? 'bg-pay-debit-soft text-pay-debit' : 'bg-pay-credit-soft text-pay-credit'
+                                    }`}
+                                    >
+                                      {v.items && v.items.length > 0 ? 'Productos' : 'Efectivo'}
+                                    </span>
+                                    {toLocalDateTime(v.paidAt)}
+                                  </p>
                                   {v.items && v.items.length > 0 ? (
-                                    <ul className="mt-0.5 space-y-0.5">
+                                    <ul className="mt-1 space-y-0.5">
                                       {v.items.map((item, idx) => (
-                                        <li key={idx} className="text-[11px] text-muted truncate">
-                                          {item.productName} — {item.unit === 'kg' ? `${item.quantity} kg × ${formatARS(item.unitPrice)}/kg` : `${item.quantity} u × ${formatARS(item.unitPrice)}`} = {formatARS(item.subtotal)}
+                                        <li key={idx} className="flex min-w-0 items-baseline gap-2 text-xs text-ink">
+                                          <span className="min-w-0 truncate" title={item.productName}>{item.productName}</span>
+                                          <span className="shrink-0 text-[11px] text-muted tabular-nums">
+                                            {item.unit === 'kg' ? `${formatKg3(item.quantity)} × ${formatARS(item.unitPrice)}` : `${item.quantity} u × ${formatARS(item.unitPrice)}`}
+                                            {v.items!.length > 1 && ` = ${formatARS(item.subtotal)}`}
+                                          </span>
                                         </li>
                                       ))}
                                     </ul>
                                   ) : (
-                                    <p className="mt-0.5 text-xs text-ink truncate" title={v.description ?? undefined}>
+                                    <p className="mt-1 text-xs text-ink truncate" title={v.description ?? undefined}>
                                       {v.description?.trim() || 'Adelanto en efectivo'}
                                     </p>
                                   )}
@@ -788,7 +825,7 @@ export default function ValesModal({ onClose, onSaved, storeId, viewerRole, view
                                   )}
                                 </div>
                                 <div className="shrink-0 flex flex-col items-end gap-1">
-                                  <span className={`text-xs font-medium tabular-nums ${v.cancelledAt ? 'text-muted line-through' : 'text-ink'}`}>{formatARS(v.amount)}</span>
+                                  <span className={`text-sm font-semibold tabular-nums ${v.cancelledAt ? 'text-muted line-through' : 'text-ink'}`}>{formatARS(v.amount)}</span>
                                   {!v.cancelledAt && (
                                     <button
                                       type="button"
