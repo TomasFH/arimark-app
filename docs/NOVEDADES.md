@@ -20,7 +20,7 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 - **Fiados: un solo número desde el principio.** Antes, «Fiado nuevo» y «Cobros del período» mostraban un número al abrir y otro distinto después de tocar «Ver fiado del período». Ahora no hay botón: al entrar a Fiados dice «Leyendo…» un momento y aparece el número completo (con los cobros sin turno incluidos). Arriba se ve grande el total de fiados de hoy; abajo, el período como una cuenta (+ fiado nuevo, − cobros y cuánto subió o bajó la deuda) y, al costado, «Los que más deben» con barras.
 
 - **Los filtros ocupan un renglón.** Antes, el local y el período se llevaban buena parte de la pantalla. Ahora van en una sola línea y queda más lugar para lo de abajo.
-- **Se ven los kilos de todas las medias.** Antes, si una visita traía muchas medias, los pesos se cortaban. Ahora se ven todos, en columnas.
+- **Se ven los kilos de todas las medias.** Antes, si una visita traía muchas medias, los pesos se cortaban. Ahora se ven todos, en un recuadro gris aparte, para no confundirlos con el total de kilos.
 
 ### Consultar turno
 

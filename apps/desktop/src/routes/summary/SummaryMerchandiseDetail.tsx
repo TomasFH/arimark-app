@@ -40,11 +40,14 @@ function mediaResPriceText(cost: number | null | undefined): string {
   return cost != null && cost > 0 ? formatARS(cost) : 'sin precio'
 }
 
-/** Los kilos de cada pieza, en columnas parejas que bajan de renglón. */
+/**
+ * Los kilos de cada pieza, en columnas parejas que bajan de renglón. Van en gris
+ * y con fondo propio: son el detalle, y no se tienen que confundir con el total.
+ */
 function PieceWeights({ visit }: { visit: MediaResVisit }) {
   if (visit.pieces.length === 0) return <span className="text-sm text-muted">—</span>
   return (
-    <span className="grid grid-cols-[repeat(auto-fill,minmax(2.75rem,1fr))] gap-x-1.5 text-sm tabular-nums text-ink">
+    <span className="grid grid-cols-[repeat(auto-fill,minmax(2.5rem,1fr))] gap-x-1.5 rounded-md bg-app px-2 py-1 text-xs leading-5 tabular-nums text-muted">
       {visit.pieces.map((piece, index) => (
         <span key={index}>{formatKg3(piece.kg).replace(' kg', '')}</span>
       ))}
@@ -114,7 +117,7 @@ export function PiecesTable({
         <span>Proveedor</span>
         <span>Recibió</span>
         <span className="text-right">{countLabel}</span>
-        <span>Peso de cada una (kg)</span>
+        <span className="px-2">Peso de cada una (kg)</span>
         <span className="text-right">Kilos</span>
         {showPrice && <span className="text-right">Precio</span>}
       </div>
