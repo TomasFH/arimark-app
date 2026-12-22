@@ -6,6 +6,45 @@ Empezó con la 0.7.12. Para versiones anteriores, ver Novedades.
 
 ---
 
+## En preparación (después de la 0.8.2, sin instalador)
+
+**Nuevo**
+- Caja: poner hasta dos ventas en espera y retomarlas.
+- Avisos nuevos, iguales en toda la app. «Venta confirmada» dice el importe.
+- Efectivo por digital: recargo en % para el cliente (arranca en 0).
+- Caja cerrada: la imagen se copia sola para pegar en WhatsApp y dice quién cerró.
+- Se pueden escribir sumas en «Queda en la caja», en el cambio inicial y en el contador de billetes.
+- Control de talones: «Explicar» un talón sin venta, con motivo.
+- Mercadería entre locales: varios productos en un solo envío.
+- Buscador de proveedores, y buscador y filtro por local en Empleados.
+
+**Cambió**
+- Pantallas rediseñadas a lo ancho: Proveedores, Resumen (Mercadería, Gastos y Fiados), Cerrar caja, Caja cerrada, Historial de turnos, Pagar sueldos, Registrar pedido, Empleados, Gestión de locales, Vales, Sebo y Mercadería entre locales.
+- Contador de billetes: cantidad y monto juntos, y aparece solo si se pide.
+- Abrir turno: contar los billetes es opcional; alcanza con el cambio inicial.
+- Mercadería recibida: cada visita dice Deuda anterior, Entró, Se pagó y Deuda que queda.
+- Cobrar con un ticket sin producto explica por qué no se puede y lleva al primero que falta.
+- Ticket sin PLU: pide el precio por kilo.
+- Las flechas mueven el carrito.
+- Catálogo: «Editar precios y números» abre directo la edición de precios.
+- Mercadería recibida: «Ver cuenta de …» se abre ahí mismo.
+- Control de talones: al volver, sigue directo donde quedó.
+- «Entre locales» pasa a llamarse «Mercadería entre locales»; «Descuentos», «Descuentos y recargos».
+- Caja cerrada: «A los dueños» pasa a llamarse «Entrega».
+
+**Se quitó**
+- «Pedido prioritario» y «Dar acceso al celular» (escondidos, no borrados).
+- «Actualizar» en Pagar sueldos, Mercadería entre locales y los gastos de Consultar turno.
+
+**Arreglado**
+- La venta cargada ya no se pierde al ir a otra pantalla.
+- Un pago al proveedor sale como un solo abono en su cuenta.
+- Consultar turno: las ventas ya no asoman detrás del encabezado.
+- Control de talones: el talón dudoso muestra la venta entera.
+- Todas las ventanas tienen el mismo fondo en modo oscuro.
+
+---
+
 ## 0.8.2 — 16 de diciembre de 2026
 
 **Nuevo**
