@@ -132,7 +132,8 @@ export default function ShiftSalesTable({ sales, error, onReload, onCancelled }:
         <SaleAmountSearchField value={search.text} onChange={search.setText} active={search.active} hits={search.hits} />
       </div>
       <table className="w-full text-sm">
-        <thead className="sticky top-0 bg-hover">
+        {/* -top-4: tapa también el margen de arriba de la ventana, así no asoma ninguna fila. */}
+        <thead className="sticky -top-4 z-10 bg-hover">
           <tr className="h-6 border-b border-line text-left text-xs text-muted">
             <th className="w-8 pr-2" />
             <th className="pr-3">
