@@ -76,6 +76,33 @@ describe('StaffScreen — acceso celular del carnicero', () => {
     expect(screen.getByText('Carnicero Con Acceso')).toBeInTheDocument()
   })
 
+  it('el filtro por local suma a los que trabajan en todos y avisa si lo buscado es de otro', async () => {
+    const user = userEvent.setup()
+    const emp = (id: string, name: string, homeStoreId: string | null) => ({
+      id, name, homeStoreId, weeklyWage: 1000, active: true, createdAt: '2026-09-01T00:00:00.000Z', kind: 'butcher', firebaseUid: null,
+    })
+    vi.mocked(window.hw.listEmployees).mockResolvedValue({
+      ok: true,
+      data: [emp('a', 'Mauri', 's1'), emp('b', 'Lucho', 's2'), emp('c', 'Pedro', null)],
+    } as never)
+    vi.mocked(window.hw.getStores).mockResolvedValue({
+      ok: true, data: [{ id: 's1', name: 'Camarones' }, { id: 's2', name: 'San Martín' }],
+    } as never)
+    render(<StaffScreen onBack={() => {}} />)
+    await screen.findByText('Lucho')
+
+    await user.click(screen.getByRole('button', { name: 'Local' }))
+    await user.click(screen.getByRole('option', { name: 'Camarones' }))
+    expect(screen.getByText('Mauri')).toBeInTheDocument()
+    expect(screen.getByText('Pedro')).toBeInTheDocument()
+    expect(screen.queryByText('Lucho')).not.toBeInTheDocument()
+
+    await user.type(screen.getByRole('searchbox', { name: 'Buscar empleado' }), 'lucho')
+    expect(screen.getByText('Hay 1 más en otro local.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Ver todos' }))
+    expect(screen.getByText('Lucho')).toBeInTheDocument()
+  })
+
   it('al guardar sin nombre lleva al campo y lo explica', async () => {
     const user = userEvent.setup()
     render(<StaffScreen onBack={() => {}} />)

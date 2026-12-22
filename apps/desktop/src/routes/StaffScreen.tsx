@@ -7,6 +7,7 @@ import NumericInput from '../components/NumericInput'
 import { formatARS, toLocalDate } from '../lib/datetime'
 import { formatNumericInputValue, parseNumericInput } from '../lib/numericInput'
 import { AdminSectionHeader } from '../components/AdminSectionHeader'
+import HistoryStoreSelect from '../components/HistoryStoreSelect'
 import { Button, Modal } from '../components/ui'
 import { GrantButcherAccessModal, RevokeButcherAccessModal } from '../components/ButcherAccessModals'
 import { buildStaffRoster, type StaffKind, type StaffMember } from '../lib/staffRoster'
@@ -35,6 +36,7 @@ export default function StaffScreen({ onBack, isBoss = false }: Props) {
   const [showCreate, setShowCreate] = useState(false)
   const [showLiquidation, setShowLiquidation] = useState(false)
   const [search, setSearch] = useState('')
+  const [storeFilter, setStoreFilter] = useState('all')
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -115,10 +117,17 @@ export default function StaffScreen({ onBack, isBoss = false }: Props) {
   }, [roster, selectedKey])
 
   const query = search.trim().toLocaleLowerCase('es')
-  const visible = (m: StaffMember) =>
+  const matches = (m: StaffMember) =>
     m.active !== showArchived && (!query || m.name.toLocaleLowerCase('es').includes(query))
+  // Sin local asignado trabaja en todos: aparece con cualquier local elegido.
+  const visible = (m: StaffMember) =>
+    matches(m) && (storeFilter === 'all' || m.homeStoreId === null || m.homeStoreId === storeFilter)
   const visibleCashiers = roster.cashiers.filter(visible)
   const visibleButchers = roster.butchers.filter(visible)
+  /** Coinciden con el nombre buscado pero son de otro local: se ofrece verlos. */
+  const hiddenByStore = query
+    ? [...roster.cashiers, ...roster.butchers].filter(m => matches(m) && !visible(m)).length
+    : 0
   const activeCashiers = roster.cashiers.filter(m => m.active).length
   const activeButchers = roster.butchers.filter(m => m.active).length
   // Al recargar después de guardar, la lista queda en pantalla.
@@ -150,15 +159,21 @@ export default function StaffScreen({ onBack, isBoss = false }: Props) {
 
       <div className="mx-auto grid min-h-0 w-full max-w-[1600px] flex-1 grid-cols-[minmax(0,1fr)_minmax(18rem,30rem)] grid-rows-[minmax(0,1fr)]">
         <div className="flex min-h-0 flex-col border-r border-line bg-panel">
-          <div className="flex shrink-0 items-center gap-3 border-b border-line px-5 py-3">
+          <div className="flex shrink-0 flex-wrap items-center gap-3 border-b border-line px-5 py-3">
             <input
               type="search"
               value={search}
               onChange={e => setSearch(e.target.value)}
               aria-label="Buscar empleado"
               placeholder="Buscar por nombre"
-              className="min-w-0 flex-1 rounded-lg border border-line bg-input px-3 py-2 text-base text-ink placeholder:text-muted focus:border-line-accent focus:outline-none"
+              className="min-w-[12rem] flex-1 rounded-lg border border-line bg-input px-3 py-2 text-base text-ink placeholder:text-muted focus:border-line-accent focus:outline-none"
             />
+            {stores.length > 1 && (
+              <div className="w-44 shrink-0">
+                <label className="sr-only" htmlFor="staff-store-filter">Local</label>
+                <HistoryStoreSelect id="staff-store-filter" stores={stores} value={storeFilter} onChange={setStoreFilter} />
+              </div>
+            )}
             <div className="grid shrink-0 grid-cols-2 rounded-xl bg-app p-1" role="tablist" aria-label="Estado del personal">
               {([[false, 'Activos'], [true, 'Eliminados']] as const).map(([archived, label]) => (
                 <button
@@ -213,6 +228,12 @@ export default function StaffScreen({ onBack, isBoss = false }: Props) {
                   storeName={storeName}
                   onSelect={m => setSelectedKey(m.key)}
                 />
+                {hiddenByStore > 0 && (
+                  <div className="flex items-center gap-3 px-5 py-4 text-sm text-muted">
+                    <span>{hiddenByStore === 1 ? 'Hay 1 más en otro local.' : `Hay ${hiddenByStore} más en otro local.`}</span>
+                    <Button size="sm" variant="secondary" onClick={() => setStoreFilter('all')}>Ver todos</Button>
+                  </div>
+                )}
               </>
             )}
           </div>
@@ -272,7 +293,7 @@ function StaffSection({
 }) {
   return (
     <section className="border-line [&+&]:mt-6 [&+&]:border-t">
-      <h2 className="sticky top-0 z-10 flex items-baseline gap-2 border-b-2 border-line-strong bg-app px-5 pb-2 pt-3 text-lg font-bold text-ink">
+      <h2 className="sticky top-0 z-10 flex items-center gap-2 border-b-2 border-line-strong bg-app px-5 py-2 text-lg font-bold leading-6 text-ink">
         {title} <span className="text-sm font-medium tabular-nums text-muted">{members.length}</span>
       </h2>
       {members.length === 0 ? (
