@@ -1194,12 +1194,27 @@ describe('shift.handler', () => {
       expect(db.select().from(billDenominations).all()).toHaveLength(0)
     })
 
-    it('en producción rechaza apertura sin conteo', async () => {
+    it('en producción abre con el monto escrito, sin contar, y guarda lo que dejó el turno anterior', async () => {
       process.env['APP_ENV'] = 'production'
+      const db = await seedShiftDb()
+      vi.mocked(getDb).mockReturnValue(db as unknown as ReturnType<typeof getDb>)
+      vi.mocked(getActiveSession).mockReturnValue(SESSION_WITH_SHIFT)
+      getHandler('ipc:close-shift')({}, { closingCash: 5000, cashLeft: 5000 })
+
       vi.mocked(getActiveSession).mockReturnValue(SESSION_NO_SHIFT)
-      vi.mocked(getDb).mockReturnValue(mockOpenShiftInsertDb(vi.fn()) as unknown as ReturnType<typeof getDb>)
-      const result = await getHandler('ipc:open-shift')({}, { shiftType: 'morning', openingCash: 0 }) as { ok: boolean; code?: string }
-      expect(result).toMatchObject({ ok: false, code: 'BILLS_REQUIRED' })
+      const opened = await getHandler('ipc:open-shift')({}, {
+        shiftType: 'evening',
+        openingCash: 4000,
+        handoverFromShiftId: 'shift-001',
+        handoverFromCashierName: 'Cajera Test',
+        handoverExpectedBills: [{ denomination: 1000, quantity: 5 }],
+      }) as { ok: boolean; data: { id: string } }
+      expect(opened.ok).toBe(true)
+
+      const row = db.select().from(shifts).where(eq(shifts.id, opened.data.id)).get()
+      expect(row).toMatchObject({ openingCash: 4000, openingCounted: false, handoverFromShiftId: 'shift-001', handoverFromCashierName: 'Cajera Test' })
+      const bills = db.select().from(billDenominations).all().filter(line => line.shiftId === opened.data.id)
+      expect(bills.map(line => [line.kind, line.quantity])).toEqual([['expected', 5]])
     })
 
     it('guarda el quedó escrito, incluso si es 0, y no lo deriva de otro número', async () => {

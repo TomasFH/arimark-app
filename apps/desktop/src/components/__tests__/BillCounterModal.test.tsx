@@ -82,11 +82,10 @@ describe('BillCounterModal', () => {
     expect(screen.queryByText(/Te faltan/)).toBeNull()
   })
 
-  it('en modo monto avisa si no es múltiplo y no compara', async () => {
+  it('en el monto avisa si no es múltiplo y no compara', async () => {
     const user = userEvent.setup()
     render(<BillCounterModal shiftId="turno-1" expectedCash={50000} onClose={vi.fn()} />)
-    await user.click(screen.getByRole('button', { name: 'Por monto' }))
-    await user.type(quantityInput('$20.000'), '25000')
+    await user.type(screen.getByLabelText('Monto en billetes de $20.000'), '25000')
     expect(screen.getByText(/Debe ser múltiplo de \$20\.000/)).toBeInTheDocument()
     expect(screen.queryByText(/Te sobran|Te faltan|Cuadra/)).toBeNull()
   })

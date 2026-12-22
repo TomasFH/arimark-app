@@ -45,14 +45,16 @@ export function calcCursorPosition(
   rawValue: string,
   rawCursor: number,
   formatted: string,
+  /** Qué caracteres cuentan. En los campos que suman, también el «+». */
+  significant: RegExp = /\d/,
 ): number {
-  const digitsBeforeCursor = rawValue.slice(0, rawCursor).replace(/\D/g, '').length
+  const digitsBeforeCursor = Array.from(rawValue.slice(0, rawCursor)).filter(char => significant.test(char)).length
 
   if (digitsBeforeCursor === 0) return 0
 
   let count = 0
   for (let i = 0; i < formatted.length; i++) {
-    if (/\d/.test(formatted[i])) {
+    if (significant.test(formatted[i])) {
       count++
       if (count === digitsBeforeCursor) {
         return i + 1
@@ -71,6 +73,40 @@ export function parseNumericInput(formatted: string): number | null {
   if (!digits) return null
   const value = Number.parseInt(digits, 10)
   return Number.isNaN(value) ? null : value
+}
+
+/**
+ * Campos que aceptan una suma escrita: "45000+12000" → "45.000+12.000".
+ * Sin «+» adelante ni dos seguidos; el del final queda, porque se está escribiendo.
+ */
+export function formatSumInputValue(raw: string): string {
+  return raw
+    .replace(/[^\d+]/g, '')
+    .replace(/^\++/, '')
+    .replace(/\++/g, '+')
+    .split('+')
+    .map(formatIntegerWithDots)
+    .join('+')
+}
+
+/** Tiene una suma escrita que todavía no se resolvió. */
+export function hasPendingSum(value: string): boolean {
+  return value.includes('+')
+}
+
+/**
+ * Resultado de un campo que acepta sumas ("10+2" → 12). Null si está vacío.
+ * En esos campos no usar parseNumericInput: juntaría los dígitos ("10+2" → 102).
+ */
+export function parseSumInput(value: string): number | null {
+  const parts = value.split('+').map(parseNumericInput).filter((part): part is number => part !== null)
+  return parts.length === 0 ? null : parts.reduce((total, part) => total + part, 0)
+}
+
+/** La suma ya resuelta, como queda al salir del campo ("10+2" → "12"). */
+export function resolveSumInput(value: string): string {
+  const total = parseSumInput(value)
+  return total === null ? '' : formatNumericInputValue(String(total))
 }
 
 export interface FormatDecimalOptions {

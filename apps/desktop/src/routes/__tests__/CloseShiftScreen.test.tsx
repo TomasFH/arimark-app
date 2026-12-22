@@ -157,6 +157,39 @@ describe('CloseShiftScreen — monto que queda', () => {
     })
   })
 
+  it('acepta una suma en «Queda en la caja» y cierra con el resultado', async () => {
+    const user = userEvent.setup()
+    render(<CloseShiftScreen onConfirmed={vi.fn()} onCancel={() => {}} cashierName="Amelie" />)
+    await screen.findByRole('heading', { name: 'Cerrar caja' })
+
+    const left = screen.getByLabelText('Queda en la caja')
+    await user.type(left, '20000+10000')
+    expect(left).toHaveValue('20.000+10.000')
+    expect(screen.getByText('= $30.000')).toBeInTheDocument()
+    expect(screen.getByText(/Dio bien/)).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Cerrar caja' }))
+    expect(left).toHaveValue('30.000')
+    await user.click(await screen.findByRole('button', { name: 'Cerrar turno' }))
+    expect(lastClosePayload()).toMatchObject({ closingCash: 30000, cashLeft: 30000 })
+    // El resumen final dice de quién fue el turno.
+    expect(await screen.findByText('Amelie')).toBeInTheDocument()
+  })
+
+  it('no cierra si en el contador hay un monto que no corresponde al billete', async () => {
+    const user = userEvent.setup()
+    render(<CloseShiftScreen onConfirmed={vi.fn()} onCancel={() => {}} />)
+    await screen.findByRole('heading', { name: 'Cerrar caja' })
+    await user.click(screen.getByRole('button', { name: 'Contar billetes' }))
+    await user.type(screen.getByLabelText('Monto en billetes de $20.000'), '25000')
+    await user.click(screen.getByRole('button', { name: 'Ocultar contador' }))
+    await user.click(screen.getByRole('button', { name: 'Cerrar caja' }))
+
+    expect(screen.getByText(/Revisá el contador/)).toBeInTheDocument()
+    expect(screen.getByText('Debe ser múltiplo de $20.000')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: '¿Cerrar el turno ahora?' })).not.toBeInTheDocument()
+  })
+
   it('la diferencia usa lo declarado contra el esperado menos la entrega', async () => {
     const user = userEvent.setup()
     render(<CloseShiftScreen onConfirmed={vi.fn()} onCancel={() => {}} />)

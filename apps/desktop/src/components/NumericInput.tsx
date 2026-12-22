@@ -1,5 +1,11 @@
-import { forwardRef, type ChangeEvent, type InputHTMLAttributes } from 'react'
-import { formatNumericInputValue, calcCursorPosition } from '../lib/numericInput'
+import { forwardRef, type ChangeEvent, type FocusEvent, type InputHTMLAttributes, type KeyboardEvent } from 'react'
+import {
+  calcCursorPosition,
+  formatNumericInputValue,
+  formatSumInputValue,
+  hasPendingSum,
+  resolveSumInput,
+} from '../lib/numericInput'
 
 type NumericInputProps = Omit<
   InputHTMLAttributes<HTMLInputElement>,
@@ -7,6 +13,11 @@ type NumericInputProps = Omit<
 > & {
   value: string
   onChange: (formattedValue: string) => void
+  /**
+   * Deja escribir una suma ("45.000+12.000"). Enter o salir del campo la resuelve.
+   * El contenedor tiene que leer el valor con parseSumInput, no con parseNumericInput.
+   */
+  allowSum?: boolean
 }
 
 /**
@@ -22,13 +33,13 @@ type NumericInputProps = Omit<
  * edición cambia la cantidad de separadores de miles.
  */
 const NumericInput = forwardRef<HTMLInputElement, NumericInputProps>(
-  function NumericInput({ value, onChange, ...rest }, ref) {
+  function NumericInput({ value, onChange, allowSum = false, onBlur, onKeyDown, ...rest }, ref) {
     function handleChange(e: ChangeEvent<HTMLInputElement>) {
       const el = e.target
       const rawValue = el.value
       const rawCursor = el.selectionStart ?? rawValue.length
-      const formatted = formatNumericInputValue(rawValue)
-      const newCursor = calcCursorPosition(rawValue, rawCursor, formatted)
+      const formatted = allowSum ? formatSumInputValue(rawValue) : formatNumericInputValue(rawValue)
+      const newCursor = calcCursorPosition(rawValue, rawCursor, formatted, allowSum ? /[\d+]/ : undefined)
 
       onChange(formatted)
 
@@ -36,6 +47,22 @@ const NumericInput = forwardRef<HTMLInputElement, NumericInputProps>(
       requestAnimationFrame(() => {
         el.setSelectionRange(newCursor, newCursor)
       })
+    }
+
+    const pendingSum = allowSum && hasPendingSum(value)
+
+    function handleBlur(e: FocusEvent<HTMLInputElement>) {
+      if (pendingSum) onChange(resolveSumInput(value))
+      onBlur?.(e)
+    }
+
+    function handleKeyDown(e: KeyboardEvent<HTMLInputElement>) {
+      // Como el «=» de una calculadora: el primer Enter resuelve, no envía el formulario.
+      if (pendingSum && e.key === 'Enter') {
+        e.preventDefault()
+        onChange(resolveSumInput(value))
+      }
+      onKeyDown?.(e)
     }
 
     return (
@@ -46,6 +73,8 @@ const NumericInput = forwardRef<HTMLInputElement, NumericInputProps>(
         inputMode="numeric"
         value={value}
         onChange={handleChange}
+        onBlur={handleBlur}
+        onKeyDown={handleKeyDown}
       />
     )
   }

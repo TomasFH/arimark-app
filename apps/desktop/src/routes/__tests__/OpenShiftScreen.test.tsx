@@ -58,6 +58,9 @@ describe('OpenShiftScreen — retomar turno propio', () => {
     expect(screen.getByText('Turno')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Abrir turno' })).toBeInTheDocument()
 
+    // El contador no ocupa lugar hasta que se pide.
+    expect(document.querySelector('[data-bill-columns]')).toBeNull()
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Contar billetes' }))
     const denominations = document.querySelector('[data-bill-columns="2"]')
     expect(denominations).toHaveClass('grid-cols-2')
 
@@ -102,8 +105,10 @@ describe('OpenShiftScreen — retomar turno propio', () => {
     await waitFor(() => {
       expect(screen.getByLabelText('Cambio inicial en caja')).toHaveValue('12.500')
     })
-    expect(screen.getByText('Precargado con lo que dejó Ana. Corregí si no coincide — no se pisa el cierre anterior.')).toBeInTheDocument()
+    expect(screen.getByText('Ya está cargado lo que dejó Ana. Si no coincide, corregilo.')).toBeInTheDocument()
     expect(screen.getByText('Dejó Ana al cerrar')).toBeInTheDocument()
+    expect(screen.getByText('$12.500')).toBeInTheDocument()
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Contar billetes' }))
     expect(screen.getByDisplayValue('3')).toBeInTheDocument()
   })
 
@@ -143,6 +148,58 @@ describe('OpenShiftScreen — retomar turno propio', () => {
 
     await screen.findByText('Dejó Ana al cerrar')
     expect(cash).toHaveValue('9')
+    await user.click(screen.getByRole('button', { name: 'Contar billetes' }))
     expect(screen.getByDisplayValue('3')).toBeInTheDocument()
+    expect(cash).toHaveValue('9')
+  })
+
+  describe('qué se guarda al abrir', () => {
+    async function openWith(handover: CashHandoverSnapshot | null) {
+      vi.mocked(window.hw.getActiveShift).mockResolvedValue({ ok: true, data: null })
+      vi.mocked(window.hw.getStoreOpenShift).mockResolvedValue({ ok: true, data: null })
+      vi.mocked(window.hw.getCashHandover).mockResolvedValue({ ok: true, data: handover })
+      vi.mocked(window.hw.openShift).mockResolvedValue({ ok: true, data: OWN_SHIFT })
+      render(<OpenShiftScreen onShiftOpened={vi.fn()} storeId="store-1" userId="user-1" />)
+      return screen.findByLabelText('Cambio inicial en caja')
+    }
+    const payload = () => vi.mocked(window.hw.openShift).mock.calls[0]?.[0]
+    const handover: CashHandoverSnapshot = {
+      fromShiftId: 'prev',
+      fromUserId: 'user-9',
+      fromCashierName: 'Ana',
+      fromClosedAt: '2026-09-11T16:00:00.000Z',
+      bills: [{ denomination: 1000, quantity: 3 }],
+      counted: true,
+      cashLeft: 3000,
+    }
+
+    it('sin contar abre con el monto, sin decir que se contaron billetes', async () => {
+      const user = userEvent.setup()
+      const cash = await openWith(handover)
+      await waitFor(() => expect(cash).toHaveValue('3.000'))
+      await user.click(screen.getByRole('button', { name: 'Abrir turno' }))
+      expect(payload()).toMatchObject({ openingCash: 3000, handoverFromShiftId: 'prev', handoverExpectedBills: handover.bills })
+      expect(payload()?.openingBillDenominations).toBeUndefined()
+    })
+
+    it('al contar, el total pasa al cambio inicial y se guarda el desglose', async () => {
+      const user = userEvent.setup()
+      const cash = await openWith(null)
+      await user.click(screen.getByRole('button', { name: 'Contar billetes' }))
+      await user.type(screen.getByLabelText('Cantidad de billetes de $1.000'), '2+3')
+      expect(cash).toHaveValue('5.000')
+      await user.click(screen.getByRole('button', { name: 'Abrir turno' }))
+      expect(payload()).toMatchObject({ openingCash: 5000, openingBillDenominations: [{ denomination: 1000, quantity: 5 }] })
+    })
+
+    it('Enter resuelve la suma y recién el segundo abre el turno', async () => {
+      const user = userEvent.setup()
+      const cash = await openWith(null)
+      await user.type(cash, '2000+500{Enter}')
+      expect(cash).toHaveValue('2.500')
+      expect(window.hw.openShift).not.toHaveBeenCalled()
+      await user.keyboard('{Enter}')
+      expect(payload()).toMatchObject({ openingCash: 2500 })
+    })
   })
 })

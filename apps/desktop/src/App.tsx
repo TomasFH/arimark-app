@@ -600,6 +600,7 @@ export default function App() {
             onConfirmed={() => void handleShiftClosed()}
             onCancel={handleReturnToPosFromCloseShift}
             storeId={state.session.storeId}
+            cashierName={state.session.displayName}
           />
         </Page>
       )}

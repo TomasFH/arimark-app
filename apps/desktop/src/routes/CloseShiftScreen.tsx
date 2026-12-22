@@ -14,14 +14,17 @@ import { useEffect, useRef, useState } from 'react'
 import { billLinesTotal, DEFAULT_CASH_MARGIN, shiftCashStatusText, type ShiftCashStatus } from '@carniceria/shared'
 import NumericInput from '../components/NumericInput'
 import BillCountGrid from '../components/BillCountGrid'
+import SumHint from '../components/SumHint'
 import { Button, Modal } from '../components/ui'
-import { parseNumericInput } from '../lib/numericInput'
+import { parseNumericInput, parseSumInput } from '../lib/numericInput'
 import {
   billRowsCountedTotal,
+  billRowsHaveError,
   billRowsToLines,
   cashAmountToInput,
   emptyBillRows,
-  type BillMode,
+  updateBillRows,
+  type BillField,
   type BillRowState,
 } from '../lib/billCountUi'
 import { buildCloseShiftRecap, buildShiftFigureGroups, type CloseRecapLine, type CloseShiftRecap } from '../lib/closeShiftRecap'
@@ -30,8 +33,6 @@ import { showAppToast } from '../components/ui/AppToast'
 import { copyScreenImage } from '../lib/copyScreen'
 
 import { heldCartTotal, loadHeldCarts } from '../lib/heldCarts'
-
-const BILL_MODE_KEY = 'close-shift-bill-mode'
 
 /** Verde con tilde si dio bien; rojo si faltó; ámbar si sobró (como en el Historial). */
 const LIVE_STATUS_TONE: Record<ShiftCashStatus['kind'], string> = {
@@ -46,15 +47,6 @@ const RESULT_TONE: Record<ShiftCashStatus['kind'], string> = {
   over: 'bg-warning-soft text-warning',
 }
 
-function loadBillMode(): BillMode {
-  const stored = localStorage.getItem(BILL_MODE_KEY)
-  return stored === 'total' ? 'total' : 'quantity'
-}
-
-function saveBillMode(mode: BillMode): void {
-  localStorage.setItem(BILL_MODE_KEY, mode)
-}
-
 /** Campo sobre panel: input para que no se confunda con la card. */
 const FIELD =
   'w-full rounded-lg border border-line-strong bg-input px-3 py-2 text-ink placeholder-subtle focus:outline-none focus:border-line-accent'
@@ -64,9 +56,11 @@ interface Props {
   onCancel: () => void
   /** Local del turno, para avisar si quedaron carritos en espera. */
   storeId?: string | null
+  /** Quién cierra: sale en el resumen final. */
+  cashierName?: string
 }
 
-export default function CloseShiftScreen({ onConfirmed, onCancel, storeId }: Props) {
+export default function CloseShiftScreen({ onConfirmed, onCancel, storeId, cashierName }: Props) {
   const [heldCarts] = useState(() => (storeId ? loadHeldCarts(storeId) : []))
   const [summary, setSummary] = useState<ShiftSummary | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -83,7 +77,6 @@ export default function CloseShiftScreen({ onConfirmed, onCancel, storeId }: Pro
   const [notes, setNotes] = useState('')
 
   // Conteo de billetes (herramienta)
-  const [billMode, setBillMode] = useState<BillMode>(loadBillMode)
   const [billRows, setBillRows] = useState<BillRowState[]>(emptyBillRows)
   /** El contador arranca escondido: solo ocupa lugar si se usa. */
   const [showBills, setShowBills] = useState(false)
@@ -139,67 +132,22 @@ export default function CloseShiftScreen({ onConfirmed, onCancel, storeId }: Pro
     })
   }, [])
 
-  function handleBillModeChange(mode: BillMode): void {
-    saveBillMode(mode)
-    setBillMode(mode)
-    setBillRows(prev => {
-      const next = prev.map(r => ({ ...r, totalError: null }))
-      if (amountFromCount.current) {
-        setLeftRaw(cashAmountToInput(billRowsCountedTotal(next, mode)))
-        setLeftError(null)
-      }
-      return next
-    })
-  }
-
   function handleLeftChange(value: string): void {
     amountFromCount.current = false
     setLeftRaw(value)
     if (value !== '') setLeftError(null)
   }
 
-  function updateBillRow(denomination: number, field: 'quantity' | 'total', value: string) {
-    setBillRows(prev => {
-      const next = prev.map(r => {
-        if (r.denomination !== denomination) return r
-        const updated = { ...r, [field]: value }
-        if (field === 'total' && value !== '' && value !== '0') {
-          const parsed = parseNumericInput(value)
-          if (parsed !== null && parsed > 0 && parsed % denomination !== 0) {
-            updated.totalError = `Debe ser múltiplo de ${fmt(denomination)}`
-          } else {
-            updated.totalError = null
-          }
-        } else {
-          updated.totalError = null
-        }
-        return updated
-      })
-      amountFromCount.current = true
-      setLeftRaw(cashAmountToInput(billRowsCountedTotal(next, billMode)))
-      setLeftError(null)
-      return next
-    })
-  }
-
-  /** Validar modo monto: todos los totales ingresados deben ser múltiplos de su denominación. */
-  function validateTotalMode(): boolean {
-    let valid = true
-    setBillRows(prev =>
-      prev.map(r => {
-        const parsed = parseNumericInput(r.total)
-        if (parsed !== null && parsed > 0 && parsed % r.denomination !== 0) {
-          valid = false
-          return { ...r, totalError: `Debe ser múltiplo de ${fmt(r.denomination)}` }
-        }
-        return { ...r, totalError: null }
-      })
-    )
-    return valid
+  function updateBillRow(denomination: number, field: BillField, value: string) {
+    const next = updateBillRows(billRows, denomination, field, value)
+    setBillRows(next)
+    amountFromCount.current = true
+    setLeftRaw(cashAmountToInput(billRowsCountedTotal(next)))
+    setLeftError(null)
   }
 
   const deliveredAmount = parseNumericInput(deliveredAmountRaw) ?? 0
-  const declaredLeft = parseNumericInput(leftRaw)
+  const declaredLeft = parseSumInput(leftRaw)
 
   /** Efectivo esperado en la registradora = esperado del turno − entrega. */
   const expectedRegister = summary ? Math.max(0, summary.cashInHand - deliveredAmount) : 0
@@ -219,8 +167,8 @@ export default function CloseShiftScreen({ onConfirmed, onCancel, storeId }: Pro
 
   function matchingBills(): BillLine[] | undefined {
     if (declaredLeft === null) return undefined
-    const lines = billRowsToLines(billRows, billMode)
-    if (lines.length === 0 || billLinesTotal(lines) !== declaredLeft) return undefined
+    const lines = billRowsToLines(billRows)
+    if (billRowsHaveError(billRows) || lines.length === 0 || billLinesTotal(lines) !== declaredLeft) return undefined
     return lines
   }
 
@@ -233,9 +181,10 @@ export default function CloseShiftScreen({ onConfirmed, onCancel, storeId }: Pro
 
   async function handleConfirm() {
     if (!requireLeft()) return
-    const lines = matchingBills()
-    if (lines && billMode === 'total' && !validateTotalMode()) {
-      setSaveError('Hay montos que no son múltiplos de su denominación. Corregalos antes de cerrar.')
+    // El monto salió del contador y ahí hay algo mal escrito: se muestra dónde.
+    if (amountFromCount.current && billRowsHaveError(billRows)) {
+      setShowBills(true)
+      setLeftError('Revisá el contador: hay un monto que no corresponde a ese billete.')
       return
     }
     setSaveError(null)
@@ -310,7 +259,7 @@ export default function CloseShiftScreen({ onConfirmed, onCancel, storeId }: Pro
   return (
     <>
     {recap ? (
-      <ClosedRecap recap={recap} onFinish={onConfirmed} />
+      <ClosedRecap recap={recap} cashierName={cashierName} onFinish={onConfirmed} />
     ) : (
     <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-app text-ink">
       <div className="flex shrink-0 items-baseline justify-between gap-4 border-b border-line bg-panel px-6 py-3">
@@ -377,11 +326,10 @@ export default function CloseShiftScreen({ onConfirmed, onCancel, storeId }: Pro
           >
             <BillCountGrid
               rows={billRows}
-              mode={billMode}
-              onModeChange={handleBillModeChange}
               onUpdate={updateBillRow}
-              countedTotal={billRowsCountedTotal(billRows, billMode)}
+              countedTotal={billRowsCountedTotal(billRows)}
               title="Contador de billetes"
+              autoFocus
             />
           </section>
         )}
@@ -439,6 +387,7 @@ export default function CloseShiftScreen({ onConfirmed, onCancel, storeId }: Pro
               <div className="relative">
                 <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xl font-semibold text-muted">$</span>
                 <NumericInput
+                  allowSum
                   id="left-in-register"
                   ref={leftRef}
                   value={leftRaw}
@@ -450,7 +399,9 @@ export default function CloseShiftScreen({ onConfirmed, onCancel, storeId }: Pro
                   }`}
                 />
               </div>
-              {leftError && <p className="text-sm text-danger-ink">{leftError}</p>}
+              {leftError
+                ? <p className="text-sm text-danger-ink">{leftError}</p>
+                : <SumHint value={leftRaw} />}
               {summary && (
                 <div className="flex items-baseline justify-between gap-3 text-base">
                   <span className="tabular-nums text-muted">Esperado {fmt(expectedRegister)}</span>
@@ -587,7 +538,7 @@ export default function CloseShiftScreen({ onConfirmed, onCancel, storeId }: Pro
 const COPY_IMAGE_DELAY_MS = 400
 
 /** Resumen final: a la izquierda el detalle del turno; a la derecha cómo dio la caja y la cuenta. */
-function ClosedRecap({ recap, onFinish }: { recap: CloseShiftRecap; onFinish: () => void }) {
+function ClosedRecap({ recap, cashierName, onFinish }: { recap: CloseShiftRecap; cashierName?: string; onFinish: () => void }) {
   const rootRef = useRef<HTMLDivElement>(null)
 
   // La imagen queda copiada sola, lista para pegar en WhatsApp. Espera a que se vaya la ventana de confirmar.
@@ -608,8 +559,17 @@ function ClosedRecap({ recap, onFinish }: { recap: CloseShiftRecap; onFinish: ()
   return (
     <div ref={rootRef} className="flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-app text-ink">
       <div className="flex shrink-0 items-baseline justify-between gap-4 border-b border-line bg-panel px-6 py-3">
-        <h1 className="text-2xl font-bold">Caja cerrada</h1>
-        <p className="text-base text-muted">{recap.shiftLabel} · quedó registrado</p>
+        <h1 className="shrink-0 text-2xl font-bold">Caja cerrada</h1>
+        <p className="flex min-w-0 text-base text-muted">
+          <span className="shrink-0 whitespace-pre">{recap.shiftLabel} · </span>
+          {cashierName && (
+            <>
+              <span className="truncate font-medium text-ink" title={cashierName}>{cashierName}</span>
+              <span className="shrink-0 whitespace-pre"> · </span>
+            </>
+          )}
+          <span className="shrink-0">quedó registrado</span>
+        </p>
       </div>
 
       <div className="mx-auto flex min-h-0 w-full max-w-[1600px] flex-1">

@@ -1,24 +1,24 @@
 import { useState, useEffect, useRef } from 'react'
 import NumericInput from '../components/NumericInput'
 import BillCountGrid from '../components/BillCountGrid'
+import SumHint from '../components/SumHint'
 import ShiftCloseAmountsForm from '../components/ShiftCloseAmountsForm'
-import { Button, Modal } from '../components/ui'
+import { Button } from '../components/ui'
 import { detectShiftType } from '../lib/detectShiftType'
-import { civilYmd, hoursForDate, storeHoursSourceFromRecord, isEmptyBillCount } from '@carniceria/shared'
-import { parseNumericInput } from '../lib/numericInput'
+import { civilYmd, hoursForDate, storeHoursSourceFromRecord, billLinesTotal, formatBillDenomination } from '@carniceria/shared'
+import { parseSumInput } from '../lib/numericInput'
 import {
   billRowsCountedTotal,
   billRowsFromLines,
+  billRowsHaveError,
   billRowsToLines,
   cashAmountToInput,
   emptyBillRows,
-  type BillMode,
+  updateBillRows,
+  type BillField,
   type BillRowState,
 } from '../lib/billCountUi'
-import type { CashHandoverSnapshot, ShiftInfo, ShiftType } from '../types/hw-api'
-
-const BILL_MODE_KEY = 'close-shift-bill-mode'
-const isProdEnv = import.meta.env['VITE_APP_ENV'] === 'production'
+import type { BillLine, CashHandoverSnapshot, ShiftInfo, ShiftType } from '../types/hw-api'
 
 interface Props {
   onShiftOpened: (shift: ShiftInfo) => void
@@ -31,9 +31,15 @@ interface Props {
   cancelLabel?: string
 }
 
-function loadBillMode(): BillMode {
-  const stored = localStorage.getItem(BILL_MODE_KEY)
-  return stored === 'total' ? 'total' : 'quantity'
+function fmt(n: number): string {
+  return `$${n.toLocaleString('es-AR')}`
+}
+
+/** Lo que dejó el turno anterior: lo que escribió o, si solo contó billetes, su suma. */
+function handoverAmount(handover: CashHandoverSnapshot | null): number | undefined {
+  if (!handover) return undefined
+  if (handover.cashLeft != null) return handover.cashLeft
+  return handover.bills.length > 0 ? billLinesTotal(handover.bills) : undefined
 }
 
 export default function OpenShiftScreen({ onShiftOpened, onCancel, storeId, userId, cancelLabel = '← Cambiar local' }: Props) {
@@ -45,12 +51,23 @@ export default function OpenShiftScreen({ onShiftOpened, onCancel, storeId, user
   const [checking, setChecking] = useState(true)
   const submittingRef = useRef(false)
   const openingCashTouched = useRef(false)
+  /** El cambio inicial salió del contador (y no se tocó después). */
+  const amountFromCount = useRef(false)
 
-  const [billMode, setBillMode] = useState<BillMode>(loadBillMode)
   const [billRows, setBillRows] = useState<BillRowState[]>(emptyBillRows)
   const [handover, setHandover] = useState<CashHandoverSnapshot | null>(null)
-  const [skipBills, setSkipBills] = useState(false)
-  const [showEmptyConfirm, setShowEmptyConfirm] = useState(false)
+  /** El contador arranca escondido, como en «Cerrar caja». */
+  const [showBills, setShowBills] = useState(false)
+  /** Se abrió el contador: recién ahí los billetes cargados valen como contados. */
+  const [countUsed, setCountUsed] = useState(false)
+
+  function applyHandover(snapshot: CashHandoverSnapshot): void {
+    setHandover(snapshot)
+    // Si ya empezó a contar o a escribir, no se le pisa.
+    if (!amountFromCount.current) setBillRows(billRowsFromLines(snapshot.bills))
+    const left = handoverAmount(snapshot)
+    if (!openingCashTouched.current && left !== undefined) setOpeningCash(cashAmountToInput(left))
+  }
 
   async function checkExistingShift(): Promise<boolean> {
     setError('')
@@ -80,12 +97,7 @@ export default function OpenShiftScreen({ onShiftOpened, onCancel, storeId, user
         setChecking(false)
         const handoverRes = await window.hw.getCashHandover()
         if (handoverRes.ok && handoverRes.data) {
-          const snapshot = handoverRes.data
-          setHandover(snapshot)
-          setBillRows(billRowsFromLines(snapshot.bills))
-          if (!openingCashTouched.current && snapshot.cashLeft != null) {
-            setOpeningCash(cashAmountToInput(snapshot.cashLeft))
-          }
+          applyHandover(handoverRes.data)
         }
       }
     })()
@@ -114,54 +126,33 @@ export default function OpenShiftScreen({ onShiftOpened, onCancel, storeId, user
     })
   }, [storeId])
 
-  function handleBillModeChange(mode: BillMode): void {
-    localStorage.setItem(BILL_MODE_KEY, mode)
-    setBillMode(mode)
-    setBillRows(prev => prev.map(r => ({ ...r, totalError: null })))
+  function updateBillRow(denomination: number, field: BillField, value: string) {
+    const next = updateBillRows(billRows, denomination, field, value)
+    setBillRows(next)
+    openingCashTouched.current = true
+    amountFromCount.current = true
+    setOpeningCash(cashAmountToInput(billRowsCountedTotal(next)))
+    setError('')
   }
 
-  function updateBillRow(denomination: number, field: 'quantity' | 'total', value: string) {
-    setSkipBills(false)
-    setBillRows(prev => {
-      const next = prev.map(r => {
-        if (r.denomination !== denomination) return r
-        const updated = { ...r, [field]: value }
-        if (field === 'total' && value !== '' && value !== '0') {
-          const parsed = parseNumericInput(value)
-          if (parsed !== null && parsed > 0 && parsed % denomination !== 0) {
-            updated.totalError = `Debe ser múltiplo de $${denomination.toLocaleString('es-AR')}`
-          } else {
-            updated.totalError = null
-          }
-        } else {
-          updated.totalError = null
-        }
-        return updated
-      })
-      return next
-    })
+  /** El desglose se guarda solo si se contó y suma lo mismo que el cambio inicial. */
+  function countedBills(cash: number): BillLine[] | undefined {
+    if (!countUsed || billRowsHaveError(billRows)) return undefined
+    const lines = billRowsToLines(billRows)
+    return lines.length > 0 && billLinesTotal(lines) === cash ? lines : undefined
   }
 
-  function validateTotalMode(): boolean {
-    let valid = true
-    setBillRows(prev =>
-      prev.map(r => {
-        const parsed = parseNumericInput(r.total)
-        if (parsed !== null && parsed > 0 && parsed % r.denomination !== 0) {
-          valid = false
-          return { ...r, totalError: `Debe ser múltiplo de $${r.denomination.toLocaleString('es-AR')}` }
-        }
-        return { ...r, totalError: null }
-      }),
-    )
-    return valid
-  }
-
-  async function submitOpen(confirmEmpty: boolean) {
+  async function submitOpen() {
     if (submittingRef.current) return
-    const cash = parseNumericInput(openingCash)
+    const cash = parseSumInput(openingCash)
     if (cash === null || cash < 0) {
       setError('Ingresá un monto de cambio inicial válido.')
+      return
+    }
+
+    if (amountFromCount.current && billRowsHaveError(billRows)) {
+      setShowBills(true)
+      setError('Revisá el contador: hay un monto que no corresponde a ese billete.')
       return
     }
 
@@ -169,14 +160,11 @@ export default function OpenShiftScreen({ onShiftOpened, onCancel, storeId, user
     setLoading(true)
     setError('')
 
-    const lines = skipBills ? undefined : billRowsToLines(billRows, billMode)
-
     try {
       const result = await window.hw.openShift({
         shiftType,
         openingCash: cash,
-        openingBillDenominations: lines,
-        confirmEmptyRegister: confirmEmpty || undefined,
+        openingBillDenominations: countedBills(cash),
         handoverFromShiftId: handover?.fromShiftId,
         handoverFromCashierName: handover?.fromCashierName,
         handoverFromClosedAt: handover?.fromClosedAt,
@@ -203,20 +191,10 @@ export default function OpenShiftScreen({ onShiftOpened, onCancel, storeId, user
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
-    if (billMode === 'total' && !skipBills && !validateTotalMode()) {
-      setError('Hay montos que no son múltiplos de su denominación.')
-      return
-    }
-    const lines = skipBills ? [] : billRowsToLines(billRows, billMode)
-    if (isProdEnv && !skipBills && isEmptyBillCount(lines)) {
-      setShowEmptyConfirm(true)
-      return
-    }
-    await submitOpen(!skipBills && isEmptyBillCount(lines))
+    await submitOpen()
   }
 
-  const countedTotal = billRowsCountedTotal(billRows, billMode)
-  const expectedTotal = handover ? handover.bills.reduce((s, l) => s + l.denomination * l.quantity, 0) : undefined
+  const previousLeft = handoverAmount(handover)
 
   if (checking) {
     return (
@@ -230,13 +208,10 @@ export default function OpenShiftScreen({ onShiftOpened, onCancel, storeId, user
     <div className="flex flex-1 min-h-0 h-full flex-col bg-app text-ink overflow-hidden">
       <div className="shrink-0 text-center space-y-1 px-6 pt-5 pb-3 border-b border-line bg-panel">
         <h1 className="text-2xl font-bold">Abrir turno</h1>
-        <p className="text-sm text-muted truncate" title={handover
-          ? `Precargado con lo que dejó ${handover.fromCashierName}. Corregí si no coincide — no se pisa el cierre anterior.`
-          : 'Contá el efectivo que hay en la registradora'}
-        >
+        <p className="truncate text-sm text-muted">
           {handover
-            ? `Precargado con lo que dejó ${handover.fromCashierName}. Corregí si no coincide — no se pisa el cierre anterior.`
-            : 'Contá el efectivo que hay en la registradora'}
+            ? `Ya está cargado lo que dejó ${handover.fromCashierName}. Si no coincide, corregilo.`
+            : 'Escribí con cuánto efectivo arranca la caja.'}
         </p>
       </div>
 
@@ -275,18 +250,32 @@ export default function OpenShiftScreen({ onShiftOpened, onCancel, storeId, user
             </div>
 
             <div className="space-y-2">
-              <label htmlFor="opening-cash" className="block text-sm font-medium text-ink">
-                Cambio inicial en caja
-              </label>
+              <div className="flex items-center justify-between gap-3">
+                <label htmlFor="opening-cash" className="text-sm font-medium text-ink">Cambio inicial en caja</label>
+                <button
+                  type="button"
+                  aria-expanded={showBills}
+                  aria-controls="open-bill-count"
+                  onClick={() => {
+                    setCountUsed(true)
+                    setShowBills(value => !value)
+                  }}
+                  className="shrink-0 rounded-lg border border-line px-3 py-1.5 text-sm font-medium text-ink hover:bg-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+                >
+                  {showBills ? 'Ocultar contador' : 'Contar billetes'}
+                </button>
+              </div>
               <div className="relative">
                 <span className="absolute left-3 top-1/2 -translate-y-1/2 font-semibold text-muted">
                   $
                 </span>
                 <NumericInput
+                  allowSum
                   id="opening-cash"
                   value={openingCash}
                   onChange={value => {
                     openingCashTouched.current = true
+                    amountFromCount.current = false
                     setOpeningCash(value)
                   }}
                   placeholder="0"
@@ -294,6 +283,7 @@ export default function OpenShiftScreen({ onShiftOpened, onCancel, storeId, user
                   required
                 />
               </div>
+              <SumHint value={openingCash} />
             </div>
 
             {blockingShift && (
@@ -308,12 +298,7 @@ export default function OpenShiftScreen({ onShiftOpened, onCancel, storeId, user
                   setError('')
                   const handoverRes = await window.hw.getCashHandover()
                   if (handoverRes.ok && handoverRes.data) {
-                    const snapshot = handoverRes.data
-                    setHandover(snapshot)
-                    setBillRows(billRowsFromLines(snapshot.bills))
-                    if (!openingCashTouched.current && snapshot.cashLeft != null) {
-                      setOpeningCash(cashAmountToInput(snapshot.cashLeft))
-                    }
+                    applyHandover(handoverRes.data)
                   }
                 }}
               />
@@ -354,63 +339,59 @@ export default function OpenShiftScreen({ onShiftOpened, onCancel, storeId, user
             </div>
           </div>
 
-          <div className="flex h-full min-w-0 flex-col gap-3">
-            <BillCountGrid
-              className="h-full"
-              rows={billRows}
-              mode={billMode}
-              onModeChange={handleBillModeChange}
-              onUpdate={updateBillRow}
-              countedTotal={countedTotal}
-              expectedTotal={expectedTotal}
-              showExpectedDiff={Boolean(handover)}
-              columns={2}
-              title="Lo que encontré en la registradora"
-              subtitle={handover
-                ? `Dejó ${handover.fromCashierName} al cerrar`
-                : 'No hay un cierre anterior con desglose. Contá lo que hay.'}
-            />
-            {!isProdEnv && (
-              <button
-                type="button"
-                onClick={() => {
-                  setSkipBills(true)
-                  setShowEmptyConfirm(false)
-                }}
-                className="w-full text-xs text-muted underline hover:text-ink"
-              >
-                Omitir conteo (modo pruebas)
-              </button>
+          <div id="open-bill-count" className="h-full min-w-0">
+            {showBills ? (
+              <BillCountGrid
+                className="h-full"
+                rows={billRows}
+                onUpdate={updateBillRow}
+                countedTotal={billRowsCountedTotal(billRows)}
+                expectedTotal={previousLeft}
+                showExpectedDiff={previousLeft !== undefined}
+                columns={2}
+                autoFocus
+                title="Lo que encontré en la registradora"
+                subtitle={handover ? `Dejó ${handover.fromCashierName} al cerrar` : undefined}
+              />
+            ) : (
+              <PreviousShiftCard handover={handover} amount={previousLeft} />
             )}
           </div>
         </form>
       </div>
 
-      <Modal
-        open={showEmptyConfirm}
-        onClose={() => setShowEmptyConfirm(false)}
-        title="¿Caja vacía?"
-        size="sm"
-        footer={
-          <>
-            <Button variant="secondary" onClick={() => setShowEmptyConfirm(false)}>
-              Volver
-            </Button>
-            <Button
-              onClick={() => {
-                setShowEmptyConfirm(false)
-                void submitOpen(true)
-              }}
-            >
-              Confirmar
-            </Button>
-          </>
-        }
-      >
-        <p className="text-sm text-muted">
-          ¿Confirmás que no queda ningún billete en caja?
-        </p>
-      </Modal>
     </div>
+  )
+}
+
+/** Lo que dejó el turno anterior, para comparar con lo que hay en la registradora. */
+function PreviousShiftCard({ handover, amount }: { handover: CashHandoverSnapshot | null; amount: number | undefined }) {
+  if (!handover) {
+    return (
+      <div className="flex h-full items-center justify-center rounded-xl border border-line bg-raised p-5">
+        <p className="text-sm text-muted">No hay un cierre anterior en este local.</p>
+      </div>
+    )
+  }
+  return (
+    <section className="h-full rounded-xl border border-line bg-raised p-5">
+      <h2 className="truncate text-sm font-semibold" title={handover.fromCashierName}>Dejó {handover.fromCashierName} al cerrar</h2>
+      {handover.fromClosedAt && (
+        <p className="mt-0.5 text-xs text-muted">
+          {new Date(handover.fromClosedAt).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' })}
+        </p>
+      )}
+      <p className="mt-3 text-3xl font-bold tabular-nums">{amount === undefined ? 'Sin anotar' : fmt(amount)}</p>
+      {handover.bills.length > 0 && (
+        <ul className="mt-4 grid max-w-md grid-cols-2 gap-x-8 gap-y-1.5 border-t border-line pt-4 text-sm tabular-nums">
+          {handover.bills.map(line => (
+            <li key={line.denomination} className="flex justify-between gap-3">
+              <span className="text-muted">{line.quantity} × {formatBillDenomination(line.denomination)}</span>
+              <span>{fmt(line.quantity * line.denomination)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   )
 }

@@ -1,12 +1,14 @@
 import {
   ARS_BILL_DENOMINATIONS,
   compactBillLines,
+  formatBillDenomination,
   type BillLine,
 } from '@carniceria/shared'
-import { formatNumericInputValue, parseNumericInput } from './numericInput'
+import { formatNumericInputValue, parseSumInput } from './numericInput'
 
-export type BillMode = 'quantity' | 'total'
+export type BillField = 'quantity' | 'total'
 
+/** Cantidad y monto van unidos: escribir uno completa el otro. Los dos aceptan sumas ("10+2"). */
 export interface BillRowState {
   denomination: number
   quantity: string
@@ -36,20 +38,41 @@ export function billRowsFromLines(lines: BillLine[]): BillRowState[] {
   })
 }
 
-export function billRowsToLines(rows: BillRowState[], mode: BillMode): BillLine[] {
-  return compactBillLines(rows.map(r => {
-    const qty = mode === 'quantity'
-      ? (parseNumericInput(r.quantity) ?? 0)
-      : Math.round((parseNumericInput(r.total) ?? 0) / r.denomination)
-    return { denomination: r.denomination, quantity: Number.isFinite(qty) ? qty : 0 }
-  }))
+/** El renglón con un campo recién escrito y el otro completado. */
+function linkedRow(row: BillRowState, field: BillField, value: string): BillRowState {
+  const amount = parseSumInput(value)
+  if (field === 'quantity') {
+    const total = amount === null ? '' : formatNumericInputValue(String(amount * row.denomination))
+    return { ...row, quantity: value, total, totalError: null }
+  }
+  if (amount === null) return { ...row, quantity: '', total: value, totalError: null }
+  if (amount % row.denomination !== 0) {
+    return { ...row, quantity: '', total: value, totalError: `Debe ser múltiplo de ${formatBillDenomination(row.denomination)}` }
+  }
+  return { ...row, quantity: formatNumericInputValue(String(amount / row.denomination)), total: value, totalError: null }
 }
 
-export function billRowsCountedTotal(rows: BillRowState[], mode: BillMode): number {
-  return rows.reduce((acc, r) => {
-    if (mode === 'quantity') return acc + r.denomination * (parseNumericInput(r.quantity) ?? 0)
-    return acc + (parseNumericInput(r.total) ?? 0)
-  }, 0)
+export function updateBillRows(rows: BillRowState[], denomination: number, field: BillField, value: string): BillRowState[] {
+  return rows.map(row => (row.denomination === denomination ? linkedRow(row, field, value) : row))
+}
+
+/** Un renglón guardado. Los de antes podían traer un solo campo: manda la cantidad si está. */
+export function restoreBillRow(row: BillRowState, saved: { quantity: string; total: string }): BillRowState {
+  return saved.quantity !== '' ? linkedRow(row, 'quantity', saved.quantity) : linkedRow(row, 'total', saved.total)
+}
+
+/** Los billetes contados. Un monto que no es múltiplo no tiene cantidad y no entra. */
+export function billRowsToLines(rows: BillRowState[]): BillLine[] {
+  return compactBillLines(rows.map(r => ({ denomination: r.denomination, quantity: parseSumInput(r.quantity) ?? 0 })))
+}
+
+export function billRowsCountedTotal(rows: BillRowState[]): number {
+  return rows.reduce((acc, r) => acc + (parseSumInput(r.total) ?? 0), 0)
+}
+
+/** Algún monto no es múltiplo de su billete. */
+export function billRowsHaveError(rows: BillRowState[]): boolean {
+  return rows.some(r => r.totalError !== null)
 }
 
 /**

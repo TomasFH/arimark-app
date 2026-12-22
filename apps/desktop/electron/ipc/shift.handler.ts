@@ -33,7 +33,6 @@ const openShiftSchema = z.object({
   shiftType: z.enum(['morning', 'evening']),
   openingCash: z.number().min(0),
   openingBillDenominations: z.array(billLineSchema).optional(),
-  confirmEmptyRegister: z.boolean().optional(),
   handoverFromShiftId: z.string().min(1).optional(),
   handoverFromCashierName: z.string().max(120).optional(),
   handoverFromClosedAt: z.string().optional(),
@@ -263,19 +262,16 @@ export function registerShiftHandlers(): void {
         shiftType,
         openingCash,
         openingBillDenominations,
-        confirmEmptyRegister,
         handoverFromShiftId,
         handoverFromCashierName,
         handoverFromClosedAt,
         handoverExpectedBills,
       } = parsed.data
 
-      const countError = rejectMissingBillCount(openingBillDenominations, confirmEmptyRegister)
-      if (countError) return countError
-
+      // Como en el cierre: el monto escrito alcanza y el desglose es opcional.
       const openingBills = parseBillLines(openingBillDenominations ?? [])
       const expectedBills = parseBillLines(handoverExpectedBills ?? [])
-      const openingCounted = openingBillDenominations !== undefined || confirmEmptyRegister === true
+      const openingCounted = openingBillDenominations !== undefined
       const id = uuidv4()
       const now = new Date().toISOString()
 
@@ -291,14 +287,13 @@ export function registerShiftHandlers(): void {
           source: 'desktop',
           openingCounted,
           openedLocally: true,
-          handoverFromShiftId: openingCounted ? (handoverFromShiftId ?? null) : null,
-          handoverFromCashierName: openingCounted ? (handoverFromCashierName ?? null) : null,
-          handoverFromClosedAt: openingCounted ? (handoverFromClosedAt ?? null) : null,
+          // Se guarda aunque no hayan contado: el Historial compara lo que dejó una con lo que encontró la otra.
+          handoverFromShiftId: handoverFromShiftId ?? null,
+          handoverFromCashierName: handoverFromCashierName ?? null,
+          handoverFromClosedAt: handoverFromClosedAt ?? null,
         }).run()
-        if (openingCounted) {
-          insertBillLines(t, id, 'opening', openingBills)
-          insertBillLines(t, id, 'expected', expectedBills)
-        }
+        insertBillLines(t, id, 'opening', openingBills)
+        insertBillLines(t, id, 'expected', expectedBills)
       })
 
       updateActiveShift(id)
@@ -583,7 +578,6 @@ export function registerShiftHandlers(): void {
 
       // Con monto declarado (incluido 0) el desglose no es obligatorio.
       // Sin monto, el cierre de arqueo en producción sigue pidiendo conteo.
-      // La apertura no pasa por acá: sigue exigiendo su conteo.
       if (isArqueoClose && !hasDeclaredCash) {
         const countError = rejectMissingBillCount(denoms, confirmEmptyRegister)
         if (countError) return countError

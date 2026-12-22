@@ -196,10 +196,8 @@ export interface CashHandoverSnapshot {
 export interface OpenShiftPayload {
   shiftType: ShiftType
   openingCash: number
-  /** Desglose que encontró al abrir. Omitir solo en APP_ENV=dev (skip). */
+  /** Desglose que encontró al abrir. Solo si se contó y suma lo mismo que openingCash. */
   openingBillDenominations?: BillLine[]
-  /** Obligatorio en producción si todas las cantidades son 0. */
-  confirmEmptyRegister?: boolean
   handoverFromShiftId?: string
   handoverFromCashierName?: string
   handoverFromClosedAt?: string

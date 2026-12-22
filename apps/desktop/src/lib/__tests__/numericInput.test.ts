@@ -10,6 +10,9 @@ import {
   applyKgDelta,
   applyUnitsDelta,
   calcCursorPosition,
+  formatSumInputValue,
+  parseSumInput,
+  resolveSumInput,
 } from '../numericInput'
 
 describe('numericInput', () => {
@@ -213,5 +216,26 @@ describe('numericInput', () => {
     it('no baja de 0', () => {
       expect(applyUnitsDelta('2', '5', -1)).toBe('')
     })
+  })
+})
+
+describe('campos que aceptan sumas', () => {
+  it('da formato a cada parte y limpia los «+» de más', () => {
+    expect(formatSumInputValue('45000+12000')).toBe('45.000+12.000')
+    expect(formatSumInputValue('+10++2a')).toBe('10+2')
+    expect(formatSumInputValue('10+')).toBe('10+')
+  })
+
+  it('suma, sin juntar los dígitos', () => {
+    expect(parseSumInput('45.000+12.000+3.500')).toBe(60500)
+    expect(parseSumInput('10+')).toBe(10)
+    expect(parseSumInput('0')).toBe(0)
+    expect(parseSumInput('')).toBeNull()
+    expect(resolveSumInput('45.000+12.000')).toBe('57.000')
+    expect(resolveSumInput('')).toBe('')
+  })
+
+  it('el cursor queda después del «+» recién escrito', () => {
+    expect(calcCursorPosition('1.000+', 6, '1.000+', /[\d+]/)).toBe(6)
   })
 })

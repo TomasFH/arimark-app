@@ -48,8 +48,6 @@ export default function BillCounterModal({ shiftId, expectedCash, onClose }: Pro
       <div className="space-y-3">
         <BillCountGrid
           rows={count.rows}
-          mode={count.mode}
-          onModeChange={count.setMode}
           onUpdate={count.updateRow}
           countedTotal={count.countedTotal}
           title="Billetes en la caja"
