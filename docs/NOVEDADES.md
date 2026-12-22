@@ -25,6 +25,10 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 - **Se ven los kilos de todas las medias.** Antes, si una visita traía muchas medias, los pesos se cortaban. Ahora se ven todos, en un recuadro gris aparte, para no confundirlos con el total de kilos.
 - **Letra más grande en Mercadería, Gastos y Fiados.** Antes las listas se leían chicas al lado de las tarjetas. Ahora la letra es más grande sin tocar el zoom y los nombres largos usan dos renglones si hace falta.
 
+### Ventanas
+
+- **Todas tienen el mismo gris de fondo en modo oscuro.** Antes, Saldar deuda, Conteo de stock y Catálogo de productos se veían más claras que el resto.
+
 ### Consultar turno
 
 - **Las ventas ya no se ven por detrás del encabezado.** Antes, al bajar en la lista, las filas asomaban arriba de «Hora, Ítems, Medio…». Ahora quedan tapadas.
