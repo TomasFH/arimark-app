@@ -3,7 +3,6 @@
  * abajo la lista por fecha y, al costado, en qué se fue la plata con barras.
  * Tocar una tarjeta de tipo filtra la lista y las barras.
  */
-import { useState } from 'react'
 import { expenseGroupKey, type ExpenseOrigin, type ExpenseRow, type ExpenseSummaryView } from '@carniceria/shared'
 import { NoteText, cx } from '../../components/ui'
 import { formatARS } from '../../lib/datetime'
@@ -16,9 +15,6 @@ const ORIGIN_LABELS: Record<ExpenseOrigin, string> = {
 }
 
 const ORIGIN_ORDER: ExpenseOrigin[] = ['Mercadería', 'Salario', 'Vale', 'Gasto']
-
-/** Los renglones de «En qué se fue» que se ven sin tocar «Ver todos». */
-const SPENDING_VISIBLE = 10
 
 const PANEL = 'flex max-h-full min-w-0 flex-col rounded-xl border border-line bg-panel p-4'
 const PANEL_SCROLL = 'xl:-mr-2 xl:min-h-0 xl:overflow-y-auto xl:overscroll-contain xl:pr-2 xl:[scrollbar-gutter:stable]'
@@ -168,10 +164,8 @@ function ExpenseList({ rows, showStore }: { rows: ExpenseRow[]; showStore: boole
 }
 
 function ExpenseBars({ rows, origin }: { rows: ExpenseRow[]; origin: ExpenseOrigin | null }) {
-  const [all, setAll] = useState(false)
   const bars = expenseSpending(rows, origin)
   const top = bars[0]?.amount ?? 0
-  const shown = all ? bars : bars.slice(0, SPENDING_VISIBLE)
   return (
     <section aria-labelledby="summary-expense-bars" className={PANEL}>
       <h3 id="summary-expense-bars" className="mb-3 shrink-0 truncate text-base font-semibold text-ink">En qué se fue</h3>
@@ -179,7 +173,7 @@ function ExpenseBars({ rows, origin }: { rows: ExpenseRow[]; origin: ExpenseOrig
         <p className="text-base text-muted">Sin gastos.</p>
       ) : (
         <ul className={cx('space-y-3', PANEL_SCROLL)}>
-          {shown.map(bar => (
+          {bars.map(bar => (
             <li key={bar.key} className="min-w-0">
               <div className="flex min-w-0 items-baseline gap-2">
                 <span className="min-w-0 flex-1 truncate text-base text-ink" title={bar.label}>{bar.label}</span>
@@ -195,15 +189,6 @@ function ExpenseBars({ rows, origin }: { rows: ExpenseRow[]; origin: ExpenseOrig
             </li>
           ))}
         </ul>
-      )}
-      {bars.length > SPENDING_VISIBLE && (
-        <button
-          type="button"
-          onClick={() => setAll(value => !value)}
-          className="mt-3 shrink-0 self-start rounded text-sm text-ink underline underline-offset-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
-        >
-          {all ? 'Ver menos' : `Ver todos (${bars.length})`}
-        </button>
       )}
     </section>
   )
