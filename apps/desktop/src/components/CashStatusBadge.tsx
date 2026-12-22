@@ -37,8 +37,11 @@ export function CashStatusWithHistory({
     return (
       <span className="inline-flex min-w-0 max-w-full flex-wrap items-center gap-x-1.5 gap-y-1" data-testid="cash-status-history">
         <span className="opacity-70"><CashStatusBadge status={original} size={size} /></span>
-        <span className={`${text} text-muted`}>→ Corregido:</span>
-        <CashStatusBadge status={status} size={size} />
+        {/* Juntos: si no entran al lado, bajan los dos y la etiqueta sigue a la derecha del texto. */}
+        <span className="inline-flex min-w-0 max-w-full items-center gap-x-1.5">
+          <span className={`${text} shrink-0 text-muted`}>→ Corregido:</span>
+          <CashStatusBadge status={status} size={size} />
+        </span>
       </span>
     )
   }
