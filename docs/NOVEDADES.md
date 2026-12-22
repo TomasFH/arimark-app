@@ -19,17 +19,31 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 - **Gastos se ve de entrada.** Antes había que tocar «Ver detalle de gastos» para ver la lista. Ahora, al entrar a Gastos, arriba están el total y cuánto se fue en Mercadería, Sueldos, Vales y Otros gastos, cada uno en una tarjeta del mismo tamaño; abajo, la lista por día (con el total de cada día) y, al costado, «En qué se fue», con barras por concepto, proveedor o tipo. Tocar una tarjeta deja solo esos gastos.
 - **Fiados: un solo número desde el principio.** Antes, «Fiado nuevo» y «Cobros del período» mostraban un número al abrir y otro distinto después de tocar «Ver fiado del período». Ahora no hay botón: al entrar a Fiados dice «Leyendo…» un momento y aparece el número completo (con los cobros sin turno incluidos). Arriba se ve grande el total de fiados de hoy; abajo, el período como una cuenta (+ fiado nuevo, − cobros y cuánto subió o bajó la deuda) y, al costado, «Los que más deben» con barras.
 
+- **Los filtros ocupan un renglón.** Antes, el local y el período se llevaban buena parte de la pantalla. Ahora van en una sola línea y queda más lugar para lo de abajo.
+- **Se ven los kilos de todas las medias.** Antes, si una visita traía muchas medias, los pesos se cortaban. Ahora se ven todos, en columnas.
+
+### Consultar turno
+
+- **Las ventas ya no se ven por detrás del encabezado.** Antes, al bajar en la lista, las filas asomaban arriba de «Hora, Ítems, Medio…». Ahora quedan tapadas.
+
 ### Cebo
 
 - **La ventana de Sebo ya no se estira.** Antes, cada entrega de sebo o huesos sumaba una fila y la ventana crecía. Ahora es ancha y siempre del mismo tamaño: a la izquierda se anota y a la derecha están las entregas de la semana, que se desplazan solas. Arriba de la lista se ve el total de kilos de la semana y cuántas entregas hubo, y cada entrega muestra también el día en que se cargó.
 
-### Entre locales
+### Mercadería entre locales (antes «Entre locales»)
 
-- **La pantalla ya no se estira.** Antes, el formulario y todos los envíos de la semana iban uno abajo del otro en una columna angosta, y la pantalla crecía con cada envío. Ahora a la izquierda se carga el envío y a la derecha está la lista de la semana, que se desplaza sola. Arriba de la lista se puede ver «Todos» o solo los «Pendientes», con la cantidad de cada grupo, y confirmar la cantidad recibida se hace en la misma fila.
+- **Cambió el nombre.** En el menú de la caja y en el de los jefes ahora dice «Mercadería entre locales», para que se entienda qué es.
+- **Varios productos en un solo envío.** Antes, si se mandaban tres cortes juntos, había que cargar tres envíos sueltos. Ahora se agregan todos al mismo envío con «Agregar otro producto», y en la lista se ven juntos, con un solo «Confirmar llegada» y un solo «Cancelar envío». Los envíos ya cargados siguen como estaban.
+- **Se entiende qué hay que poner al recibir.** Antes decía «Cantidad recibida», sin aclarar de qué. Ahora hay dos columnas, «Se mandó» y «Llegó», con los kilos, unidades o cajones al lado. «Llegó» ya viene con lo que se mandó: se cambia solo si llegó distinto.
+- **Colores en los estados.** Pendiente en amarillo, Confirmado en verde, Con diferencia en rojo y Cancelado en gris. Antes eran todos iguales.
+- **No se puede mandar de un local al mismo local.** «Llega a» solo ofrece los otros locales y, si hay uno solo, lo completa. Si falta un dato al guardar, la app lleva a ese campo y dice qué falta.
+- **La pantalla ya no se estira.** Antes, el formulario y todos los envíos de la semana iban uno abajo del otro en una columna angosta. Ahora a la izquierda se carga el envío y a la derecha está la lista de la semana, que se desplaza sola, con «Todos» o solo los «Pendientes».
 
 ### Vales
 
 - **La ventana de Vales ya no se estira ni aprieta lo que se carga.** Antes, los vales de la semana se apilaban uno abajo del otro y el vale nuevo se cargaba en una parte chica debajo. Ahora la ventana es ancha y siempre del mismo tamaño: a la izquierda de cada empleado se carga el vale (con productos o adelanto en efectivo) y a la derecha están los vales de la semana, que se desplazan solos. Arriba siguen el sueldo, los vales y el neto. En «con productos», la lista de lo que se va agregando se desplaza sola y el total queda siempre a la vista.
+- **Más fácil de leer.** Antes la ventana era toda gris y los vales de productos se veían más apagados que los adelantos. Ahora cada parte tiene su fondo, Sueldo, Vales y Neto van con números más grandes y de distinto color, y cada vale dice si es de «Productos» o de «Efectivo», los dos con la misma importancia.
+- **El último vale, arriba.** Antes el nuevo quedaba al final y había que bajar. Ahora aparece primero y se pinta de verde unos segundos.
 
 ### Avisos
 
