@@ -1,12 +1,13 @@
 /**
- * Empleados: cajeras y carniceros en una sola página, dos sectores.
- * Las acciones viven en el modal de la tarjeta; un solo alta elige el tipo.
+ * Empleados: lista de cajeras y carniceros a la izquierda y la ficha al costado.
+ * Las acciones viven en la ficha; un solo alta elige el tipo.
  */
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import NumericInput from '../components/NumericInput'
 import { formatARS, toLocalDate } from '../lib/datetime'
 import { formatNumericInputValue, parseNumericInput } from '../lib/numericInput'
-import { Button, Modal, ModalCloseButton } from '../components/ui'
+import { AdminSectionHeader } from '../components/AdminSectionHeader'
+import { Button, Modal } from '../components/ui'
 import { GrantButcherAccessModal, RevokeButcherAccessModal } from '../components/ButcherAccessModals'
 import { buildStaffRoster, type StaffKind, type StaffMember } from '../lib/staffRoster'
 import SalaryPaymentModal from './SalaryPaymentModal'
@@ -18,6 +19,11 @@ interface Props {
   isBoss?: boolean
 }
 
+const fieldClass = (bad: boolean) =>
+  `w-full rounded-lg border bg-input px-3 py-2.5 text-ink focus:outline-none focus:ring-2 focus:ring-accent/30 ${
+    bad ? 'border-danger' : 'border-line'
+  }`
+
 export default function StaffScreen({ onBack, isBoss = false }: Props) {
   const [cashiers, setCashiers] = useState<CashierRow[]>([])
   const [employees, setEmployees] = useState<EmployeeRow[]>([])
@@ -28,6 +34,7 @@ export default function StaffScreen({ onBack, isBoss = false }: Props) {
   const [selectedKey, setSelectedKey] = useState<string | null>(null)
   const [showCreate, setShowCreate] = useState(false)
   const [showLiquidation, setShowLiquidation] = useState(false)
+  const [search, setSearch] = useState('')
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -107,119 +114,124 @@ export default function StaffScreen({ onBack, isBoss = false }: Props) {
     return [...roster.cashiers, ...roster.butchers].find(m => m.key === selectedKey) ?? null
   }, [roster, selectedKey])
 
-  const visibleCashiers = roster.cashiers.filter(m => (showArchived ? !m.active : m.active))
-  const visibleButchers = roster.butchers.filter(m => (showArchived ? !m.active : m.active))
+  const query = search.trim().toLocaleLowerCase('es')
+  const visible = (m: StaffMember) =>
+    m.active !== showArchived && (!query || m.name.toLocaleLowerCase('es').includes(query))
+  const visibleCashiers = roster.cashiers.filter(visible)
+  const visibleButchers = roster.butchers.filter(visible)
+  const activeCashiers = roster.cashiers.filter(m => m.active).length
+  const activeButchers = roster.butchers.filter(m => m.active).length
+  // Al recargar después de guardar, la lista queda en pantalla.
+  const firstLoad = loading && roster.cashiers.length + roster.butchers.length === 0
+
+  const storeName = (id: string | null) =>
+    id ? (stores.find(s => s.id === id)?.name ?? 'Local') : 'Ambos'
+
+  function showTab(archived: boolean) {
+    setShowArchived(archived)
+    setSelectedKey(null)
+  }
 
   return (
-    <>
-    <Modal
-      open
-      onClose={onBack}
-      size="xl"
-      frame="hug"
-      header={(
-        <div className="flex min-w-0 flex-1 items-center gap-3">
-          <div className="min-w-0 flex-1">
-            <h2 className="truncate text-base font-semibold text-ink">Empleados</h2>
-            <p className="truncate text-xs text-muted">Cajeras y carniceros · sueldo, vales y acceso</p>
-          </div>
-          {!showArchived && (
+    <div className="flex h-full min-h-0 flex-1 flex-col bg-app text-ink">
+      <AdminSectionHeader
+        title="Empleados"
+        subtitle={firstLoad ? undefined : `${activeCashiers} ${activeCashiers === 1 ? 'cajera' : 'cajeras'} · ${activeButchers} ${activeButchers === 1 ? 'carnicero' : 'carniceros'}`}
+        onBack={onBack}
+        actions={!showArchived && (
+          <>
+            <Button size="sm" variant="secondary" onClick={() => setShowLiquidation(true)} title="Sueldo menos vales de la semana">
+              Pagar sueldos
+            </Button>
             <Button size="sm" onClick={() => setShowCreate(true)}>+ Nuevo</Button>
+          </>
+        )}
+      />
+
+      <div className="mx-auto grid min-h-0 w-full max-w-[1600px] flex-1 grid-cols-[minmax(0,1fr)_minmax(18rem,30rem)] grid-rows-[minmax(0,1fr)]">
+        <div className="flex min-h-0 flex-col border-r border-line bg-panel">
+          <div className="flex shrink-0 items-center gap-3 border-b border-line px-5 py-3">
+            <input
+              type="search"
+              value={search}
+              onChange={e => setSearch(e.target.value)}
+              aria-label="Buscar empleado"
+              placeholder="Buscar por nombre"
+              className="min-w-0 flex-1 rounded-lg border border-line bg-input px-3 py-2 text-base text-ink placeholder:text-muted focus:border-line-accent focus:outline-none"
+            />
+            <div className="grid shrink-0 grid-cols-2 rounded-xl bg-app p-1" role="tablist" aria-label="Estado del personal">
+              {([[false, 'Activos'], [true, 'Eliminados']] as const).map(([archived, label]) => (
+                <button
+                  key={label}
+                  type="button"
+                  role="tab"
+                  aria-selected={showArchived === archived}
+                  onClick={() => showTab(archived)}
+                  className={`rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors ${
+                    showArchived === archived ? 'bg-panel text-ink shadow-[0_1px_2px_rgba(28,28,30,0.12)]' : 'text-muted hover:text-ink'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="min-h-0 flex-1 overflow-y-auto">
+            {firstLoad && <p className="px-5 py-8 text-base text-muted">Cargando empleados…</p>}
+            {error && !loading && (
+              <div className="m-5 rounded-xl border border-danger/40 bg-danger/10 p-4">
+                <p className="text-sm text-danger">{error}</p>
+                <button type="button" onClick={() => void load()} className="mt-2 text-sm text-muted hover:text-ink">
+                  Reintentar
+                </button>
+              </div>
+            )}
+            {!firstLoad && !error && (
+              <>
+                <StaffSection
+                  title="Cajeras"
+                  empty={
+                    query
+                      ? 'Ninguna cajera con ese nombre.'
+                      : showArchived ? 'No hay cajeras inactivas.' : 'No hay cajeras. Agregá una con “+ Nuevo”.'
+                  }
+                  members={visibleCashiers}
+                  selectedKey={selectedKey}
+                  storeName={storeName}
+                  onSelect={m => setSelectedKey(m.key)}
+                />
+                <StaffSection
+                  title="Carniceros"
+                  empty={
+                    query
+                      ? 'Ningún carnicero con ese nombre.'
+                      : showArchived ? 'No hay carniceros eliminados.' : 'No hay carniceros. Agregá uno con “+ Nuevo”.'
+                  }
+                  members={visibleButchers}
+                  selectedKey={selectedKey}
+                  storeName={storeName}
+                  onSelect={m => setSelectedKey(m.key)}
+                />
+              </>
+            )}
+          </div>
+        </div>
+
+        <aside className="flex min-h-0 flex-col bg-panel" aria-label="Ficha del empleado">
+          {selected ? (
+            <EmployeeDetail
+              key={selected.key}
+              member={selected}
+              stores={stores}
+              cashierStores={cashiers.find(c => c.uid === selected.cashierUid)?.authorizedStores ?? []}
+              onChanged={load}
+            />
+          ) : (
+            <p className="m-auto px-6 text-base text-muted">Elegí un empleado de la lista</p>
           )}
-          <ModalCloseButton onClick={onBack} />
-        </div>
-      )}
-    >
-      <div className="mb-4 flex flex-wrap items-center gap-2">
-        <div className="grid grid-cols-2 rounded-xl bg-app p-1" role="tablist" aria-label="Estado del personal">
-          <button
-            type="button"
-            onClick={() => setShowArchived(false)}
-            className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
-              !showArchived ? 'bg-panel text-ink shadow-[0_1px_2px_rgba(28,28,30,0.12)]' : 'text-muted hover:text-ink'
-            }`}
-          >
-            Activos
-          </button>
-          <button
-            type="button"
-            onClick={() => setShowArchived(true)}
-            className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
-              showArchived ? 'bg-panel text-ink shadow-[0_1px_2px_rgba(28,28,30,0.12)]' : 'text-muted hover:text-ink'
-            }`}
-          >
-            Eliminados
-          </button>
-        </div>
-        {!showArchived && (
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => setShowLiquidation(true)}
-            title="Sueldo menos vales de la semana"
-          >
-            Pagar sueldos
-          </Button>
-        )}
+        </aside>
       </div>
-
-      <div>
-        {loading && (
-          <p className="py-16 text-center text-sm text-muted">Cargando empleados…</p>
-        )}
-        {error && !loading && (
-          <div className="rounded-xl border border-danger/40 bg-danger/10 p-4">
-            <p className="text-sm text-danger">{error}</p>
-            <button
-              type="button"
-              onClick={() => void load()}
-              className="mt-2 text-xs text-muted hover:text-ink"
-            >
-              Reintentar
-            </button>
-          </div>
-        )}
-        {!loading && !error && (
-          <div className="space-y-5">
-            <StaffSection
-              title="Cajeras"
-              hint="Acceso a la app · cobran de la caja el fin de semana"
-              empty={
-                showArchived
-                  ? 'No hay cajeras inactivas.'
-                  : 'No hay cajeras. Agregá una con “+ Nuevo”.'
-              }
-              members={visibleCashiers}
-              onSelect={m => setSelectedKey(m.key)}
-            />
-            <StaffSection
-              title="Carniceros"
-              hint="Sueldo y vales. Acceso al celu desde la ficha."
-              empty={
-                showArchived
-                  ? 'No hay carniceros eliminados.'
-                  : 'No hay carniceros. Agregá uno con “+ Nuevo”.'
-              }
-              members={visibleButchers}
-              onSelect={m => setSelectedKey(m.key)}
-            />
-          </div>
-        )}
-      </div>
-    </Modal>
-
-      {selected && (
-        <EmployeeDetailModal
-          key={selected.key}
-          member={selected}
-          stores={stores}
-          cashierStores={cashiers.find(c => c.uid === selected.cashierUid)?.authorizedStores ?? []}
-          onClose={() => setSelectedKey(null)}
-          onChanged={async () => {
-            await load()
-          }}
-        />
-      )}
 
       {showCreate && (
         <CreateEmployeeModal
@@ -236,85 +248,71 @@ export default function StaffScreen({ onBack, isBoss = false }: Props) {
       {showLiquidation && (
         <SalaryPaymentModal onClose={() => setShowLiquidation(false)} isBoss={isBoss} />
       )}
-    </>
+    </div>
   )
 }
 
 function StaffSection({
   title,
-  hint,
   empty,
   members,
+  selectedKey,
+  storeName,
   onSelect,
 }: {
   title: string
-  hint: string
   empty: string
   members: StaffMember[]
+  selectedKey: string | null
+  storeName: (id: string | null) => string
   onSelect: (m: StaffMember) => void
 }) {
   return (
     <section>
-      <h2 className="text-sm font-semibold text-ink">{title}</h2>
-      <p className="mt-0.5 text-[11px] text-muted">{hint}</p>
+      <h2 className="sticky top-0 z-10 border-b border-line bg-raised px-5 py-1.5 text-sm font-semibold text-muted">
+        {title} <span className="tabular-nums">· {members.length}</span>
+      </h2>
       {members.length === 0 ? (
-        <p className="mt-4 text-sm text-subtle">{empty}</p>
+        <p className="border-b border-line px-5 py-4 text-sm text-muted">{empty}</p>
       ) : (
-        <div className="mt-4 flex flex-wrap gap-3">
-          {members.map(m => (
-            <EmployeeCard key={m.key} member={m} onClick={() => onSelect(m)} />
-          ))}
-        </div>
+        <ul>
+          {members.map(m => {
+            const active = m.key === selectedKey
+            const store = storeName(m.homeStoreId)
+            return (
+              <li key={m.key}>
+                <button
+                  type="button"
+                  aria-current={active ? 'true' : undefined}
+                  onClick={() => onSelect(m)}
+                  className={`flex w-full min-w-0 items-center gap-4 border-b border-line px-5 py-2 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40 ${
+                    active ? 'bg-hover' : 'hover:bg-hover'
+                  }`}
+                >
+                  <span className={`min-w-0 flex-1 truncate text-base text-ink ${active ? 'font-semibold' : 'font-medium'}`} title={m.name}>
+                    {m.name}
+                  </span>
+                  <span className="w-32 min-w-0 shrink truncate text-sm text-muted" title={store}>{store}</span>
+                  <span className="w-28 shrink-0 text-right text-base tabular-nums text-ink">{formatARS(m.weeklyWage)}</span>
+                </button>
+              </li>
+            )
+          })}
+        </ul>
       )}
     </section>
   )
 }
 
-function EmployeeCard({ member, onClick }: { member: StaffMember; onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`w-[15.5rem] shrink-0 rounded-xl border px-3.5 py-3 text-left shadow-[0_1px_2px_rgba(28,28,30,0.08)] transition-colors hover:border-line-strong focus:outline-none focus:ring-2 focus:ring-accent/30 ${
-        member.active
-          ? 'border-line-strong bg-raised hover:bg-hover'
-          : 'border-line bg-panel opacity-80'
-      }`}
-    >
-      <p className="line-clamp-2 break-words text-sm font-medium text-ink" title={member.name}>
-        {member.name}
-      </p>
-      <p className="mt-1 text-xs tabular-nums text-muted">
-        {formatARS(member.weeklyWage)} / sem.
-      </p>
-      {member.email && (
-        <p className="mt-0.5 truncate text-[11px] text-muted" title={member.email}>
-          {member.email}
-        </p>
-      )}
-      {member.kind === 'butcher' && member.firebaseUid && (
-        <p className="mt-1 text-[10px] text-success">Acceso celular</p>
-      )}
-      {!member.active && (
-        <p className="mt-1 text-[10px] uppercase tracking-wide text-subtle">
-          {member.kind === 'cashier' ? 'Inactiva' : 'Eliminado'}
-        </p>
-      )}
-    </button>
-  )
-}
-
-function EmployeeDetailModal({
+function EmployeeDetail({
   member,
   stores,
   cashierStores,
-  onClose,
   onChanged,
 }: {
   member: StaffMember
   stores: StoreRow[]
   cashierStores: string[]
-  onClose: () => void
   onChanged: () => Promise<void>
 }) {
   const [vales, setVales] = useState<EmployeeValeRow[]>([])
@@ -329,6 +327,9 @@ function EmployeeDetailModal({
   const [confirm, setConfirm] = useState<'toggle' | 'delete' | 'archive' | 'restore' | null>(null)
   const [accessPanel, setAccessPanel] = useState<'grant' | 'revoke' | null>(null)
   const [grantingAccess, setGrantingAccess] = useState(false)
+  const [badField, setBadField] = useState<'name' | 'wage' | null>(null)
+  const nameRef = useRef<HTMLInputElement>(null)
+  const wageRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     if (!member.employeeId) {
@@ -346,12 +347,14 @@ function EmployeeDetailModal({
   async function saveEdit() {
     const name = editName.trim()
     if (!name) {
-      setFormError('El nombre es obligatorio.')
+      setBadField('name')
+      nameRef.current?.focus()
       return
     }
     const weeklyWage = parseNumericInput(editWage)
     if (weeklyWage === null || weeklyWage < 0) {
-      setFormError('Ingresá un sueldo semanal válido (0 o más).')
+      setBadField('wage')
+      wageRef.current?.focus()
       return
     }
     setSaving(true)
@@ -402,6 +405,7 @@ function EmployeeDetailModal({
       }
     }
     setSaving(false)
+    setEditing(false)
     await onChanged()
   }
 
@@ -455,58 +459,54 @@ function EmployeeDetailModal({
 
   return (
     <>
-    <Modal
-      open
-      onClose={onClose}
-      header={
-        <div className="flex min-w-0 flex-1 items-start gap-2">
-          <div className="min-w-0 flex-1">
-            <h2 className="truncate text-base font-semibold tracking-tight text-ink" title={member.name}>{member.name}</h2>
-            <p className="mt-0.5 text-xs text-muted">
-              {roleLabel}
-              {member.kind === 'cashier'
-                ? ' · acceso a la app'
-                : member.firebaseUid
-                  ? ' · sueldo, vales y acceso celular'
-                  : ' · sueldo y vales'}
-            </p>
-          </div>
-          <ModalCloseButton onClick={onClose} />
-        </div>
-      }
-    >
-          {member.email && (
-            <p className="truncate text-sm text-ink" title={member.email}>
-              <span className="text-muted">Email · </span>{member.email}
-            </p>
-          )}
+      <div className="shrink-0 border-b border-line px-6 py-4">
+        <h2 className="truncate text-xl font-semibold tracking-tight text-ink" title={member.name}>{member.name}</h2>
+        <p className="mt-0.5 truncate text-sm text-muted" title={member.email ?? undefined}>
+          {roleLabel}
+          {!member.active && (member.kind === 'cashier' ? ' · Inactiva' : ' · Eliminado')}
+          {member.kind === 'butcher' && member.firebaseUid && ' · Acceso celular'}
+        </p>
+        {member.email && (
+          <p className="truncate text-sm text-ink" title={member.email}>{member.email}</p>
+        )}
+      </div>
 
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-4">
           {editing ? (
             <div className="space-y-3">
               <div>
-                <label className="mb-1 block text-sm text-ink">Nombre</label>
+                <label className="mb-1 block text-sm text-ink" htmlFor="staff-edit-name">Nombre</label>
                 <input
+                  id="staff-edit-name"
+                  ref={nameRef}
                   type="text"
                   value={editName}
                   maxLength={100}
-                  onChange={e => setEditName(e.target.value)}
-                  className="w-full rounded-lg border border-line bg-panel px-3 py-2.5 text-ink focus:outline-none focus:ring-2 focus:ring-accent/30"
+                  aria-invalid={badField === 'name' || undefined}
+                  onChange={e => { setEditName(e.target.value); setBadField(null) }}
+                  className={fieldClass(badField === 'name')}
                 />
+                {badField === 'name' && <p className="mt-1 text-sm text-danger">El nombre es obligatorio.</p>}
               </div>
               <div>
-                <label className="mb-1 block text-sm text-ink">Sueldo semanal ($)</label>
+                <label className="mb-1 block text-sm text-ink" htmlFor="staff-edit-wage">Sueldo semanal ($)</label>
                 <NumericInput
+                  id="staff-edit-wage"
+                  ref={wageRef}
                   value={editWage}
-                  onChange={setEditWage}
-                  className="w-full rounded-lg border border-line bg-panel px-3 py-2.5 text-ink focus:outline-none focus:ring-2 focus:ring-accent/30"
+                  onChange={v => { setEditWage(v); setBadField(null) }}
+                  aria-invalid={badField === 'wage' || undefined}
+                  className={fieldClass(badField === 'wage')}
                 />
+                {badField === 'wage' && <p className="mt-1 text-sm text-danger">Ingresá el sueldo semanal (puede ser 0).</p>}
               </div>
               <div>
-                <label className="mb-1 block text-sm text-ink">Local habitual</label>
+                <label className="mb-1 block text-sm text-ink" htmlFor="staff-edit-store">Local habitual</label>
                 <select
+                  id="staff-edit-store"
                   value={editHome}
                   onChange={e => setEditHome(e.target.value)}
-                  className="w-full rounded-lg border border-line bg-panel px-3 py-2.5 text-ink focus:outline-none focus:ring-2 focus:ring-accent/30"
+                  className={fieldClass(false)}
                 >
                   <option value="">Ambos / sin asignar</option>
                   {stores.filter(s => !s.archivedAt).map(s => (
@@ -515,38 +515,34 @@ function EmployeeDetailModal({
                 </select>
               </div>
               <div className="flex gap-2">
-                <button
-                  type="button"
+                <Button
+                  variant="secondary"
+                  className="flex-1"
                   onClick={() => {
                     setEditing(false)
                     setEditName(member.name)
                     setEditWage(formatNumericInputValue(String(member.weeklyWage)))
                     setEditHome(member.homeStoreId ?? '')
                     setFormError(null)
+                    setBadField(null)
                   }}
-                  className="flex-1 rounded-lg px-4 py-2 text-sm text-ink hover:bg-hover"
                 >
                   Cancelar
-                </button>
-                <button
-                  type="button"
-                  disabled={saving}
-                  onClick={() => void saveEdit()}
-                  className="flex-1 rounded-lg bg-accent px-4 py-2 text-sm font-medium hover:bg-accent disabled:bg-raised"
-                >
+                </Button>
+                <Button className="flex-1" loading={saving} onClick={() => void saveEdit()}>
                   {saving ? 'Guardando…' : 'Guardar'}
-                </button>
+                </Button>
               </div>
             </div>
           ) : (
             <div className="rounded-lg border border-line bg-app px-4 py-3">
-              <p className="text-sm text-muted">
+              <p className="text-base text-muted">
                 Sueldo:{' '}
                 <span className="font-semibold tabular-nums text-ink">
                   {formatARS(member.weeklyWage)} / sem.
                 </span>
               </p>
-              <p className="mt-1 text-sm text-muted">
+              <p className="mt-1 text-base text-muted">
                 Local habitual:{' '}
                 <span className="text-ink">
                   {member.homeStoreId
@@ -557,7 +553,7 @@ function EmployeeDetailModal({
               <button
                 type="button"
                 onClick={() => setEditing(true)}
-                className="mt-2 text-sm text-muted underline"
+                className="mt-2 text-sm text-ink underline"
               >
                 Editar datos
               </button>
@@ -567,7 +563,7 @@ function EmployeeDetailModal({
           {member.employeeId && (
             <div>
               <div className="mb-2 flex items-center justify-between gap-2">
-                <p className="text-xs uppercase tracking-wide text-muted">Vales ({vales.length})</p>
+                <p className="text-sm font-semibold text-muted">Vales ({vales.length})</p>
                 {vales.length > 0 && (
                   <span className="font-mono text-sm text-ink">{formatARS(valeTotal)}</span>
                 )}
@@ -577,17 +573,17 @@ function EmployeeDetailModal({
               ) : vales.length === 0 ? (
                 <p className="text-sm text-subtle">Sin vales registrados.</p>
               ) : (
-                <ul className="max-h-40 space-y-1.5 overflow-y-auto">
+                <ul className="space-y-1.5">
                   {vales.slice(0, 30).map(v => (
                     <li key={v.id} className="flex min-w-0 items-center gap-2 text-sm">
-                      <span className="shrink-0 text-xs text-muted">{toLocalDate(v.paidAt)}</span>
+                      <span className="shrink-0 text-sm text-muted">{toLocalDate(v.paidAt)}</span>
                       <span
                         className="min-w-0 flex-1 truncate text-muted"
                         title={v.description ?? 'Adelanto'}
                       >
                         {v.description ?? 'Adelanto'}
                       </span>
-                      <span className="shrink-0 font-mono text-xs text-ink">
+                      <span className="shrink-0 font-mono text-sm text-ink">
                         {formatARS(v.amount)}
                       </span>
                     </li>
@@ -667,7 +663,7 @@ function EmployeeDetailModal({
                 <button
                   type="button"
                   onClick={() => setAccessPanel('revoke')}
-                  className="w-full rounded-lg border border-amber-900/40 px-4 py-2 text-sm text-amber-400/80 hover:bg-amber-950/40"
+                  className="w-full rounded-lg border border-line px-4 py-2 text-sm text-ink hover:bg-hover"
                 >
                   Revocar acceso
                 </button>
@@ -710,7 +706,7 @@ function EmployeeDetailModal({
               )}
             </div>
           )}
-    </Modal>
+      </div>
       {accessPanel === 'grant' && member.employeeId && (
         <GrantButcherAccessModal
           employeeName={member.name}
@@ -767,6 +763,18 @@ function CreateEmployeeModal({
   const [saving, setSaving] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
   const [createdEmail, setCreatedEmail] = useState<string | null>(null)
+  const [badField, setBadField] = useState<{ field: 'name' | 'email' | 'wage'; message: string } | null>(null)
+  const nameRef = useRef<HTMLInputElement>(null)
+  const emailRef = useRef<HTMLInputElement>(null)
+  const wageRef = useRef<HTMLInputElement>(null)
+
+  function reject(field: 'name' | 'email' | 'wage', message: string) {
+    setBadField({ field, message })
+    ;({ name: nameRef, email: emailRef, wage: wageRef })[field].current?.focus()
+  }
+
+  const fieldError = (field: 'name' | 'email' | 'wage') =>
+    badField?.field === field && <p className="mt-1 text-sm text-danger">{badField.message}</p>
 
   const storeIds = stores.filter(s => !s.archivedAt).map(s => s.id)
 
@@ -774,29 +782,17 @@ function CreateEmployeeModal({
     e.preventDefault()
     if (!kind) return
     const trimmed = name.trim()
-    if (!trimmed) {
-      setFormError('El nombre es obligatorio.')
-      return
-    }
-    if (kind === 'cashier' && trimmed.length < 2) {
-      setFormError('El nombre debe tener al menos 2 caracteres.')
-      return
-    }
+    if (!trimmed) return reject('name', 'El nombre es obligatorio.')
+    if (kind === 'cashier' && trimmed.length < 2) return reject('name', 'El nombre debe tener al menos 2 caracteres.')
+    const mail = email.trim().toLowerCase()
+    if (kind === 'cashier' && (!mail || !mail.includes('@'))) return reject('email', 'El email es obligatorio.')
+    if (kind === 'butcher' && mail && !mail.includes('@')) return reject('email', 'El email no es válido.')
     const weeklyWage = parseNumericInput(wage)
-    if (weeklyWage === null || weeklyWage < 0) {
-      setFormError('Ingresá un sueldo semanal válido (0 o más).')
-      return
-    }
+    if (weeklyWage === null || weeklyWage < 0) return reject('wage', 'Ingresá el sueldo semanal (puede ser 0).')
     setSaving(true)
     setFormError(null)
 
     if (kind === 'cashier') {
-      const mail = email.trim().toLowerCase()
-      if (!mail || !mail.includes('@')) {
-        setSaving(false)
-        setFormError('El email es obligatorio.')
-        return
-      }
       if (storeIds.length === 0) {
         setSaving(false)
         setFormError('No hay locales activos. Creá un local antes de dar de alta una cajera.')
@@ -834,12 +830,6 @@ function CreateEmployeeModal({
       return
     }
 
-    const mail = email.trim().toLowerCase()
-    if (mail && !mail.includes('@')) {
-      setSaving(false)
-      setFormError('El email no es válido.')
-      return
-    }
     const r = await window.hw.createEmployee({
       name: trimmed,
       weeklyWage,
@@ -911,7 +901,7 @@ function CreateEmployeeModal({
             <Button fullWidth variant="secondary" onClick={onClose}>Cancelar</Button>
           </div>
         ) : (
-          <form onSubmit={e => void handleSubmit(e)} className="space-y-4">
+          <form noValidate onSubmit={e => void handleSubmit(e)} className="space-y-4">
             <p className="text-xs text-muted">
               {kind === 'cashier'
                 ? 'Recibirá un email para definir su contraseña. Puede operar en todos los locales activos.'
@@ -920,14 +910,18 @@ function CreateEmployeeModal({
             <div>
               <label className="mb-1 block text-sm text-ink">Nombre</label>
               <input
+                ref={nameRef}
                 type="text"
+                aria-label="Nombre"
+                aria-invalid={badField?.field === 'name' || undefined}
                 value={name}
                 maxLength={100}
-                onChange={e => setName(e.target.value)}
+                onChange={e => { setName(e.target.value); setBadField(null) }}
                 autoFocus
-                className="w-full rounded-lg border border-line bg-input px-3 py-2.5 text-ink focus:border-line-accent focus:outline-none"
+                className={fieldClass(badField?.field === 'name')}
                 placeholder="Nombre del empleado"
               />
+              {fieldError('name')}
             </div>
             {(kind === 'cashier' || kind === 'butcher') && (
               <div>
@@ -935,24 +929,31 @@ function CreateEmployeeModal({
                   Email{kind === 'butcher' ? ' (opcional)' : ''}
                 </label>
                 <input
+                  ref={emailRef}
                   type="email"
+                  aria-label="Email"
+                  aria-invalid={badField?.field === 'email' || undefined}
                   value={email}
                   maxLength={120}
-                  onChange={e => setEmail(e.target.value)}
+                  onChange={e => { setEmail(e.target.value); setBadField(null) }}
                   autoComplete="off"
-                  className="w-full rounded-lg border border-line bg-input px-3 py-2.5 text-ink focus:border-line-accent focus:outline-none"
-                  placeholder=""
+                  className={fieldClass(badField?.field === 'email')}
                 />
+                {fieldError('email')}
               </div>
             )}
             <div>
               <label className="mb-1 block text-sm text-ink">Sueldo semanal ($)</label>
               <NumericInput
+                ref={wageRef}
+                aria-label="Sueldo semanal"
+                aria-invalid={badField?.field === 'wage' || undefined}
                 value={wage}
-                onChange={setWage}
-                className="w-full rounded-lg border border-line bg-input px-3 py-2.5 text-ink focus:border-line-accent focus:outline-none"
+                onChange={v => { setWage(v); setBadField(null) }}
+                className={fieldClass(badField?.field === 'wage')}
                 placeholder="0"
               />
+              {fieldError('wage')}
             </div>
             <div>
               <label className="mb-1 block text-sm text-ink">Local habitual</label>
@@ -977,7 +978,7 @@ function CreateEmployeeModal({
                 variant="secondary"
                 className="flex-1"
                 disabled={saving}
-                onClick={() => { setKind(null); setFormError(null) }}
+                onClick={() => { setKind(null); setFormError(null); setBadField(null) }}
               >
                 Atrás
               </Button>
