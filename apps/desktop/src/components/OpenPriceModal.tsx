@@ -12,6 +12,7 @@ import { Button, Modal } from './ui'
 import { buildItemFromBarcode } from '../lib/barcodeItem'
 import { formatARS, formatKg } from '../lib/datetime'
 import { formatIntegerWithDots, parseNumericInput } from '../lib/numericInput'
+import { useCloseAfterBlur } from '../lib/useCloseAfterBlur'
 import type { ProductRow } from '../types/hw-api'
 
 interface Props {
@@ -37,6 +38,7 @@ export default function OpenPriceModal({ product, ticketTotal, cuts = [], onConf
   const [cut, setCut] = useState<ProductRow | null>(null)
   const [cutQuery, setCutQuery] = useState('')
   const [cutOpen, setCutOpen] = useState(false)
+  const closeAfterBlur = useCloseAfterBlur()
   const [error, setError] = useState('')
   const inputRef = useRef<HTMLInputElement>(null)
   const inputId = useId()
@@ -164,7 +166,7 @@ export default function OpenPriceModal({ product, ticketTotal, cuts = [], onConf
                   placeholder="Vacío, asado…"
                   onChange={event => { setCutQuery(event.target.value); setCutOpen(true) }}
                   onFocus={() => setCutOpen(true)}
-                  onBlur={() => setTimeout(() => setCutOpen(false), 150)}
+                  onBlur={() => closeAfterBlur(() => setCutOpen(false))}
                   className="w-full rounded-lg border border-line bg-input px-3 py-2 text-sm text-ink placeholder:text-subtle focus:border-line-accent focus:outline-none"
                 />
                 {cutOpen && cutMatches.length > 0 && (

@@ -30,6 +30,7 @@ import { valeLineFromBarcode, valeLineFromTypedPrice, type OpenPriceRequest } fr
 import OpenPriceModal from '../components/OpenPriceModal'
 import { useBarcodeScanner } from '../lib/useBarcodeScanner'
 import { useCatalogSyncReload } from '../lib/useCatalogSyncReload'
+import { useCloseAfterBlur } from '../lib/useCloseAfterBlur'
 import type { EmployeeRow, EmployeeValeRow, ProductRow, ValeItem, WeeklyValeSummary } from '../types/hw-api'
 import { Button, Modal, ModalCloseButton } from '../components/ui'
 import { showAppToast } from '../components/ui/AppToast'
@@ -100,6 +101,7 @@ export default function ValesModal({ onClose, onSaved, storeId, viewerRole, view
   const [draftItems, setDraftItems] = useState<DraftItem[]>([])
   const [productQuery, setProductQuery] = useState('')
   const [showProductSuggestions, setShowProductSuggestions] = useState(false)
+  const closeAfterBlur = useCloseAfterBlur()
   const [selectedProductId, setSelectedProductId] = useState('')
   const [quantityText, setQuantityText] = useState('')
   const [priceText, setPriceText] = useState('')
@@ -599,7 +601,7 @@ export default function ValesModal({ onClose, onSaved, storeId, viewerRole, view
                                   setShowProductSuggestions(true)
                                 }}
                                 onFocus={() => productQuery.trim() && setShowProductSuggestions(true)}
-                                onBlur={() => setTimeout(() => setShowProductSuggestions(false), 150)}
+                                onBlur={() => closeAfterBlur(() => setShowProductSuggestions(false))}
                                 disabled={saving}
                                 autoComplete="off"
                                 placeholder=""

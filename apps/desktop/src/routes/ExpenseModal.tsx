@@ -21,6 +21,7 @@ import PaymentReceipt from '../components/PaymentReceipt'
 import { isAdminAdjustNote } from '../lib/providerLedgerNotes'
 import { Button, CollapseReveal, Modal, SuggestPopover } from '../components/ui'
 import { namedSuggest } from '../lib/namedSuggest'
+import { useCloseAfterBlur } from '../lib/useCloseAfterBlur'
 import type { ExpenseRow, ProviderDebtRow, ProviderRow, StoreRow } from '../types/hw-api'
 import ProviderVisitMerchBlock from './ProviderVisitMerchBlock'
 import {
@@ -101,6 +102,7 @@ export default function ExpenseModal({ onRegistered, onSaved, onCancel, onDraftC
   const [concept, setConcept] = useState(editingExpense?.concept ?? '')
   const [conceptSuggestions, setConceptSuggestions] = useState<string[]>([])
   const [showConceptSuggestions, setShowConceptSuggestions] = useState(false)
+  const closeAfterBlur = useCloseAfterBlur()
   const [conceptHighlight, setConceptHighlight] = useState(0)
   const conceptInteractedRef = useRef(false)
   const conceptInputRef = useRef<HTMLInputElement>(null)
@@ -903,7 +905,7 @@ export default function ExpenseModal({ onRegistered, onSaved, onCancel, onDraftC
             )}
             onFocus={() => { if (providerInteractedRef.current) setShowProviderSuggestions(true) }}
             onClick={() => { providerInteractedRef.current = true; setShowProviderSuggestions(true) }}
-            onBlur={() => setTimeout(() => setShowProviderSuggestions(false), 150)}
+            onBlur={() => closeAfterBlur(() => setShowProviderSuggestions(false))}
             placeholder="Nombre del proveedor…"
             maxLength={100}
             autoComplete="off"
@@ -1037,7 +1039,7 @@ export default function ExpenseModal({ onRegistered, onSaved, onCancel, onDraftC
             autoComplete="off"
             onFocus={handleConceptFocus}
             onClick={handleConceptClick}
-            onBlur={() => setTimeout(() => setShowConceptSuggestions(false), 150)}
+            onBlur={() => closeAfterBlur(() => setShowConceptSuggestions(false))}
             className={fieldClass(errorField === 'concept')}
           />
           <SuggestPopover
@@ -1301,7 +1303,7 @@ export default function ExpenseModal({ onRegistered, onSaved, onCancel, onDraftC
             autoComplete="off"
             onFocus={handleConceptFocus}
             onClick={handleConceptClick}
-            onBlur={() => setTimeout(() => setShowConceptSuggestions(false), 150)}
+            onBlur={() => closeAfterBlur(() => setShowConceptSuggestions(false))}
             className={fieldClass(errorField === 'concept')}
           />
           <SuggestPopover
