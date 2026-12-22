@@ -1,13 +1,40 @@
 /**
- * Líneas del resumen que se muestra DESPUÉS de confirmar el cierre de caja.
+ * Datos del resumen que se muestra DESPUÉS de confirmar el cierre de caja:
+ * cómo dio la caja, la cuenta del efectivo y el resto agrupado en tarjetas.
  * La pregunta “¿cerrar?” es otro modal; este es el recap post-cierre.
  */
-import { shiftCashStatusText, type ShiftCashStatus } from '@carniceria/shared'
+import type { ShiftCashStatus } from '@carniceria/shared'
+
 export interface CloseRecapLine {
   label: string
   value: string
   indent?: boolean
-  tone?: 'default' | 'emphasis' | 'ok' | 'info' | 'bad'
+  /** Total del grupo: va separado y en negrita. */
+  total?: boolean
+  /** Lleva texto escrito por la cajera: se corta con «…» si no entra. */
+  freeText?: boolean
+}
+
+export interface CloseRecapResult {
+  kind: ShiftCashStatus['kind']
+  title: string
+  /** Cuánto faltó o sobró. Sin diferencia no hay número. */
+  detail?: string
+}
+
+export interface CloseRecapGroup {
+  title: string
+  lines: CloseRecapLine[]
+}
+
+export interface CloseShiftRecap {
+  shiftLabel: string
+  result: CloseRecapResult
+  /** Efectivo esperado − entregado = debería quedar. */
+  account: CloseRecapLine[]
+  left: CloseRecapLine
+  groups: CloseRecapGroup[]
+  notes: string
 }
 
 export function formatRecapMoney(n: number): string {
@@ -20,6 +47,10 @@ function ventaCount(count: number): string {
 
 function methodLabel(name: string, count: number | undefined): string {
   return count ? `${name} (${ventaCount(count)})` : name
+}
+
+function pushIfAny(lines: CloseRecapLine[], label: string, amount: number, indent?: boolean): void {
+  if (amount > 0) lines.push({ label, value: formatRecapMoney(amount), indent })
 }
 
 export interface CloseRecapInput {
@@ -63,111 +94,102 @@ export interface CloseRecapInput {
   notes: string
 }
 
-export function buildCloseShiftRecapLines(input: CloseRecapInput): CloseRecapLine[] {
-  const lines: CloseRecapLine[] = [
-    { label: 'Turno', value: input.shiftType === 'morning' ? 'Mañana' : 'Tarde' },
-    { label: 'Ventas', value: String(input.salesCount) },
-    { label: 'Total vendido', value: formatRecapMoney(input.totalRevenue) },
-    {
-      label: input.cashSaleCount ? `Cobrado en efectivo (${ventaCount(input.cashSaleCount)})` : 'Cobrado en efectivo',
-      value: formatRecapMoney(input.totalCashSales),
-    },
-  ]
+/** Dentro del margen «Dio bien», con el número si hubo diferencia (diff positivo = sobró). */
+function recapResult(diff: number, margin: number): CloseRecapResult {
+  const amount = formatRecapMoney(Math.abs(diff))
+  if (Math.abs(Math.round(diff)) <= margin) {
+    if (Math.round(diff) === 0) return { kind: 'ok', title: 'Dio bien' }
+    return { kind: 'ok', title: 'Dio bien', detail: `${diff > 0 ? 'Sobraron' : 'Faltaron'} ${amount}` }
+  }
+  return diff > 0
+    ? { kind: 'over', title: 'Sobró', detail: amount }
+    : { kind: 'short', title: 'Faltó', detail: amount }
+}
 
+function salesLines(input: CloseRecapInput): CloseRecapLine[] {
+  const lines: CloseRecapLine[] = [
+    { label: methodLabel('Efectivo', input.cashSaleCount), value: formatRecapMoney(input.totalCashSales) },
+  ]
   const digitalTotal = input.totalDebitSales + input.totalWalletSales + input.totalCreditSales
   if (digitalTotal > 0) {
-    lines.push({
-      label: input.digitalSaleCount ? `Cobrado digital (${ventaCount(input.digitalSaleCount)})` : 'Cobrado digital',
-      value: formatRecapMoney(digitalTotal),
-    })
-    if (input.totalDebitSales > 0) {
-      lines.push({ label: methodLabel('Débito', input.debitSaleCount), value: formatRecapMoney(input.totalDebitSales), indent: true })
-    }
-    if (input.totalWalletSales > 0) {
-      lines.push({ label: methodLabel('Billetera virtual', input.walletSaleCount), value: formatRecapMoney(input.totalWalletSales), indent: true })
-    }
-    if (input.totalCreditSales > 0) {
-      lines.push({ label: methodLabel('Crédito', input.creditSaleCount), value: formatRecapMoney(input.totalCreditSales), indent: true })
-    }
+    lines.push({ label: methodLabel('Digital', input.digitalSaleCount), value: formatRecapMoney(digitalTotal) })
+    pushIfAny(lines, methodLabel('Débito', input.debitSaleCount), input.totalDebitSales, true)
+    pushIfAny(lines, methodLabel('Billetera virtual', input.walletSaleCount), input.totalWalletSales, true)
+    pushIfAny(lines, methodLabel('Crédito', input.creditSaleCount), input.totalCreditSales, true)
   }
-  if ((input.totalProviderAccountSales ?? 0) > 0) {
-    lines.push({ label: 'A cuenta de proveedor', value: formatRecapMoney(input.totalProviderAccountSales ?? 0) })
+  pushIfAny(lines, 'A cuenta de proveedor', input.totalProviderAccountSales ?? 0)
+  lines.push({ label: 'Total vendido', value: formatRecapMoney(input.totalRevenue), total: true })
+  return lines
+}
+
+function ownersLines(input: CloseRecapInput, deliveredLabel: string): CloseRecapLine[] {
+  const partial = input.partialDeliveredTotal ?? 0
+  const sobre = input.sobreAparteTotal ?? 0
+  if (partial <= 0 && sobre <= 0) return []
+  const lines: CloseRecapLine[] = []
+  if (input.deliveredAmount > 0) {
+    lines.push({ label: deliveredLabel, value: formatRecapMoney(input.deliveredAmount), freeText: true })
   }
-  if (input.totalExpenses > 0) {
-    lines.push({ label: 'Gastos', value: formatRecapMoney(input.totalExpenses) })
-  }
-  if (input.totalCashInjects > 0) {
-    lines.push({ label: 'Ingresos', value: formatRecapMoney(input.totalCashInjects) })
-  }
-  if (input.totalCashDebtPayments > 0) {
-    lines.push({ label: 'Cobranzas de fiado (efectivo)', value: formatRecapMoney(input.totalCashDebtPayments) })
-  }
+  pushIfAny(lines, 'Entregas parciales', partial)
+  pushIfAny(lines, 'Efectivo por digital', sobre)
+  lines.push({
+    label: 'Total a los dueños',
+    value: formatRecapMoney(input.deliveredAmount + partial + sobre),
+    total: true,
+  })
+  return lines
+}
+
+function movementLines(input: CloseRecapInput): CloseRecapLine[] {
+  const lines: CloseRecapLine[] = []
+  pushIfAny(lines, 'Gastos', input.totalExpenses)
+  pushIfAny(lines, 'Ingresos', input.totalCashInjects)
+  pushIfAny(lines, 'Cobranzas de fiado (efectivo)', input.totalCashDebtPayments)
+  return lines
+}
+
+function debtAndDepositLines(input: CloseRecapInput): CloseRecapLine[] {
+  const lines: CloseRecapLine[] = []
   if (input.debtsCount > 0) {
-    lines.push({
-      label: `Fiados (${input.debtsCount})`,
-      value: formatRecapMoney(input.totalDebts),
-    })
+    lines.push({ label: `Fiados (${input.debtsCount})`, value: formatRecapMoney(input.totalDebts) })
   }
   if (input.depositsCount > 0) {
     lines.push({
       label: `Señas (${input.depositsCount})`,
       value: formatRecapMoney(input.totalCashDeposits + input.totalDigitalDeposits),
     })
-    if (input.totalCashDeposits > 0) {
-      lines.push({ label: 'Señas en efectivo', value: formatRecapMoney(input.totalCashDeposits), indent: true })
-    }
-    if (input.totalDebitDeposits > 0) {
-      lines.push({ label: 'Señas Débito', value: formatRecapMoney(input.totalDebitDeposits), indent: true })
-    }
-    if (input.totalWalletDeposits > 0) {
-      lines.push({ label: 'Señas Billetera Virtual', value: formatRecapMoney(input.totalWalletDeposits), indent: true })
-    }
-    if (input.totalCreditDeposits > 0) {
-      lines.push({ label: 'Señas Crédito', value: formatRecapMoney(input.totalCreditDeposits), indent: true })
-    }
+    pushIfAny(lines, 'Señas en efectivo', input.totalCashDeposits, true)
+    pushIfAny(lines, 'Señas débito', input.totalDebitDeposits, true)
+    pushIfAny(lines, 'Señas billetera virtual', input.totalWalletDeposits, true)
+    pushIfAny(lines, 'Señas crédito', input.totalCreditDeposits, true)
   }
-
-  lines.push({
-    label: 'Efectivo esperado',
-    value: formatRecapMoney(input.cashInHand),
-    tone: 'emphasis',
-  })
-
-  if (input.deliveredAmount > 0) {
-    lines.push({
-      label: input.deliveredTo ? `Entregado a ${input.deliveredTo}` : 'Monto entregado',
-      value: formatRecapMoney(input.deliveredAmount),
-    })
-  }
-  const partial = input.partialDeliveredTotal ?? 0
-  const sobre = input.sobreAparteTotal ?? 0
-  if (partial > 0) {
-    lines.push({ label: 'Entregas parciales', value: formatRecapMoney(partial) })
-  }
-  if (sobre > 0) {
-    lines.push({ label: 'Efectivo por digital', value: formatRecapMoney(sobre) })
-  }
-  if (partial > 0 || sobre > 0) {
-    lines.push({
-      label: 'Total a los dueños',
-      value: formatRecapMoney(input.deliveredAmount + partial + sobre),
-    })
-  }
-  lines.push({ label: 'Queda en la caja', value: formatRecapMoney(input.countedRegister) })
-  // diff: positivo = sobró. Dentro del margen, «Dio bien» con el número al lado.
-  const difference = -Math.round(input.diff)
-  const margin = input.cashMargin ?? 0
-  if (Math.abs(difference) <= margin) {
-    const status: ShiftCashStatus = { kind: 'ok', difference }
-    lines.push({ label: 'Caja', value: shiftCashStatusText(status, formatRecapMoney), tone: 'ok' })
-  } else if (input.diff > 0) {
-    lines.push({ label: 'Sobró', value: formatRecapMoney(input.diff), tone: 'info' })
-  } else {
-    lines.push({ label: 'Faltó', value: formatRecapMoney(Math.abs(input.diff)), tone: 'bad' })
-  }
-  if (input.notes) {
-    lines.push({ label: 'Notas', value: input.notes })
-  }
-
   return lines
+}
+
+export function buildCloseShiftRecap(input: CloseRecapInput): CloseShiftRecap {
+  const deliveredLabel = input.deliveredTo ? `Entregado a ${input.deliveredTo}` : 'Monto entregado'
+  const account: CloseRecapLine[] = [
+    { label: 'Efectivo esperado', value: formatRecapMoney(input.cashInHand) },
+  ]
+  if (input.deliveredAmount > 0) {
+    account.push(
+      { label: deliveredLabel, value: `− ${formatRecapMoney(input.deliveredAmount)}`, freeText: true },
+      // Lo mismo contra lo que se midió la diferencia al cerrar.
+      { label: 'Debería quedar', value: formatRecapMoney(input.countedRegister - input.diff), total: true },
+    )
+  }
+
+  return {
+    shiftLabel: input.shiftType === 'morning' ? 'Turno mañana' : 'Turno tarde',
+    result: recapResult(input.diff, input.cashMargin ?? 0),
+    account,
+    left: { label: 'Queda en la caja', value: formatRecapMoney(input.countedRegister) },
+    groups: [
+      { title: `Ventas (${input.salesCount})`, lines: salesLines(input) },
+      { title: 'A los dueños', lines: ownersLines(input, deliveredLabel) },
+      { title: 'Otros movimientos', lines: movementLines(input) },
+      { title: 'Fiados y señas', lines: debtAndDepositLines(input) },
+    ].filter(group => group.lines.length > 0),
+    notes: input.notes,
+  }
 }
