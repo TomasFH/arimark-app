@@ -36,7 +36,6 @@ import {
   pickupHoursLiveErrorOnDate,
   pickupSlotAvailability,
   pickupSlotRegistrationError,
-  PICKUP_SPECIFIC_HINT,
   storeHoursSourceFromRecord,
   type StoreHoursSource,
 } from '@carniceria/shared'
@@ -49,6 +48,29 @@ import type {
   StoreRow,
   UpdateOrderPayload,
 } from '../types/hw-api'
+
+const ADD_BUTTON =
+  'flex-1 rounded-lg border border-dashed border-line-strong bg-panel px-3 py-2.5 text-base font-medium text-accent hover:bg-hover'
+
+type MissingField = 'store' | 'name' | 'date' | 'time' | 'deposit' | 'products'
+
+const DEPOSIT_METHODS: DepositMethod[] = ['cash', 'debit', 'wallet', 'credit']
+
+/** Los mismos colores de cada medio de pago que usa el resto de la app. */
+const METHOD_TONE: Record<DepositMethod, string> = {
+  cash: 'border-pay-cash bg-pay-cash-soft text-pay-cash',
+  debit: 'border-pay-debit bg-pay-debit-soft text-pay-debit',
+  wallet: 'border-pay-wallet bg-pay-wallet-soft text-pay-wallet',
+  credit: 'border-pay-credit bg-pay-credit-soft text-pay-credit',
+}
+
+const ICONS = {
+  client: 'M10 10a3.5 3.5 0 100-7 3.5 3.5 0 000 7zm-6 7a6 6 0 0112 0',
+  pickup: 'M5 4h10a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V6a2 2 0 012-2zm-2 4h14M7 2v4m6-4v4',
+  deposit: 'M3 6h14v9H3zM10 12.5a2 2 0 100-4 2 2 0 000 4z',
+  note: 'M5 3h10v14H5zM8 7h4M8 10h4M8 13h2',
+  products: 'M3 7h14l-1.5 9h-11zM7 7l3-4 3 4',
+}
 
 function kgFieldValue(kg: number): string {
   return String(kg).replace('.', ',')
@@ -103,6 +125,16 @@ export default function OrderFormModal({
   const [pieceChanges, setPieceChanges] = useState<PieceWeightChange[]>([])
   const [showPiecePrompt, setShowPiecePrompt] = useState(false)
   const pieceChoiceRef = useRef<'remember' | 'keep' | null>(null)
+  /** Seña y nota arrancan cerradas; con datos cargados se muestran solas. */
+  const [depositOpen, setDepositOpen] = useState(false)
+  const [noteOpen, setNoteOpen] = useState(false)
+  const [openMethods, setOpenMethods] = useState<DepositMethod[]>([])
+  /** Se enciende al querer guardar con algo faltante. */
+  const [attempted, setAttempted] = useState(false)
+  const storeRef = useRef<HTMLSelectElement>(null)
+  const dateRef = useRef<HTMLInputElement>(null)
+  const timeRef = useRef<HTMLInputElement>(null)
+  const noteRef = useRef<HTMLTextAreaElement>(null)
   const [catalog, setCatalog] = useState<ProductRow[]>([])
   const [fetchedStores, setFetchedStores] = useState<StoreRow[]>([])
   const [budgetSearch, setBudgetSearch] = useState('')
@@ -248,6 +280,10 @@ export default function OrderFormModal({
     setBudgetSearch('')
     setBudgetSuggestions([])
     setShowDepositConfirm(false)
+    setDepositOpen(false)
+    setNoteOpen(false)
+    setOpenMethods([])
+    setAttempted(false)
     prevCartLen.current = 0
   }
 
@@ -261,9 +297,6 @@ export default function OrderFormModal({
     if (slot === 'afternoon') return slotAvailability.afternoon
     return true
   })
-  const formIsValid = Boolean(
-    form.customerName.trim() && liveBudget.length > 0 && form.pickupDate && !livePickupHoursError,
-  )
   const totalDeposit = depositTotal(form.depositPayments)
   const contentBaseline = showStoreFilter ? defaultStoreId : form.storeId
   const hasDraftContent = mode === 'create' && orderCreateDraftHasContent(form, contentBaseline)
@@ -282,25 +315,70 @@ export default function OrderFormModal({
     return payment ? formatNumericInputValue(String(payment.amount)) : ''
   }
 
+  const selectedMethods = DEPOSIT_METHODS.filter(method =>
+    openMethods.includes(method) || form.depositPayments.some(payment => payment.method === method))
+  const showDeposit = depositOpen || form.depositPayments.length > 0
+  const showNote = noteOpen || form.notes !== ''
+
+  function toggleMethod(method: DepositMethod): void {
+    if (selectedMethods.includes(method)) {
+      setOpenMethods(prev => prev.filter(item => item !== method))
+      setDepositForMethod(method, '')
+      return
+    }
+    setOpenMethods(prev => [...prev, method])
+    requestAnimationFrame(() => {
+      document.querySelector<HTMLInputElement>(`[data-deposit="${method}"]`)?.focus()
+    })
+  }
+
+  /** Lo primero que falta, en el orden en que se ve en la ventana. */
+  function missingField(): { field: MissingField; message: string } | null {
+    const pickupDate = form.pickupDate.trim()
+    if (showStoreFilter && mode === 'create' && !form.storeId) {
+      return { field: 'store', message: 'Seleccioná un local para el pedido.' }
+    }
+    if (!form.customerName.trim()) return { field: 'name', message: 'El nombre del cliente es obligatorio.' }
+    if (!pickupDate) return { field: 'date', message: 'La fecha de retiro es obligatoria.' }
+    if (pickupDate < todayLocalYmd()) return { field: 'date', message: 'La fecha de retiro no puede ser anterior a hoy.' }
+    if (form.timeSlot === 'specific' && !form.pickupTime) {
+      return { field: 'time', message: 'Ingresá el horario específico de retiro.' }
+    }
+    if (livePickupHoursError) return { field: 'time', message: livePickupHoursError }
+    if (selectedMethods.some(method => !getDepositRaw(method))) {
+      return { field: 'deposit', message: 'Poné el monto de la seña o desmarcá el medio.' }
+    }
+    if (liveBudget.length === 0) return { field: 'products', message: 'Agregá al menos un producto con cantidad.' }
+    return null
+  }
+
+  const missing = attempted ? missingField() : null
+
+  function focusMissing(field: MissingField): void {
+    if (field === 'store') storeRef.current?.focus()
+    else if (field === 'name') customerNameRef.current?.focus()
+    else if (field === 'date') dateRef.current?.focus()
+    else if (field === 'time') timeRef.current?.focus()
+    else if (field === 'deposit') {
+      const empty = selectedMethods.find(method => !getDepositRaw(method))
+      document.querySelector<HTMLInputElement>(`[data-deposit="${empty}"]`)?.focus()
+    } else {
+      const fields = [...document.querySelectorAll<HTMLInputElement>('[data-order-qty]')]
+      const empty = fields.find(input => !input.value)
+      if (empty) empty.focus()
+      else budgetSearchRef.current?.focus()
+    }
+  }
+
   async function handleSave(): Promise<void> {
     setFormError(null)
-    const customerName = form.customerName.trim()
-    const pickupDate = form.pickupDate.trim()
     const total = depositTotal(form.depositPayments)
 
-    if (!customerName) { setFormError('El nombre del cliente es obligatorio.'); return }
-    if (resolvedBudgetLines(form.budgetCart).length === 0) {
-      setFormError('Agregá al menos un producto con cantidad.'); return
-    }
-    if (!pickupDate) { setFormError('La fecha de retiro es obligatoria.'); return }
-    if (showStoreFilter && !form.storeId) { setFormError('Seleccioná un local para el pedido.'); return }
-    if (pickupDate < todayLocalYmd()) { setFormError('La fecha de retiro no puede ser anterior a hoy.'); return }
-    if (form.timeSlot === 'specific' && !form.pickupTime) {
-      setFormError('Ingresá el horario específico de retiro.'); return
-    }
-    if (form.timeSlot === 'specific' && form.pickupTime) {
-      const closed = pickupHoursLiveErrorOnDate(form.timeSlot, form.pickupTime, hoursSourceFor(form.storeId), form.pickupDate)
-      if (closed) { setFormError(closed); return }
+    const pending = missingField()
+    if (pending) {
+      setAttempted(true)
+      focusMissing(pending.field)
+      return
     }
     const slotClosed = pickupSlotRegistrationError(form.timeSlot, hoursSourceFor(form.storeId), form.pickupDate)
     if (slotClosed) { setFormError(slotClosed); return }
@@ -516,18 +594,24 @@ export default function OrderFormModal({
     return () => document.removeEventListener('keydown', onKey, true)
   }, [open, budgetSuggestions, budgetSuggestionsHidden, budgetHighlight, addBudgetProduct])
 
+  const fieldClass = (invalid: boolean) =>
+    `w-full bg-input border rounded-lg px-3 py-2 text-base text-ink placeholder:text-muted focus:outline-none ${
+      invalid ? 'border-danger' : 'border-line-strong focus:border-line-accent'
+    }`
+
   return (
     <>
       <Modal
         open={open}
         onClose={requestClose}
         title={title}
-        size="md"
+        frame="workspace"
+        className="!max-w-6xl"
         closeOnOverlay={!saving && !showDepositConfirm && !showPiecePrompt}
         closeOnEscape={!saving && !showDepositConfirm && !showPiecePrompt}
         header={(
           <>
-            <h2 className="min-w-0 flex-1 truncate text-base font-semibold tracking-tight text-ink">
+            <h2 className="min-w-0 flex-1 truncate text-lg font-semibold tracking-tight text-ink">
               {title}
             </h2>
             <ModalCloseButton onClick={requestClose} disabled={saving} />
@@ -545,111 +629,242 @@ export default function OrderFormModal({
                 Borrar borrador
               </Button>
             )}
+            {formError ? <p role="alert" className="min-w-0 flex-1 text-sm text-danger-ink">{formError}</p> : null}
             <Button variant="secondary" onClick={requestClose} disabled={saving}>
               Cancelar
             </Button>
-            <Button
-              loading={saving}
-              disabled={!formIsValid}
-              onClick={() => { void handleSave() }}
-            >
+            <Button loading={saving} onClick={() => { void handleSave() }}>
               {saving ? 'Guardando…' : mode === 'edit' ? 'Guardar cambios' : 'Crear pedido'}
             </Button>
           </>
         )}
       >
-        <div className="space-y-4">
-          {showStoreFilter && mode === 'create' && stores.length > 0 && (
-            <Field label="Local *">
-              <select
-                value={form.storeId}
+        <div className="-mx-5 -my-4 flex h-[calc(100%+2rem)] min-h-0">
+          <div className="w-[42%] max-w-md shrink-0 space-y-4 overflow-y-auto border-r border-line bg-app px-5 py-4">
+            {showStoreFilter && mode === 'create' && stores.length > 0 && (
+              <div className="space-y-1">
+                <select
+                  ref={storeRef}
+                  aria-label="Local"
+                  value={form.storeId}
+                  onChange={event => {
+                    const storeId = event.target.value
+                    patchForm(prev => {
+                      const store = stores.find(item => item.id === storeId)
+                      const available = pickupSlotAvailability(
+                        store ? storeHoursSourceFromRecord(store) : null,
+                        prev.pickupDate,
+                      )
+                      const timeSlot = (prev.timeSlot === 'afternoon' && !available.afternoon)
+                        || (prev.timeSlot === 'morning' && !available.morning)
+                        ? ''
+                        : prev.timeSlot
+                      return { ...prev, storeId, timeSlot }
+                    })
+                  }}
+                  className={fieldClass(missing?.field === 'store')}
+                >
+                  <option value="">— Seleccioná un local —</option>
+                  {stores.map(store => (
+                    <option key={store.id} value={store.id}>{store.name}</option>
+                  ))}
+                </select>
+                <FieldError show={missing?.field === 'store'}>{missing?.message}</FieldError>
+              </div>
+            )}
+
+            <Section icon="client" title="Cliente">
+              <input
+                ref={customerNameRef}
+                type="text"
+                aria-label="Nombre del cliente"
+                aria-invalid={missing?.field === 'name' || undefined}
+                value={form.customerName}
+                onChange={event => patchForm(prev => ({ ...prev, customerName: event.target.value }))}
+                placeholder="Nombre del cliente"
+                maxLength={100}
+                className={fieldClass(missing?.field === 'name')}
+              />
+              <FieldError show={missing?.field === 'name'}>{missing?.message}</FieldError>
+              <input
+                type="tel"
+                inputMode="tel"
+                aria-label="Teléfono"
+                value={form.phone}
+                onChange={event => patchForm(prev => ({ ...prev, phone: formatPhoneInput(event.target.value) }))}
+                placeholder="Teléfono (opcional)"
+                maxLength={30}
+                className={fieldClass(false)}
+              />
+            </Section>
+
+            <Section icon="pickup" title="Retiro" aside={pickupDayLabel(form.pickupDate)}>
+              <input
+                ref={dateRef}
+                type="date"
+                aria-label="Fecha de retiro"
+                value={form.pickupDate}
+                min={todayLocalYmd()}
                 onChange={event => {
-                  const storeId = event.target.value
+                  const pickupDate = event.target.value
                   patchForm(prev => {
-                    const store = stores.find(item => item.id === storeId)
-                    const available = pickupSlotAvailability(
-                      store ? storeHoursSourceFromRecord(store) : null,
-                      prev.pickupDate,
-                    )
+                    const available = pickupSlotAvailability(hoursSourceFor(prev.storeId), pickupDate)
                     const timeSlot = (prev.timeSlot === 'afternoon' && !available.afternoon)
                       || (prev.timeSlot === 'morning' && !available.morning)
                       ? ''
                       : prev.timeSlot
-                    return { ...prev, storeId, timeSlot }
+                    return { ...prev, pickupDate, timeSlot }
                   })
                 }}
-                className="w-full bg-panel border border-line rounded-lg px-3 py-2 text-ink focus:outline-none focus:border-line-accent text-sm"
-              >
-                <option value="">— Seleccioná un local —</option>
-                {stores.map(store => (
-                  <option key={store.id} value={store.id}>{store.name}</option>
+                className={fieldClass(missing?.field === 'date')}
+              />
+              <FieldError show={missing?.field === 'date'}>{missing?.message}</FieldError>
+              <div className="flex gap-2">
+                {pickupSlotOptions.map(slot => (
+                  <button
+                    key={slot}
+                    type="button"
+                    aria-pressed={form.timeSlot === slot}
+                    onClick={() => patchForm(prev => ({ ...prev, timeSlot: prev.timeSlot === slot ? '' : slot }))}
+                    className={`min-w-0 flex-auto whitespace-nowrap rounded-lg border px-2 py-2 text-sm font-medium transition-colors ${
+                      form.timeSlot === slot
+                        ? 'bg-accent border-line-accent text-accent-fg'
+                        : 'bg-panel border-line-strong text-ink hover:bg-hover'
+                    }`}
+                  >
+                    {TIME_SLOT_LABELS[slot]}
+                  </button>
                 ))}
-              </select>
-            </Field>
-          )}
+              </div>
+              <CollapseReveal open={form.timeSlot === 'specific'}>
+                <div className="space-y-1.5">
+                  <input
+                    ref={timeRef}
+                    type="time"
+                    aria-label="Hora de retiro"
+                    value={form.pickupTime}
+                    onChange={event => {
+                      setFormError(null)
+                      patchForm(prev => ({ ...prev, pickupTime: event.target.value }))
+                    }}
+                    className={fieldClass(Boolean(livePickupHoursError) || missing?.field === 'time')}
+                  />
+                  <p className="text-xs text-warning leading-snug">Solo si tiene que retirar a esa hora sí o sí.</p>
+                  <FieldError show={Boolean(livePickupHoursError) || missing?.field === 'time'}>
+                    {livePickupHoursError || missing?.message}
+                  </FieldError>
+                </div>
+              </CollapseReveal>
+            </Section>
 
-          <label className="flex items-center gap-3 cursor-pointer select-none">
-            <input
-              type="checkbox"
-              checked={form.priority}
-              onChange={event => patchForm(prev => ({ ...prev, priority: event.target.checked }))}
-              className="w-4 h-4 accent-orange-500"
-            />
-            <span className="text-sm font-medium text-muted">⚡ Pedido prioritario / importante</span>
-          </label>
+            {showDeposit && (
+              <Section
+                icon="deposit"
+                title="Seña"
+                aside={totalDeposit > 0 ? <span className="font-semibold text-pay-cash">{formatARS(totalDeposit)}</span> : null}
+              >
+                <div className="flex flex-wrap gap-1.5">
+                  {DEPOSIT_METHODS.map(method => {
+                    const on = selectedMethods.includes(method)
+                    return (
+                      <button
+                        key={method}
+                        type="button"
+                        aria-pressed={on}
+                        onClick={() => toggleMethod(method)}
+                        className={`rounded-full border px-2.5 py-1.5 text-sm font-medium ${
+                          on ? METHOD_TONE[method] : 'border-line-strong bg-panel text-ink hover:bg-hover'
+                        }`}
+                      >
+                        {DEPOSIT_METHOD_LABELS[method]}
+                      </button>
+                    )
+                  })}
+                </div>
+                {selectedMethods.length > 0 && (
+                  <div className={`grid gap-2 ${selectedMethods.length > 1 ? 'grid-cols-2' : 'grid-cols-1'}`}>
+                    {selectedMethods.map(method => (
+                      <label key={method} className="block min-w-0">
+                        <span className="block truncate text-sm text-muted">{DEPOSIT_METHOD_LABELS[method]}</span>
+                        <NumericInput
+                          data-deposit={method}
+                          aria-label={`Seña en ${DEPOSIT_METHOD_LABELS[method]}`}
+                          value={getDepositRaw(method)}
+                          onChange={value => setDepositForMethod(method, value)}
+                          placeholder="$ 0"
+                          className={fieldClass(missing?.field === 'deposit' && !getDepositRaw(method))}
+                        />
+                      </label>
+                    ))}
+                  </div>
+                )}
+                <FieldError show={missing?.field === 'deposit'}>{missing?.message}</FieldError>
+              </Section>
+            )}
 
-          <Field label="Nombre del cliente *">
-            <input
-              ref={customerNameRef}
-              type="text"
-              value={form.customerName}
-              onChange={event => patchForm(prev => ({ ...prev, customerName: event.target.value }))}
-              placeholder="Ej: Restaurante El Sol"
-              maxLength={100}
-              className="w-full bg-panel border border-line rounded-lg px-3 py-2 text-ink placeholder:text-muted focus:outline-none focus:border-line-accent"
-            />
-          </Field>
+            {showNote && (
+              <Section icon="note" title="Nota">
+                <textarea
+                  ref={noteRef}
+                  aria-label="Nota"
+                  value={form.notes}
+                  onChange={event => patchForm(prev => ({ ...prev, notes: event.target.value }))}
+                  placeholder="Observaciones del pedido…"
+                  rows={2}
+                  maxLength={300}
+                  className={`resize-none ${fieldClass(false)}`}
+                />
+              </Section>
+            )}
 
-          <Field label="Teléfono (opcional)">
-            <input
-              type="tel"
-              inputMode="tel"
-              value={form.phone}
-              onChange={event => patchForm(prev => ({ ...prev, phone: formatPhoneInput(event.target.value) }))}
-              placeholder="+54 9 11 1234-5678"
-              maxLength={30}
-              className="w-full bg-panel border border-line rounded-lg px-3 py-2 text-ink placeholder:text-muted focus:outline-none focus:border-line-accent"
-            />
-          </Field>
+            {(!showDeposit || !showNote) && (
+              <div className="flex gap-2">
+                {!showDeposit && (
+                  <button type="button" onClick={() => setDepositOpen(true)} className={ADD_BUTTON}>
+                    + Seña
+                  </button>
+                )}
+                {!showNote && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setNoteOpen(true)
+                      requestAnimationFrame(() => noteRef.current?.focus())
+                    }}
+                    className={ADD_BUTTON}
+                  >
+                    + Nota
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
 
-          <div className="space-y-3 bg-raised rounded-xl p-4 border border-line">
-            <p className="text-sm font-medium text-ink">Productos *</p>
-            <CollapseReveal open={mode === 'edit' && form.budgetCart.length === 0 && Boolean(form.items)}>
-              {form.items ? (
-                <p className="text-[11px] text-muted break-words" title={form.items}>
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 px-5 py-4">
+            <div className="min-h-0 flex-1 overflow-y-auto">
+              {mode === 'edit' && form.budgetCart.length === 0 && form.items ? (
+                <p className="text-sm text-muted break-words" title={form.items}>
                   Texto anterior: {form.items}
                 </p>
               ) : null}
-            </CollapseReveal>
-
-            <CollapseReveal open={form.budgetCart.length > 0}>
-              <div className="space-y-1.5">
+              <ul>
                 {form.budgetCart.map((line, idx) => {
                   const isLast = idx === form.budgetCart.length - 1
                   const missingWeight = kgLineMissingWeight(line)
+                  const lineEstimate = estimatedBudgetTotal(resolvedBudgetLines([line]))
                   return (
-                    <div key={`${line.productId}-${idx}`} className="space-y-1">
-                      <div className="flex items-center gap-2 bg-hover rounded-lg px-3 py-1.5">
+                    <li key={`${line.productId}-${idx}`} className="border-b border-line py-2">
+                      <div className="flex items-center gap-2">
                         <div className="min-w-0 flex-1">
-                          <p className="text-xs text-ink truncate" title={line.name}>{line.name}</p>
-                          <p className="text-[10px] text-muted">
+                          <p className="text-base text-ink truncate" title={line.name}>{line.name}</p>
+                          <p className="text-xs text-muted truncate" title={line.productId && pieceWeights[line.productId] != null ? `Referencia ${formatKgQty(pieceWeights[line.productId]!)} c/u` : undefined}>
                             {line.unitPrice > 0
                               ? `${formatARS(line.unitPrice)} / ${line.unit === 'kg' ? 'kg' : 'u'}`
                               : 'Precio al cobrar'}
+                            {line.unit === 'kg' && line.productId && pieceWeights[line.productId] != null
+                              ? ` · Referencia ${formatKgQty(pieceWeights[line.productId]!)} c/u`
+                              : ''}
                           </p>
-                          {line.unit === 'kg' && line.productId && pieceWeights[line.productId] != null && (
-                            <p className="text-[10px] text-muted">Referencia {formatKgQty(pieceWeights[line.productId]!)} c/u</p>
-                          )}
                         </div>
                         <div className="shrink-0 w-20">
                           {line.unit === 'kg' ? (
@@ -666,7 +881,7 @@ export default function OrderFormModal({
                               maxDecimals={3}
                               weightMode
                               title="Peso estimado"
-                              className={`w-full bg-panel rounded px-2 py-1 text-xs text-ink text-right ${
+                              className={`w-full bg-input rounded-lg px-2 py-1.5 text-base text-ink text-right ${
                                 missingWeight
                                   ? 'border border-orange-600/80'
                                   : 'border border-line-strong'
@@ -684,14 +899,14 @@ export default function OrderFormModal({
                               }))}
                               placeholder="0"
                               title="Cantidad"
-                              className="w-full bg-panel border border-line-strong rounded px-2 py-1 text-xs text-ink text-right"
+                              className="w-full bg-input border border-line-strong rounded-lg px-2 py-1.5 text-base text-ink text-right"
                             />
                           )}
                         </div>
-                        <span className="text-[10px] text-muted shrink-0 w-6">{line.unit === 'kg' ? 'kg' : 'u'}</span>
-                        {line.unit === 'kg' && (
-                          <>
-                            <div className="shrink-0 w-12">
+                        <span className="text-sm text-muted shrink-0 w-5">{line.unit === 'kg' ? 'kg' : 'u'}</span>
+                        <div className="flex w-20 shrink-0 items-center gap-1.5">
+                          {line.unit === 'kg' && (
+                            <>
                               <NumericInput
                                 value={line.requestedUnitsRaw}
                                 onKeyDown={event => handleBudgetLineKeyDown(idx, event)}
@@ -712,182 +927,89 @@ export default function OrderFormModal({
                                     return next
                                   }),
                                 }))}
-                                placeholder=""
+                                placeholder="unid."
                                 title="Unidades pedidas (opcional). Vacío = pidió kilos."
-                                className="w-full bg-panel border border-line-strong rounded px-2 py-1 text-xs text-ink text-right"
+                                className="min-w-0 w-full bg-input border border-line-strong rounded-lg px-2 py-1.5 text-base text-ink text-right"
                               />
-                            </div>
-                            <span className="text-[10px] text-muted shrink-0" title="Unidades pedidas">u</span>
-                          </>
-                        )}
+                              <span className="text-sm text-muted shrink-0" title="Unidades pedidas">u</span>
+                            </>
+                          )}
+                        </div>
+                        <span className="w-24 shrink-0 text-right text-base font-medium tabular-nums text-ink">
+                          {lineEstimate > 0 ? formatARS(lineEstimate) : '—'}
+                        </span>
                         <button
                           type="button"
                           tabIndex={-1}
                           onClick={() => removeBudgetLine(idx)}
-                          className="shrink-0 text-muted hover:text-danger text-sm"
+                          className="shrink-0 w-6 text-xl leading-none text-muted hover:text-danger"
                           title="Quitar"
                         >
                           ×
                         </button>
                       </div>
                       {missingWeight && (
-                        <p className="text-[11px] text-orange-500/85 px-1">
+                        <p className="text-xs text-warning pt-1">
                           Sin kilos no hay precio estimado. Preguntá cuánto pueden pesar y cargalo en kg.
                         </p>
                       )}
-                    </div>
+                    </li>
                   )
                 })}
-              </div>
-            </CollapseReveal>
-
-            <div>
-              <input
-                ref={budgetSearchRef}
-                type="text"
-                value={budgetSearch}
-                onChange={event => setBudgetSearch(event.target.value)}
-                onKeyDownCapture={handleBudgetSearchKeyDown}
-                onBlur={() => setBudgetSuggestionsHidden(true)}
-                placeholder="Buscar producto…"
-                className="w-full bg-panel border border-line rounded-lg px-3 py-2 text-sm text-ink placeholder:text-muted focus:outline-none focus:border-line-accent"
-              />
-              <SuggestPopover anchorRef={budgetSearchRef} open={visibleBudgetSuggestions.length > 0}>
-                <ul className="w-full">
-                  {visibleBudgetSuggestions.map((product, index) => {
-                    const marked = index === budgetHighlight
-                    return (
-                      <li
-                        key={product.id}
-                        ref={marked ? scrollMarkedBudgetRow : undefined}
-                        data-budget-marked={marked ? 'true' : undefined}
-                        className={`w-full ${marked ? 'bg-accent-soft' : ''}`}
-                      >
-                        <button
-                          type="button"
-                          tabIndex={-1}
-                          onMouseDown={event => event.preventDefault()}
-                          onMouseEnter={() => setBudgetHighlight(index)}
-                          onClick={() => addBudgetProduct(product)}
-                          className={`flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-ink ${
-                            marked ? 'bg-accent-soft' : 'hover:bg-hover'
-                          }`}
-                        >
-                          <span className="min-w-0 flex-1 truncate" title={product.name}>{product.name}</span>
-                          <span className="shrink-0 text-muted">{formatARS(product.price ?? 0)}/{product.unit === 'kg' ? 'kg' : 'u'}</span>
-                        </button>
-                      </li>
-                    )
-                  })}
-                </ul>
-              </SuggestPopover>
+              </ul>
             </div>
 
-            <CollapseReveal open={liveEstimate > 0}>
-              <div className="flex items-center justify-between pt-1 border-t border-line">
-                <span className="text-xs text-muted">Total estimado</span>
-                <span className="text-sm font-semibold text-ink tabular-nums">{formatARS(liveEstimate)}</span>
-              </div>
-            </CollapseReveal>
-          </div>
-
-          <Field label="Notas">
-            <textarea
-              value={form.notes}
-              onChange={event => patchForm(prev => ({ ...prev, notes: event.target.value }))}
-              placeholder="Observaciones del pedido…"
-              rows={2}
-              maxLength={300}
-              className="w-full bg-panel border border-line rounded-lg px-3 py-2 text-ink placeholder:text-muted focus:outline-none focus:border-line-accent resize-none"
-            />
-          </Field>
-
-          <Field label="Fecha de retiro *">
-            <input
-              type="date"
-              value={form.pickupDate}
-              min={todayLocalYmd()}
-              onChange={event => {
-                const pickupDate = event.target.value
-                patchForm(prev => {
-                  const available = pickupSlotAvailability(hoursSourceFor(prev.storeId), pickupDate)
-                  const timeSlot = (prev.timeSlot === 'afternoon' && !available.afternoon)
-                    || (prev.timeSlot === 'morning' && !available.morning)
-                    ? ''
-                    : prev.timeSlot
-                  return { ...prev, pickupDate, timeSlot }
-                })
-              }}
-              className="w-full bg-panel border border-line rounded-lg px-3 py-2 text-ink focus:outline-none focus:border-line-accent"
-            />
-          </Field>
-
-          <div className="space-y-2">
-            <label className="text-xs text-muted">Horario de retiro (opcional)</label>
-            <div className={`grid gap-2 ${pickupSlotOptions.length === 3 ? 'grid-cols-3' : pickupSlotOptions.length === 2 ? 'grid-cols-2' : 'grid-cols-1'}`}>
-              {pickupSlotOptions.map(slot => (
-                <button
-                  key={slot}
-                  type="button"
-                  onClick={() => patchForm(prev => ({ ...prev, timeSlot: prev.timeSlot === slot ? '' : slot }))}
-                  className={`py-2 rounded-lg text-xs font-medium transition-colors border ${
-                    form.timeSlot === slot
-                      ? 'bg-accent border-line-accent text-ink'
-                      : 'bg-panel border-line text-ink hover:bg-hover'
-                  }`}
-                >
-                  {TIME_SLOT_LABELS[slot]}
-                </button>
-              ))}
-            </div>
-            <CollapseReveal open={form.timeSlot === 'specific'}>
-              <div className="space-y-2">
-                <p className="text-xs text-amber-400/90 leading-snug">{PICKUP_SPECIFIC_HINT}</p>
+            {/* Va después de la lista para que Tab desde el último peso vuelva a buscar; se ve arriba. */}
+            <div className="order-first">
+              <Section icon="products" title="Productos">
                 <input
-                  type="time"
-                  value={form.pickupTime}
-                  onChange={event => {
-                    setFormError(null)
-                    patchForm(prev => ({ ...prev, pickupTime: event.target.value }))
-                  }}
-                  className={`w-full bg-panel border rounded-lg px-3 py-2 text-ink focus:outline-none ${
-                    livePickupHoursError
-                      ? 'border-red-500 focus:border-red-400'
-                      : 'border-line focus:border-line-accent'
-                  }`}
+                  ref={budgetSearchRef}
+                  type="text"
+                  value={budgetSearch}
+                  onChange={event => setBudgetSearch(event.target.value)}
+                  onKeyDownCapture={handleBudgetSearchKeyDown}
+                  onBlur={() => setBudgetSuggestionsHidden(true)}
+                  placeholder="Buscar producto…"
+                  className={fieldClass(missing?.field === 'products')}
                 />
-                {livePickupHoursError && (
-                  <p className="text-sm text-danger">{livePickupHoursError}</p>
-                )}
-              </div>
-            </CollapseReveal>
-          </div>
-
-          <div className="space-y-3 bg-raised rounded-xl p-4 border border-line">
-            <div className="flex items-center justify-between gap-2 min-w-0">
-              <p className="text-sm font-medium text-ink">Seña (opcional)</p>
-              {totalDeposit > 0 && (
-                <span className="shrink-0 text-sm font-semibold text-blue-300">{formatARS(totalDeposit)} total</span>
-              )}
+                <FieldError show={missing?.field === 'products'}>{missing?.message}</FieldError>
+                <SuggestPopover anchorRef={budgetSearchRef} open={visibleBudgetSuggestions.length > 0}>
+                  <ul className="w-full">
+                    {visibleBudgetSuggestions.map((product, index) => {
+                      const marked = index === budgetHighlight
+                      return (
+                        <li
+                          key={product.id}
+                          ref={marked ? scrollMarkedBudgetRow : undefined}
+                          data-budget-marked={marked ? 'true' : undefined}
+                          className={`w-full ${marked ? 'bg-accent-soft' : ''}`}
+                        >
+                          <button
+                            type="button"
+                            tabIndex={-1}
+                            onMouseDown={event => event.preventDefault()}
+                            onMouseEnter={() => setBudgetHighlight(index)}
+                            onClick={() => addBudgetProduct(product)}
+                            className={`flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-ink ${
+                              marked ? 'bg-accent-soft' : 'hover:bg-hover'
+                            }`}
+                          >
+                            <span className="min-w-0 flex-1 truncate" title={product.name}>{product.name}</span>
+                            <span className="shrink-0 text-muted">{formatARS(product.price ?? 0)}/{product.unit === 'kg' ? 'kg' : 'u'}</span>
+                          </button>
+                        </li>
+                      )
+                    })}
+                  </ul>
+                </SuggestPopover>
+              </Section>
             </div>
-            <div className="space-y-2">
-              {(['cash', 'debit', 'wallet', 'credit'] as DepositMethod[]).map(method => (
-                <div key={method} className="flex items-center gap-2">
-                  <span className="text-xs text-muted w-28 shrink-0">{DEPOSIT_METHOD_LABELS[method]}</span>
-                  <NumericInput
-                    value={getDepositRaw(method)}
-                    onChange={value => setDepositForMethod(method, value)}
-                    placeholder="0"
-                    className="flex-1 bg-panel border border-line rounded-lg px-3 py-1.5 text-sm text-ink placeholder:text-muted focus:outline-none focus:border-line-accent"
-                  />
-                </div>
-              ))}
+
+            <div className="flex shrink-0 items-center justify-between gap-3 rounded-xl bg-accent-soft px-4 py-3">
+              <span className="text-base text-ink">Total estimado</span>
+              <span className="text-2xl font-bold tabular-nums text-ink">{formatARS(liveEstimate)}</span>
             </div>
           </div>
-
-          <CollapseReveal open={formError != null}>
-            {formError ? <p className="text-danger text-sm">{formError}</p> : null}
-          </CollapseReveal>
         </div>
       </Modal>
 
@@ -964,11 +1086,40 @@ export default function OrderFormModal({
   )
 }
 
-function Field({ label, children }: { label: string; children: ReactNode }) {
+function Section({ icon, title, aside, children }: {
+  icon: keyof typeof ICONS
+  title: string
+  aside?: ReactNode
+  children: ReactNode
+}) {
   return (
-    <div className="space-y-1">
-      <label className="text-xs text-muted">{label}</label>
+    <section className="space-y-2">
+      <div className="flex items-center gap-2 min-w-0">
+        <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent">
+          <svg className="h-4 w-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <path d={ICONS[icon]} />
+          </svg>
+        </span>
+        <h3 className="text-base font-semibold text-ink">{title}</h3>
+        {aside != null && <div className="ml-auto min-w-0 truncate text-sm text-muted">{aside}</div>}
+      </div>
       {children}
-    </div>
+    </section>
   )
+}
+
+function FieldError({ show, children }: { show: boolean; children: ReactNode }) {
+  if (!show) return null
+  return <p role="alert" className="text-sm text-danger-ink">{children}</p>
+}
+
+/** «Hoy», «Mañana» o el día de la semana, con la fecha. */
+function pickupDayLabel(ymd: string): string {
+  const [year, month, day] = ymd.split('-').map(Number)
+  if (!year || !month || !day) return ''
+  const date = new Date(year, month - 1, day)
+  const [todayYear, todayMonth, todayDay] = todayLocalYmd().split('-').map(Number)
+  const days = Math.round((date.getTime() - new Date(todayYear!, todayMonth! - 1, todayDay).getTime()) / 86_400_000)
+  const name = days === 0 ? 'Hoy' : days === 1 ? 'Mañana' : date.toLocaleDateString('es-AR', { weekday: 'long' })
+  return `${name.charAt(0).toUpperCase()}${name.slice(1)} ${day}/${month}`
 }

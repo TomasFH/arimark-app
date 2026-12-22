@@ -107,7 +107,7 @@ function mockSuggestLayout(): void {
 }
 
 async function fillMinimum(user: ReturnType<typeof userEvent.setup>): Promise<void> {
-  await user.type(screen.getByPlaceholderText('Ej: Restaurante El Sol'), 'Casa Lopez')
+  await user.type(screen.getByPlaceholderText('Nombre del cliente'), 'Casa Lopez')
   await user.type(screen.getByPlaceholderText('Buscar producto…'), 'Mor')
   await user.click(await screen.findByRole('button', { name: /Morcilla/ }))
   await user.type(screen.getByTitle('Cantidad'), '2')
@@ -135,7 +135,7 @@ describe('OrderFormModal — borrador de alta', () => {
       />,
     )
 
-    expect(screen.getByPlaceholderText('Ej: Restaurante El Sol')).toHaveFocus()
+    expect(screen.getByPlaceholderText('Nombre del cliente')).toHaveFocus()
   })
 
   it('cerrar con Escape, Cancelar o la X no borra el borrador', async () => {
@@ -152,7 +152,7 @@ describe('OrderFormModal — borrador de alta', () => {
       />,
     )
 
-    const name = await screen.findByPlaceholderText('Ej: Restaurante El Sol')
+    const name = await screen.findByPlaceholderText('Nombre del cliente')
     await user.type(name, 'Borrador Ana')
 
     fireEvent.keyDown(document, { key: 'Escape' })
@@ -188,7 +188,7 @@ describe('OrderFormModal — borrador de alta', () => {
       />,
     )
     await settle()
-    expect(await screen.findByPlaceholderText('Ej: Restaurante El Sol')).toHaveValue('Borrador Ana')
+    expect(await screen.findByPlaceholderText('Nombre del cliente')).toHaveValue('Borrador Ana')
   })
 
   it('un clic que empieza y termina en el overlay cierra sin resetear', async () => {
@@ -204,7 +204,7 @@ describe('OrderFormModal — borrador de alta', () => {
         stores={NO_STORES}
       />,
     )
-    await user.type(await screen.findByPlaceholderText('Ej: Restaurante El Sol'), 'Borrador Ana')
+    await user.type(await screen.findByPlaceholderText('Nombre del cliente'), 'Borrador Ana')
 
     fireEvent.click(overlay())
     expect(onClose).not.toHaveBeenCalled()
@@ -228,7 +228,7 @@ describe('OrderFormModal — borrador de alta', () => {
         stores={NO_STORES}
       />,
     )
-    const name = await screen.findByPlaceholderText('Ej: Restaurante El Sol')
+    const name = await screen.findByPlaceholderText('Nombre del cliente')
     await user.type(name, 'Borrador Ana')
 
     fireEvent.pointerDown(name, { button: 0 })
@@ -254,11 +254,11 @@ describe('OrderFormModal — borrador de alta', () => {
     )
 
     expect(screen.queryByRole('button', { name: 'Borrar borrador' })).not.toBeInTheDocument()
-    await user.type(await screen.findByPlaceholderText('Ej: Restaurante El Sol'), 'Borrador Ana')
+    await user.type(await screen.findByPlaceholderText('Nombre del cliente'), 'Borrador Ana')
     await user.click(screen.getByRole('button', { name: 'Borrar borrador' }))
 
     expect(screen.getByRole('dialog', { name: 'Nuevo pedido' })).toBeInTheDocument()
-    expect(screen.getByPlaceholderText('Ej: Restaurante El Sol')).toHaveValue('')
+    expect(screen.getByPlaceholderText('Nombre del cliente')).toHaveValue('')
     expect(screen.getByDisplayValue(todayLocalYmd())).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Borrar borrador' })).not.toBeInTheDocument()
     expect(getOrderCreateDraft().customerName).toBe('')
@@ -314,9 +314,9 @@ describe('OrderFormModal — borrador de alta', () => {
     )
 
     await fillMinimum(user)
-    const efectivo = screen.getByText('Efectivo').parentElement?.querySelector('input')
-    if (!(efectivo instanceof HTMLInputElement)) throw new Error('Falta el campo de seña en efectivo')
-    await user.type(efectivo, '1500')
+    await user.click(screen.getByRole('button', { name: '+ Seña' }))
+    await user.click(screen.getByRole('button', { name: 'Efectivo' }))
+    await user.type(screen.getByLabelText('Seña en Efectivo'), '1500')
     await user.click(screen.getByRole('button', { name: 'Crear pedido' }))
 
     expect(await screen.findByRole('dialog', { name: 'Confirmar pedido con seña' })).toBeInTheDocument()
@@ -330,6 +330,76 @@ describe('OrderFormModal — borrador de alta', () => {
       depositPayments: [{ method: 'cash', amount: 1500 }],
     }))
     expect(getOrderCreateDraft().customerName).toBe('')
+  })
+
+  it('si falta algo, guardar lleva al campo y lo explica', async () => {
+    mockSuggestLayout()
+    const user = userEvent.setup()
+    const { createOrder } = installHw()
+    await renderModal(
+      <OrderFormModal open mode="create" onClose={vi.fn()} onSaved={vi.fn()} showStoreFilter={false} stores={NO_STORES} />,
+    )
+
+    const save = screen.getByRole('button', { name: 'Crear pedido' })
+    expect(save).toBeEnabled()
+    await user.click(save)
+    expect(screen.getByRole('alert')).toHaveTextContent('El nombre del cliente es obligatorio.')
+    expect(screen.getByLabelText('Nombre del cliente')).toHaveFocus()
+
+    await user.type(screen.getByLabelText('Nombre del cliente'), 'Casa Lopez')
+    await user.click(save)
+    expect(screen.getByRole('alert')).toHaveTextContent('Agregá al menos un producto con cantidad.')
+    expect(screen.getByPlaceholderText('Buscar producto…')).toHaveFocus()
+    expect(createOrder).not.toHaveBeenCalled()
+  })
+
+  it('un medio de seña marcado sin monto no se guarda', async () => {
+    mockSuggestLayout()
+    const user = userEvent.setup()
+    const { createOrder } = installHw()
+    await renderModal(
+      <OrderFormModal open mode="create" onClose={vi.fn()} onSaved={vi.fn()} showStoreFilter={false} stores={NO_STORES} />,
+    )
+
+    await fillMinimum(user)
+    await user.click(screen.getByRole('button', { name: '+ Seña' }))
+    await user.click(screen.getByRole('button', { name: 'Débito' }))
+    await user.click(screen.getByRole('button', { name: 'Crear pedido' }))
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Poné el monto de la seña o desmarcá el medio.')
+    expect(createOrder).not.toHaveBeenCalled()
+  })
+
+  it('al editar, la seña y la nota cargadas se ven solas y se conserva la prioridad', async () => {
+    const user = userEvent.setup()
+    const { updateOrder } = installHw()
+    await renderModal(
+      <OrderFormModal
+        open
+        mode="edit"
+        editingOrder={sampleOrder({
+          priority: true,
+          notes: 'Fino',
+          depositAmount: 700,
+          depositPayments: [{ method: 'debit', amount: 700 }],
+        })}
+        onClose={vi.fn()}
+        onSaved={vi.fn()}
+        showStoreFilter={false}
+        stores={NO_STORES}
+      />,
+    )
+
+    expect(screen.getByLabelText('Nota')).toHaveValue('Fino')
+    expect(screen.getByLabelText('Seña en Débito')).toHaveValue('700')
+    expect(screen.queryByText(/prioritario/i)).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+    await user.click(await screen.findByRole('button', { name: 'Confirmar' }))
+    await waitFor(() => expect(updateOrder).toHaveBeenCalledWith(expect.objectContaining({
+      priority: true,
+      depositPayments: [{ method: 'debit', amount: 700 }],
+    })))
   })
 
   it('editar un pedido guardado no pisa el borrador de alta', async () => {
@@ -352,7 +422,7 @@ describe('OrderFormModal — borrador de alta', () => {
     )
 
     expect(screen.getByRole('dialog', { name: 'Editar pedido' })).toBeInTheDocument()
-    expect(screen.getByPlaceholderText('Ej: Restaurante El Sol')).toHaveValue('Pedido Juan')
+    expect(screen.getByPlaceholderText('Nombre del cliente')).toHaveValue('Pedido Juan')
     expect(screen.queryByRole('button', { name: 'Borrar borrador' })).not.toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
@@ -462,7 +532,7 @@ describe('OrderFormModal — teclado de productos', () => {
     expect(screen.getByRole('button', { name: /Asado/ })).toBeInTheDocument()
 
     fireEvent.keyDown(search, { key: 'ArrowDown' })
-    expect(screen.getByPlaceholderText('Observaciones del pedido…')).not.toHaveFocus()
+    expect(screen.getByLabelText('Nombre del cliente')).not.toHaveFocus()
     const marked = screen.getAllByRole('button').find(button => button.classList.contains('bg-accent-soft'))
     expect(marked).toBeTruthy()
     const added = marked?.textContent?.includes('Asado') ? 'Asado' : 'Morcilla'
@@ -508,7 +578,7 @@ describe('OrderFormModal — teclado de productos', () => {
 
   it('Ctrl+Enter desde el nombre enfoca la búsqueda', async () => {
     await openCreate()
-    const name = await screen.findByPlaceholderText('Ej: Restaurante El Sol')
+    const name = await screen.findByPlaceholderText('Nombre del cliente')
     name.focus()
     fireEvent.keyDown(name, { key: 'Enter', ctrlKey: true })
     expect(screen.getByPlaceholderText('Buscar producto…')).toHaveFocus()
