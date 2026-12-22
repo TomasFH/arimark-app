@@ -620,7 +620,7 @@ export default function SummaryScreen({ onBack, onLogout, onOpenDebts }: Props) 
           </Button>
         )}
       />
-      <div className="mx-auto flex min-h-0 w-full max-w-[1600px] flex-1 flex-col self-center px-6 pb-3 pt-3">
+      <div className="mx-auto flex min-h-0 w-full max-w-[1600px] flex-1 flex-col self-center px-6 pb-3 pt-5">
         {/* Un solo renglón: el alto queda para las secciones de abajo. */}
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
               <div className="flex min-w-[16rem] flex-1 items-center gap-2 [&>div]:min-w-0 [&>div]:flex-1">
@@ -649,7 +649,7 @@ export default function SummaryScreen({ onBack, onLogout, onOpenDebts }: Props) 
             )}
           </div>
 
-          <div className="mt-3 flex min-h-0 flex-1 flex-col gap-6 lg:flex-row">
+          <div className="mt-5 flex min-h-0 flex-1 flex-col gap-6 lg:flex-row">
             <SummaryNav section={section} onChange={setSection} />
             <div
               role="tabpanel"
