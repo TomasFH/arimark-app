@@ -22,6 +22,7 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 ### Cobrar venta
 
 - **Las formas de pago van arriba, con color.** Quedan siempre a la vista, y el total está al lado del título.
+- **En Cobro dividido, el botón que completa el monto es igual de alto que los campos.** Antes era más bajo.
 - **La nota aparece al tocarla.** Antes el campo estaba siempre abierto. Si cambió un precio y falta explicarlo, el botón se ve rojo y dice «¿Por qué cambió el precio?». No obliga a escribir.
 
 ### Proveedores

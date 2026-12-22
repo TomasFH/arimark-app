@@ -100,6 +100,8 @@ const METHOD_ICONS: Record<PaymentMethod, string> = {
   credit: '🏦',
 }
 
+/** Alto de cada fila de Cobro dividido: el mismo para el medio, el monto y el botón. */
+const splitRowHeight = 'h-[calc(1.375rem+1.25rem*var(--letter))]'
 const fieldClass =
   'w-full rounded-xl border border-line bg-input px-3 py-2.5 text-sm text-ink placeholder:text-subtle focus:outline-none focus:border-line-accent'
 /** Aviso verde del cobro. /10 y /30 sobre var(--success) no existen y el borde cae al color del texto. */
@@ -847,7 +849,7 @@ export default function PaymentModal({
       )}
 
       {mode === 'split' && (
-        <div className="space-y-3">
+        <div className="space-y-3 short:space-y-1.5">
           {splitHasCashPayment && !quote.eligible && preconditionsOk && (
             <p className="text-xs text-muted">
               El {rule.percent}% es solo sobre lo que se paga en efectivo, y esa parte tiene que cubrir al menos {formatARS(rule.minAmount)} de la compra.
@@ -877,7 +879,7 @@ export default function PaymentModal({
                       if (next === 'cash' && cashAlreadyUsed && !isCashRow) return
                       updateRow(row.id, { method: next, installments: undefined })
                     }}
-                    className="w-full min-w-0 rounded-xl border border-line bg-input px-2 py-2.5 text-sm text-ink focus:outline-none focus:border-line-accent"
+                    className={`${splitRowHeight} w-full min-w-0 rounded-xl border border-line bg-input px-2 text-sm text-ink focus:outline-none focus:border-line-accent`}
                   >
                     <option value="cash" disabled={cashAlreadyUsed && !isCashRow}>
                       {cashAlreadyUsed && !isCashRow ? 'Efectivo (ya usado)' : 'Efectivo'}
@@ -895,19 +897,18 @@ export default function PaymentModal({
                       onFocus={() => setFocusedRowId(row.id)}
                       onBlur={() => setFocusedRowId(null)}
                       placeholder="0"
-                      className={`${fieldClass} py-2.5 pl-7 pr-3`}
+                      className={`${fieldClass} ${splitRowHeight} pl-7 pr-3`}
                     />
                   </div>
 
-                  <div className="flex h-10 w-full items-center justify-stretch">
+                  <div className={`${splitRowHeight} w-full`}>
                     {showFillBtn && (
                       <Button
                         type="button"
                         variant="secondary"
-                        size="sm"
                         onClick={() => fillRowRemainder(row.id)}
                         title="Completar con el monto restante"
-                        className="w-full truncate px-2"
+                        className="!h-full w-full truncate !px-2"
                       >
                         ← {formatARS(rowRem)}
                       </Button>
@@ -961,7 +962,7 @@ export default function PaymentModal({
           </Button>
 
           <div
-            className={`rounded-xl border p-3.5 ${
+            className={`rounded-xl border p-3.5 short:py-1.5 ${
               balanceCovered
                 ? `${successNoticeClass} text-success-ink`
                 : balanceExcess
