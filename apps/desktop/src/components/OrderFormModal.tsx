@@ -52,6 +52,19 @@ import type {
 const ADD_BUTTON =
   'flex-1 rounded-lg border border-dashed border-line-strong bg-panel px-3 py-2.5 text-base font-medium text-accent hover:bg-hover'
 
+/**
+ * Con seña (hasta 2 medios) y nota abiertas entra todo sin barra. Con la pantalla
+ * agrandada queda menos alto: ahí los campos y los espacios se achican un poco más.
+ */
+const LEFT_COLUMN = [
+  'w-[42%] max-w-md shrink-0 space-y-3 overflow-y-auto border-r border-line bg-app px-5 py-3',
+  '[&_:is(input,select,textarea)]:py-1.5',
+  '[@media(max-height:700px)]:space-y-1.5 [@media(max-height:700px)]:py-2',
+  '[@media(max-height:700px)]:[&_:is(input,select,textarea)]:py-1',
+  '[@media(max-height:700px)]:[&_textarea]:h-[2.125rem]',
+  '[@media(max-height:700px)]:[&_button]:py-1',
+].join(' ')
+
 type MissingField = 'store' | 'name' | 'date' | 'time' | 'deposit' | 'products'
 
 const DEPOSIT_METHODS: DepositMethod[] = ['cash', 'debit', 'wallet', 'credit']
@@ -640,7 +653,7 @@ export default function OrderFormModal({
         )}
       >
         <div className="-mx-5 -my-4 flex h-[calc(100%+2rem)] min-h-0">
-          <div className="w-[42%] max-w-md shrink-0 space-y-4 overflow-y-auto border-r border-line bg-app px-5 py-4">
+          <div className={LEFT_COLUMN}>
             {showStoreFilter && mode === 'create' && stores.length > 0 && (
               <div className="space-y-1">
                 <select
@@ -674,28 +687,32 @@ export default function OrderFormModal({
             )}
 
             <Section icon="client" title="Cliente">
-              <input
-                ref={customerNameRef}
-                type="text"
-                aria-label="Nombre del cliente"
-                aria-invalid={missing?.field === 'name' || undefined}
-                value={form.customerName}
-                onChange={event => patchForm(prev => ({ ...prev, customerName: event.target.value }))}
-                placeholder="Nombre del cliente"
-                maxLength={100}
-                className={fieldClass(missing?.field === 'name')}
-              />
-              <FieldError show={missing?.field === 'name'}>{missing?.message}</FieldError>
-              <input
-                type="tel"
-                inputMode="tel"
-                aria-label="Teléfono"
-                value={form.phone}
-                onChange={event => patchForm(prev => ({ ...prev, phone: formatPhoneInput(event.target.value) }))}
-                placeholder="Teléfono (opcional)"
-                maxLength={30}
-                className={fieldClass(false)}
-              />
+              <div className="grid gap-1.5 [@media(max-height:639px)]:grid-cols-2">
+                <div className="min-w-0 space-y-1.5">
+                  <input
+                    ref={customerNameRef}
+                    type="text"
+                    aria-label="Nombre del cliente"
+                    aria-invalid={missing?.field === 'name' || undefined}
+                    value={form.customerName}
+                    onChange={event => patchForm(prev => ({ ...prev, customerName: event.target.value }))}
+                    placeholder="Nombre del cliente"
+                    maxLength={100}
+                    className={fieldClass(missing?.field === 'name')}
+                  />
+                  <FieldError show={missing?.field === 'name'}>{missing?.message}</FieldError>
+                </div>
+                <input
+                  type="tel"
+                  inputMode="tel"
+                  aria-label="Teléfono"
+                  value={form.phone}
+                  onChange={event => patchForm(prev => ({ ...prev, phone: formatPhoneInput(event.target.value) }))}
+                  placeholder="Teléfono (opcional)"
+                  maxLength={30}
+                  className={fieldClass(false)}
+                />
+              </div>
             </Section>
 
             <Section icon="pickup" title="Retiro" aside={pickupDayLabel(form.pickupDate)}>
@@ -1093,9 +1110,9 @@ function Section({ icon, title, aside, children }: {
   children: ReactNode
 }) {
   return (
-    <section className="space-y-2">
+    <section className="space-y-1.5">
       <div className="flex items-center gap-2 min-w-0">
-        <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent">
+        <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent">
           <svg className="h-4 w-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
             <path d={ICONS[icon]} />
           </svg>
