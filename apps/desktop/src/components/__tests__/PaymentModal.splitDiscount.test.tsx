@@ -18,7 +18,7 @@ function open(props: Partial<Parameters<typeof PaymentModal>[0]> = {}) {
 const amounts = () => screen.getAllByPlaceholderText('0')
 const manual = () => screen.getByRole('checkbox', { name: 'Descuento en esta venta' })
 const grayLine = () => screen.queryByText(/de descuento desde/)
-const warning = () => screen.queryByRole('dialog', { name: '10% sobre toda la venta' })
+const warning = () => screen.queryByRole('dialog', { name: '¿Cobrar con 10% de descuento?' })
 /** Lo que se lee, con un espacio común en lugar del que separa el $. */
 const textOf = (element: Element | null) => (element?.textContent ?? '').replace(/\s+/g, ' ')
 
@@ -73,23 +73,21 @@ describe('PaymentModal — línea del descuento en cobro dividido', () => {
 })
 
 describe('PaymentModal — aviso del descuento a mano en cobro dividido', () => {
-  it('muestra cómo quedaría y recién descuenta con «Aplicar igual»', async () => {
+  it('muestra cómo quedaría y recién descuenta con «Con descuento»', async () => {
     const { user, onConfirm } = open()
     await user.type(amounts()[0], '53500')
     await user.click(manual())
 
     const dialog = warning()!
     expect(manual()).not.toBeChecked()
-    const rows = within(dialog).getAllByRole('row').slice(1).map(textOf)
-    expect(rows).toEqual([
-      'Efectivo$ 53.500$ 53.500',
-      'Digital$ 246.500$ 216.500',
-      'Total$ 300.000$ 270.000',
+    expect(within(dialog).getAllByRole('button').map(textOf)).toEqual([
+      '',
+      'Sin descuento$ 300.000',
+      'Con descuento$ 270.000$ 30.000 menos',
     ])
-    expect(textOf(dialog)).toContain('Se cobran $ 30.000 menos')
-    expect(textOf(dialog)).toContain('Con $ 54.000 en efectivo, el descuento sale solo: total $ 294.000')
+    expect(textOf(dialog)).toContain('O pedile $ 500 más en efectivo: el total queda en $ 294.000')
 
-    await user.click(within(dialog).getByRole('button', { name: 'Aplicar igual' }))
+    await user.click(within(dialog).getByRole('button', { name: /^Con descuento/ }))
     expect(warning()).not.toBeInTheDocument()
     expect(manual()).toBeChecked()
     const line = screen.getByText('toda la venta, también lo digital').closest('p')
@@ -107,25 +105,21 @@ describe('PaymentModal — aviso del descuento a mano en cobro dividido', () => 
     ])
   })
 
-  it('sin efectivo cargado muestra solo los totales', async () => {
+  it('sin efectivo cargado dice cuánto hace falta en total', async () => {
     const { user } = open()
     await user.click(manual())
-    expect(within(warning()!).getAllByRole('row').slice(1).map(textOf)).toEqual(['Total$ 300.000$ 270.000'])
+    expect(textOf(warning())).toContain('O pedile que pague $ 54.000 en efectivo: el total queda en $ 294.000')
   })
 
   it('si no se puede alcanzar, no promete que salga solo', async () => {
     const { user } = open({ itemTotal: 50000 })
     await user.type(amounts()[0], '48000')
     await user.click(manual())
-    expect(textOf(warning())).not.toContain('sale solo')
-    expect(within(warning()!).getAllByRole('row').slice(1).map(textOf)).toEqual([
-      'Efectivo$ 48.000$ 45.000',
-      'Digital$ 2.000$ 0',
-      'Total$ 50.000$ 45.000',
-    ])
+    expect(textOf(warning())).not.toContain('O pedile')
+    expect(textOf(warning())).toContain('Con descuento$ 45.000$ 5.000 menos')
   })
 
-  it.each(['No aplicar', 'Cerrar'])('«%s» no aplica y deja el cobro abierto', async name => {
+  it.each([/^Sin descuento/, 'Cerrar'])('«%s» no aplica y deja el cobro abierto', async name => {
     const { user, onClose } = open()
     await user.click(manual())
     await user.click(within(warning()!).getByRole('button', { name }))
@@ -154,14 +148,14 @@ describe('PaymentModal — aviso del descuento a mano en cobro dividido', () => 
     expect(warning()).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Cobro dividido' })).toBeInTheDocument()
 
-    await user.click(within(warning()!).getByRole('button', { name: 'No aplicar' }))
+    await user.click(within(warning()!).getByRole('button', { name: /^Sin descuento/ }))
     expect(manual()).not.toBeChecked()
   })
 
   it('no vuelve a preguntar si después cambian el % o los montos', async () => {
     const { user } = open()
     await user.click(manual())
-    await user.click(screen.getByRole('button', { name: 'Aplicar igual' }))
+    await user.click(screen.getByRole('button', { name: /^Con descuento/ }))
     const percent = screen.getByLabelText('Descuento de esta venta')
     await user.clear(percent)
     await user.type(percent, '5')
@@ -184,7 +178,7 @@ describe('PaymentModal — aviso del descuento a mano en cobro dividido', () => 
   it('si el efectivo cubre todo, la línea no habla de lo digital', async () => {
     const { user } = open({ itemTotal: 50000 })
     await user.click(manual())
-    await user.click(screen.getByRole('button', { name: 'Aplicar igual' }))
+    await user.click(screen.getByRole('button', { name: /^Con descuento/ }))
     await user.type(amounts()[0], '45000')
     expect(screen.queryByText('toda la venta, también lo digital')).not.toBeInTheDocument()
     expect(screen.getByText(/Descuento: 10%/)).toHaveClass('text-success-ink')

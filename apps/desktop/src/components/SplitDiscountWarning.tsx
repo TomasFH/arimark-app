@@ -1,14 +1,14 @@
 /**
- * Aviso antes de aplicar un descuento a mano en cobro dividido: cómo quedaría
- * el cobro con y sin descuento, y cuánta plata de menos se cobra. Solo muestra.
+ * Pregunta antes de aplicar un descuento a mano en cobro dividido. Se entiende
+ * con apuro: dos botones con lo que se va a cobrar, y cuánto efectivo falta.
  */
 import { useEffect } from 'react'
 import { formatARS } from '../lib/datetime'
-import ConfirmActionModal from './ConfirmActionModal'
+import { Modal, cx } from './ui'
 
 interface Props {
   percent: number
-  /** Efectivo ya cargado. Con 0 se muestran solo los totales. */
+  /** Efectivo ya cargado. */
   cash: number
   dueWithout: number
   dueWith: number
@@ -17,6 +17,9 @@ interface Props {
   onApply: () => void
   onClose: () => void
 }
+
+const choiceClass =
+  'flex min-w-0 flex-col items-center justify-center gap-1 rounded-xl border px-2 py-5 text-center transition-colors short:py-3'
 
 export default function SplitDiscountWarning({ percent, cash, dueWithout, dueWith, automatic, onApply, onClose }: Props) {
   // Mientras está abierto, Enter (el del lector también) y las teclas F no llegan al cobro de atrás.
@@ -32,52 +35,31 @@ export default function SplitDiscountWarning({ percent, cash, dueWithout, dueWit
     return () => window.removeEventListener('keydown', onKey, true)
   }, [])
 
-  const cashIn = (due: number) => Math.min(cash, due)
-  const rows = [
-    ...(cash > 0
-      ? [
-          { label: 'Efectivo', without: cashIn(dueWithout), with: cashIn(dueWith) },
-          { label: 'Digital', without: dueWithout - cashIn(dueWithout), with: dueWith - cashIn(dueWith) },
-        ]
-      : []),
-    { label: 'Total', without: dueWithout, with: dueWith },
-  ]
-
   return (
-    <ConfirmActionModal
-      title={`${percent}% sobre toda la venta`}
-      confirmLabel="Aplicar igual"
-      cancelLabel="No aplicar"
-      className="letter-scale !max-w-[calc(26rem*var(--letter))]"
-      onConfirm={onApply}
+    <Modal
+      open
       onClose={onClose}
+      title={`¿Cobrar con ${percent}% de descuento?`}
+      className="letter-scale !max-w-[calc(28rem*var(--letter))]"
     >
-      <table className="w-full text-sm tabular-nums text-ink">
-        <thead>
-          <tr className="text-xs text-muted">
-            <td />
-            <th scope="col" className="pb-1 text-right font-medium">Sin descuento</th>
-            <th scope="col" className="pb-1 text-right font-medium">Con descuento</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map(row => (
-            <tr key={row.label} className="last:border-t last:border-line last:font-semibold">
-              <th scope="row" className="py-1.5 text-left [font-weight:inherit]">{row.label}</th>
-              <td className="whitespace-nowrap py-1.5 pl-3 text-right">{formatARS(row.without)}</td>
-              <td className="whitespace-nowrap py-1.5 pl-3 text-right">{formatARS(row.with)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <p className="rounded-xl bg-danger-soft px-3 py-2.5 text-center text-lg font-semibold text-danger-ink short:py-1.5">
-        Se cobran {formatARS(dueWithout - dueWith)} menos
-      </p>
+      <div className="grid grid-cols-2 gap-3">
+        <button type="button" onClick={onClose} className={cx(choiceClass, 'border-line bg-raised text-ink hover:bg-hover')}>
+          <span className="text-sm font-semibold">Sin descuento</span>
+          <span className="whitespace-nowrap text-2xl font-bold tabular-nums tracking-tight">{formatARS(dueWithout)}</span>
+        </button>
+        <button type="button" onClick={onApply} className={cx(choiceClass, 'border-danger/40 bg-danger-soft text-danger-ink hover:border-current')}>
+          <span className="text-sm font-semibold">Con descuento</span>
+          <span className="whitespace-nowrap text-2xl font-bold tabular-nums tracking-tight">{formatARS(dueWith)}</span>
+          <span className="text-sm font-semibold">{formatARS(dueWithout - dueWith)} menos</span>
+        </button>
+      </div>
       {automatic && (
-        <p>
-          Con <strong className="font-semibold text-ink">{formatARS(automatic.cash)}</strong> en efectivo, el descuento sale solo: total {formatARS(automatic.due)}.
+        <p className="mt-3 text-center text-sm text-muted">
+          {cash > 0 ? 'O pedile ' : 'O pedile que pague '}
+          <strong className="font-semibold text-ink">{formatARS(automatic.cash - cash)}{cash > 0 && ' más'} en efectivo</strong>{': '}
+          el total queda en {formatARS(automatic.due)}
         </p>
       )}
-    </ConfirmActionModal>
+    </Modal>
   )
 }
