@@ -5,17 +5,17 @@
  * Panel derecho: detalle completo del turno seleccionado.
  */
 import { ItemPriceNote, SaleNotesLine, SalePriceChangedTag, SaleSurchargeLine, saleHasPriceFlag } from '../components/SalePriceInfo'
-import { useState, useEffect, useCallback, useRef } from 'react'
-import CashHandoverAuditCard from '../components/CashHandoverAuditCard'
+import { useState, useEffect, useCallback, useRef, type ReactNode } from 'react'
+import HistoryShiftSummary from '../components/HistoryShiftSummary'
 import { Button } from '../components/ui'
 import HistoryStoreSelect from '../components/HistoryStoreSelect'
-import ShiftCloseCorrection from '../components/ShiftCloseCorrection'
-import { ShiftCorrectionModal, ShiftRevisionsCard, type ShiftCorrectionAction } from '../components/ShiftCorrectionsPanel'
+import { ShiftCorrectionModal, type ShiftCorrectionAction } from '../components/ShiftCorrectionsPanel'
 import MerchVisitCorrectionModal, { type MerchVisitCorrectionMode } from './MerchVisitCorrectionModal'
 import { AdminSectionHeader } from '../components/AdminSectionHeader'
 import { DebtBlocks, DepositList, ValeList } from '../components/ShiftDetailLists'
 import { buildDebtBlocks, debtBlocksCount } from '../lib/shiftDebtBlocks'
-import { formatARS, formatKg, toLocalDate, toLocalDateTime, toLocalTime, toVisitDayLabel, todayLocalYmd, addDaysYmd, utcToLocalYmd } from '../lib/datetime'
+import { formatARS, formatKg, toLocalTime, toVisitDayLabel, todayLocalYmd, addDaysYmd, utcToLocalYmd } from '../lib/datetime'
+import { activePartialTotal } from '../lib/shiftCashAccount'
 import { getCachedHistoryDetail, rememberHistoryDetail } from '../lib/historyDetailCache'
 import {
   clearHistoryVisitReturn,
@@ -25,9 +25,9 @@ import {
   type HistoryVisitReturnState,
 } from '../lib/historyVisitReturn'
 import { clampHistoryRange, planHistoryFetch, type HistorySpan } from '../lib/historyRange'
-import { cashierHistoryWindow, civilYmd, closeAmountsForStatus, DEFAULT_CASH_MARGIN, digitalCashCreditedText, displayedCashLeft, exceptionalDiscountLabel, injectHistoryLabel, surchargeLabel, isShiftCorrectable, isSobreAparte, shiftCashStatus, TALON_EXPLAIN_LABELS, type ShiftCashStatus } from '@carniceria/shared'
+import { cashierHistoryWindow, civilYmd, closeAmountsForStatus, DEFAULT_CASH_MARGIN, digitalCashCreditedText, exceptionalDiscountLabel, injectHistoryLabel, surchargeLabel, isShiftCorrectable, isSobreAparte, shiftCashStatus, type ShiftCashStatus } from '@carniceria/shared'
 import { CashStatusWithHistory } from '../components/CashStatusBadge'
-import type { HistoryShiftRow, HistoryShiftDetail, GetHistoryShiftsPayload, StoreRow, PartialDeliveryRow } from '../types/hw-api'
+import type { HistoryShiftRow, HistoryShiftDetail, GetHistoryShiftsPayload, StoreRow } from '../types/hw-api'
 import { SaleAmountHitLine, SaleAmountSearchField, useSaleAmountSearch } from '../components/SaleAmountSearch'
 import TalonControlModal from '../components/TalonControlModal'
 import type { TalonControlSummary } from '@carniceria/shared'
@@ -390,7 +390,7 @@ export default function HistoryScreen({
         </div>
 
         {/* Panel derecho — detalle */}
-        <div className="min-w-0 flex-1 overflow-x-hidden overflow-y-auto">
+        <div className="min-w-0 flex-1 overflow-x-hidden overflow-y-auto [scrollbar-gutter:stable]">
           {!selectedShiftId && (
             <div className="flex items-center justify-center h-full">
               <p className="text-subtle text-sm">Seleccioná un turno para ver el detalle</p>
@@ -555,120 +555,9 @@ function TalonListMark({ summary }: { summary: TalonControlSummary | null }) {
   )
 }
 
-const TALON_PROBLEM_TITLE: Record<TalonControlSummary['problems'][number]['kind'], string> = {
-  no_sale: 'Talones sin venta',
-  doubtful: 'Dudosos sin resolver',
-  no_talon: 'Ventas sin talón',
-  explained: 'Talones explicados',
-}
-
-/** Lo que se lee de cada renglón del control en el Historial. */
-function talonProblemText(row: TalonControlSummary['problems'][number]): string {
-  if (row.kind === 'no_talon') return `Venta de las ${toLocalTime(row.at)}`
-  if (row.kind === 'explained') {
-    return [
-      row.reason ? TALON_EXPLAIN_LABELS[row.reason] : 'Explicado',
-      row.note,
-      row.byName,
-    ].filter(Boolean).join(' · ')
-  }
-  return `Escaneado a las ${toLocalTime(row.at)}`
-}
-
-function TalonControlCard({
-  summary,
-  onOpen,
-}: {
-  summary: TalonControlSummary | null
-  onOpen: () => void
-}) {
-  const inProgress = summary?.inProgress === true
-  // Mientras está en curso, una venta sin talón es una que falta revisar, no un problema.
-  const kinds = (inProgress ? (['no_sale', 'doubtful', 'explained'] as const) : (['no_sale', 'doubtful', 'explained', 'no_talon'] as const))
-    .map(kind => ({ kind, rows: (summary?.problems ?? []).filter(p => p.kind === kind) }))
-    .filter(group => group.rows.length > 0)
-  const countsKnown = summary != null && summary.green + summary.doubtful + summary.noSale + (summary.explained ?? 0) === summary.talonCount
-  return (
-    <div className="space-y-2 rounded-xl border border-line bg-panel p-4" data-testid="talon-control-card">
-      <div className="flex min-w-0 items-center justify-between gap-3">
-        <p className="text-sm font-medium text-ink">Control de talones</p>
-        <Button size="sm" variant="secondary" onClick={onOpen}>
-          {!summary ? 'Controlar talones' : inProgress ? 'Seguir controlando' : 'Ver control'}
-        </Button>
-      </div>
-      {!summary ? (
-        <p className="text-xs text-muted">Talones sin controlar.</p>
-      ) : inProgress ? (
-        <>
-          <p className="text-xs text-muted">
-            En curso: {summary.doneByName} · último cambio el {toLocalDate(summary.doneAt)} a las {toLocalTime(summary.doneAt)}.
-          </p>
-          {countsKnown ? (
-            <dl className="flex flex-wrap gap-x-5 gap-y-2">
-              <Fact label="Talones" value={String(summary.talonCount)} />
-              <Fact label="Verdes" value={String(summary.green)} />
-              <Fact label="Dudosos" value={String(summary.doubtful)} tone={summary.doubtful > 0 ? 'warning' : 'ink'} />
-              <Fact label="Sin venta" value={String(summary.noSale)} tone={summary.noSale > 0 ? 'danger' : 'ink'} />
-              {(summary.explained ?? 0) > 0 && <Fact label="Explicados" value={String(summary.explained)} />}
-              <Fact label="Ventas por revisar" value={String(summary.salesWithoutTalon)} />
-            </dl>
-          ) : (
-            <p className="text-xs text-ink">{summary.talonCount === 1 ? '1 talón revisado' : `${summary.talonCount} talones revisados`}.</p>
-          )}
-          {kinds.map(group => (
-            <details key={group.kind} className="text-xs">
-              <summary className="cursor-pointer text-ink">{TALON_PROBLEM_TITLE[group.kind]} ({group.rows.length})</summary>
-              <ul className="mt-1 space-y-0.5 pl-4">
-                {group.rows.map((row, index) => (
-                  <li key={`${group.kind}-${index}`} className="flex gap-3 text-muted">
-                    <span className="w-24 font-mono tabular-nums text-ink">{formatARS(row.amount)}</span>
-                    <span className="min-w-0 truncate" title={talonProblemText(row)}>{talonProblemText(row)}</span>
-                  </li>
-                ))}
-              </ul>
-            </details>
-          ))}
-        </>
-      ) : (
-        <>
-          <p className="text-xs text-muted">
-            Lo hizo {summary.doneByName} el {toLocalDate(summary.doneAt)} a las {toLocalTime(summary.doneAt)}.
-          </p>
-          <dl className="flex flex-wrap gap-x-5 gap-y-2">
-            <Fact label="Talones" value={String(summary.talonCount)} />
-            <Fact label="Verdes" value={String(summary.green)} />
-            <Fact label="Dudosos" value={String(summary.doubtful)} tone={summary.doubtful > 0 ? 'warning' : 'ink'} />
-            <Fact label="Sin venta" value={String(summary.noSale)} tone={summary.noSale > 0 ? 'danger' : 'ink'} />
-            {(summary.explained ?? 0) > 0 && <Fact label="Explicados" value={String(summary.explained)} />}
-            <Fact label="Ventas sin talón" value={String(summary.salesWithoutTalon)} />
-          </dl>
-          {kinds.map(group => (
-            <details key={group.kind} className="text-xs">
-              <summary className="cursor-pointer text-ink">{TALON_PROBLEM_TITLE[group.kind]} ({group.rows.length})</summary>
-              <ul className="mt-1 space-y-0.5 pl-4">
-                {group.rows.map((row, index) => (
-                  <li key={`${group.kind}-${index}`} className="flex gap-3 text-muted">
-                    <span className="w-24 font-mono tabular-nums text-ink">{formatARS(row.amount)}</span>
-                    <span className="min-w-0 truncate" title={talonProblemText(row)}>{talonProblemText(row)}</span>
-                    {row.manual && <span className="text-warning">cargada a mano</span>}
-                  </li>
-                ))}
-              </ul>
-            </details>
-          ))}
-        </>
-      )}
-    </div>
-  )
-}
-
 // ---------------------------------------------------------------------------
 // Shift detail
 // ---------------------------------------------------------------------------
-
-function saleCountLabel(count: number): string {
-  return count === 1 ? '1 venta' : `${count} ventas`
-}
 
 function ShiftDetail({
   detail,
@@ -698,22 +587,12 @@ function ShiftDetail({
 }) {
   const { shift, sales, expenses, debts, deposits, summary } = detail
   const amountSearch = useSaleAmountSearch(sales)
-  const shiftPartialTotal = activePartialTotal(shift.partialDeliveries)
   const vales = detail.vales ?? []
-  const unpaidArrivals = detail.unpaidArrivals ?? []
 
-  const shiftLabel = SHIFT_TYPE_LABEL[shift.shiftType]
-  const start = toLocalDateTime(shift.startedAt)
-  const end = shift.closedAt ? toLocalDateTime(shift.closedAt) : '—'
-  const collections = collectionFacts(summary)
   // Las correcciones usan lo guardado en esta PC: un turno de otra PC se corrige allá.
   const openedHere = shift.openedHere !== false
   const showCloseCorrection = Boolean(shift.closedAt) && canCorrectClose && openedHere
-  const drawer = drawerFacts(summary, shift)
   const cashStatus = shift.closedAt ? detailCashStatus(detail, currentCashMargin) : null
-  // Turno abierto: no hay estado, el detalle se ve entero.
-  const [showMore, setShowMore] = useState(!shift.closedAt)
-  const [editingClose, setEditingClose] = useState(false)
   // Turno cerrado de esta semana o la anterior: se corrige desde cada pestaña.
   const canCorrect = Boolean(shift.closedAt) && isShiftCorrectable(shift) && openedHere
   const correctElsewhere = Boolean(shift.closedAt) && isShiftCorrectable(shift) && !openedHere
@@ -724,6 +603,13 @@ function ShiftDetail({
     initialAmount?: number
     initialReason?: string
   } | null>(null)
+  const moneyRows = expenses.filter(row => (
+    activeTab === 'sobres'
+      ? isSobreAparte(row.injectReason)
+      : activeTab === 'injects'
+        ? row.kind === 'inject' && !isSobreAparte(row.injectReason)
+        : row.kind !== 'inject'
+  ))
   /** Plata de ventas olvidadas cargadas sin saber cómo se pagaron. */
   const unknownMethodTotal = sales
     .filter(sale => sale.status === 'confirmed')
@@ -745,168 +631,21 @@ function ShiftDetail({
 
   return (
     <div className="p-4 space-y-4">
-      {/* Resumen financiero */}
-      <div className="bg-panel rounded-xl border border-line p-4 space-y-3">
-        <div className="flex items-start gap-4 min-w-0">
-          <div className="min-w-0 flex-1">
-            <div className="flex min-w-0 items-center gap-2">
-              <h2 className="min-w-0 truncate text-sm font-semibold text-ink" title={`${toLocalDate(shift.startedAt)} — Turno ${shiftLabel}`}>
-                {toLocalDate(shift.startedAt)} — Turno {shiftLabel}
-              </h2>
-              {!shift.closedAt && (
-                <span className="shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-medium bg-accent-soft text-success border border-line-accent">
-                  Abierto
-                </span>
-              )}
-              {shift.source === 'mobile' && (
-                <span className="shrink-0 rounded-full border border-line bg-accent-soft px-1.5 py-0.5 text-[10px] font-medium text-accent">
-                  Móvil
-                </span>
-              )}
-            </div>
-            <p className="mt-0.5 truncate text-xs text-muted" title={shift.cashierName}>Cajera: {shift.cashierName}</p>
-            <p className="truncate text-xs text-muted" title={`${start} → ${end}`}>{start} → {end}</p>
-          </div>
-          <div className="shrink-0 text-right">
-            <p className="text-2xl font-semibold leading-none tabular-nums tracking-tight text-ink">{formatARS(summary.totalRevenue)}</p>
-            <p className="mt-1 text-xs text-muted">Total vendido · {saleCountLabel(summary.salesCount)}</p>
-          </div>
-        </div>
-
-        {shift.closedAt && (
-          <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 border-t border-line pt-3">
-            {cashStatus
-              ? (
-                <CashStatusWithHistory
-                  status={cashStatus}
-                  original={listRow?.originalCashStatus}
-                  corrected={listRow?.cashCorrected}
-                  size="md"
-                />
-              )
-              : <span className="text-xs text-muted">Caja sin anotar</span>}
-            <button
-              type="button"
-              aria-expanded={showMore}
-              onClick={() => setShowMore(value => !value)}
-              className="ml-auto shrink-0 rounded-md px-1.5 py-0.5 text-xs text-ink underline decoration-line underline-offset-2 hover:bg-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
-            >
-              {showMore ? 'Ocultar detalle' : 'Ver detalle'}
-            </button>
-          </div>
-        )}
-        {shift.closedAt && unknownNote && !showMore && (
-          <p className="text-xs text-ink" data-testid="unknown-method-note-short">{unknownNote}</p>
-        )}
-
-        {showMore && (<>
-        {(collections.length > 0 || unknownMethodTotal > 0) && (
-          <div className="border-t border-line pt-3">
-            <p className="text-xs text-muted">Cómo se cobró</p>
-            <dl className="mt-2 flex flex-wrap gap-x-5 gap-y-2">
-              {collections.map(item => (
-                <Fact key={item.label} label={item.label} value={item.value} />
-              ))}
-              {unknownMethodTotal > 0 && <Fact label="Sin saber el medio" value={formatARS(unknownMethodTotal)} />}
-            </dl>
-          </div>
-        )}
-
-        <div className="border-t border-line pt-3">
-          <div className="flex min-w-0 items-center justify-between gap-3">
-            <p className="text-xs text-muted">Caja</p>
-            {showCloseCorrection && (
-              <Button
-                size="sm"
-                variant="secondary"
-                className="shrink-0"
-                aria-expanded={editingClose}
-                onClick={() => setEditingClose(value => !value)}
-              >
-                {editingClose ? 'Cancelar' : 'Corregir cierre'}
-              </Button>
-            )}
-          </div>
-          <dl className="mt-2 flex flex-wrap gap-x-5 gap-y-2">
-            {drawer.map(item => (
-              <Fact key={item.label} label={item.label} value={item.value} tone={item.tone} />
-            ))}
-          </dl>
-          {unknownNote && <p className="mt-2 text-xs text-ink" data-testid="unknown-method-note">{unknownNote}</p>}
-          {showCloseCorrection && (
-            <ShiftCloseCorrection
-              key={`${shift.id}:${shift.cashLeft ?? ''}:${shift.deliveredAmount ?? ''}:${shift.closingCash ?? ''}`}
-              open={editingClose}
-              cashLeft={shift.cashLeft ?? null}
-              withdrawn={shift.deliveredAmount != null ? shift.deliveredAmount - shiftPartialTotal : null}
-              onSubmit={async (patch, reason) => {
-                // «Se retiró» es lo del cierre; las entregas parciales se vuelven a sumar.
-                const withPartials = patch.withdrawn !== undefined && shiftPartialTotal > 0
-                  ? { ...patch, withdrawn: patch.withdrawn + shiftPartialTotal }
-                  : patch
-                const r = await window.hw.correctShiftClose({ shiftId: shift.id, ...withPartials, reason })
-                if (!r.ok) throw new Error(r.error ?? 'No se pudo corregir.')
-                onCorrected()
-              }}
-              onDone={() => setEditingClose(false)}
-            />
-          )}
-          {correctElsewhere && (
-            <p className="mt-2 text-xs text-muted" data-testid="correct-elsewhere-note">
-              Este turno se corrige desde la PC donde se abrió.
-            </p>
-          )}
-        </div>
-
-        {shift.notes && (
-          <p className="text-xs text-muted">Notas: <span className="text-ink">{shift.notes}</span></p>
-        )}
-
-        {unpaidArrivals.length > 0 && (
-          <div className="space-y-2 border-t border-line pt-3">
-            <p className="text-sm font-medium text-ink">Entró y no se pagó acá</p>
-            <p className="text-xs text-muted">Media res y delantero. No entra en la caja.</p>
-            {unpaidArrivals.map(arrival => {
-              const who = arrival.providerName?.trim() || 'Sin proveedor'
-              return (
-                <div key={arrival.intakeId} className="space-y-1">
-                  <div className="flex min-w-0 items-baseline gap-2">
-                    <p className="min-w-0 flex-1 truncate text-sm text-ink" title={who}>{who}</p>
-                    <span className="shrink-0 text-xs text-muted">{toLocalTime(arrival.createdAt)}</span>
-                  </div>
-                  {arrival.lines.map((line, index) => (
-                    <div key={`${arrival.intakeId}-${index}`} className="flex min-w-0 items-baseline gap-3 text-xs">
-                      <span className="min-w-0 flex-1 truncate text-ink" title={line.name}>{line.name}</span>
-                      <span className="shrink-0 tabular-nums text-muted">{line.quantityLabel || '—'}</span>
-                    </div>
-                  ))}
-                  {onOpenVisit && (
-                    <button
-                      type="button"
-                      className="rounded-md px-1.5 py-0.5 text-xs text-ink underline decoration-line underline-offset-2 hover:bg-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
-                      onClick={() => onOpenVisit({ id: arrival.intakeId, createdAt: arrival.createdAt })}
-                    >
-                      Ver visita
-                    </button>
-                  )}
-                </div>
-              )
-            })}
-          </div>
-        )}
-
-        </>)}
-      </div>
-
-      {showMore && detail.cashHandover && <CashHandoverAuditCard key={shift.id} audit={detail.cashHandover} />}
-
-      {shift.closedAt && (
-        <TalonControlCard summary={detail.talonSummary ?? null} onOpen={() => setShowTalonControl(true)} />
-      )}
-
-      {shift.closedAt && (
-        <ShiftRevisionsCard key={`correcciones-${shift.id}`} shiftId={shift.id} version={revisionVersion} />
-      )}
+      <HistoryShiftSummary
+        key={shift.id}
+        detail={detail}
+        cashStatus={cashStatus}
+        originalCashStatus={listRow?.originalCashStatus ?? null}
+        cashCorrected={listRow?.cashCorrected ?? false}
+        unknownMethodTotal={unknownMethodTotal}
+        unknownNote={unknownNote}
+        canCorrectClose={showCloseCorrection}
+        correctElsewhere={correctElsewhere}
+        revisionVersion={revisionVersion}
+        onOpenTalons={() => setShowTalonControl(true)}
+        onCloseCorrected={onCorrected}
+        onOpenVisit={onOpenVisit}
+      />
 
       {showTalonControl && (
         <TalonControlModal
@@ -980,6 +719,7 @@ function ShiftDetail({
             </div>
           )}
           {sales.length === 0 && <p className="text-muted text-sm py-4 text-center">Sin ventas en este turno.</p>}
+          <TabPanel>
           {(amountSearch.active ? amountSearch.hits.map(hit => hit.sale) : sales).map(sale => {
             const amountHit = amountSearch.hitBySale.get(sale.id)
             const apartLabel = sale.discountException
@@ -998,11 +738,7 @@ function ShiftDetail({
             return (
             <div
               key={sale.id}
-              className={`overflow-hidden rounded-lg border text-sm ${
-                sale.status === 'cancelled'
-                  ? 'border-line bg-panel opacity-50'
-                  : selected ? 'border-line-accent bg-panel' : 'border-line bg-panel'
-              }`}
+              className={`text-sm ${sale.status === 'cancelled' ? 'opacity-50' : selected ? 'bg-hover' : ''}`}
             >
               <div
                 role={selectable ? 'button' : undefined}
@@ -1016,7 +752,7 @@ function ShiftDetail({
                     setSelectedSaleId(selected ? null : sale.id)
                   }
                 } : undefined}
-                className={`p-3 ${selectable ? 'cursor-pointer hover:bg-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40' : ''}`}
+                className={`px-4 py-2.5 ${selectable ? 'cursor-pointer hover:bg-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40' : ''}`}
               >
               <div className="flex items-center justify-between gap-2">
                 <div className="min-w-0">
@@ -1057,14 +793,14 @@ function ShiftDetail({
                       {formatARS(listPrice)}
                     </p>
                   )}
-                  <p className={`font-semibold tabular-nums ${sale.status === 'cancelled' ? 'line-through text-muted' : 'text-ink'}`}>
+                  <p className={`font-medium tabular-nums ${sale.status === 'cancelled' ? 'line-through text-muted' : 'text-ink'}`}>
                     {formatARS(sale.total)}
                   </p>
                 </div>
               </div>
               {amountHit && <div className="mt-1"><SaleAmountHitLine hit={amountHit} /></div>}
               {sale.items.length > 0 && (
-                <div className="mt-2 space-y-0.5 border-t border-line pt-2">
+                <div className="mt-1.5 space-y-0.5">
                   {sale.items.map((item, i) => (
                     <div key={i} className="text-xs text-muted">
                       <div className="flex justify-between">
@@ -1082,7 +818,7 @@ function ShiftDetail({
               {sale.notes && <div className="mt-1.5"><SaleNotesLine notes={sale.notes} /></div>}
               </div>
               {selected && (
-                <div className="flex justify-end gap-2 border-t border-line px-3 py-2">
+                <div className="flex justify-end gap-2 px-4 pb-2.5">
                   <Button
                     size="sm"
                     variant="danger"
@@ -1098,6 +834,7 @@ function ShiftDetail({
             </div>
             )
           })}
+          </TabPanel>
         </div>
       )}
 
@@ -1110,11 +847,7 @@ function ShiftDetail({
               </Button>
             </div>
           )}
-          {(activeTab === 'sobres'
-            ? expenses.filter(row => isSobreAparte(row.injectReason))
-            : activeTab === 'injects'
-              ? expenses.filter(row => row.kind === 'inject' && !isSobreAparte(row.injectReason))
-              : expenses.filter(row => row.kind !== 'inject')).length === 0 && (
+          {moneyRows.length === 0 && (
             <p className="text-muted text-sm py-4 text-center">
               {activeTab === 'sobres'
                 ? 'Sin efectivo por digital en este turno.'
@@ -1123,11 +856,8 @@ function ShiftDetail({
                   : 'Sin gastos en este turno.'}
             </p>
           )}
-          {(activeTab === 'sobres'
-            ? expenses.filter(row => isSobreAparte(row.injectReason))
-            : activeTab === 'injects'
-              ? expenses.filter(row => row.kind === 'inject' && !isSobreAparte(row.injectReason))
-              : expenses.filter(row => row.kind !== 'inject')).map(exp => {
+          <TabPanel>
+          {moneyRows.map(exp => {
             const isInject = exp.kind === 'inject'
             const voided = Boolean(exp.voidedAt)
             const injectLabel = isInject ? injectHistoryLabel(exp.injectReason, exp.concept) : ''
@@ -1140,12 +870,12 @@ function ShiftDetail({
               ? exp.visitLines
               : (exp.lineNames ?? []).map(name => ({ name, quantityLabel: '', unitPrice: 0, subtotal: 0 }))
             return (
-            <div key={exp.id} className="overflow-hidden rounded-lg border border-line bg-panel text-sm">
+            <div key={exp.id} className="text-sm">
               <button
                 type="button"
                 aria-expanded={open}
                 onClick={() => onOpenExpense(open ? null : exp.id)}
-                className={`flex w-full items-center justify-between gap-2 px-3 py-2 text-left hover:bg-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40 ${open ? 'rounded-t-lg' : 'rounded-lg'}`}
+                className={`flex w-full items-center justify-between gap-3 px-4 py-2 text-left hover:bg-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40 ${open ? 'bg-hover' : ''}`}
               >
                 <div className="min-w-0">
                   <div className="flex items-center gap-2 min-w-0">
@@ -1154,7 +884,7 @@ function ShiftDetail({
                         {injectLabel}
                       </span>
                     )}
-                    <p className={`font-medium truncate min-w-0 flex-1 ${voided ? 'text-muted line-through' : 'text-ink'}`} title={title}>
+                    <p className={`truncate min-w-0 flex-1 ${voided ? 'text-muted line-through' : 'text-ink'}`} title={title}>
                       {isInject ? (exp.notes?.trim() || injectLabel) : (exp.provider ?? exp.concept ?? '—')}
                     </p>
                     {voided && (
@@ -1168,12 +898,12 @@ function ShiftDetail({
                     {!isInject && exp.notes && <span className="truncate" title={exp.notes}>{exp.notes}</span>}
                   </div>
                 </div>
-                <span className={`font-semibold shrink-0 font-mono ${voided ? 'text-muted line-through' : isInject ? 'text-success' : 'text-muted'}`}>
+                <span className={`shrink-0 font-medium tabular-nums ${voided ? 'text-muted line-through' : 'text-ink'}`}>
                   {isInject ? formatARS(exp.amount) : `- ${formatARS(exp.amount)}`}
                 </span>
               </button>
               {open && (
-                <div className="space-y-1 border-t border-line px-3 py-2 text-xs">
+                <div className="space-y-1 px-4 pb-3 pt-1 text-xs">
                   <p className="break-words text-ink">{title || '—'}</p>
                   {voided && (
                     <p className="break-words text-muted">
@@ -1257,14 +987,27 @@ function ShiftDetail({
             </div>
             )
           })}
+          </TabPanel>
         </div>
       )}
 
-      {activeTab === 'debts' && <DebtBlocks debts={debts} sales={sales} />}
+      {activeTab === 'debts' && <TabPanel padded><DebtBlocks debts={debts} sales={sales} /></TabPanel>}
 
-      {activeTab === 'deposits' && <DepositList deposits={deposits} />}
+      {activeTab === 'deposits' && <TabPanel padded><DepositList deposits={deposits} /></TabPanel>}
 
-      {activeTab === 'vales' && <ValeList vales={vales} />}
+      {activeTab === 'vales' && <TabPanel padded><ValeList vales={vales} /></TabPanel>}
+    </div>
+  )
+}
+
+/**
+ * Recuadro de una pestaña: todas muestran renglones separados por una línea.
+ * `padded`: listas compartidas con «Consultar turno», que no traen margen propio.
+ */
+function TabPanel({ padded = false, children }: { padded?: boolean; children: ReactNode }) {
+  return (
+    <div className={`overflow-hidden rounded-xl border border-line bg-panel empty:hidden ${padded ? 'px-4 py-2' : 'divide-y divide-line'}`}>
+      {children}
     </div>
   )
 }
@@ -1281,16 +1024,6 @@ function detailCashStatus(detail: HistoryShiftDetail, currentMargin: number): Sh
 function sameCashStatus(a: ShiftCashStatus | null, b: ShiftCashStatus | null): boolean {
   if (!a || !b) return a === b
   return a.kind === b.kind && a.difference === b.difference
-}
-
-function collectionFacts(summary: HistoryShiftDetail['summary']): FactItem[] {
-  const items: FactItem[] = []
-  if (summary.totalCashSales > 0) items.push({ label: 'Efectivo', value: formatARS(summary.totalCashSales) })
-  if (summary.totalDebitSales > 0) items.push({ label: 'Débito', value: formatARS(summary.totalDebitSales) })
-  if (summary.totalWalletSales > 0) items.push({ label: 'Billetera virtual', value: formatARS(summary.totalWalletSales) })
-  if (summary.totalCreditSales > 0) items.push({ label: 'Crédito', value: formatARS(summary.totalCreditSales) })
-  if (summary.debtsCount > 0) items.push({ label: `Fiados (${summary.debtsCount})`, value: formatARS(summary.totalDebts) })
-  return items
 }
 
 /**
@@ -1313,77 +1046,4 @@ function unknownMethodNote(
   const diffText = diff === 0 ? 'La caja da justo' : diff > 0 ? `Sobran ${formatARS(diff)}` : `Faltan ${formatARS(-diff)}`
   const afterText = after === 0 ? 'la caja queda justa' : after > 0 ? `sobrarían ${formatARS(after)}` : `faltarían ${formatARS(-after)}`
   return `${diffText}. ${unknownText}: si fue en efectivo, ${afterText}.`
-}
-
-/** Suma de las entregas parciales que no se anularon. */
-function activePartialTotal(rows: readonly PartialDeliveryRow[] | null | undefined): number {
-  return (rows ?? []).filter(d => !d.voidedAt).reduce((acc, d) => acc + d.amount, 0)
-}
-
-function drawerFacts(
-  summary: HistoryShiftDetail['summary'],
-  shift: HistoryShiftDetail['shift'],
-): FactItem[] {
-  const items: FactItem[] = []
-  items.push({ label: 'Efectivo al iniciar', value: formatARS(shift.openingCash) })
-  if (summary.totalExpenses > 0) items.push({ label: 'Gastos', value: `- ${formatARS(summary.totalExpenses)}`, tone: 'muted' })
-  if (summary.totalCashInjects > 0) items.push({ label: 'Ingresos', value: formatARS(summary.totalCashInjects) })
-  items.push({
-    label: 'Efectivo por digital',
-    value: shift.sobreAparteTotal == null ? 'sin dato' : formatARS(shift.sobreAparteTotal),
-  })
-  if (summary.cashDeposits > 0) items.push({ label: 'Señas en efectivo', value: formatARS(summary.cashDeposits) })
-  if (summary.digitalDeposits > 0) items.push({ label: 'Señas digitales', value: formatARS(summary.digitalDeposits) })
-  // Entregas parciales: ya salieron de la caja. Guardadas sumadas en lo entregado
-  // y en el efectivo al cerrar; acá se muestran separadas.
-  const partials = (shift.partialDeliveries ?? []).filter(d => !d.voidedAt)
-  const partialTotal = activePartialTotal(shift.partialDeliveries)
-  for (const d of partials) {
-    const note = d.notes?.trim()
-    items.push({
-      label: `Entrega parcial ${toLocalTime(d.createdAt)}${note ? ` · ${note}` : ''}`,
-      value: `- ${formatARS(d.amount)}`,
-      tone: 'muted',
-    })
-  }
-  items.push({ label: 'Efectivo esperado', value: formatARS(summary.cashInHand - partialTotal) })
-  const left = displayedCashLeft(shift)
-  if (left != null) items.push({ label: 'Quedó en la caja', value: formatARS(left) })
-  else if (shift.closedAt) items.push({ label: 'Quedó en la caja', value: 'sin anotar', tone: 'muted' })
-  const finalDelivered = shift.deliveredAmount != null ? shift.deliveredAmount - partialTotal : null
-  if (finalDelivered != null && finalDelivered > 0) {
-    const who = shift.deliveredTo?.trim()
-    const base = partialTotal > 0 ? 'Entregó al cerrar' : 'Entregó'
-    items.push({ label: who ? `${base} a ${who}` : base, value: formatARS(finalDelivered) })
-  }
-  if (partialTotal > 0 && shift.deliveredAmount != null) {
-    items.push({ label: 'Entregado en total', value: formatARS(shift.deliveredAmount) })
-  }
-  const closingShown = shift.closingCash != null ? shift.closingCash - partialTotal : null
-  if (closingShown != null && closingShown !== finalDelivered) {
-    items.push({ label: 'Efectivo al cerrar', value: formatARS(closingShown) })
-  }
-  return items
-}
-
-interface FactItem {
-  label: string
-  value: string
-  tone?: 'ink' | 'muted' | 'warning' | 'danger'
-}
-
-const FACT_TONE: Record<NonNullable<FactItem['tone']>, string> = {
-  ink: 'text-ink',
-  muted: 'text-muted',
-  warning: 'text-warning',
-  danger: 'text-danger',
-}
-
-function Fact({ label, value, tone = 'ink' }: FactItem) {
-  return (
-    <div className="flex min-w-0 max-w-full items-baseline gap-2">
-      <dt className="min-w-0 truncate text-xs text-muted" title={label}>{label}</dt>
-      <dd className={`shrink-0 text-sm font-semibold tabular-nums ${FACT_TONE[tone]}`}>{value}</dd>
-    </div>
-  )
 }

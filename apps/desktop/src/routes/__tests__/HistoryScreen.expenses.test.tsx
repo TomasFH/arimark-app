@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { clearHistoryDetailCache } from '../../lib/historyDetailCache'
 import { clearHistoryVisitReturn } from '../../lib/historyVisitReturn'
@@ -357,5 +357,39 @@ describe('HistoryScreen — gastos del turno', () => {
     render(<HistoryScreen onBack={vi.fn()} onLogout={vi.fn()} />)
     expect(await screen.findByText('Sin dato')).toBeInTheDocument()
     expect(screen.queryByText('En curso')).not.toBeInTheDocument()
+  })
+
+  it('arriba muestra lo vendido, la caja y los talones; las correcciones se abren ahí mismo', async () => {
+    window.hw.listShiftRevisions = vi.fn().mockResolvedValue({
+      ok: true,
+      data: [{
+        id: 'rev-1', shiftId: 'shift-1', kind: 'close', reason: 'Se contó mal un billete',
+        before: 'Quedó $ 1.000', after: 'Quedó $ 900', createdByName: 'Beto', createdAt: `${day}T21:00:00.000Z`,
+      }],
+    })
+    window.hw.getHistoryShiftDetail = vi.fn().mockResolvedValue({
+      ok: true,
+      data: {
+        ...DETAIL,
+        shift: { ...DETAIL.shift, closedAt: `${day}T20:00:00.000Z`, openingCash: 10000, cashLeft: 5000, deliveredAmount: 20000, closingCash: 25000 },
+        summary: { ...DETAIL.summary, salesCount: 1, totalRevenue: 28000, totalCashSales: 28000, totalExpenses: 1000, cashInHand: 40000 },
+      },
+    })
+    const user = userEvent.setup()
+    render(<HistoryScreen onBack={vi.fn()} onLogout={vi.fn()} />)
+    await user.click(await screen.findByRole('button', { name: /Ana/ }))
+    const card = within(await screen.findByRole('region', { name: 'Resumen del turno' }))
+    expect(card.getByText(/Faltó \$\s15\.000/)).toBeInTheDocument()
+    expect(card.getByText('Sin controlar')).toBeInTheDocument()
+    expect(card.getByRole('button', { name: 'Controlar talones' })).toBeInTheDocument()
+    expect(card.queryByText('Efectivo esperado')).not.toBeInTheDocument()
+
+    await user.click(await card.findByRole('button', { name: 'Correcciones (1)' }))
+    expect(card.getByText('Motivo: Se contó mal un billete')).toBeInTheDocument()
+
+    await user.click(card.getByRole('button', { name: 'Ver detalle' }))
+    expect(card.getByText('Cobros de fiado en efectivo').nextSibling).toHaveTextContent('+ $ 3.000')
+    expect(card.getByText('Efectivo esperado').nextSibling).toHaveTextContent('$ 40.000')
+    expect(card.getByText('Faltaron').nextSibling).toHaveTextContent('$ 15.000')
   })
 })

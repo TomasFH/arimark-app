@@ -1,32 +1,17 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { ShiftCorrectionModal, ShiftRevisionsCard } from '../ShiftCorrectionsPanel'
+import type { ShiftRevisionView } from '@carniceria/shared'
+import { ShiftCorrectionModal, ShiftRevisionsList } from '../ShiftCorrectionsPanel'
 
-const REVISION = {
+const REVISION: ShiftRevisionView = {
   id: 'rev-1', shiftId: 'shift-1', kind: 'close', reason: 'Se contó mal un billete',
   before: 'Quedó $ 1.000', after: 'Quedó $ 900', createdByName: 'Beto', createdAt: '2026-11-29T10:00:00.000Z',
 }
 
-describe('ShiftRevisionsCard', () => {
-  it('sin correcciones no muestra nada', async () => {
-    window.hw = {
-      listShiftRevisions: vi.fn().mockResolvedValue({ ok: true, data: [] }),
-    } as unknown as typeof window.hw
-    const { container } = render(<ShiftRevisionsCard shiftId="shift-1" version={0} />)
-    await waitFor(() => expect(window.hw.listShiftRevisions).toHaveBeenCalled())
-    expect(container).toBeEmptyDOMElement()
-  })
-
-  it('muestra cada corrección con quién, el antes y después y el motivo', async () => {
-    window.hw = {
-      listShiftRevisions: vi.fn().mockResolvedValue({ ok: true, data: [REVISION] }),
-    } as unknown as typeof window.hw
-    const user = userEvent.setup()
-    render(<ShiftRevisionsCard shiftId="shift-1" version={0} />)
-    const toggle = await screen.findByRole('button', { name: /Correcciones \(1\)/ })
-    expect(toggle).toHaveAttribute('aria-expanded', 'false')
-    await user.click(toggle)
+describe('ShiftRevisionsList', () => {
+  it('muestra cada corrección con quién, el antes y después y el motivo', () => {
+    render(<ShiftRevisionsList revisions={[REVISION]} />)
     expect(screen.getByText(/Corrigió el cierre · Beto/)).toBeInTheDocument()
     expect(screen.getByText('Quedó $ 1.000 → Quedó $ 900')).toBeInTheDocument()
     expect(screen.getByText('Motivo: Se contó mal un billete')).toBeInTheDocument()

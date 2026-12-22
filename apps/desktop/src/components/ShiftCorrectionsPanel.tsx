@@ -14,7 +14,7 @@ import {
   type ShiftRevisionView,
 } from '@carniceria/shared'
 import NumericInput from './NumericInput'
-import { Button, CollapseReveal, Modal } from './ui'
+import { Button, Modal } from './ui'
 import { parseNumericInput } from '../lib/numericInput'
 import type { ClosedSaleMethod } from '../types/hw-api'
 import { showAppToast } from './ui/AppToast'
@@ -38,14 +38,9 @@ function whenLabel(iso: string): string {
   return new Date(iso).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' })
 }
 
-/**
- * Lo que se corrigió en el turno: qué, quién, cuándo, antes y después, motivo.
- * Cerrado de entrada, y no se muestra si no hubo correcciones.
- */
-export function ShiftRevisionsCard({ shiftId, version }: { shiftId: string; version: number }) {
+/** Correcciones del turno. Se vuelven a leer cuando cambia `version`. */
+export function useShiftRevisions(shiftId: string, version: number): ShiftRevisionView[] {
   const [revisions, setRevisions] = useState<ShiftRevisionView[]>([])
-  const [open, setOpen] = useState(false)
-
   useEffect(() => {
     let alive = true
     void window.hw.listShiftRevisions({ shiftId }).then(r => {
@@ -53,43 +48,25 @@ export function ShiftRevisionsCard({ shiftId, version }: { shiftId: string; vers
     })
     return () => { alive = false }
   }, [shiftId, version])
+  return revisions
+}
 
-  if (revisions.length === 0) return null
-
+/** Lo que se corrigió en el turno: qué, quién, cuándo, antes y después, motivo. */
+export function ShiftRevisionsList({ revisions }: { revisions: readonly ShiftRevisionView[] }) {
   return (
-    <div className="overflow-hidden rounded-xl border border-line bg-panel">
-      <button
-        type="button"
-        aria-expanded={open}
-        onClick={() => setOpen(value => !value)}
-        className="flex w-full min-w-0 items-center gap-3 px-4 py-3 text-left hover:bg-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
-      >
-        <span className="min-w-0 flex-1 truncate text-sm font-medium text-ink">Correcciones ({revisions.length})</span>
-        <svg
-          className={`h-4 w-4 shrink-0 text-muted transition-transform ${open ? 'rotate-180' : ''}`}
-          viewBox="0 0 20 20"
-          fill="none"
-          aria-hidden
-        >
-          <path d="M5 8l5 5 5-5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-      </button>
-      <CollapseReveal open={open}>
-        <ul className="space-y-2 border-t border-line px-4 py-3">
-          {revisions.map(revision => {
-            const summary = `${SHIFT_REVISION_LABELS[revision.kind]} · ${revision.createdByName ?? 'Usuario desconocido'} · ${whenLabel(revision.createdAt)}`
-            const change = [revision.before, revision.after].filter(Boolean).join(' → ')
-            return (
-              <li key={revision.id} className="min-w-0 space-y-0.5 text-xs">
-                <p className="truncate font-medium text-ink" title={summary}>{summary}</p>
-                {change && <p className="truncate text-muted" title={change}>{change}</p>}
-                <p className="truncate text-muted" title={revision.reason}>Motivo: {revision.reason}</p>
-              </li>
-            )
-          })}
-        </ul>
-      </CollapseReveal>
-    </div>
+    <ul className="space-y-3">
+      {revisions.map(revision => {
+        const summary = `${SHIFT_REVISION_LABELS[revision.kind]} · ${revision.createdByName ?? 'Usuario desconocido'} · ${whenLabel(revision.createdAt)}`
+        const change = [revision.before, revision.after].filter(Boolean).join(' → ')
+        return (
+          <li key={revision.id} className="min-w-0 space-y-0.5 text-sm">
+            <p className="truncate font-medium text-ink" title={summary}>{summary}</p>
+            {change && <p className="truncate text-muted" title={change}>{change}</p>}
+            <p className="truncate text-muted" title={revision.reason}>Motivo: {revision.reason}</p>
+          </li>
+        )
+      })}
+    </ul>
   )
 }
 
