@@ -20,11 +20,11 @@ function AccountRow({ label, sign, amount, empty }: {
   const text = amount == null ? empty : `${sign ? `${sign} ` : ''}${formatARS(amount)}`
   return (
     <div className="flex min-w-0 items-baseline gap-3 border-b border-line py-3">
-      <span className="min-w-0 flex-1 truncate text-sm text-ink" title={label}>{label}</span>
+      <span className="min-w-0 flex-1 truncate text-base text-ink" title={label}>{label}</span>
       <span
         className={amount == null
-          ? 'shrink-0 text-sm text-muted'
-          : 'shrink-0 font-mono text-base font-semibold tabular-nums text-ink'}
+          ? 'shrink-0 text-base text-muted'
+          : 'shrink-0 font-mono text-lg font-semibold tabular-nums text-ink'}
         title={text}
       >
         {text}
@@ -78,7 +78,7 @@ export function SummaryFiadoPanel({
       <section aria-label="Fiados y cobranzas" className="min-w-0 rounded-xl border border-line bg-panel p-5">
         <h2 className="text-lg font-semibold text-ink">Fiados y cobranzas</h2>
         <div className="mt-4 min-w-0">
-          <p className="text-sm text-muted">Total de fiados hoy</p>
+          <p className="text-base text-muted">Total de fiados hoy</p>
           <p
             className={debtNow == null
               ? 'mt-1 text-2xl text-muted'
@@ -88,14 +88,14 @@ export function SummaryFiadoPanel({
             {debtNow == null ? 'pendiente' : formatARS(debtNow)}
           </p>
         </div>
-        <h3 className="mt-6 text-sm font-semibold text-ink">En el período</h3>
+        <h3 className="mt-6 text-base font-semibold text-ink">En el período</h3>
         {periodError && (
           <div className="mt-2 flex min-w-0 items-center gap-3">
-            <p className="min-w-0 flex-1 truncate text-sm text-danger" title={periodError}>{periodError}</p>
+            <p className="min-w-0 flex-1 truncate text-base text-danger" title={periodError}>{periodError}</p>
             <button
               type="button"
               onClick={onRetry}
-              className="shrink-0 text-sm text-ink underline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+              className="shrink-0 text-base text-ink underline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
             >
               Reintentar
             </button>
@@ -107,11 +107,11 @@ export function SummaryFiadoPanel({
           {change && <AccountRow label={change.label} sign={null} amount={change.amount} empty={empty} />}
         </div>
         {periodIncomplete && !periodLoading && (
-          <p className="mt-3 text-sm text-muted">
+          <p className="mt-3 text-base text-muted">
             Hay más de {PERIOD_FIADO_LIMIT} movimientos. Elegí un período más corto.
           </p>
         )}
-        {note && <p className="mt-3 text-sm text-ink">{note}</p>}
+        {note && <p className="mt-3 text-base text-ink">{note}</p>}
       </section>
       {showDebtors && (
         <section aria-label="Los que más deben" className="min-w-0 rounded-xl border border-line bg-panel p-5">
@@ -121,28 +121,28 @@ export function SummaryFiadoPanel({
               <button
                 type="button"
                 onClick={onOpenDebts}
-                className="shrink-0 rounded-lg border border-line px-2 py-1 text-xs text-ink hover:bg-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+                className="shrink-0 rounded-lg border border-line px-2 py-1 text-sm text-ink hover:bg-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
               >
                 Ver todos en Fiados
               </button>
             )}
           </div>
           {debtorsError && (
-            <p className="mt-3 min-w-0 truncate text-sm text-danger" title={debtorsError}>{debtorsError}</p>
+            <p className="mt-3 min-w-0 truncate text-base text-danger" title={debtorsError}>{debtorsError}</p>
           )}
-          {!debtorsError && debtors === null && <p className="mt-3 text-sm text-muted">Leyendo…</p>}
-          {!debtorsError && debtors?.length === 0 && <p className="mt-3 text-sm text-muted">Nadie debe.</p>}
+          {!debtorsError && debtors === null && <p className="mt-3 text-base text-muted">Leyendo…</p>}
+          {!debtorsError && debtors?.length === 0 && <p className="mt-3 text-base text-muted">Nadie debe.</p>}
           {debtors && debtors.length > 0 && (
             <ul aria-label="Los que más deben" className="mt-3 space-y-3">
               {debtors.map(row => (
                 <li key={row.key} className="min-w-0">
                   <div className="flex min-w-0 items-baseline gap-3">
-                    <span className="min-w-0 flex-1 truncate text-sm text-ink" title={row.name}>{row.name}</span>
-                    {showStoreName && (
-                      <span className="max-w-[40%] shrink-0 truncate text-xs text-muted" title={row.storeName}>{row.storeName}</span>
-                    )}
-                    <span className="shrink-0 font-mono text-sm tabular-nums text-ink">{formatARS(row.balance)}</span>
+                    <span className="min-w-0 flex-1 truncate text-base text-ink" title={row.name}>{row.name}</span>
+                    <span className="shrink-0 font-mono text-base tabular-nums text-ink">{formatARS(row.balance)}</span>
                   </div>
+                  {showStoreName && (
+                    <p className="truncate text-sm text-muted" title={row.storeName}>{row.storeName}</p>
+                  )}
                   <div aria-hidden="true" className="mt-1 h-1.5 overflow-hidden rounded-full bg-hover">
                     <div
                       className="h-full rounded-full bg-[color:var(--text-subtle)]"

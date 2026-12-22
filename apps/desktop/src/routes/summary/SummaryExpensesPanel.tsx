@@ -24,7 +24,7 @@ const GROUP_LABELS: Record<ExpenseGroupBy, string> = {
   tipo: 'Tipo',
 }
 
-const EXPENSE_COLS = 'grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_auto_minmax(0,1fr)_minmax(0,0.8fr)]'
+const EXPENSE_COLS = 'grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_auto_minmax(0,0.9fr)_fit-content(9rem)]'
 const EXPENSE_COLS_ONE_STORE = 'grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_auto_minmax(0,1.2fr)]'
 
 function dayLabel(ymd: string): string {
@@ -99,7 +99,7 @@ function FigureButton({
 function ExpenseList({ rows, showStore }: { rows: ExpenseRow[]; showStore: boolean }) {
   return (
     <div className={cx('grid gap-x-4', showStore ? EXPENSE_COLS : EXPENSE_COLS_ONE_STORE)} role="table">
-      <div className="col-span-full grid grid-cols-subgrid items-end px-2 pb-2 text-xs font-medium text-muted" role="row">
+      <div className="col-span-full grid grid-cols-subgrid items-end px-2 pb-2 text-sm font-medium text-muted" role="row">
         <span>Concepto</span>
         <span>Proveedor</span>
         <span className="text-right">Monto</span>
@@ -108,7 +108,7 @@ function ExpenseList({ rows, showStore }: { rows: ExpenseRow[]; showStore: boole
       </div>
       {expenseDays(rows).map(day => (
         <div key={day.ymd} className="col-span-full grid grid-cols-subgrid">
-          <p className="col-span-full grid grid-cols-subgrid items-baseline border-t border-line bg-app/60 px-2 py-1.5 text-xs font-semibold tabular-nums text-muted">
+          <p className="col-span-full grid grid-cols-subgrid items-baseline border-t border-line bg-app/60 px-2 py-1.5 text-sm font-semibold tabular-nums text-muted">
             <span className="col-span-2">{dayLabel(day.ymd)}</span>
             <span className="whitespace-nowrap text-right">{formatARS(day.total)}</span>
           </p>
@@ -120,12 +120,12 @@ function ExpenseList({ rows, showStore }: { rows: ExpenseRow[]; showStore: boole
                 role="row"
                 className="col-span-full grid grid-cols-subgrid items-center border-t border-line px-2 py-2"
               >
-                <span className="min-w-0 truncate text-sm text-ink" title={row.concept}>{row.concept}</span>
-                <span className="min-w-0 truncate text-sm text-muted" title={row.providerName}>{row.providerName}</span>
-                <span className="whitespace-nowrap text-right text-sm font-medium tabular-nums text-ink">{formatARS(row.amount)}</span>
-                <span className="min-w-0 truncate text-sm text-muted" title={note}>{note}</span>
+                <span className="line-clamp-2 min-w-0 text-base leading-snug text-ink" title={row.concept}>{row.concept}</span>
+                <span className="line-clamp-2 min-w-0 text-base leading-snug text-muted" title={row.providerName}>{row.providerName}</span>
+                <span className="whitespace-nowrap text-right text-base font-medium tabular-nums text-ink">{formatARS(row.amount)}</span>
+                <span className="line-clamp-2 min-w-0 text-base leading-snug text-muted" title={note}>{note}</span>
                 {showStore && (
-                  <span className="min-w-0 truncate text-sm text-muted" title={row.storeName}>{row.storeName}</span>
+                  <span className="line-clamp-2 min-w-0 text-base leading-snug text-muted" title={row.storeName}>{row.storeName}</span>
                 )}
               </div>
             )
@@ -169,14 +169,14 @@ function ExpenseBars({
         </div>
       </div>
       {bars.length === 0 ? (
-        <p className="text-sm text-muted">Sin gastos.</p>
+        <p className="text-base text-muted">Sin gastos.</p>
       ) : (
         <ul className="space-y-3">
           {bars.map(bar => (
             <li key={bar.key} className="min-w-0">
               <div className="flex min-w-0 items-baseline gap-2">
-                <span className="min-w-0 flex-1 truncate text-sm text-ink" title={bar.label}>{bar.label}</span>
-                <span className="shrink-0 text-sm font-medium tabular-nums text-ink">{formatARS(bar.amount)}</span>
+                <span className="min-w-0 flex-1 truncate text-base text-ink" title={bar.label}>{bar.label}</span>
+                <span className="shrink-0 text-base font-medium tabular-nums text-ink">{formatARS(bar.amount)}</span>
               </div>
               <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-hover" aria-hidden="true">
                 <div
@@ -248,39 +248,39 @@ export function SummaryExpensesPanel({
 
       {error && (
         <div className="flex min-w-0 items-center gap-3">
-          <p className="min-w-0 flex-1 truncate text-sm text-danger" title={error}>{error}</p>
+          <p className="min-w-0 flex-1 truncate text-base text-danger" title={error}>{error}</p>
           <button
             type="button"
             onClick={onRetry}
-            className="shrink-0 text-sm text-ink underline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+            className="shrink-0 text-base text-ink underline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
           >
             Reintentar
           </button>
         </div>
       )}
       {detail.gap && (
-        <p className="min-w-0 truncate text-sm text-muted" title={`${formatARS(detail.gap.difference)}. ${detail.gap.cause}`}>
+        <p className="min-w-0 truncate text-base text-muted" title={`${formatARS(detail.gap.difference)}. ${detail.gap.cause}`}>
           {`Diferencia ${formatARS(detail.gap.difference)}. ${detail.gap.cause}`}
         </p>
       )}
 
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
+      <div className="grid items-start gap-4 grid-cols-[minmax(0,1fr)] xl:grid-cols-[minmax(0,1fr)_20rem]">
         <section aria-labelledby="summary-expense-list" className="min-w-0 rounded-xl border border-line bg-panel p-4">
           <div className="mb-3 flex min-w-0 items-baseline gap-2">
-            <h2 id="summary-expense-list" className="min-w-0 flex-1 truncate text-sm font-semibold text-ink">
+            <h2 id="summary-expense-list" className="min-w-0 flex-1 truncate text-base font-semibold text-ink">
               {origin ? ORIGIN_LABELS[origin] : 'Detalle de gastos'}
             </h2>
-            {loading && <span className="shrink-0 text-xs text-muted">Leyendo gastos…</span>}
+            {loading && <span className="shrink-0 text-sm text-muted">Leyendo gastos…</span>}
           </div>
           {rows.length === 0 ? (
             origin
-              ? <p className="py-6 text-center text-sm text-muted">No hay gastos de este tipo.</p>
-              : loading || detail.gap ? null : <p className="py-6 text-center text-sm text-muted">No hay gastos en este período.</p>
+              ? <p className="py-6 text-center text-base text-muted">No hay gastos de este tipo.</p>
+              : loading || detail.gap ? null : <p className="py-6 text-center text-base text-muted">No hay gastos en este período.</p>
           ) : (
             <ExpenseList rows={rows} showStore={showStore} />
           )}
         </section>
-        <div className="lg:sticky lg:top-0">
+        <div className="xl:sticky xl:top-0">
           <ExpenseBars rows={rows} groupBy={groupBy} onGroupBy={onGroupBy} />
         </div>
       </div>
