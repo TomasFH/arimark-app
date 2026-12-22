@@ -103,47 +103,11 @@ Pantalla: Menú de la caja → Mercadería recibida (`src/routes/IngresosScreen.
 
 ### Prioridad media
 
-#### Pagar sueldos (caja)
-
-- No está mal, pero centra el contenido en la pantalla en vez de usar el ancho de escritorio.
-
 #### Cebo (caja)
 
 - ✅ **Hecho el 2026-12-21 (sin instalar):** ventana ancha de alto fijo, carga a la izquierda y entregas de la semana a la derecha con desplazamiento propio y total de kilos (`src/routes/CeboModal.tsx`).
 - Poco para mejorar, pero pasa lo mismo que con Vales: los registros se apilan en la ventana, que se estira o se llena de desplazamiento.
 - **Reforzado el 2026-12-17:** cada entrega de sebo o huesos de la semana suma una fila a la ventana, así que una semana con muchas entregas la estira y queda muy fea. La ventana tiene que tener un alto fijo y aguantar muchos registros (por ejemplo, lista con desplazamiento propio o lista y detalle al costado), como pide el criterio de toda la tanda.
-
-#### Resumen «Caja cerrada»
-
-Anotado el 2026-12-13.
-
-- **Qué molesta:** son unas 25 líneas iguales, una abajo de la otra, en una columna angosta centrada (parece hecha para celular). Todo pesa lo mismo, así que no se ve qué importa.
-- **Qué se queda:** toda la información está bien; no se saca nada. Que la cajera no lea cada número es aceptable: lo que importa es si la caja dio bien. Si algo no cuadra, ahí se mira el detalle.
-- **Qué se busca:** que se note lo importante (el estado de la caja y los números del cierre) y lo demás quede de apoyo, aprovechando el ancho de la pantalla de la PC.
-- **Dónde:** recap en `src/lib/closeShiftRecap.ts`, pantalla en `CloseShiftScreen`.
-
-### Prioridad baja
-
-#### Historial de turnos (de los jefes)
-
-- **La parte de arriba del detalle del turno** no termina de convencer, aunque ya se rediseñó.
-- Las pestañas de abajo (Ventas, Gastos, Ingresos, Fiados, Señas…) muestran bien lo que tienen que mostrar, pero cada una tiene un estilo un poco distinto. Lo ideal es que compartan un mismo estilo. No es seguro; son aceptables.
-
-#### Empleados (de los jefes)
-
-- Hoy hay 3 cajeras y 5 carniceros. Ver cómo se ve con muchos más.
-
-#### Gestión de locales (de los jefes)
-
-- Aceptable. No queda claro que «Margen de la caja» tenga que estar ahí.
-
-#### Registrar pedido (caja)
-
-- Que la ventana no se quede en el centro: que se abra más a los costados para mostrar mejor la información y no tener que desplazarse tanto.
-
-#### Fondo de las ventanas (sin decidir)
-
-- Hay ventanas con un gris de fondo distinto al de otras (por ejemplo, Saldar deuda contra Ingreso de efectivo o Entrega parcial). Se siente raro, pero las dos se ven bien. Proponer si se unifican o no.
 
 ## Balance semanal de la carnicería (cuándo, sin decidir)
 

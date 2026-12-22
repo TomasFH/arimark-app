@@ -25,6 +25,37 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 - **Se ven los kilos de todas las medias.** Antes, si una visita traía muchas medias, los pesos se cortaban. Ahora se ven todos, en un recuadro gris aparte, para no confundirlos con el total de kilos.
 - **Letra más grande en Mercadería, Gastos y Fiados.** Antes las listas se leían chicas al lado de las tarjetas. Ahora la letra es más grande sin tocar el zoom y los nombres largos usan dos renglones si hace falta.
 
+### Caja cerrada
+
+- **Se ve enseguida si la caja dio bien.** Antes, al terminar de cerrar el turno salía una ventana angosta con unas 25 líneas iguales. Ahora ocupa toda la pantalla: a la derecha, en grande, si dio bien, faltó o sobró, con la cuenta debajo; a la izquierda, el resto del turno en tarjetas. Está toda la información de antes.
+
+### Historial de turnos
+
+- **El detalle se lee de un vistazo.** Antes había tres tarjetas grandes y casi vacías, y para ver las ventas había que bajar. Ahora una sola tarjeta muestra lo vendido, cómo dio la caja y los talones.
+- **«Ver detalle» muestra la caja como una suma.** Con cuánto se empezó, qué entró, qué salió, el efectivo esperado y cuánto faltó o sobró. Ahora también aparecen los cobros de fiado en efectivo.
+- **Todas las pestañas se ven igual.** Antes Ventas, Gastos, Fiados, Señas y Vales tenían cada una su estilo.
+
+### Pagar sueldos
+
+- **Los empleados a la izquierda y el elegido a la derecha.** Antes era una ventana angosta con todos uno abajo del otro. Ahora se ve el sueldo, los vales, el neto y el botón para pagar. Si tiene muchos vales, se ven los 3 más nuevos y un botón muestra todos.
+
+### Registrar pedido
+
+- **La ventana se abre a lo ancho.** Antes era angosta, con todo en una columna y mucho para bajar. Ahora, a la izquierda, quién y cuándo retira; a la derecha, los productos (con cuánto suma cada uno) y el total.
+- **La seña y la nota aparecen al tocarlas.** Antes estaban siempre a la vista. Ahora se toca «+ Seña» o «+ Nota»; en la seña se elige el medio y se escribe el monto.
+- **Ya no está la casilla «Pedido prioritario».** No se usaba. Los pedidos ya marcados siguen igual.
+- **«Crear pedido» dice qué falta.** Antes el botón quedaba apagado sin explicar. Ahora lleva al dato que falta y lo marca en rojo.
+
+### Empleados
+
+- **La lista y la ficha en la misma pantalla.** Antes la ficha se abría como otra ventana encima. Ahora la lista está a la izquierda, con buscador, y la ficha al costado.
+- **Si falta un dato al guardar, lo marca en rojo y lo explica.**
+
+### Gestión de locales
+
+- **Ocupa toda la pantalla, con una tarjeta por local.** El margen de la caja está en su propio recuadro, «Para todos los locales».
+- **«Crear local» dice qué falta.** Antes, sin nombre, el botón quedaba apagado sin explicar.
+
 ### Ventanas
 
 - **Todas tienen el mismo gris de fondo en modo oscuro.** Antes, Saldar deuda, Conteo de stock y Catálogo de productos se veían más claras que el resto.
