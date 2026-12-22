@@ -15,7 +15,7 @@ import HelpButton from './HelpButton'
 import { TOOLBAR_ACTIVE, TOOLBAR_BUTTON, TOOLBAR_IDLE } from './toolbarButtonClasses'
 import { parseNumericInput, formatIntegerWithDots } from '../lib/numericInput'
 import { formatARS } from '../lib/datetime'
-import { splitCashBreakdown } from '../lib/splitCashDiscount'
+import { cashSourceText, splitCashBreakdown } from '../lib/splitCashDiscount'
 import type { ProductRow, SalePaymentPayload } from '../types/hw-api'
 import { Button, Modal, ModalCloseButton, cx, useModalDismiss } from './ui'
 
@@ -198,7 +198,6 @@ export default function PaymentModal({
       .reduce((sum, r) => sum + (parseNumericInput(r.amount) ?? 0), 0)
     : 0
   const splitHasCashPayment = splitCashAmount > 0
-  const remainderCash = mode === 'cash-detail' || splitHasCashPayment
   const splitQuote = mode === 'split'
     ? quoteCashDiscount({
         rule: { ...rule, percent: applyPercent },
@@ -209,8 +208,19 @@ export default function PaymentModal({
         cashAmount: splitCashAmount,
       })
     : null
+  /** Todo digital, pero con una seña en efectivo que alcanza sola para el descuento. */
+  const digitalMode = mode === 'digital-confirm' || mode === 'credit-detail'
+  const quoteDepositCash = (percent: number) => quoteCashDiscount({
+    rule: { ...rule, percent },
+    itemTotal,
+    depositAmount,
+    depositDigitalAmount,
+    remainderIncludesCash: false,
+    cashAmount: 0,
+  })
+  const depositEarnsDiscount = digitalMode && quoteDepositCash(rule.percent).discountAmount > 0
   const showApplyControl = discountAllowed
-    && ((mode === 'cash-detail' && preconditionsOk) || (splitQuote?.eligible === true))
+    && ((mode === 'cash-detail' && preconditionsOk) || depositEarnsDiscount || (splitQuote?.eligible === true))
   const showExceptionControl = discountAllowed
     && !showApplyControl && !(mode === 'single' && preconditionsOk)
   const showPercentField =
@@ -238,14 +248,16 @@ export default function PaymentModal({
         : showExceptionControl && exceptionDiscount
           ? exceptionQuote
           : plainQuote)
-    : showApplyControl && applyDiscount && remainderCash
-    ? quoteCashDiscount({
-        rule: { ...rule, percent: applyPercent },
-        itemTotal,
-        depositAmount,
-        depositDigitalAmount,
-        remainderIncludesCash: true,
-      })
+    : showApplyControl && applyDiscount
+    ? (digitalMode
+        ? quoteDepositCash(applyPercent)
+        : quoteCashDiscount({
+            rule: { ...rule, percent: applyPercent },
+            itemTotal,
+            depositAmount,
+            depositDigitalAmount,
+            remainderIncludesCash: true,
+          }))
     : showExceptionControl && exceptionDiscount
       ? exceptionQuote
       : plainQuote
@@ -271,19 +283,21 @@ export default function PaymentModal({
   const discountOnDigital = mode === 'split' && exceptionActive && quote.eligible
     && splitCashAmount < quote.amountDue
   const showSplitMinCash = splitMinCash != null && !showApplyControl && !exceptionActive
-  /** Descuento que salió solo en cobro dividido: es únicamente por la parte en efectivo. */
-  const splitCashDiscount = mode === 'split' && showApplyControl && applyDiscount && quote.discountAmount > 0
-  const cashBreakdown = splitCashDiscount
+  /** Descuento que salió solo con una parte digital: es únicamente por lo pagado en efectivo. */
+  const partialCashDiscount = (mode === 'split' || digitalMode) && showApplyControl && applyDiscount && quote.discountAmount > 0
+  const cashBreakdown = partialCashDiscount
     ? splitCashBreakdown({
         quote,
         itemTotal,
         deposit: depositAmount,
-        digitalRows: rows
-          .filter(r => r.method !== 'cash')
-          .map(r => ({ name: METHOD_LABELS[r.method].toLowerCase(), amount: parseNumericInput(r.amount) ?? 0 })),
+        digitalRows: mode === 'split'
+          ? rows
+            .filter(r => r.method !== 'cash')
+            .map(r => ({ name: METHOD_LABELS[r.method].toLowerCase(), amount: parseNumericInput(r.amount) ?? 0 }))
+          : [{ name: METHOD_LABELS[pendingMethod ?? 'debit'].toLowerCase(), amount: 0 }],
       })
     : null
-  const discountHint = !discountAllowed || (mode === 'split' && showApplyControl)
+  const discountHint = !discountAllowed || ((mode === 'split' || digitalMode) && showApplyControl)
     ? null
     : quote.eligible
     ? {
@@ -347,19 +361,21 @@ export default function PaymentModal({
     return true
   }
 
-  function confirmWithNotes(payments: SalePaymentPayload[]) {
+  function confirmWithNotes(allPayments: SalePaymentPayload[]) {
     if (surchargeBlocked()) return
+    // Si la seña ya cubre todo no queda ningún pago: uno de $0 se rechaza.
+    const payments = allPayments.filter(p => p.amount > 0)
     const trimmed = notes.trim()
     const note = trimmed || undefined
     if (surchargePercent > 0) {
       onConfirm(payments, note, undefined, undefined, surchargePercent)
       return
     }
-    if (showApplyControl && remainderCash && applyDiscount) {
+    if (showApplyControl && applyDiscount) {
       onConfirm(payments, note, applyPercent)
       return
     }
-    if (showApplyControl && remainderCash && !applyDiscount) {
+    if (showApplyControl) {
       onConfirm(payments, note, 0)
       return
     }
@@ -654,16 +670,16 @@ export default function PaymentModal({
       )}
       {showSplitMinCash && (
         <p className="text-sm text-muted">
-          {applyPercent}% de descuento desde <strong className="font-semibold text-ink">{formatARS(splitMinCash.cash)}</strong> en efectivo
+          {applyPercent}% de descuento desde <strong className="font-semibold text-ink">{formatARS(splitMinCash.cash)}</strong> en efectivo{depositAmount > 0 && ', más la seña'}
         </p>
       )}
-      {splitCashDiscount && (
+      {cashBreakdown && (
         <div className="flex min-w-0 items-center gap-2">
           <p className="min-w-0 text-sm text-success-ink">
-            {cashBreakdown && `${formatARS(cashBreakdown.cashPays)} en efectivo pagan ${formatARS(cashBreakdown.cashCovers)} de la compra · `}
+            {formatARS(cashBreakdown.cashPays)}{cashSourceText(cashBreakdown)} pagan {formatARS(cashBreakdown.cashCovers)} de la compra{' · '}
             <span className="font-semibold">Descuento por efectivo: {formatARS(quote.discountAmount)}</span>
           </p>
-          {cashBreakdown && <HelpButton label={CASH_DISCOUNT_HELP} onClick={() => setExplainCash(true)} />}
+          <HelpButton label={CASH_DISCOUNT_HELP} onClick={() => setExplainCash(true)} />
         </div>
       )}
       {discountHint != null && (

@@ -123,7 +123,8 @@ const createSaleSchema = z
       const surcharge = saleSurchargeAmount({ itemTotal, depositAmount: credit, percent: data.surchargePercent ?? 0 })
       const net = itemTotal - credit + surcharge
       if (net === 0) return data.payments.length === 0
-      if (data.payments.length === 0) return false
+      // Con descuento, la seña puede cubrir todo: el handler valida que no falte nada.
+      if (data.payments.length === 0) return credit > 0
       const paymentTotal = Math.round(data.payments.reduce((sum, p) => sum + p.amount, 0))
       // El descuento solo puede bajar el neto; el handler valida el monto exacto.
       return paymentTotal > 0 && paymentTotal <= net + 0.5
@@ -285,7 +286,8 @@ export function registerSaleHandlers(): void {
       isDebt: isDebt === true,
       depositAmount,
       depositDigitalAmount,
-      remainderIncludesCash: remainderIncludesCash(payments),
+      // Sin pagos, la seña cubrió todo: cuenta igual que pagar el resto en efectivo.
+      remainderIncludesCash: payments.length === 0 || remainderIncludesCash(payments),
       cashAmount: digitalPaid > 0 ? cashPaid : undefined,
       force: discountException,
     })

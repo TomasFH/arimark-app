@@ -172,6 +172,41 @@ describe('sale.handler — descuento efectivo', () => {
     expect(db.select().from(sales).all()[0]?.discountAmount).toBe(0)
   })
 
+  describe('seña en efectivo con una parte digital', () => {
+    const orderId = '44444444-4444-4444-8444-444444444444'
+    const pay = async (deposit: number, payments: Array<{ paymentMethod: string; amount: number }>, more = {}) => {
+      db.insert(orders).values({
+        id: orderId, storeId: 'store-001', customerName: 'Juan', items: 'Asado', pickupDate: '2026-09-11',
+        status: 'ready', depositAmount: deposit, depositMethod: 'cash', createdAt: now, createdBy: 'user-001',
+      }).run()
+      return await getHandler('ipc:create-sale')({}, {
+        items, payments, orderId, depositCredit: deposit, ...more,
+      }) as { ok: boolean; code?: string }
+    }
+    const saved = () => db.select().from(sales).all()[0]
+
+    it.each([
+      ['seña 20000 + 60000 en efectivo + 11111 débito', 20000, [{ paymentMethod: 'cash', amount: 60000 }, { paymentMethod: 'debit', amount: 11111 }], 91111, 8889],
+      ['seña 60000 + 33333 débito', 60000, [{ paymentMethod: 'debit', amount: 33333 }], 93333, 6667],
+      ['seña 50000 + 40000 en efectivo', 50000, [{ paymentMethod: 'cash', amount: 40000 }], 90000, 10000],
+      ['seña 90000: no queda nada por cobrar', 90000, [], 90000, 10000],
+      ['seña 95000: no queda nada por cobrar', 95000, [], 95000, 5000],
+    ])('%s', async (_case, deposit, payments, total, discount) => {
+      expect((await pay(deposit, payments)).ok).toBe(true)
+      expect(saved()).toMatchObject({ total, discountAmount: discount })
+    })
+
+    it('destildado cobra sin descuento', async () => {
+      expect((await pay(60000, [{ paymentMethod: 'debit', amount: 40000 }], { discountPercent: 0 })).ok).toBe(true)
+      expect(saved()).toMatchObject({ total: 100000, discountAmount: 0 })
+    })
+
+    it('sin pagos, si falta cobrar algo, la rechaza', async () => {
+      expect(await pay(60000, [])).toMatchObject({ ok: false, code: 'INVALID_PAYLOAD' })
+      expect(saved()).toBeUndefined()
+    })
+  })
+
   it('100% digital no aplica descuento', async () => {
     const handler = getHandler('ipc:create-sale')
     const withDiscount = await handler({}, {

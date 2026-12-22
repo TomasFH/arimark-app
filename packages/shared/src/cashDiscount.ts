@@ -63,6 +63,8 @@ export function goodsCoveredByCash(cashTendered: number, percent: number, itemTo
   const cash = Math.max(0, Math.round(cashTendered))
   const total = Math.max(0, Math.round(itemTotal))
   if (cash <= 0 || percent <= 0 || percent >= 100 || total <= 0) return 0
+  // Si alcanza para la compra entera ya descontada, cubre todo: sin esto el redondeo deja $1 suelto.
+  if (cash >= total - roundCashDiscount(total, percent)) return total
   const goods = Math.round(cash / (1 - percent / 100))
   return Math.min(total, goods)
 }
@@ -101,8 +103,9 @@ export function quoteCashDiscount(input: {
   /**
    * Pesos que paga ahora en efectivo, cuando el resto va por un medio digital.
    * El % sale solo de la mercadería que ese efectivo cubre, y solo si esa
-   * mercadería llega al mínimo. Sin este dato, un saldo todo en efectivo
-   * descuenta el ticket entero.
+   * mercadería llega al mínimo. La seña en efectivo se suma: también es
+   * efectivo, aunque el resto se pague todo digital (cashAmount 0).
+   * Sin este dato, un saldo todo en efectivo descuenta el ticket entero.
    */
   cashAmount?: number
   /**
@@ -126,11 +129,15 @@ export function quoteCashDiscount(input: {
   let discountBase = itemTotal
   let eligible = forced || (pre && input.remainderIncludesCash)
   if (!forced && typeof cashTendered === 'number') {
-    const goods = goodsCoveredByCash(cashTendered, input.rule.percent, itemTotal)
+    const goods = goodsCoveredByCash(Math.max(0, cashTendered) + deposit, input.rule.percent, itemTotal)
+    // Con seña digital `pre` ya es false: acá la seña es toda en efectivo.
     eligible = pre && goods >= input.rule.minAmount
     discountBase = eligible ? goods : 0
   }
-  const discountAmount = eligible ? roundCashDiscount(discountBase, input.rule.percent) : 0
+  // La seña ya se cobró: el descuento baja lo que falta, nunca por debajo de $0.
+  const discountAmount = eligible
+    ? Math.min(roundCashDiscount(discountBase, input.rule.percent), Math.max(0, itemTotal - deposit))
+    : 0
   const discountedTotal = eligible ? Math.max(0, itemTotal - discountAmount) : itemTotal
   const amountDue = Math.max(0, (eligible ? discountedTotal : itemTotal) - deposit)
   return {
@@ -144,7 +151,8 @@ export function quoteCashDiscount(input: {
 }
 
 /**
- * El menor efectivo con el que el descuento sale solo en un cobro dividido.
+ * El menor efectivo con el que el descuento sale solo en un cobro dividido,
+ * además de la seña. 0 si alcanza con la seña en efectivo.
  * Busca con `quoteCashDiscount`, así nunca dice algo distinto de lo que se cobra.
  * null si no hay descuento o mínimo, o si no se puede alcanzar: la venta no llega,
  * la seña lo impide o haría falta más efectivo que lo que queda por cobrar.
@@ -158,7 +166,7 @@ export function minCashForDiscount(input: {
   if (input.rule.minAmount <= 0) return null
   const quoteWith = (cash: number) =>
     quoteCashDiscount({ ...input, remainderIncludesCash: true, cashAmount: cash })
-  let low = 1
+  let low = 0
   let high = Math.round(input.itemTotal)
   if (high < low || !quoteWith(high).eligible) return null
   while (low < high) {

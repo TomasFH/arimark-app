@@ -29,13 +29,13 @@ function cashRuleText({ rule, itemTotal, deposit, depositIsDigital, cash, automa
     const now = cash > 0
       ? `Faltan ${formatARS(automatic.cash - cash)}.`
       : 'Todavía no hay efectivo cargado.'
-    return `${base}, desde ${formatARS(automatic.cash)}. ${now}`
+    return `${base}, desde ${formatARS(automatic.cash)}${deposit > 0 ? ' más la seña' : ''}. ${now}`
   }
   const from = rule.minAmount > 0 ? `${base}, en compras desde ${formatARS(rule.minAmount)}.` : `${base}.`
   if (deposit > 0 && depositIsDigital) return `${from} Acá no corresponde: la seña no fue en efectivo.`
   if (itemTotal < rule.minAmount) return `${from} Esta es de ${formatARS(itemTotal)}: no llega.`
   if (automaticOff) return `${from} En este cobro está destildado.`
-  return `${from} Acá no se llega: con la seña, queda poco por cobrar.`
+  return from
 }
 
 export default function SplitDiscountExplanation({ onClose, ...sale }: SplitDiscountCase & { onClose: () => void }) {
@@ -66,7 +66,7 @@ export default function SplitDiscountExplanation({ onClose, ...sale }: SplitDisc
       open
       onClose={onClose}
       title="¿Por qué cambia el precio?"
-      className="letter-scale !max-w-[calc(35rem*var(--letter))]"
+      className="letter-scale !max-w-[calc(38rem*var(--letter))]"
       footer={<Button variant="secondary" onClick={onClose}>Volver</Button>}
     >
       <div className="space-y-1.5 text-sm text-muted short:space-y-0">
@@ -76,7 +76,7 @@ export default function SplitDiscountExplanation({ onClose, ...sale }: SplitDisc
         </p>
         {automatic && (
           <p>
-            <strong className="font-semibold text-ink">{formatARS(automatic.cash)} en efectivo</strong> pagan {formatARS(automatic.quote.discountBase)} de la compra.
+            <strong className="font-semibold text-ink">{formatARS(automatic.cash)} en efectivo{deposit > 0 && ' más la seña'}</strong> pagan {formatARS(automatic.quote.discountBase)} de la compra.
           </p>
         )}
       </div>

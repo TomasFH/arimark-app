@@ -13,11 +13,11 @@ describe('splitCashBreakdown', () => {
           })
           const digitalRows = [{ name: 'débito', amount: 0 }]
           const parts = splitCashBreakdown({ quote, itemTotal, deposit, digitalRows })
-          if (!parts) continue
           const digital = parts.digital.reduce((sum, row) => sum + row.amount, 0)
-          expect(parts.cashCovers + digital + deposit).toBe(itemTotal)
+          expect(parts.cashCovers + digital).toBe(itemTotal)
           expect(parts.cashPays + digital).toBe(parts.total)
-          if (digital > 0) expect(parts.cashPays).toBe(cash)
+          expect(parts.total - deposit).toBe(parts.due)
+          if (digital > 0) expect(parts.cashPays).toBe(cash + deposit)
         }
       }
     }

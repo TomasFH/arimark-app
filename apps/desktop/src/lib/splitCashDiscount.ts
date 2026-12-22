@@ -2,7 +2,7 @@ import type { CashDiscountQuote } from '@carniceria/shared'
 
 export interface SplitCashBreakdown {
   percent: number
-  /** Lo que paga el efectivo y la parte de la compra que cubre. */
+  /** Lo pagado en efectivo, con la seña adentro, y la parte de la compra que cubre. */
   cashPays: number
   cashCovers: number
   discount: number
@@ -10,7 +10,10 @@ export interface SplitCashBreakdown {
   digital: { label: string; amount: number }[]
   deposit: number
   itemTotal: number
+  /** Lo que vale la venta con el descuento, con la seña adentro. */
   total: number
+  /** Lo que falta cobrar: total − seña. */
+  due: number
 }
 
 function joinNames(names: string[]): string {
@@ -18,9 +21,9 @@ function joinNames(names: string[]): string {
 }
 
 /**
- * Parte la compra entre lo que cubre el efectivo, lo digital y la seña, con los
- * importes de `quote`: no recalcula el descuento, y las filas siempre suman el total.
- * null si hay seña y el efectivo cargado se pasa de lo que falta cobrar.
+ * Parte la compra entre lo que cubre el efectivo (la seña también lo es) y lo
+ * digital, con los importes de `quote`: no recalcula el descuento, y las filas
+ * siempre suman el total.
  */
 export function splitCashBreakdown(input: {
   quote: CashDiscountQuote
@@ -28,11 +31,10 @@ export function splitCashBreakdown(input: {
   deposit: number
   /** Filas que no son efectivo, con el nombre del medio en minúscula. */
   digitalRows: { name: string; amount: number }[]
-}): SplitCashBreakdown | null {
+}): SplitCashBreakdown {
   const { quote, deposit } = input
   const itemTotal = Math.round(input.itemTotal)
-  const rest = itemTotal - quote.discountBase - deposit
-  if (rest < 0) return null
+  const rest = itemTotal - quote.discountBase
 
   const byName = new Map<string, number>()
   for (const row of input.digitalRows) byName.set(row.name, (byName.get(row.name) ?? 0) + row.amount)
@@ -60,6 +62,13 @@ export function splitCashBreakdown(input: {
     digital,
     deposit,
     itemTotal,
-    total: quote.amountDue,
+    total: quote.discountedTotal,
+    due: quote.amountDue,
   }
+}
+
+/** De dónde sale el efectivo de la línea: lo de ahora, la seña o las dos cosas. */
+export function cashSourceText({ cashPays, deposit }: SplitCashBreakdown): string {
+  if (deposit <= 0) return ' en efectivo'
+  return cashPays > deposit ? ' con la seña' : ' de seña en efectivo'
 }

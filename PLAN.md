@@ -1161,6 +1161,7 @@ Los pagos del cobro cubren `aCobrarAhora` (hoy el refine de `sale.handler.ts` es
 
 - La seña, si existe, tiene que ser **100 % efectivo** (`digitalAmountFromDeposit === 0` en `depositPayments.ts`). Seña digital o mixta → sin descuento.
 - El saldo se cobra **con efectivo**. Puede haber un renglón digital/débito por el **faltante** (cliente que no llega en billetes). **No** hay umbral automático de “qué tan chico”: lo decide la cajera. Si el saldo se cobra **solo** digital/crédito, no hay descuento.
+- **Cambio del 2026-12-22 (decidido por el desarrollador):** la seña en efectivo es efectivo y siempre lleva el descuento, también en Cobro dividido y con el saldo todo digital. Con una parte digital: `mercadería = (seña + efectivo de ahora) / (1 − %)`, y tiene que llegar al mínimo. Ejemplos con $100.000, 10 % y mínimo $60.000: seña $20.000 + $60.000 en efectivo → $11.111 digital; seña $60.000 y el resto digital → $33.333. El descuento nunca deja lo que falta por debajo de $0.
 - Fiado: sin este descuento.
 
 #### UI cobro

@@ -37,6 +37,7 @@ Empezó con la 0.7.12. Para versiones anteriores, ver Novedades.
 - Caja: los botones van en un renglón y la carga manual, en una fila.
 - Caja: los nombres largos de los productos se leen mejor.
 - Cobrar venta: las formas de pago van arriba, con color, y la nota se abre al tocarla.
+- Cobrar un pedido: la seña en efectivo ahora siempre lleva el descuento, aunque el resto sea digital.
 - Cobro dividido: el botón que completa el monto ahora es igual de alto que los campos.
 - «Entre locales» ahora se llama «Mercadería entre locales».
 - «Descuentos» ahora se llama «Descuentos y recargos».
@@ -47,6 +48,7 @@ Empezó con la 0.7.12. Para versiones anteriores, ver Novedades.
 - El botón «Actualizar» donde no hacía falta.
 
 **Arreglado**
+- Cobrar un pedido: si la seña cubre todo, ahora se puede confirmar.
 - La venta cargada ya no se borra al ir a otra pantalla.
 - Un pago a un proveedor ya no aparece partido en dos.
 - Consultar turno: las ventas ya no se ven por detrás del encabezado.

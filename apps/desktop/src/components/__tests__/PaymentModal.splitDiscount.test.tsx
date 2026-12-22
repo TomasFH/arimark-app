@@ -53,7 +53,7 @@ describe('PaymentModal — línea del descuento en cobro dividido', () => {
   it.each([
     ['la venta no llega al mínimo', { itemTotal: 59999 }],
     ['la seña fue digital', { depositAmount: 20000, depositDigitalAmount: 20000 }],
-    ['queda por cobrar menos que ese efectivo', { itemTotal: 100000, depositAmount: 50000 }],
+    ['la seña en efectivo ya alcanza', { itemTotal: 100000, depositAmount: 60000 }],
     ['no hay descuento cargado', { cashDiscountRule: { minAmount: 60000, percent: 0 } }],
   ])('no aparece si %s', (_case, props) => {
     open(props)
@@ -216,7 +216,8 @@ describe('PaymentModal — «?» del aviso: por qué cambia el precio', () => {
 
   it('con seña la muestra, y sin efectivo no reparte el cobro', async () => {
     await openWhy({ depositAmount: 20000 })
-    expect(textOf(why())).toContain('Todavía no hay efectivo cargado.')
+    expect(textOf(why())).toContain('desde $ 34.000 más la seña. Todavía no hay efectivo cargado.')
+    expect(textOf(why())).toContain('$ 34.000 en efectivo más la seña pagan $ 60.000 de la compra.')
     expect(table().slice(1)).toEqual([
       ['Compra', '$ 300.000', '$ 300.000', '$ 300.000'],
       ['Descuento', '—', '−$ 30.000', '−$ 6.000'],
@@ -228,7 +229,6 @@ describe('PaymentModal — «?» del aviso: por qué cambia el precio', () => {
   it.each([
     ['la venta no llega', { itemTotal: 50000 }, 'Esta es de $ 50.000: no llega.'],
     ['la seña fue digital', { depositAmount: 20000, depositDigitalAmount: 20000 }, 'la seña no fue en efectivo.'],
-    ['la seña deja poco por cobrar', { itemTotal: 100000, depositAmount: 50000 }, 'con la seña, queda poco por cobrar.'],
   ])('explica por qué no sale solo: %s', async (_case, props, text) => {
     await openWhy(props)
     expect(textOf(why())).toContain(text)
@@ -312,24 +312,48 @@ describe('PaymentModal — «?» del descuento por efectivo', () => {
     ])
   })
 
-  it('con seña la muestra aparte, y el total es lo que falta cobrar', async () => {
-    const { user } = open({ depositAmount: 20000 })
+  it('la seña en efectivo también lleva descuento', async () => {
+    const { user, onConfirm } = open({ itemTotal: 100000, depositAmount: 20000 })
+    expect(textOf(grayLine())).toBe('10% de descuento desde $ 34.000 en efectivo, más la seña')
     await user.type(amounts()[0], '60000')
+    expect(textOf(greenLine())).toBe('$ 80.000 con la seña pagan $ 88.889 de la compra · Descuento por efectivo: $ 8.889')
     await user.click(helpButton()!)
     expect(table()).toEqual([
-      ['En efectivo (10% menos)', '$ 66.667', '$ 60.000'],
-      ['En débito (sin descuento)', '$ 213.333', '$ 213.333'],
-      ['Seña (sin descuento)', '$ 20.000', 'Ya pagada'],
-      ['Total', '$ 300.000', '$ 273.333'],
+      ['En efectivo, con la seña (10% menos)', '$ 88.889', '$ 80.000'],
+      ['En débito (sin descuento)', '$ 11.111', '$ 11.111'],
+      ['Total', '$ 100.000', '$ 91.111'],
+      ['Seña ya pagada', '', '−$ 20.000'],
+      ['A cobrar', '', '$ 71.111'],
     ])
-    expect(screen.getByRole('button', { name: /Confirmar cobro/ })).toHaveTextContent(/273\.333/)
+    await user.keyboard('{Escape}')
+    await user.type(amounts()[1], '11111')
+    await user.click(screen.getByRole('button', { name: /Confirmar cobro/ }))
+    expect(onConfirm.mock.calls[0]).toEqual([
+      [{ paymentMethod: 'cash', amount: 60000 }, { paymentMethod: 'debit', amount: 11111 }],
+      undefined,
+      10,
+    ])
   })
 
-  it('con seña y efectivo de más, dice solo el descuento', async () => {
-    const { user } = open({ depositAmount: 20000 })
-    await user.type(amounts()[0], '280000')
-    expect(textOf(greenLine())).toBe('Descuento por efectivo: $ 30.000')
-    expect(helpButton()).not.toBeInTheDocument()
+  it('todo el resto en efectivo cobra lo mismo que «Cobro en efectivo»', async () => {
+    const { user } = open({ itemTotal: 100000, depositAmount: 50000 })
+    await user.type(amounts()[0], '40000')
+    expect(screen.getByRole('button', { name: /Confirmar cobro/ })).toHaveTextContent(/40\.000/)
+    expect(screen.getByRole('button', { name: /Confirmar cobro/ })).toBeEnabled()
+    expect(textOf(greenLine())).toBe('$ 90.000 con la seña pagan $ 100.000 de la compra · Descuento por efectivo: $ 10.000')
+  })
+
+  it('con dos medios digitales y seña que alcanza sola, descuenta sin efectivo de ahora', async () => {
+    const { user, onConfirm } = open({ itemTotal: 100000, depositAmount: 60000 })
+    await user.selectOptions(screen.getAllByRole('combobox')[0], 'wallet')
+    await user.type(amounts()[0], '13333')
+    await user.type(amounts()[1], '20000')
+    await user.click(screen.getByRole('button', { name: /Confirmar cobro/ }))
+    expect(onConfirm.mock.calls[0]).toEqual([
+      [{ paymentMethod: 'wallet', amount: 13333 }, { paymentMethod: 'debit', amount: 20000 }],
+      undefined,
+      10,
+    ])
   })
 
   it('Enter no confirma el cobro de atrás y Esc vuelve a él', async () => {
@@ -342,5 +366,54 @@ describe('PaymentModal — «?» del descuento por efectivo', () => {
     expect(help()).not.toBeInTheDocument()
     expect(onClose).not.toHaveBeenCalled()
     expect(screen.getByRole('heading', { name: 'Cobro dividido' })).toBeInTheDocument()
+  })
+})
+
+describe('PaymentModal — resto digital con seña en efectivo', () => {
+  const confirm = () => screen.getByRole('button', { name: /Confirmar cobro/ })
+  const digital = (props: Parameters<typeof open>[0]) =>
+    open({ initialSplit: false, initialMethod: 'debit', itemTotal: 100000, ...props })
+
+  it('seña de $60.000: descuenta esa parte, cobra $33.333 y muestra la cuenta', async () => {
+    const { user, onConfirm } = digital({ depositAmount: 60000 })
+    expect(textOf(greenLine())).toBe('$ 60.000 de seña en efectivo pagan $ 66.667 de la compra · Descuento por efectivo: $ 6.667')
+    await user.click(screen.getByRole('button', { name: '¿Cómo se calcula el descuento?' }))
+    const rows = within(screen.getByRole('dialog', { name: '¿Cómo se calcula el descuento?' })).getAllByRole('row')
+    expect(rows.slice(1).map(row => [...row.children].map(textOf))).toEqual([
+      ['Seña en efectivo (10% menos)', '$ 66.667', '$ 60.000'],
+      ['En débito (sin descuento)', '$ 33.333', '$ 33.333'],
+      ['Total', '$ 100.000', '$ 93.333'],
+      ['Seña ya pagada', '', '−$ 60.000'],
+      ['A cobrar', '', '$ 33.333'],
+    ])
+    await user.keyboard('{Escape}')
+    await user.click(confirm())
+    expect(onConfirm).toHaveBeenCalledWith([{ paymentMethod: 'debit', amount: 33333 }], undefined, 10)
+  })
+
+  it('se puede destildar', async () => {
+    const { user, onConfirm } = digital({ depositAmount: 60000 })
+    await user.click(screen.getByRole('checkbox', { name: 'Aplicar descuento' }))
+    await user.click(confirm())
+    expect(onConfirm).toHaveBeenCalledWith([{ paymentMethod: 'debit', amount: 40000 }], undefined, 0)
+  })
+
+  it.each([
+    ['sin seña', {}, 100000],
+    ['con una seña que no alcanza', { depositAmount: 20000 }, 80000],
+    ['con seña digital', { depositAmount: 60000, depositDigitalAmount: 60000 }, 40000],
+    ['sin mínimo ni seña', { cashDiscountRule: { minAmount: 0, percent: 10 } }, 100000],
+  ])('%s sigue sin descuento', async (_case, props, amount) => {
+    const { user, onConfirm } = digital(props)
+    expect(greenLine()).not.toBeInTheDocument()
+    expect(manual()).not.toBeChecked()
+    await user.click(confirm())
+    expect(onConfirm).toHaveBeenCalledWith([{ paymentMethod: 'debit', amount }], undefined)
+  })
+
+  it('si la seña cubre todo no manda un pago de $0', async () => {
+    const { user, onConfirm } = digital({ depositAmount: 90000 })
+    await user.click(confirm())
+    expect(onConfirm).toHaveBeenCalledWith([], undefined, 10)
   })
 })
