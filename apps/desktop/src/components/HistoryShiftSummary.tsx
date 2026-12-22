@@ -8,7 +8,7 @@ import { TALON_EXPLAIN_LABELS, shiftCashStatusText, type ShiftCashStatus, type T
 import CashHandoverAuditCard from './CashHandoverAuditCard'
 import ShiftCloseCorrection from './ShiftCloseCorrection'
 import { ShiftRevisionsList, useShiftRevisions } from './ShiftCorrectionsPanel'
-import { Button } from './ui'
+import { Button, CollapseReveal } from './ui'
 import { formatARS, toLocalDate, toLocalDateTime, toLocalTime, toVisitDayLabel, utcToLocalYmd } from '../lib/datetime'
 import { activePartialTotal, buildShiftCashAccount } from '../lib/shiftCashAccount'
 import type { HistoryShiftDetail } from '../types/hw-api'
@@ -53,18 +53,25 @@ export default function HistoryShiftSummary({
   const [showMore, setShowMore] = useState(!closed)
   const [showRevisions, setShowRevisions] = useState(false)
   const revisions = useShiftRevisions(shift.id, revisionVersion)
-  const title = `${toVisitDayLabel(shift.startedAt)} · ${SHIFT_TYPE_LABEL[shift.shiftType]}`
+  const title = shiftTitle(shift)
   const who = `${shift.cashierName} · ${shiftHours(shift.startedAt, shift.closedAt)}`
 
   return (
     <section aria-label="Resumen del turno" className="overflow-hidden rounded-xl border border-line bg-panel">
-      <header className="px-4 py-3">
-        <div className="flex min-w-0 items-center gap-2">
-          <h2 className="min-w-0 truncate text-lg font-semibold text-ink" title={toLocalDate(shift.startedAt)}>{title}</h2>
-          {!closed && <Tag>Abierto</Tag>}
-          {shift.source === 'mobile' && <Tag>Móvil</Tag>}
+      <header className="flex items-center gap-4 px-4 py-3">
+        <div className="min-w-0 flex-1">
+          <div className="flex min-w-0 items-center gap-2">
+            <h2 className="min-w-0 truncate text-lg font-semibold text-ink" title={toLocalDate(shift.startedAt)}>{title}</h2>
+            {!closed && <Tag>Abierto</Tag>}
+            {shift.source === 'mobile' && <Tag>Móvil</Tag>}
+          </div>
+          <p className="truncate text-sm text-muted" title={who}>{who}</p>
         </div>
-        <p className="truncate text-sm text-muted" title={who}>{who}</p>
+        {closed && (
+          <Button variant="secondary" className="shrink-0" onClick={onOpenTalons}>
+            {!talons ? 'Controlar talones' : talons.inProgress ? 'Seguir controlando' : 'Ver control de talones'}
+          </Button>
+        )}
       </header>
 
       <div className={`grid divide-x divide-line border-t border-line ${closed ? 'grid-cols-3' : 'grid-cols-2'}`}>
@@ -82,27 +89,31 @@ export default function HistoryShiftSummary({
       )}
 
       {closed && (
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-line px-2 py-1.5">
-          <LinkButton expanded={showMore} onClick={() => setShowMore(value => !value)}>
-            {showMore ? 'Ocultar detalle' : 'Ver detalle'}
-          </LinkButton>
-          <span className="flex-1" />
+        // Las mismas tres columnas de arriba: «Ver detalle» queda debajo de «Caja».
+        <div className="grid grid-cols-3 items-center border-t border-line py-1.5">
+          <span />
+          <div className="flex justify-center">
+            <ExpandButton expanded={showMore} onClick={() => setShowMore(value => !value)}>
+              {showMore ? 'Ocultar detalle' : 'Ver detalle'}
+            </ExpandButton>
+          </div>
           {revisions.length > 0 && (
-            <LinkButton expanded={showRevisions} onClick={() => setShowRevisions(value => !value)}>
-              Correcciones ({revisions.length})
-            </LinkButton>
+            <div className="flex justify-end px-2">
+              <ExpandButton expanded={showRevisions} onClick={() => setShowRevisions(value => !value)}>
+                Correcciones ({revisions.length})
+              </ExpandButton>
+            </div>
           )}
-          <LinkButton onClick={onOpenTalons}>
-            {!talons ? 'Controlar talones' : talons.inProgress ? 'Seguir controlando' : 'Ver control de talones'}
-          </LinkButton>
         </div>
       )}
 
-      {showRevisions && revisions.length > 0 && (
-        <div className="border-t border-line px-4 py-3"><ShiftRevisionsList revisions={revisions} /></div>
+      {revisions.length > 0 && (
+        <CollapseReveal open={showRevisions}>
+          <div className="border-t border-line px-4 py-3"><ShiftRevisionsList revisions={revisions} /></div>
+        </CollapseReveal>
       )}
 
-      {showMore && (
+      <CollapseReveal open={showMore}>
         <>
           <div className="grid grid-cols-2 gap-x-8 border-t border-line px-4 py-3">
             <div className="min-w-0 space-y-5">
@@ -130,9 +141,13 @@ export default function HistoryShiftSummary({
           </div>
           {detail.cashHandover && <CashHandoverAuditCard audit={detail.cashHandover} />}
         </>
-      )}
+      </CollapseReveal>
     </section>
   )
+}
+
+function shiftTitle(shift: HistoryShiftDetail['shift']): string {
+  return `${toVisitDayLabel(shift.startedAt)} · ${SHIFT_TYPE_LABEL[shift.shiftType]}`
 }
 
 /** «08:02 a. m. a 02:05 p. m.». Si cerró otro día, el cierre va con su fecha. */
@@ -148,15 +163,34 @@ function Tag({ children }: { children: ReactNode }) {
   )
 }
 
-function LinkButton({ expanded, onClick, children }: { expanded?: boolean; onClick: () => void; children: ReactNode }) {
+function LinkButton({ onClick, children }: { onClick: () => void; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="shrink-0 rounded-md px-2 py-1 text-sm text-ink underline decoration-line-strong underline-offset-4 hover:bg-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+    >
+      {children}
+    </button>
+  )
+}
+
+/** Muestra u oculta un bloque: la flecha apunta abajo cerrado y arriba abierto. */
+function ExpandButton({ expanded, onClick, children }: { expanded: boolean; onClick: () => void; children: ReactNode }) {
   return (
     <button
       type="button"
       aria-expanded={expanded}
       onClick={onClick}
-      className="shrink-0 rounded-md px-2 py-1 text-sm text-ink underline decoration-line-strong underline-offset-4 hover:bg-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+      className="inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium text-ink hover:bg-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
     >
       {children}
+      <svg
+        className={`h-4 w-4 shrink-0 text-muted transition-transform duration-200 motion-reduce:transition-none ${expanded ? 'rotate-180' : ''}`}
+        viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden
+      >
+        <path d="M5 7.5l5 5 5-5" />
+      </svg>
     </button>
   )
 }
@@ -172,7 +206,7 @@ function Tile({ label, value, tone = 'text-ink', children }: { label: string; va
 }
 
 const CASH_TONE: Record<ShiftCashStatus['kind'], string> = {
-  ok: 'text-ink',
+  ok: 'text-success-ink',
   short: 'text-danger-ink',
   over: 'text-warning',
 }
@@ -301,10 +335,9 @@ function CashBlock({ detail, cashStatus, unknownNote, canCorrectClose, correctEl
             size="sm"
             variant="secondary"
             className="shrink-0"
-            aria-expanded={editingClose}
-            onClick={() => setEditingClose(value => !value)}
+            onClick={() => setEditingClose(true)}
           >
-            {editingClose ? 'Cancelar' : 'Corregir cierre'}
+            Corregir cierre
           </Button>
         )}
       </div>
@@ -312,6 +345,7 @@ function CashBlock({ detail, cashStatus, unknownNote, canCorrectClose, correctEl
         <ShiftCloseCorrection
           key={`${shift.id}:${shift.cashLeft ?? ''}:${shift.deliveredAmount ?? ''}:${shift.closingCash ?? ''}`}
           open={editingClose}
+          shiftTitle={shiftTitle(shift)}
           cashLeft={shift.cashLeft ?? null}
           withdrawn={shift.deliveredAmount != null ? shift.deliveredAmount - partialTotal : null}
           onSubmit={async (patch, reason) => {
@@ -323,10 +357,10 @@ function CashBlock({ detail, cashStatus, unknownNote, canCorrectClose, correctEl
             if (!r.ok) throw new Error(r.error ?? 'No se pudo corregir.')
             onCloseCorrected()
           }}
-          onDone={() => setEditingClose(false)}
+          onClose={() => setEditingClose(false)}
         />
       )}
-      <dl className={editingClose ? 'mt-3' : undefined}>
+      <dl>
         {account.movements.map((line, index) => (
           <Line key={`${line.label}-${index}`} label={line.label} value={index === 0 ? formatARS(line.amount ?? 0) : signedARS(line.amount ?? 0)} />
         ))}

@@ -382,12 +382,14 @@ describe('HistoryScreen — gastos del turno', () => {
     expect(card.getByText(/Faltó \$\s15\.000/)).toBeInTheDocument()
     expect(card.getByText('Sin controlar')).toBeInTheDocument()
     expect(card.getByRole('button', { name: 'Controlar talones' })).toBeInTheDocument()
-    expect(card.queryByText('Efectivo esperado')).not.toBeInTheDocument()
+    // El detalle está plegado: existe para la animación, pero no se ve ni se alcanza.
+    expect(card.getByText('Efectivo esperado').closest('[aria-hidden="true"]')).not.toBeNull()
 
     await user.click(await card.findByRole('button', { name: 'Correcciones (1)' }))
     expect(card.getByText('Motivo: Se contó mal un billete')).toBeInTheDocument()
 
     await user.click(card.getByRole('button', { name: 'Ver detalle' }))
+    expect(card.getByText('Efectivo esperado').closest('[aria-hidden="true"]')).toBeNull()
     expect(card.getByText('Cobros de fiado en efectivo').nextSibling).toHaveTextContent('+ $ 3.000')
     expect(card.getByText('Efectivo esperado').nextSibling).toHaveTextContent('$ 40.000')
     expect(card.getByText('Faltaron').nextSibling).toHaveTextContent('$ 15.000')

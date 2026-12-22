@@ -1,14 +1,14 @@
 /**
  * Estado de la caja de un turno, con el número al lado.
- * «Dio bien» en gris con tilde; «Faltó» en rojo; «Sobró» en ámbar (sobrar
+ * «Dio bien» en verde con tilde; «Faltó» en rojo; «Sobró» en ámbar (sobrar
  * también es un error: no va en verde).
  */
 import { shiftCashStatusText, type ShiftCashStatus } from '@carniceria/shared'
 import { formatARS } from '../lib/datetime'
 
 const TONE: Record<ShiftCashStatus['kind'], string> = {
-  ok: 'border-line bg-raised text-muted',
-  short: 'border-danger/30 bg-danger-soft text-danger',
+  ok: 'border-success/30 bg-success-soft text-success-ink',
+  short: 'border-danger/30 bg-danger-soft text-danger-ink',
   over: 'border-warning/30 bg-warning-soft text-warning',
 }
 

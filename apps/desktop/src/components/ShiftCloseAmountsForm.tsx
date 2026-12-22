@@ -18,6 +18,8 @@ interface Props {
   /** Pide un motivo obligatorio (corregir el cierre de un turno ya cerrado). */
   requireReason?: boolean
   onSubmit: (patch: { cashLeft?: number; withdrawn?: number }, reason?: string) => Promise<void> | void
+  /** En una ventana: suma «Volver» al lado de guardar. */
+  onCancel?: () => void
 }
 
 function initialAmount(value: number | null | undefined): string {
@@ -35,6 +37,7 @@ export default function ShiftCloseAmountsForm({
   disabled = false,
   requireReason = false,
   onSubmit,
+  onCancel,
 }: Props) {
   const [cashLeft, setCashLeft] = useState(() => initialAmount(initialCashLeft))
   const [withdrawn, setWithdrawn] = useState(() => initialAmount(initialWithdrawn))
@@ -128,9 +131,12 @@ export default function ShiftCloseAmountsForm({
         </div>
       )}
       {error && <p className="text-sm text-danger">{error}</p>}
-      <Button type="button" onClick={() => void handleSubmit()} loading={saving} disabled={disabled}>
-        {submitLabel}
-      </Button>
+      <div className={onCancel ? 'flex items-center justify-between gap-2 pt-1' : undefined}>
+        {onCancel && <Button variant="secondary" onClick={onCancel} disabled={saving}>Volver</Button>}
+        <Button type="button" onClick={() => void handleSubmit()} loading={saving} disabled={disabled}>
+          {submitLabel}
+        </Button>
+      </div>
     </div>
   )
 }
