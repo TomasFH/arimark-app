@@ -49,6 +49,20 @@ interface Props {
   isBoss?: boolean
 }
 
+/** Vales que se ven en la ficha; el resto se consulta en su propia ventana. */
+const VALES_PREVIEW = 3
+
+function ValeLineItem({ vale }: { vale: SalaryValeLine }) {
+  const label = vale.description?.trim() || 'Vale'
+  return (
+    <li className="flex min-w-0 items-baseline gap-3 px-3 py-1.5">
+      <span className="min-w-0 flex-1 truncate text-sm text-ink" title={label}>{label}</span>
+      <span className="shrink-0 text-xs text-muted">{toLocalDateTime(vale.paidAt)}</span>
+      <span className="w-24 shrink-0 text-right text-sm text-ink tabular-nums">{formatARS(vale.amount)}</span>
+    </li>
+  )
+}
+
 interface RowState {
   employee: EmployeeRow
   summary: WeeklyValeSummary | null
@@ -74,7 +88,8 @@ export default function SalaryPaymentModal({ onClose, onPaid, isBoss = false }: 
   const [payingId, setPayingId] = useState<string | null>(null)
   const [payError, setPayError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
-  const [expandedId, setExpandedId] = useState<string | null>(null)
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [showAllVales, setShowAllVales] = useState(false)
   const [voidingId, setVoidingId] = useState<string | null>(null)
   const [voidReason, setVoidReason] = useState('')
   const [voidError, setVoidError] = useState<string | null>(null)
@@ -234,6 +249,7 @@ export default function SalaryPaymentModal({ onClose, onPaid, isBoss = false }: 
   const canPayThisWeek = canPayCurrentSalaryWeek(weekStart, currentWeekStart, hasShift)
 
   const voiding = voidingId ? rows.find(r => r.payment?.id === voidingId) ?? null : null
+  const selected = filteredRows.find(r => r.employee.id === selectedId) ?? filteredRows[0] ?? null
 
   function closeVoid() {
     if (saving) return
@@ -301,22 +317,23 @@ export default function SalaryPaymentModal({ onClose, onPaid, isBoss = false }: 
   return createPortal(
     <ModalLayer
       onClose={onClose}
-      enabled={!payingId && !voidingId}
+      enabled={!payingId && !voidingId && !showAllVales}
       className="fixed inset-0 z-[70] flex items-center justify-center bg-overlay p-4"
     >
-      <div className="flex flex-col bg-panel border border-line rounded-xl shadow-2xl w-full max-w-lg max-h-[90vh]">
-        <div className="flex items-center justify-between gap-2 min-w-0 border-b border-line px-5 py-3">
+      <div className="flex h-[90vh] max-h-[42rem] w-full max-w-5xl flex-col overflow-hidden rounded-xl border border-line bg-panel shadow-2xl">
+        <div className="flex shrink-0 items-center justify-between gap-2 min-w-0 border-b border-line px-5 py-3">
           <div className="min-w-0 flex-1">
-            <h2 className="text-sm font-bold text-ink truncate">Pagar sueldos</h2>
-            <p className="text-[10px] text-muted mt-0.5 truncate" title={weekLabel}>
+            <h2 className="truncate text-base font-semibold tracking-tight text-ink">Pagar sueldos</h2>
+            <p className="mt-0.5 truncate text-xs text-muted" title={weekLabel}>
               Semana {weekLabel} · lun–dom
+              {!isCurrentWeek && <span className="text-warning"> · Semana anterior: solo consulta</span>}
             </p>
           </div>
           <div className="flex items-center gap-1 shrink-0">
             <button
               type="button"
               onClick={() => setWeekStart(addDaysYmd(weekStart, -7))}
-              className="rounded-md px-2 py-1.5 text-xs text-ink hover:bg-hover hover:text-ink transition-colors"
+              className="rounded-md border border-line px-3 py-1.5 text-sm text-ink hover:bg-hover transition-colors"
               aria-label="Semana anterior"
             >
               ←
@@ -325,7 +342,7 @@ export default function SalaryPaymentModal({ onClose, onPaid, isBoss = false }: 
               type="button"
               onClick={() => setWeekStart(addDaysYmd(weekStart, 7))}
               disabled={weekStart >= currentWeekStart}
-              className="rounded-md px-2 py-1.5 text-xs text-ink hover:bg-hover hover:text-ink transition-colors disabled:opacity-40"
+              className="rounded-md border border-line px-3 py-1.5 text-sm text-ink hover:bg-hover transition-colors disabled:opacity-40"
               aria-label="Semana siguiente"
             >
               →
@@ -334,7 +351,7 @@ export default function SalaryPaymentModal({ onClose, onPaid, isBoss = false }: 
               type="button"
               onClick={() => void load(true)}
               disabled={loading}
-              className="rounded-md px-2 py-1.5 text-xs text-danger hover:bg-hover hover:text-danger transition-colors disabled:opacity-40"
+              className="rounded-md px-3 py-1.5 text-sm text-danger hover:bg-hover transition-colors disabled:opacity-40"
             >
               Actualizar
             </button>
@@ -342,246 +359,247 @@ export default function SalaryPaymentModal({ onClose, onPaid, isBoss = false }: 
           </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto space-y-2 bg-app px-5 py-4">
-          {!loading && rows.length > 0 && (
-            <input
-              type="text"
-              value={filterText}
-              onChange={e => setFilterText(e.target.value)}
-              maxLength={100}
-              placeholder="Buscar empleado…"
-              className="w-full rounded-lg border border-line bg-panel px-3 py-2 text-sm text-ink placeholder:text-subtle focus:outline-none focus:border-line-accent"
-            />
-          )}
+        {error && (
+          <div className="m-3 shrink-0 rounded-lg bg-danger/10 border border-danger/30 px-3 py-2">
+            <p className="text-sm text-danger">{error}</p>
+          </div>
+        )}
 
-          {!loading && !isCurrentWeek && (
-            <p className="text-[10px] text-muted">
-              Semana anterior: solo consulta. El pago se registra en la semana en curso.
-            </p>
-          )}
-
-          {loading && (
-            <p className="text-sm text-muted text-center py-8">Cargando…</p>
-          )}
-
-          {error && (
-            <div className="rounded-lg bg-danger/10 border border-danger/30 px-3 py-2">
-              <p className="text-sm text-danger">{error}</p>
-            </div>
-          )}
-
-          {!loading && !error && rows.length === 0 && (
-            <div className="text-center py-8 space-y-1">
-              <p className="text-sm text-muted">No hay empleados con sueldo semanal &gt; 0.</p>
-              <p className="text-xs text-subtle">Configuralo en Empleados.</p>
-            </div>
-          )}
-
-          {!loading && rows.length > 0 && filteredRows.length === 0 && (
-            <p className="text-sm text-muted text-center py-6">Ningún empleado coincide con la búsqueda.</p>
-          )}
-
-          {!loading && filteredRows.length > 0 && (
-            <div className="mb-2 grid grid-cols-3 gap-2 rounded-xl border border-line bg-panel px-3 py-3 text-center">
-              <div>
-                <p className="text-[10px] text-muted">Bruto total</p>
-                <p className="text-xs text-ink tabular-nums">{formatARS(totalGross)}</p>
+        {loading ? (
+          <p className="flex-1 py-8 text-center text-sm text-muted">Cargando…</p>
+        ) : rows.length === 0 ? (
+          <div className="flex-1 py-8 text-center space-y-1">
+            {!error && (
+              <>
+                <p className="text-sm text-muted">No hay empleados con sueldo semanal &gt; 0.</p>
+                <p className="text-xs text-subtle">Configuralo en Empleados.</p>
+              </>
+            )}
+          </div>
+        ) : (
+          <div className="flex min-h-0 flex-1">
+            <aside aria-label="Empleados" className="flex min-h-0 w-64 shrink-0 flex-col border-r border-line bg-app">
+              <div className="shrink-0 p-2">
+                <input
+                  type="text"
+                  value={filterText}
+                  onChange={e => setFilterText(e.target.value)}
+                  maxLength={100}
+                  placeholder="Buscar empleado…"
+                  className="w-full rounded-lg border border-line bg-panel px-3 py-2 text-sm text-ink placeholder:text-subtle focus:outline-none focus:border-line-accent"
+                />
               </div>
-              <div>
-                <p className="text-[10px] text-muted">Vales total</p>
-                <p className="text-xs text-ink tabular-nums">{formatARS(totalVales)}</p>
+              <div className="min-h-0 flex-1 overflow-y-auto">
+                {filteredRows.length === 0 && (
+                  <p className="px-3 py-4 text-sm text-muted">Ningún empleado coincide con la búsqueda.</p>
+                )}
+                {filteredRows.map(row => {
+                  const active = row.employee.id === selected?.employee.id
+                  return (
+                    <button
+                      key={row.employee.id}
+                      type="button"
+                      aria-current={active ? 'true' : undefined}
+                      onClick={() => setSelectedId(row.employee.id)}
+                      className={`flex w-full min-w-0 items-center gap-2 border-b border-l-[3px] border-b-line px-3 py-2.5 text-left transition-colors ${
+                        active ? 'border-l-accent bg-accent-soft' : 'border-l-transparent hover:bg-hover'
+                      }`}
+                    >
+                      <span className="min-w-0 flex-1 truncate text-sm font-medium text-ink" title={row.employee.name}>
+                        {row.employee.name}
+                      </span>
+                      {row.payment ? (
+                        <span className="shrink-0 rounded-md bg-success-soft px-2 py-0.5 text-xs font-medium text-success-ink">Pagado</span>
+                      ) : row.summary ? (
+                        <span className="shrink-0 text-sm text-ink tabular-nums">{formatARS(row.summary.netToPay)}</span>
+                      ) : (
+                        <span className="shrink-0 text-xs text-danger">Error</span>
+                      )}
+                    </button>
+                  )
+                })}
               </div>
-              <div>
-                <p className="text-[10px] text-muted">{totalPaid > 0 && unpaid.length === 0 ? 'Pagado' : 'A pagar'}</p>
-                <p className="text-xs text-success tabular-nums font-medium">
-                  {formatARS(unpaid.length === 0 ? totalPaid : totalNet)}
-                </p>
-              </div>
-            </div>
-          )}
+              {filteredRows.length > 0 && (
+                <dl className="shrink-0 space-y-1 border-t border-line bg-panel px-3 py-2.5">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <dt className="text-xs text-muted">Sueldos</dt>
+                    <dd className="text-sm text-ink tabular-nums">{formatARS(totalGross)}</dd>
+                  </div>
+                  <div className="flex items-baseline justify-between gap-2">
+                    <dt className="text-xs text-muted">Vales</dt>
+                    <dd className="text-sm text-ink tabular-nums">{formatARS(totalVales)}</dd>
+                  </div>
+                  <div className="flex items-baseline justify-between gap-2">
+                    <dt className="text-xs text-muted">{totalPaid > 0 && unpaid.length === 0 ? 'Pagado' : 'A pagar'}</dt>
+                    <dd className="text-lg font-semibold text-success-ink tabular-nums">
+                      {formatARS(unpaid.length === 0 ? totalPaid : totalNet)}
+                    </dd>
+                  </div>
+                </dl>
+              )}
+            </aside>
 
-          {!loading &&
-            filteredRows.map(row => {
-              const { employee, summary, vales, loadError, payment, voided } = row
-              const expanded = expandedId === employee.id
+            {selected && (() => {
+              const { employee, summary, vales, loadError, payment, voided } = selected
               return (
-                <div
-                  key={employee.id}
-                  className="overflow-hidden rounded-xl border border-line bg-panel"
-                >
-                  <button
-                    type="button"
-                    onClick={() => setExpandedId(expanded ? null : employee.id)}
-                    className="w-full flex items-center gap-2 min-w-0 px-3 py-2.5 text-left hover:bg-hover transition-colors"
-                  >
-                    <div className="min-w-0 flex-1 space-y-1.5">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <p className="min-w-0 flex-1 text-sm font-medium text-ink truncate" title={employee.name}>
-                          {employee.name}
-                        </p>
-                        {payment && (
-                          <span className="shrink-0 rounded-md bg-success/10 px-2 py-0.5 text-[10px] font-medium text-success">
-                            Pagado
-                          </span>
+                <section aria-label="Liquidación del empleado" className="flex min-h-0 min-w-0 flex-1 flex-col">
+                  <div className="shrink-0 space-y-2 px-4 pt-3">
+                    <p className="truncate text-base font-semibold text-ink" title={employee.name}>{employee.name}</p>
+                    {summary && (
+                      <div className="grid grid-cols-3 gap-2 text-center">
+                        <div className="rounded-lg border border-line bg-app px-2 py-2">
+                          <p className="text-xs text-muted">Sueldo</p>
+                          <p className="text-xl font-semibold leading-tight text-ink tabular-nums">{formatARS(summary.weeklyWage)}</p>
+                        </div>
+                        <div className="rounded-lg border border-warning/30 bg-warning-soft px-2 py-2">
+                          <p className="text-xs text-muted">Vales</p>
+                          <p className="text-xl font-semibold leading-tight text-warning tabular-nums">{formatARS(summary.totalVales)}</p>
+                        </div>
+                        <div className="rounded-lg border border-success/30 bg-success-soft px-2 py-2">
+                          <p className="text-xs text-muted">Neto</p>
+                          <p className="text-xl font-semibold leading-tight text-success-ink tabular-nums">{formatARS(summary.netToPay)}</p>
+                        </div>
+                      </div>
+                    )}
+                    {loadError && <p className="text-sm text-danger">{loadError}</p>}
+                  </div>
+
+                  <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3">
+                    {summary && (vales.length > 0 ? (
+                      <div>
+                        <p className="pb-1 text-xs text-muted">Vales de la semana ({vales.length})</p>
+                        <ul className="divide-y divide-line rounded-lg border border-line bg-app">
+                          {vales.slice(0, VALES_PREVIEW).map(v => <ValeLineItem key={v.id} vale={v} />)}
+                        </ul>
+                        {vales.length > VALES_PREVIEW && (
+                          <button
+                            type="button"
+                            onClick={() => setShowAllVales(true)}
+                            className="mt-1.5 w-full rounded-lg border border-line py-1.5 text-sm text-ink hover:bg-hover transition-colors"
+                          >
+                            Ver los {vales.length} vales
+                          </button>
                         )}
                       </div>
-                      {summary && (
-                        <div className="grid grid-cols-3 gap-2 text-center">
-                          <div>
-                            <p className="text-[10px] text-muted">Sueldo</p>
-                            <p className="text-xs text-ink tabular-nums">{formatARS(summary.weeklyWage)}</p>
-                          </div>
-                          <div>
-                            <p className="text-[10px] text-muted">Vales</p>
-                            <p className="text-xs text-ink tabular-nums">{formatARS(summary.totalVales)}</p>
-                          </div>
-                          <div>
-                            <p className="text-[10px] text-muted">Neto</p>
-                            <p className="text-xs text-success tabular-nums font-medium">
-                              {formatARS(summary.netToPay)}
-                            </p>
-                          </div>
-                        </div>
-                      )}
-                      {!expanded && vales.length > 0 && (
-                        <p className="text-[10px] text-subtle">
-                          {vales.length} vale{vales.length !== 1 ? 's' : ''} · tocá para ver
+                    ) : summary.totalVales === 0 && (
+                      <p className="text-xs text-subtle">Sin vales esta semana.</p>
+                    ))}
+
+                    {payment?.notes && (
+                      <p className="break-words text-sm text-muted">Nota: {payment.notes}</p>
+                    )}
+                    {payment && (
+                      <div className="flex items-center gap-3 min-w-0">
+                        <p className="min-w-0 flex-1 text-xs text-muted" title={salaryPaymentRecordedText(payment)}>
+                          {salaryPaymentRecordedText(payment)}
                         </p>
-                      )}
-                    </div>
-                    <svg
-                      className={`h-4 w-4 shrink-0 text-muted transition-transform ${expanded ? 'rotate-180' : ''}`}
-                      viewBox="0 0 20 20"
-                      fill="currentColor"
-                      aria-hidden="true"
-                    >
-                      <path
-                        fillRule="evenodd"
-                        d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z"
-                        clipRule="evenodd"
-                      />
-                    </svg>
-                  </button>
-
-                  {expanded && (
-                    <div className="px-3 pb-3 space-y-2 border-t border-line">
-                      {loadError && (
-                        <p className="text-xs text-danger pt-2">{loadError}</p>
-                      )}
-
-                      {vales.length > 0 && (
-                        <div className="space-y-1 pt-2">
-                          {vales.map(v => (
-                            <div key={v.id} className="flex items-start gap-2 min-w-0 text-[11px]">
-                              <div className="min-w-0 flex-1">
-                                <p className="text-muted truncate" title={v.description ?? 'Vale'}>
-                                  {v.description?.trim() || 'Vale'}
-                                </p>
-                                <p className="text-subtle truncate" title={toLocalDateTime(v.paidAt)}>
-                                  {toLocalDateTime(v.paidAt)}
-                                </p>
-                              </div>
-                              <span className="shrink-0 text-ink tabular-nums">
-                                {formatARS(v.amount)}
-                              </span>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-
-                      {payment?.notes && (
-                        <p className="text-[11px] text-muted truncate" title={payment.notes}>
-                          Nota: {payment.notes}
-                        </p>
-                      )}
-                      {payment && (
-                        <div className="flex items-center gap-2 min-w-0">
-                          <p className="min-w-0 flex-1 text-[10px] text-subtle truncate" title={salaryPaymentRecordedText(payment)}>
-                            {salaryPaymentRecordedText(payment)}
-                          </p>
-                          {canVoidSalaryPayment(payment, isBoss, openShiftId) && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setVoidError(null)
-                                setVoidReason('')
-                                setVoidingId(payment.id)
-                              }}
-                              className="shrink-0 rounded-md px-2 py-1 text-[11px] text-danger hover:bg-danger/10 transition-colors"
-                            >
-                              Anular pago
-                            </button>
-                          )}
-                        </div>
-                      )}
-
-                      {voided.map(v => (
-                        <div key={v.id} className="min-w-0 text-[10px] text-subtle">
-                          <p className="truncate">
-                            <span className="line-through tabular-nums">Pago {formatARS(v.netPaid)}</span>
-                            {' · '}
-                            {salaryPaymentVoidText(v)}
-                          </p>
-                          <p className="truncate" title={salaryPaymentRecordedText(v)}>
-                            {salaryPaymentRecordedText(v)}
-                          </p>
-                        </div>
-                      ))}
-
-                      {!payment && summary && canPayThisWeek && (
-                        <div className="space-y-2 pt-1">
-                          <textarea
-                            value={notesByEmployee[employee.id] ?? ''}
-                            onChange={e => setNotesByEmployee(prev => ({
-                              ...prev,
-                              [employee.id]: e.target.value.slice(0, 200),
-                            }))}
-                            maxLength={200}
-                            rows={2}
-                            placeholder="Nota opcional (ej. llegó tarde 2 veces)…"
-                            className="w-full resize-none rounded-lg border border-line bg-raised px-3 py-2 text-xs text-ink placeholder:text-subtle focus:outline-none focus:ring-1 focus:ring-red-500"
-                          />
+                        {canVoidSalaryPayment(payment, isBoss, openShiftId) && (
                           <button
                             type="button"
                             onClick={() => {
-                              setPayError(null)
-                              setPayingId(employee.id)
+                              setSelectedId(employee.id)
+                              setVoidError(null)
+                              setVoidReason('')
+                              setVoidingId(payment.id)
                             }}
-                            className="w-full shrink-0 rounded-lg bg-accent px-3 py-2 text-sm font-medium text-accent-fg hover:bg-success/100 transition-colors"
+                            className="shrink-0 rounded-md border border-danger/30 px-3 py-1.5 text-sm text-danger hover:bg-danger/10 transition-colors"
                           >
-                            {summary.netToPay > 0
-                              ? `Pagar ${formatARS(summary.netToPay)}`
-                              : 'Registrar (sin efectivo)'}
+                            Anular pago
                           </button>
-                        </div>
-                      )}
+                        )}
+                      </div>
+                    )}
 
-                      {!payment && isCurrentWeek && !hasShift && (
-                        <p className="text-[10px] text-subtle pt-1">
-                          Se necesita un turno abierto para pagar (sale de esta caja).
+                    {voided.map(v => (
+                      <div key={v.id} className="min-w-0 text-xs text-subtle">
+                        <p>
+                          <span className="line-through tabular-nums">Pago {formatARS(v.netPaid)}</span>
+                          {' · '}
+                          {salaryPaymentVoidText(v)}
                         </p>
-                      )}
+                        <p>{salaryPaymentRecordedText(v)}</p>
+                      </div>
+                    ))}
+                  </div>
+
+                  {!payment && summary && canPayThisWeek && (
+                    <div className="shrink-0 space-y-2 border-t border-line px-4 py-3">
+                      <textarea
+                        value={notesByEmployee[employee.id] ?? ''}
+                        onChange={e => setNotesByEmployee(prev => ({
+                          ...prev,
+                          [employee.id]: e.target.value.slice(0, 200),
+                        }))}
+                        maxLength={200}
+                        rows={2}
+                        placeholder="Nota opcional (ej. llegó tarde 2 veces)…"
+                        className="w-full resize-none rounded-lg border border-line bg-input px-3 py-2 text-sm text-ink placeholder:text-subtle focus:outline-none focus:border-line-accent"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedId(employee.id)
+                          setPayError(null)
+                          setPayingId(employee.id)
+                        }}
+                        className="w-full rounded-lg bg-accent px-3 py-2.5 text-base font-semibold text-accent-fg hover:bg-success/100 transition-colors"
+                      >
+                        {summary.netToPay > 0
+                          ? `Pagar ${formatARS(summary.netToPay)}`
+                          : 'Registrar (sin efectivo)'}
+                      </button>
                     </div>
                   )}
-                </div>
+
+                  {!payment && isCurrentWeek && !hasShift && (
+                    <p className="shrink-0 border-t border-line px-4 py-3 text-sm text-muted">
+                      Se necesita un turno abierto para pagar (sale de esta caja).
+                    </p>
+                  )}
+                </section>
               )
-            })}
+            })()}
+          </div>
+        )}
 
-          <p className="text-[10px] text-subtle pt-1">
-            El pago descuenta efectivo de la caja, como un vale. Queda archivado sueldo − vales de esa semana.
-          </p>
-        </div>
-
-        <div className="flex justify-end border-t border-line px-5 py-3">
+        <div className="flex shrink-0 items-center gap-3 border-t border-line px-5 py-3">
           <button
             type="button"
             onClick={onClose}
-            className="shrink-0 rounded-lg px-4 py-2 text-sm text-muted hover:text-ink hover:bg-hover transition-colors"
+            className="shrink-0 rounded-lg border border-line px-4 py-2 text-sm text-ink hover:bg-hover transition-colors"
           >
             Cerrar
           </button>
+          <p className="min-w-0 flex-1 text-right text-xs text-subtle">
+            El pago sale del efectivo de la caja, como un vale.
+          </p>
         </div>
       </div>
+
+      {showAllVales && selected && (
+        <ModalLayer
+          onClose={() => setShowAllVales(false)}
+          className="absolute inset-0 z-10 flex items-center justify-center bg-black/60 p-4"
+        >
+          <div className="flex h-[70vh] w-full max-w-xl flex-col rounded-xl border border-line bg-panel">
+            <div className="flex shrink-0 items-center gap-2 min-w-0 border-b border-line px-4 py-3">
+              <p className="min-w-0 flex-1 truncate text-base font-semibold text-ink" title={selected.employee.name}>
+                Vales de {selected.employee.name}
+              </p>
+              <ModalCloseButton onClick={() => setShowAllVales(false)} />
+            </div>
+            <ul className="min-h-0 flex-1 divide-y divide-line overflow-y-auto px-1">
+              {selected.vales.map(v => <ValeLineItem key={v.id} vale={v} />)}
+            </ul>
+            <div className="flex shrink-0 items-baseline justify-between gap-2 border-t border-line px-4 py-3">
+              <p className="text-sm text-muted">{selected.vales.length} vales</p>
+              <p className="text-lg font-semibold text-ink tabular-nums">
+                {formatARS(selected.summary?.totalVales ?? 0)}
+              </p>
+            </div>
+          </div>
+        </ModalLayer>
+      )}
 
       {paying && paying.summary && (
         <ModalLayer
