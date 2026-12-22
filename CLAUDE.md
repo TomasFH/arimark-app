@@ -7,7 +7,12 @@ Antes de trabajar, leer en este orden:
 3. `PLAN.md` — roadmap, deuda técnica y tandas pendientes (B2, B3).
    `docs/ANTES_DE_LA_1.0.md` — lo que falta antes de la 1.0. Lo de después, en `docs/POST_1.0.md`.
 4. `SECURITY_CHECKLIST.md` — revisar las secciones que apliquen al cerrar un módulo.
-5. `docs/NOVEDADES.md` — qué cambió para cajeras y admins. Cada cambio visible se anota en «En preparación», en lenguaje simple («antes / ahora»). Al armar el instalador, esa sección pasa a ser la versión nueva, y en `docs/CAMBIOS_POR_VERSION.md` se suma la versión con una línea por cosa (Nuevo / Cambió / Se quitó / Arreglado).
+5. `docs/NOVEDADES.md` — qué cambió para cajeras y admins. Cada cambio visible se anota en «En preparación», en lenguaje simple («antes / ahora»). Al armar el instalador, esa sección pasa a ser la versión nueva.
+6. `docs/CAMBIOS_POR_VERSION.md` — lo mismo, en corto, para recordar qué se hizo en cada versión:
+   - **Se actualiza con cada cambio visible** (función o diseño), en el mismo commit, en «En preparación»: Nuevo / Cambió / Se quitó / Arreglado.
+   - Una línea por cosa, con las menos palabras posibles, para alguien que no sabe de programación («Ahora se puede…», «Ahora se ve…»). Nada técnico ni explicaciones largas.
+   - Si algo de «En preparación» se modifica, se corrige su línea. Si se saca, se borra.
+   - **Antes de armar un instalador, revisar punto por punto contra la app** (en el código o en la pantalla, no de memoria) que cada línea sea cierta y que no falte nada. Corregir lo que no coincida, avisarle al desarrollador qué se corrigió y recién ahí ponerle número y fecha. Lo mismo con `NOVEDADES.md`.
 
 ## Elegir el modelo antes de cada tarea
 
