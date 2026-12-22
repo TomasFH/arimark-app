@@ -26,9 +26,9 @@ Orden acordado el 2026-12-12 (a la noche): **primero el 4 (deudas de proveedores
   - El margen de los jefes se guarda en la ficha de cada local (`stores`), igual en todos: se lee con los locales, sin lecturas nuevas y sin cambiar reglas. El turno guarda el suyo al cerrar; los turnos viejos usan el de hoy.
 - **«Quedó en la caja» aparece dos veces:** arreglado en `2caf49b`. Si se puede corregir el cierre, aparece solo al lado de «Corregir cierre»; si no, en las cuentas de la caja.
 
-## Tamaño de pantalla (uno de estos días, antes de la 1.0)
+## Tamaño de pantalla (lo próximo, decidido el 2026-12-22)
 
-- Que las cajeras lean grande sin usar el zoom y sin que se rompan las pantallas. Todo lo decidido está en `docs/TAMANO_DE_PANTALLA.md`.
+- Que las cajeras lean grande sin usar el zoom y sin que se rompan las pantallas. Lo decidido, el plan y las preguntas están en `docs/TAMANO_DE_PANTALLA.md`.
 
 ## Tanda de rediseño (antes de la 1.0)
 

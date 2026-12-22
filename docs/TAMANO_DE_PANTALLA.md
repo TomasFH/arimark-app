@@ -1,6 +1,6 @@
 # Tamaño de pantalla (sin abusar del zoom)
 
-**Estado:** propuesta aprobada. Entra en la 1.0: terminarlo la primera semana de enero de 2027. Todavía no se empieza. Bocetos en `docs/privado/tamano-propuestas.html` (solo en la PC del desarrollador).
+**Estado:** propuesta aprobada. Entra en la 1.0: terminarlo la primera semana de enero de 2027. **Es lo próximo** (decidido el 2026-12-22), en un chat nuevo con Opus y en una rama propia que sale de `pre-1.0`. El plan está abajo. Bocetos en `docs/privado/tamano-propuestas.html` (solo en la PC del desarrollador).
 
 ## El problema
 
@@ -18,3 +18,56 @@ Las cajeras usan la app con zoom cerca del 190 % (pantalla algo lejos, lentes). 
 - **La nota de la venta** aparece cerrada y se abre al tocarla. Para marcar que hace falta una nota se usan los tonos rojizos que ya usa la app, no amarillo.
 - **Tamaño base:** el desarrollador usa la app entre 140 % y 150 % de zoom en su monitor de 1920 × 1080, y prefiere 140 %. El «Normal» nuevo tiene que leerse como hoy al 140 %, pero con los márgenes y espacios de un diseño pensado para ese tamaño. Las cajeras usan cerca de 190 %: eso es «Grande» o «Muy grande».
 - **«Muy grande» en un monitor chico:** baja solo a «Grande». No se averigua el monitor del local: se va viendo cómo queda.
+
+## Aclarado por el desarrollador (2026-12-22)
+
+- Las cajeras usan entre 180 % y 200 %; él, 140 %. Nadie usa el 100 %: todo se ve chico.
+- La idea es tener pocos tamaños para elegir y agrandar **la letra**, no todo por igual.
+- Afecta a casi toda la app: hay que mirar cada pantalla y ventana, y que quede igual o mejor.
+- Ejemplo de lo que busca: lo que se hizo en el Resumen de los jefes, donde había letra muy chica al lado de otra grande.
+
+## Plan (propuesto el 2026-12-22, falta que lo apruebe)
+
+### Cómo está hoy
+
+- El tamaño es solo el zoom de la ventana, de 60 % a 200 %, uno por usuaria en cada PC (`electron/ipc/uiSettings.handler.ts`). La pantalla de ingreso usa 120 % fijo.
+- La letra de la app es casi toda chica: unos 1.750 de los 1.990 usos de tamaños de letra son de 14 px o menos, y unos 260 están escritos en píxeles fijos (168 son de 10 px).
+- En un monitor de 1920 × 1080, al 190 % la pantalla queda como una de 1010 × 568, menos los bordes de la ventana. Al 140 % queda como una de 1371 × 771.
+
+### La idea
+
+Cada tamaño junta dos cosas: un zoom moderado y una letra más grande. Así la letra crece y los márgenes casi no.
+
+| Tamaño | Letra como hoy al | Zoom real | Letra aparte | Lugar en la pantalla |
+|---|---|---|---|---|
+| Normal | 140 % | 120 % | × 1,17 | 1600 × 900 |
+| Grande | 165 % | 130 % | × 1,27 | 1477 × 831 |
+| Muy grande | 190 % | 140 % | × 1,36 | 1371 × 771 |
+
+Con «Muy grande», las cajeras leerían como hoy al 190 % y tendrían el lugar que hoy tiene el desarrollador al 140 %. Son números de partida: se ajustan mirando el paso 1.
+
+### Pasos (cada uno con su commit y sus pruebas)
+
+1. **Prueba en dos pantallas:** la caja y «Cobrar venta», en los tres tamaños, en claro y en oscuro. El desarrollador la aprueba antes de seguir. Si la idea no convence, se cambia acá, no después de tocar todo.
+2. **La base:** los tamaños de letra de `tailwind.config.ts` pasan a depender del Tamaño elegido, y los 260 en píxeles fijos pasan a esa escala. Nada de menos de 12 px.
+3. **El selector:** Normal / Grande / Muy grande en Ajustes de la caja y en la tuerca de los jefes, por usuaria. Ctrl + y Ctrl − cambian de tamaño; Ctrl 0 vuelve a Normal. Quien ya tenía zoom arranca en el tamaño más parecido.
+4. **Pantalla por pantalla,** por grupos, corrigiendo lo que se corte y emparejando letra chica con letra grande:
+   - a. Caja, carga manual, Cobrar venta, Fiado.
+   - b. Abrir turno, Cerrar caja, Caja cerrada, Consultar turno.
+   - c. Pedidos y Registrar pedido.
+   - d. Gastos, Ingresos, Vales, Pagar sueldos, Sebo.
+   - e. Mercadería recibida, Mercadería entre locales, Proveedores y sus cuentas.
+   - f. Control de talones, Descuentos y recargos, Contador de billetes, Fiados.
+   - g. Jefes: Resumen, Historial, Empleados, Gestión de locales, Catálogo.
+   - h. Conteo de stock e Historial de conteos: solo que no se corten; el resto va con Stock.
+5. **Red de seguridad:** en un monitor chico, si «Muy grande» no entra, baja solo a «Grande».
+
+De los bocetos ya aprobados salen también, en 4a: formas de pago arriba y con color, nota cerrada, y carga manual en una fila.
+
+**Cómo se revisa cada pantalla:** los tres tamaños, en claro y en oscuro, simulando 1920 × 1080 y 1366 × 768, con listas largas y nombres largos. No se toca ninguna cuenta ni nada que guarde plata.
+
+### Preguntas para arrancar
+
+1. **¿Los tres tamaños son 140 %, 165 % y 190 %?** En el boceto, «Grande» era como 190 % y «Muy grande», más todavía. Recomendado: 140 / 165 / 190, para que «Muy grande» sea lo que ya usan.
+2. **¿Se va el zoom en porcentaje?** Recomendado: sí. Quedan solo los tres tamaños, así nadie vuelve al 200 % y rompe las pantallas.
+3. **¿Va en la 0.9.0?** Recomendado: no. La 0.9.0 sale el 26/12 desde `pre-1.0` y esto va en el instalador siguiente.
