@@ -53,6 +53,18 @@ interface Props {
 /** Vales que se ven en la ficha; el resto se consulta en su propia ventana. */
 const VALES_PREVIEW = 3
 
+const WEEK_BUTTON =
+  'inline-flex h-9 items-center gap-1.5 rounded-lg border border-line px-3 text-sm leading-none text-ink transition-colors hover:bg-hover disabled:opacity-40'
+
+/** Dibujada: la flecha de texto usa otra letra y corría el renglón dentro del botón. */
+function WeekArrow({ direction }: { direction: 'left' | 'right' }) {
+  return (
+    <svg className={`h-3.5 w-3.5 shrink-0 ${direction === 'right' ? 'rotate-180' : ''}`} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M13 8H3M7 4 3 8l4 4" />
+    </svg>
+  )
+}
+
 function ValeLineItem({ vale }: { vale: SalaryValeLine }) {
   const label = vale.description?.trim() || 'Vale'
   return (
@@ -336,18 +348,20 @@ export default function SalaryPaymentModal({ onClose, onPaid, isBoss = false }: 
             <button
               type="button"
               onClick={() => setWeekStart(addDaysYmd(weekStart, -7))}
-              className="rounded-lg border border-line px-3 py-1.5 text-sm text-ink hover:bg-hover transition-colors"
+              className={WEEK_BUTTON}
             >
-              ← Semana anterior
+              <WeekArrow direction="left" />
+              Semana anterior
             </button>
-            <span className="px-1 text-center text-sm font-semibold tabular-nums text-ink">{weekLabel}</span>
+            <span className="px-1 text-center text-sm font-semibold leading-none tabular-nums text-ink">{weekLabel}</span>
             <button
               type="button"
               onClick={() => setWeekStart(addDaysYmd(weekStart, 7))}
               disabled={weekStart >= currentWeekStart}
-              className="rounded-lg border border-line px-3 py-1.5 text-sm text-ink hover:bg-hover transition-colors disabled:opacity-40"
+              className={WEEK_BUTTON}
             >
-              Semana siguiente →
+              Semana siguiente
+              <WeekArrow direction="right" />
             </button>
             <ModalCloseButton onClick={onClose} />
           </div>
