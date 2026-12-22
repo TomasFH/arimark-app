@@ -76,7 +76,7 @@ export default function SplitDiscountExplanation({ onClose, ...sale }: SplitDisc
         </p>
         {automatic && (
           <p>
-            <strong className="font-semibold text-ink">Con {formatARS(automatic.cash)} en efectivo:</strong> {automatic.quote.discountPercent}% de {formatARS(automatic.quote.discountBase)}, lo que cubre ese efectivo.
+            <strong className="font-semibold text-ink">{formatARS(automatic.cash)} en efectivo</strong> pagan {formatARS(automatic.quote.discountBase)} de la compra.
           </p>
         )}
       </div>

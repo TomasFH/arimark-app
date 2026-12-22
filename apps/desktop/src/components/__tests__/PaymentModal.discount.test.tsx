@@ -306,11 +306,11 @@ describe('PaymentModal — descuento de esta venta', () => {
     await user.click(screen.getByRole('button', { name: /Dividir en varios medios de pago/ }))
     const amounts = screen.getAllByPlaceholderText('0')
     await user.type(amounts[0], '36000')
-    expect(screen.getByText(/Desc\. efectivo/)).toBeInTheDocument()
+    expect(screen.getByText(/Descuento por efectivo/)).toBeInTheDocument()
 
     await user.click(screen.getByRole('checkbox', { name: 'Aplicar descuento' }))
     expect(screen.queryByLabelText('Descuento de esta venta')).not.toBeInTheDocument()
-    expect(screen.queryByText(/Desc\. efectivo/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Descuento por efectivo/)).not.toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Cobro dividido' }).parentElement).toHaveTextContent(/40\.000/)
   })
 

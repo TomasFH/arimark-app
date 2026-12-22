@@ -18,6 +18,7 @@ function open(props: Partial<Parameters<typeof PaymentModal>[0]> = {}) {
 const amounts = () => screen.getAllByPlaceholderText('0')
 const manual = () => screen.getByRole('checkbox', { name: 'Descuento en esta venta' })
 const grayLine = () => screen.queryByText(/de descuento desde/)
+const greenLine = () => screen.queryByText(/Descuento por efectivo/)?.closest('p') ?? null
 const warning = () => screen.queryByRole('dialog', { name: '¿Cobrar con 10% de descuento?' })
 /** Lo que se lee, con un espacio común en lugar del que separa el $. */
 const textOf = (element: Element | null) => (element?.textContent ?? '').replace(/\s+/g, ' ')
@@ -37,7 +38,8 @@ describe('PaymentModal — línea del descuento en cobro dividido', () => {
     const { user, onConfirm } = open()
     await user.type(amounts()[0], '54000')
     expect(grayLine()).not.toBeInTheDocument()
-    expect(screen.getByText(/Desc\. efectivo: 10%/)).toHaveClass('text-success-ink')
+    expect(textOf(greenLine())).toBe('$ 54.000 en efectivo pagan $ 60.000 de la compra · Descuento por efectivo: $ 6.000')
+    expect(greenLine()).toHaveClass('text-success-ink')
 
     await user.type(amounts()[1], '240000')
     await user.click(screen.getByRole('button', { name: /Confirmar cobro/ }))
@@ -201,7 +203,7 @@ describe('PaymentModal — «?» del aviso: por qué cambia el precio', () => {
     await openWhy({}, '53500')
     expect(textOf(why())).toContain('El descuento es para quien paga en efectivo, desde $ 54.000. Faltan $ 500.')
     expect(textOf(why())).toContain('Con descuento: 10% de toda la venta, también lo digital.')
-    expect(textOf(why())).toContain('Con $ 54.000 en efectivo: 10% de $ 60.000, lo que cubre ese efectivo.')
+    expect(textOf(why())).toContain('$ 54.000 en efectivo pagan $ 60.000 de la compra.')
     expect(table()).toEqual([
       ['', 'Sin descuento', 'Con descuento', '$ 54.000 en efectivo'],
       ['Compra', '$ 300.000', '$ 300.000', '$ 300.000'],
@@ -247,5 +249,98 @@ describe('PaymentModal — «?» del aviso: por qué cambia el precio', () => {
     expect(manual()).not.toBeChecked()
     expect(onConfirm).not.toHaveBeenCalled()
     expect(onClose).not.toHaveBeenCalled()
+  })
+})
+
+describe('PaymentModal — «?» del descuento por efectivo', () => {
+  const HELP = '¿Cómo se calcula el descuento?'
+  const RULE_40K = { minAmount: 40000, percent: 10 }
+  const help = () => screen.queryByRole('dialog', { name: HELP })
+  const helpButton = () => screen.queryByRole('button', { name: HELP })
+  const table = () => within(help()!).getAllByRole('row').slice(1).map(row => [...row.children].map(textOf))
+
+  it('con $300.000 y $60.000 en efectivo muestra las dos partes', async () => {
+    const { user } = open()
+    await user.type(amounts()[0], '60000')
+    expect(textOf(greenLine())).toBe('$ 60.000 en efectivo pagan $ 66.667 de la compra · Descuento por efectivo: $ 6.667')
+    await user.click(helpButton()!)
+    expect(textOf(help())).toContain('solo por la parte en efectivo, no por toda la compra. Lo digital se paga completo.')
+    expect(table()).toEqual([
+      ['En efectivo (10% menos)', '$ 66.667', '$ 60.000'],
+      ['En débito (sin descuento)', '$ 233.333', '$ 233.333'],
+      ['Total', '$ 300.000', '$ 293.333'],
+    ])
+  })
+
+  it('el error típico: con $70.000 y $60.000 en efectivo, lo digital son $3.333', async () => {
+    const { user } = open({ itemTotal: 70000, cashDiscountRule: RULE_40K })
+    await user.type(amounts()[0], '60000')
+    await user.click(helpButton()!)
+    expect(table().slice(1)).toEqual([
+      ['En débito (sin descuento)', '$ 3.333', '$ 3.333'],
+      ['Total', '$ 70.000', '$ 63.333'],
+    ])
+  })
+
+  it('usa el nombre de cada medio digital', async () => {
+    const { user } = open()
+    await user.click(screen.getByRole('button', { name: /Agregar otro medio/ }))
+    await user.selectOptions(screen.getAllByRole('combobox')[2], 'wallet')
+    await user.type(amounts()[0], '60000')
+    await user.type(amounts()[1], '100000')
+    await user.click(helpButton()!)
+    expect(table()[1]).toEqual(['En débito y billetera virtual (sin descuento)', '$ 233.333', '$ 233.333'])
+    await user.keyboard('{Escape}')
+
+    await user.type(amounts()[2], '133333')
+    await user.click(helpButton()!)
+    expect(table().slice(1, 3)).toEqual([
+      ['En débito (sin descuento)', '$ 100.000', '$ 100.000'],
+      ['En billetera virtual (sin descuento)', '$ 133.333', '$ 133.333'],
+    ])
+  })
+
+  it.each(['54000', '60000'])('si el efectivo cubre todo ($%s) no muestra un resto', async cash => {
+    const { user } = open({ itemTotal: 60000 })
+    await user.type(amounts()[0], cash)
+    expect(textOf(greenLine())).toBe('$ 54.000 en efectivo pagan $ 60.000 de la compra · Descuento por efectivo: $ 6.000')
+    await user.click(helpButton()!)
+    expect(textOf(help())).toContain('el descuento es por toda la compra')
+    expect(table()).toEqual([
+      ['En efectivo (10% menos)', '$ 60.000', '$ 54.000'],
+      ['Total', '$ 60.000', '$ 54.000'],
+    ])
+  })
+
+  it('con seña la muestra aparte, y el total es lo que falta cobrar', async () => {
+    const { user } = open({ depositAmount: 20000 })
+    await user.type(amounts()[0], '60000')
+    await user.click(helpButton()!)
+    expect(table()).toEqual([
+      ['En efectivo (10% menos)', '$ 66.667', '$ 60.000'],
+      ['En débito (sin descuento)', '$ 213.333', '$ 213.333'],
+      ['Seña (sin descuento)', '$ 20.000', 'Ya pagada'],
+      ['Total', '$ 300.000', '$ 273.333'],
+    ])
+    expect(screen.getByRole('button', { name: /Confirmar cobro/ })).toHaveTextContent(/273\.333/)
+  })
+
+  it('con seña y efectivo de más, dice solo el descuento', async () => {
+    const { user } = open({ depositAmount: 20000 })
+    await user.type(amounts()[0], '280000')
+    expect(textOf(greenLine())).toBe('Descuento por efectivo: $ 30.000')
+    expect(helpButton()).not.toBeInTheDocument()
+  })
+
+  it('Enter no confirma el cobro de atrás y Esc vuelve a él', async () => {
+    const { user, onConfirm, onClose } = open({ itemTotal: 60000 })
+    await user.type(amounts()[0], '54000')
+    await user.click(helpButton()!)
+    await user.keyboard('{Enter}')
+    expect(onConfirm).not.toHaveBeenCalled()
+    await user.keyboard('{Escape}')
+    expect(help()).not.toBeInTheDocument()
+    expect(onClose).not.toHaveBeenCalled()
+    expect(screen.getByRole('heading', { name: 'Cobro dividido' })).toBeInTheDocument()
   })
 })

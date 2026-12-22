@@ -2,8 +2,10 @@
  * Pregunta antes de aplicar un descuento a mano en cobro dividido. Se entiende
  * con apuro: dos botones con lo que se va a cobrar, y cuánto efectivo falta.
  */
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { formatARS } from '../lib/datetime'
+import { useBlockPaymentKeys } from '../lib/useBlockPaymentKeys'
+import HelpButton from './HelpButton'
 import SplitDiscountExplanation, { type SplitDiscountCase } from './SplitDiscountExplanation'
 import { Modal, ModalCloseButton, cx } from './ui'
 
@@ -22,18 +24,7 @@ export default function SplitDiscountWarning({ onApply, onClose, ...sale }: Prop
   const title = `¿Cobrar con ${sale.rule.percent}% de descuento?`
   const [explaining, setExplaining] = useState(false)
 
-  // Mientras está abierto, Enter (el del lector también) y las teclas F no llegan al cobro de atrás.
-  useEffect(() => {
-    function onKey(event: KeyboardEvent) {
-      const enter = event.key === 'Enter'
-        && !(event.target instanceof Element && event.target.closest('button') != null)
-      if (!enter && !/^F\d+$/.test(event.key)) return
-      event.preventDefault()
-      event.stopImmediatePropagation()
-    }
-    window.addEventListener('keydown', onKey, true)
-    return () => window.removeEventListener('keydown', onKey, true)
-  }, [])
+  useBlockPaymentKeys()
 
   return (
     <>
@@ -44,15 +35,7 @@ export default function SplitDiscountWarning({ onApply, onClose, ...sale }: Prop
       header={(
         <>
           <h2 className="min-w-0 flex-1 truncate text-base font-semibold tracking-tight text-ink" title={title}>{title}</h2>
-          <button
-            type="button"
-            onClick={() => setExplaining(true)}
-            aria-label="¿Por qué cambia el precio?"
-            title="¿Por qué cambia el precio?"
-            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-line text-sm font-semibold text-muted hover:bg-hover hover:text-ink"
-          >
-            ?
-          </button>
+          <HelpButton label="¿Por qué cambia el precio?" onClick={() => setExplaining(true)} />
           <ModalCloseButton onClick={onClose} />
         </>
       )}

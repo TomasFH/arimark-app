@@ -10,9 +10,12 @@ import NumericInput from './NumericInput'
 import BagsPanel from './BagsPanel'
 import SurchargeControl from './SurchargeControl'
 import SplitDiscountWarning from './SplitDiscountWarning'
+import CashDiscountExplanation, { CASH_DISCOUNT_HELP } from './CashDiscountExplanation'
+import HelpButton from './HelpButton'
 import { TOOLBAR_ACTIVE, TOOLBAR_BUTTON, TOOLBAR_IDLE } from './toolbarButtonClasses'
 import { parseNumericInput, formatIntegerWithDots } from '../lib/numericInput'
 import { formatARS } from '../lib/datetime'
+import { splitCashBreakdown } from '../lib/splitCashDiscount'
 import type { ProductRow, SalePaymentPayload } from '../types/hw-api'
 import { Button, Modal, ModalCloseButton, cx, useModalDismiss } from './ui'
 
@@ -167,6 +170,7 @@ export default function PaymentModal({
   const [exceptionDiscount, setExceptionDiscount] = useState(false)
   /** Aviso abierto antes de aplicar un descuento a mano en cobro dividido. */
   const [askException, setAskException] = useState(false)
+  const [explainCash, setExplainCash] = useState(false)
   const [applyPercentText, setApplyPercentText] = useState(() => String(rule.percent))
   const [exceptionPercentText, setExceptionPercentText] = useState(() => String(rule.percent))
 
@@ -267,7 +271,19 @@ export default function PaymentModal({
   const discountOnDigital = mode === 'split' && exceptionActive && quote.eligible
     && splitCashAmount < quote.amountDue
   const showSplitMinCash = splitMinCash != null && !showApplyControl && !exceptionActive
-  const discountHint = !discountAllowed
+  /** Descuento que salió solo en cobro dividido: es únicamente por la parte en efectivo. */
+  const splitCashDiscount = mode === 'split' && showApplyControl && applyDiscount && quote.discountAmount > 0
+  const cashBreakdown = splitCashDiscount
+    ? splitCashBreakdown({
+        quote,
+        itemTotal,
+        deposit: depositAmount,
+        digitalRows: rows
+          .filter(r => r.method !== 'cash')
+          .map(r => ({ name: METHOD_LABELS[r.method].toLowerCase(), amount: parseNumericInput(r.amount) ?? 0 })),
+      })
+    : null
+  const discountHint = !discountAllowed || (mode === 'split' && showApplyControl)
     ? null
     : quote.eligible
     ? {
@@ -640,6 +656,15 @@ export default function PaymentModal({
         <p className="text-sm text-muted">
           {applyPercent}% de descuento desde <strong className="font-semibold text-ink">{formatARS(splitMinCash.cash)}</strong> en efectivo
         </p>
+      )}
+      {splitCashDiscount && (
+        <div className="flex min-w-0 items-center gap-2">
+          <p className="min-w-0 text-sm text-success-ink">
+            {cashBreakdown && `${formatARS(cashBreakdown.cashPays)} en efectivo pagan ${formatARS(cashBreakdown.cashCovers)} de la compra · `}
+            <span className="font-semibold">Descuento por efectivo: {formatARS(quote.discountAmount)}</span>
+          </p>
+          {cashBreakdown && <HelpButton label={CASH_DISCOUNT_HELP} onClick={() => setExplainCash(true)} />}
+        </div>
       )}
       {discountHint != null && (
         <p className={cx('text-sm', discountOnDigital ? 'text-danger-ink' : 'text-success-ink')}>
@@ -1023,6 +1048,9 @@ export default function PaymentModal({
       )}
       {saleOptions}
     </Modal>
+    {explainCash && cashBreakdown && (
+      <CashDiscountExplanation breakdown={cashBreakdown} onClose={() => setExplainCash(false)} />
+    )}
     {askException && (
       <SplitDiscountWarning
         rule={rule}
