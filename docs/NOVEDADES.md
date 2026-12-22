@@ -25,10 +25,15 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 - **Se ven los kilos de todas las medias.** Antes, si una visita traía muchas medias, los pesos se cortaban. Ahora se ven todos, en un recuadro gris aparte, para no confundirlos con el total de kilos.
 - **Letra más grande en Mercadería, Gastos y Fiados.** Antes las listas se leían chicas al lado de las tarjetas. Ahora la letra es más grande sin tocar el zoom y los nombres largos usan dos renglones si hace falta.
 
+### Cerrar caja
+
+- **Todo a la vista, en dos paneles.** Antes era una columna angosta en el medio y había que bajar. Ahora, a la izquierda, lo que pasó en el turno; a la derecha, la entrega, cuánto queda en la caja y las notas, con los botones siempre visibles.
+- **El contador de billetes aparece solo si se pide.** Antes ocupaba media pantalla aunque no se usara. Ahora se abre con «Contar billetes».
+
 ### Caja cerrada
 
 - **Se ve enseguida si la caja dio bien.** Antes, al terminar de cerrar el turno salía una ventana angosta con unas 25 líneas iguales. Ahora ocupa toda la pantalla: a la derecha, en grande, si dio bien, faltó o sobró, con la cuenta debajo; a la izquierda, el resto del turno en tarjetas. Está toda la información de antes.
-- **La imagen del cierre se copia sola.** Antes había que sacar la captura a mano. Ahora, al aparecer «Caja cerrada», queda copiada: se abre WhatsApp y se pega con Ctrl + V. Reemplaza lo último que se haya copiado.
+- **La imagen del cierre se copia sola.** Antes había que sacar la captura a mano. Ahora, al aparecer «Caja cerrada», queda copiada, lista para pegar en WhatsApp. Reemplaza lo último que se haya copiado.
 - **«Entrega» en lugar de «A los dueños».** «Entregado al cerrar» es lo que se entrega en ese momento; «Total entregado» suma también las entregas parciales y el efectivo por digital.
 
 ### Historial de turnos
@@ -39,11 +44,13 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 - **«Dio bien» va en verde.** Antes era gris. «Sobró» sigue en amarillo y «Faltó» en rojo.
 - **«Controlar talones» es un botón arriba a la derecha.** Antes era un texto chico que se pasaba por alto.
 - **«Corregir cierre» se abre en una ventana aparte.** Antes los campos aparecían en medio del detalle.
+- **La etiqueta corregida queda al lado de «Corregido:».** Antes podía caer al renglón de abajo.
 
 ### Pagar sueldos
 
 - **Los empleados a la izquierda y el elegido a la derecha.** Antes era una ventana angosta con todos uno abajo del otro. Ahora se ve el sueldo, los vales, el neto y el botón para pagar. Si tiene muchos vales, se ven los 3 más nuevos y un botón muestra todos.
 - **«Anular pago» se ve mejor en modo oscuro.**
+- **Los botones dicen «Semana anterior» y «Semana siguiente».** Antes eran solo dos flechas. Ya no está «Actualizar»: al abrir la ventana se lee siempre lo último.
 
 ### Registrar pedido
 
@@ -59,6 +66,7 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 - **Si falta un dato al guardar, lo marca en rojo y lo explica.**
 - **En la ficha solo se mueve la lista de vales.** El sueldo queda fijo arriba y «Eliminar» abajo. Antes se veían como mucho 30 vales, empezando por los más viejos; ahora están todos, con el último arriba.
 - **«Dar acceso al celular» no aparece por ahora.** Tampoco se pide el email al crear un carnicero.
+- **Filtro por local.** Quien trabaja en todos los locales aparece en cualquiera. Si se busca a alguien de otro local, lo avisa y ofrece «Ver todos».
 
 ### Gestión de locales
 
@@ -72,6 +80,7 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 ### Consultar turno
 
 - **Las ventas ya no se ven por detrás del encabezado.** Antes, al bajar en la lista, las filas asomaban arriba de «Hora, Ítems, Medio…». Ahora quedan tapadas.
+- **En Gastos ya no está la flechita para actualizar.** Se lee al abrir la ventana.
 
 ### Cebo
 
@@ -85,6 +94,7 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 - **Colores en los estados.** Pendiente en amarillo, Confirmado en verde, Con diferencia en rojo y Cancelado en gris. Antes eran todos iguales.
 - **No se puede mandar de un local al mismo local.** «Llega a» solo ofrece los otros locales y, si hay uno solo, lo completa. Si falta un dato al guardar, la app lleva a ese campo y dice qué falta.
 - **La pantalla ya no se estira.** Antes, el formulario y todos los envíos de la semana iban uno abajo del otro en una columna angosta. Ahora a la izquierda se carga el envío y a la derecha está la lista de la semana, que se desplaza sola, con «Todos» o solo los «Pendientes».
+- **Ya no está «Actualizar».** Al entrar se lee siempre lo último de la semana.
 
 ### Vales
 
@@ -107,6 +117,7 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 - **La venta cargada ya no se pierde al ir a otra pantalla.** Antes, si había productos cargados y se entraba a «Cerrar caja», Historial, Mercadería recibida o Entre locales, al volver la venta estaba vacía. Ahora, al volver, sigue todo como estaba.
 - **Ticket sin PLU: la misma ventanita que el precio especial.** Antes, al elegir el producto de un ticket sin PLU, la app calculaba los kilos con el precio de lista; si el carnicero había tipeado otro precio en la balanza, los kilos quedaban mal (la plata sí daba bien). Ahora, al elegir el producto se abre «Precio de esta venta», la misma ventana del PLU de precio especial, con el precio de lista ya puesto. Si coincide con el del papel, Enter; si no, se escribe el precio por kilo del ticket y los kilos salen bien. «Cancelar» deja la línea sin producto, como antes.
 - **Si hay un ticket sin producto, Cobrar explica por qué no se puede.** Antes, al apretar F1 se repetía el mismo texto en un recuadro rojo. Ahora sale un aviso arriba.
+- **«Asignar producto» se ve más grande y en rojo.** Al intentar cobrar sin producto, el cursor va directo ahí.
 
 ### Efectivo por digital
 
