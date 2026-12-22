@@ -42,7 +42,7 @@ export default function BillCountGrid({
     <div className={`bg-raised rounded-xl border border-line ${twoColumns ? 'space-y-3 p-4' : 'space-y-4 p-5'}${className ? ` ${className}` : ''}`}>
       <div className="flex items-center justify-between flex-wrap gap-2">
         <div className={twoColumns ? 'min-w-0 flex-1' : 'min-w-0'}>
-          <h2 className="text-sm font-semibold text-muted uppercase tracking-wider">{title}</h2>
+          <h2 className="text-sm font-semibold text-ink">{title}</h2>
           {subtitle && (
             <p className={twoColumns ? 'mt-0.5 truncate text-xs text-muted' : 'text-xs text-muted mt-0.5'} title={subtitle}>{subtitle}</p>
           )}
@@ -53,7 +53,7 @@ export default function BillCountGrid({
             onClick={() => onModeChange('quantity')}
             className={`px-3 py-1.5 transition-colors ${
               mode === 'quantity'
-                ? 'bg-input text-white'
+                ? 'bg-input font-semibold text-ink'
                 : 'bg-app text-muted hover:bg-hover'
             }`}
           >
@@ -64,7 +64,7 @@ export default function BillCountGrid({
             onClick={() => onModeChange('total')}
             className={`px-3 py-1.5 transition-colors ${
               mode === 'total'
-                ? 'bg-input text-white'
+                ? 'bg-input font-semibold text-ink'
                 : 'bg-app text-muted hover:bg-hover'
             }`}
           >
@@ -106,8 +106,8 @@ export default function BillCountGrid({
                       onChange={v => onUpdate(row.denomination, 'quantity', v)}
                       placeholder="0"
                       className={twoColumns
-                        ? 'w-16 shrink-0 rounded-lg border border-line-strong bg-app px-2 py-1.5 text-center text-sm text-white placeholder:text-muted focus:border-line-accent focus:outline-none'
-                        : 'w-20 rounded-lg border border-line-strong bg-app px-2 py-1.5 text-sm text-white placeholder:text-muted focus:outline-none focus:border-line-accent text-center'}
+                        ? 'w-16 shrink-0 rounded-lg border border-line-strong bg-app px-2 py-1.5 text-center text-sm text-ink placeholder:text-muted focus:border-line-accent focus:outline-none'
+                        : 'w-20 rounded-lg border border-line-strong bg-app px-2 py-1.5 text-sm text-ink placeholder:text-muted focus:outline-none focus:border-line-accent text-center'}
                     />
                     <span className="text-xs text-muted min-w-0 flex-1 text-right truncate" title={lineLabel || undefined}>
                       {lineLabel}
@@ -120,15 +120,15 @@ export default function BillCountGrid({
                       value={row.total}
                       onChange={v => onUpdate(row.denomination, 'total', v)}
                       placeholder="0"
-                      className={`${twoColumns ? 'min-w-0 flex-1' : 'flex-1'} rounded-lg border bg-app px-2 py-1.5 text-sm text-white placeholder:text-muted focus:outline-none ${
-                        row.totalError ? 'border-red-500 focus:border-red-400' : 'border-line-strong focus:border-line-accent'
+                      className={`${twoColumns ? 'min-w-0 flex-1' : 'flex-1'} rounded-lg border bg-app px-2 py-1.5 text-sm text-ink placeholder:text-muted focus:outline-none ${
+                        row.totalError ? 'border-danger' : 'border-line-strong focus:border-line-accent'
                       }`}
                     />
                   </>
                 )}
               </div>
               {row.totalError && (
-                <p className={`text-xs text-red-400 ${twoColumns ? 'pl-20' : 'pl-[6.5rem]'}`}>{row.totalError}</p>
+                <p className={`text-xs text-danger-ink ${twoColumns ? 'pl-20' : 'pl-[6.5rem]'}`}>{row.totalError}</p>
               )}
             </div>
           )
@@ -138,15 +138,15 @@ export default function BillCountGrid({
       <div className="pt-2 border-t border-line space-y-2">
         <div className="flex justify-between text-sm">
           <span className="text-muted">Total contado en caja</span>
-          <span className="font-semibold text-white">{fmt(countedTotal)}</span>
+          <span className="font-semibold text-ink">{fmt(countedTotal)}</span>
         </div>
         {showExpectedDiff && expectedTotal != null && (
           <div className={`rounded-lg px-4 py-2.5 text-sm font-semibold ${
             diff === 0
               ? 'bg-success/15 text-success'
               : diff > 0
-                ? 'bg-blue-900/40 text-blue-300'
-                : 'bg-red-900/40 text-red-300'
+                ? 'bg-warning-soft text-warning'
+                : 'bg-danger-soft text-danger-ink'
           }`}
           >
             {diff === 0

@@ -53,7 +53,8 @@ function pushIfAny(lines: CloseRecapLine[], label: string, amount: number, inden
   if (amount > 0) lines.push({ label, value: formatRecapMoney(amount), indent })
 }
 
-export interface CloseRecapInput {
+/** Lo que pasó en el turno: no cambia con lo que se escribe al cerrar. */
+export interface ShiftFigures {
   shiftType: 'morning' | 'evening'
   salesCount: number
   totalRevenue: number
@@ -84,6 +85,9 @@ export interface CloseRecapInput {
   totalProviderAccountSales?: number
   /** Entregas parciales durante el turno. Ya están restadas del efectivo esperado. */
   partialDeliveredTotal?: number
+}
+
+export interface CloseRecapInput extends ShiftFigures {
   /** Lo entregado al cerrar (sin las parciales). */
   deliveredAmount: number
   deliveredTo: string
@@ -106,7 +110,7 @@ function recapResult(diff: number, margin: number): CloseRecapResult {
     : { kind: 'short', title: 'Faltó', detail: amount }
 }
 
-function salesLines(input: CloseRecapInput): CloseRecapLine[] {
+function salesLines(input: ShiftFigures): CloseRecapLine[] {
   const lines: CloseRecapLine[] = [
     { label: methodLabel('Efectivo', input.cashSaleCount), value: formatRecapMoney(input.totalCashSales) },
   ]
@@ -140,7 +144,7 @@ function deliveryLines(input: CloseRecapInput, deliveredLabel: string): CloseRec
   return lines
 }
 
-function movementLines(input: CloseRecapInput): CloseRecapLine[] {
+function movementLines(input: ShiftFigures): CloseRecapLine[] {
   const lines: CloseRecapLine[] = []
   pushIfAny(lines, 'Gastos', input.totalExpenses)
   pushIfAny(lines, 'Ingresos', input.totalCashInjects)
@@ -148,7 +152,7 @@ function movementLines(input: CloseRecapInput): CloseRecapLine[] {
   return lines
 }
 
-function debtAndDepositLines(input: CloseRecapInput): CloseRecapLine[] {
+function debtAndDepositLines(input: ShiftFigures): CloseRecapLine[] {
   const lines: CloseRecapLine[] = []
   if (input.debtsCount > 0) {
     lines.push({ label: `Fiados (${input.debtsCount})`, value: formatRecapMoney(input.totalDebts) })
@@ -164,6 +168,15 @@ function debtAndDepositLines(input: CloseRecapInput): CloseRecapLine[] {
     pushIfAny(lines, 'Señas crédito', input.totalCreditDeposits, true)
   }
   return lines
+}
+
+/** Las tarjetas del turno mientras se cierra. La entrega va aparte, porque se está escribiendo. */
+export function buildShiftFigureGroups(input: ShiftFigures): CloseRecapGroup[] {
+  return [
+    { title: `Ventas (${input.salesCount})`, lines: salesLines(input) },
+    { title: 'Otros movimientos', lines: movementLines(input) },
+    { title: 'Fiados y señas', lines: debtAndDepositLines(input) },
+  ].filter(group => group.lines.length > 0)
 }
 
 export function buildCloseShiftRecap(input: CloseRecapInput): CloseShiftRecap {

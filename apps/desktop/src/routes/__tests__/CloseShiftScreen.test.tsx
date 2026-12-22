@@ -121,7 +121,11 @@ describe('CloseShiftScreen — monto que queda', () => {
     await screen.findByRole('heading', { name: 'Cerrar caja' })
 
     const left = screen.getByLabelText('Queda en la caja')
+    // El contador no ocupa lugar hasta que se pide, y al esconderlo no se pierde lo contado.
+    expect(screen.queryByText('$1.000')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Contar billetes' }))
     await user.type(billQuantityInput('$1.000'), '2')
+    await user.click(screen.getByRole('button', { name: 'Ocultar contador' }))
     expect(left).toHaveValue('2.000')
 
     await user.clear(left)
@@ -140,6 +144,7 @@ describe('CloseShiftScreen — monto que queda', () => {
     render(<CloseShiftScreen onConfirmed={vi.fn()} onCancel={() => {}} />)
     await screen.findByRole('heading', { name: 'Cerrar caja' })
 
+    await user.click(screen.getByRole('button', { name: 'Contar billetes' }))
     await user.type(billQuantityInput('$1.000'), '2')
     expect(screen.getByLabelText('Queda en la caja')).toHaveValue('2.000')
 
