@@ -4,10 +4,11 @@
  * y el resto de dispositivos vean el mismo estado. Los eliminados se muestran
  * en una sección colapsable.
  */
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import StoreHoursScheduleEditor from '../components/StoreHoursScheduleEditor'
 import CashMarginSetting from '../components/CashMarginSetting'
-import { Button, Modal, ModalCloseButton } from '../components/ui'
+import { AdminSectionHeader } from '../components/AdminSectionHeader'
+import { Button, Modal } from '../components/ui'
 import type { StoreRow } from '../types/hw-api'
 import {
   editorScheduleFromStore,
@@ -37,6 +38,8 @@ export default function StoreManagementScreen({ onBack }: Props) {
   const [formSchedule, setFormSchedule] = useState<StoreHoursBlock[]>([])
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
+  const [nameMissing, setNameMissing] = useState(false)
+  const nameRef = useRef<HTMLInputElement>(null)
 
   // Feedback de guardado exitoso (solo para edición, no para creación)
 
@@ -61,6 +64,7 @@ export default function StoreManagementScreen({ onBack }: Props) {
     setFormAddress('')
     setFormSchedule(editorScheduleFromStore(null))
     setSaveError(null)
+    setNameMissing(false)
     setModal({ mode: 'create' })
   }
 
@@ -69,13 +73,14 @@ export default function StoreManagementScreen({ onBack }: Props) {
     setFormAddress(store.address ?? '')
     setFormSchedule(editorScheduleFromStore(store))
     setSaveError(null)
+    setNameMissing(false)
     setModal({ mode: 'edit', store })
   }
 
   async function handleSave(e: React.FormEvent) {
     e.preventDefault()
     const name = formName.trim()
-    if (!name) { setSaveError('El nombre del local es obligatorio.'); return }
+    if (!name) { setNameMissing(true); nameRef.current?.focus(); return }
 
     setSaving(true)
     setSaveError(null)
@@ -141,114 +146,71 @@ export default function StoreManagementScreen({ onBack }: Props) {
   const listed = showDeleted ? deletedStores : activeStores
 
   return (
-    <>
-    <Modal
-      open
-      onClose={onBack}
-      size="lg"
-      frame="hug"
-      header={(
-        <div className="flex min-w-0 flex-1 items-center gap-3">
-          <div className="min-w-0 flex-1">
-            <h2 className="truncate text-base font-semibold text-ink">Locales</h2>
-            <p className="truncate text-xs text-muted">Nombre, dirección y horario</p>
-          </div>
-          {!showDeleted && (
-            <Button type="button" size="sm" onClick={openCreate}>+ Nuevo</Button>
-          )}
-          <ModalCloseButton onClick={onBack} />
-        </div>
-      )}
-    >
-        <CashMarginSetting />
-        <div className="mb-4 grid grid-cols-2 rounded-xl bg-app p-1" role="tablist" aria-label="Estado de los locales">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={!showDeleted}
-            onClick={() => setShowDeleted(false)}
-            className={`rounded-lg py-2 text-sm font-semibold transition-colors ${
-              !showDeleted ? 'bg-panel text-ink shadow-[0_1px_2px_rgba(28,28,30,0.12)]' : 'text-muted hover:text-ink'
-            }`}
-          >
-            Activos
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={showDeleted}
-            onClick={() => setShowDeleted(true)}
-            className={`rounded-lg py-2 text-sm font-semibold transition-colors ${
-              showDeleted ? 'bg-panel text-ink shadow-[0_1px_2px_rgba(28,28,30,0.12)]' : 'text-muted hover:text-ink'
-            }`}
-          >
-            Eliminados
-          </button>
-        </div>
-
-        {loading && <p className="text-sm text-muted">Cargando…</p>}
-        {error && <p className="text-sm text-danger">{error}</p>}
-
-        {!loading && !error && (
+    <div className="flex h-full min-h-0 flex-1 flex-col bg-app text-ink">
+      <AdminSectionHeader
+        title="Locales"
+        onBack={onBack}
+        actions={(
           <>
-            <div className="overflow-hidden rounded-2xl border border-line bg-panel">
-              {listed.length === 0 && (
-                <p className="px-4 py-8 text-center text-sm text-muted">
-                  {showDeleted ? 'No hay locales eliminados.' : 'No hay locales activos.'}
-                </p>
-              )}
-              {listed.map(store => (
-                <div
-                  key={store.id}
-                  className="flex min-w-0 items-center gap-3 border-b border-line px-4 py-3 last:border-b-0"
+            <div className="grid grid-cols-2 rounded-xl bg-app p-1" role="tablist" aria-label="Estado de los locales">
+              {([[false, 'Activos'], [true, 'Eliminados']] as const).map(([deleted, label]) => (
+                <button
+                  key={label}
+                  type="button"
+                  role="tab"
+                  aria-selected={showDeleted === deleted}
+                  onClick={() => setShowDeleted(deleted)}
+                  className={`rounded-lg px-3 py-1 text-sm font-semibold transition-colors ${
+                    showDeleted === deleted ? 'bg-panel text-ink shadow-[0_1px_2px_rgba(28,28,30,0.12)]' : 'text-muted hover:text-ink'
+                  }`}
                 >
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <p className={`font-medium truncate ${showDeleted ? 'text-muted' : 'text-ink'}`} title={store.name}>{store.name}</p>
-                      {showDeleted && (
-                        <span className="shrink-0 text-[10px] bg-raised text-muted px-1.5 py-0.5 rounded-full">Eliminado</span>
-                      )}
-                    </div>
-                    {store.address && (
-                      <p className="text-sm text-muted truncate" title={store.address}>
-                        {store.address}
-                      </p>
-                    )}
-                    {formatWeekScheduleSummary(store) && (
-                      <p className="text-xs text-muted mt-0.5 truncate" title={formatWeekScheduleSummary(store)}>
-                        {formatWeekScheduleSummary(store)}
-                      </p>
-                    )}
-                  </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    <button
-                      onClick={() => openEdit(store)}
-                      className="px-3 py-1.5 text-xs rounded-lg border border-line text-ink hover:bg-hover hover:text-ink transition-colors"
-                    >
-                      Editar
-                    </button>
-                    {showDeleted ? (
-                      <button
-                        onClick={() => void handleRestore(store)}
-                        className="px-3 py-1.5 text-xs rounded-lg border border-line text-muted hover:bg-hover hover:text-ink transition-colors"
-                      >
-                        Restaurar
-                      </button>
-                    ) : (
-                      <button
-                        onClick={() => openDeleteConfirm(store)}
-                        className="rounded-lg border border-line px-3 py-1.5 text-xs text-danger transition-colors hover:bg-danger/10"
-                      >
-                        Eliminar
-                      </button>
-                    )}
-                  </div>
-                </div>
+                  {label}
+                </button>
               ))}
             </div>
+            {!showDeleted && (
+              <Button type="button" size="sm" onClick={openCreate}>+ Nuevo</Button>
+            )}
           </>
         )}
-    </Modal>
+      />
+
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="mx-auto grid w-full max-w-[1600px] grid-cols-[minmax(0,2fr)_minmax(0,1fr)] items-start gap-4 px-6 py-5">
+          <div className="grid min-w-0 grid-cols-2 gap-4">
+            {loading && <p className="col-span-2 text-base text-muted">Cargando…</p>}
+            {error && <p className="col-span-2 text-base text-danger">{error}</p>}
+            {!loading && !error && listed.length === 0 && (
+              <p className="col-span-2 py-8 text-center text-base text-muted">
+                {showDeleted ? 'No hay locales eliminados.' : 'No hay locales activos.'}
+              </p>
+            )}
+            {!loading && !error && listed.map(store => {
+              const hours = formatWeekScheduleSummary(store)
+              return (
+                <article key={store.id} className="flex h-full min-h-52 min-w-0 flex-col rounded-2xl border border-line bg-panel p-4">
+                  <h2 className={`truncate text-lg font-semibold ${showDeleted ? 'text-muted' : 'text-ink'}`} title={store.name}>{store.name}</h2>
+                  {store.address && (
+                    <p className="truncate text-base text-muted" title={store.address}>{store.address}</p>
+                  )}
+                  {hours && (
+                    <p className="mt-1 line-clamp-3 text-sm text-muted" title={hours}>{hours}</p>
+                  )}
+                  <div className="mt-auto flex flex-wrap gap-2 pt-3">
+                    <Button size="sm" variant="secondary" onClick={() => openEdit(store)}>Editar</Button>
+                    {showDeleted ? (
+                      <Button size="sm" variant="secondary" onClick={() => void handleRestore(store)}>Restaurar</Button>
+                    ) : (
+                      <Button size="sm" variant="secondary" className="!text-danger" onClick={() => openDeleteConfirm(store)}>Eliminar</Button>
+                    )}
+                  </div>
+                </article>
+              )
+            })}
+          </div>
+          <CashMarginSetting />
+        </div>
+      </div>
 
       {/* Modal crear / editar */}
       {modal && (
@@ -264,7 +226,7 @@ export default function StoreManagementScreen({ onBack }: Props) {
               <Button type="button" variant="secondary" className="mr-auto" onClick={() => setModal(null)} disabled={saving}>
                 Cancelar
               </Button>
-              <Button type="submit" form="store-form" loading={saving} disabled={!formName.trim()}>
+              <Button type="submit" form="store-form" loading={saving}>
                 {saving ? 'Guardando…' : modal.mode === 'create' ? 'Crear local' : 'Guardar'}
               </Button>
             </>
@@ -272,16 +234,22 @@ export default function StoreManagementScreen({ onBack }: Props) {
         >
             <form id="store-form" onSubmit={e => void handleSave(e)} className="space-y-4">
               <div className="space-y-1">
-                <label className="text-sm text-muted">Nombre del local *</label>
+                <label className="text-sm text-muted" htmlFor="store-name">Nombre del local *</label>
                 <input
+                  id="store-name"
+                  ref={nameRef}
                   type="text"
+                  aria-invalid={nameMissing || undefined}
                   value={formName}
-                  onChange={e => setFormName(e.target.value)}
+                  onChange={e => { setFormName(e.target.value); setNameMissing(false) }}
                   maxLength={100}
                   placeholder="Ej: Local Centro"
-                  className="w-full bg-input border border-line-strong rounded-lg px-3 py-2 text-ink placeholder:text-muted focus:outline-none focus:border-line-accent"
+                  className={`w-full bg-input border rounded-lg px-3 py-2 text-ink placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-accent/30 ${
+                    nameMissing ? 'border-danger' : 'border-line-strong'
+                  }`}
                   autoFocus
                 />
+                {nameMissing && <p className="text-sm text-danger">El nombre del local es obligatorio.</p>}
               </div>
 
               <div className="space-y-1">
@@ -331,6 +299,6 @@ export default function StoreManagementScreen({ onBack }: Props) {
             {actionError && <p className="mt-3 text-sm text-danger">{actionError}</p>}
         </Modal>
       )}
-    </>
+    </div>
   )
 }
