@@ -5,6 +5,7 @@ import path from 'path'
 import log from 'electron-log'
 import { registerAllHandlers } from './ipc/index'
 import { attachQuitConfirm } from './ipc/appQuit.handler'
+import { watchStaleMainProcess } from './devStaleNotice'
 import { startAppConnectionWatch } from './licensing/connectionWatchSetup'
 import { applyInitialZoom, applyWindowChrome, hookZoomShortcuts, readSettings, windowBackgroundForScheme } from './ipc/uiSettings.handler'
 import { initHardwareManager, getHardwareManager } from './hardware/hardwareManager'
@@ -70,6 +71,13 @@ function createWindow(): BrowserWindow {
     applyInitialZoom()
   })
   hookZoomShortcuts(win.webContents)
+  if (isDev && !app.isPackaged) {
+    // __dirname es dist-electron/electron.
+    watchStaleMainProcess(win, [
+      path.join(__dirname, '..'),
+      path.join(__dirname, '../../../../packages/shared/dist-cjs'),
+    ])
+  }
 
   const devServerUrl = process.env['VITE_DEV_SERVER_URL']
   if (isDev && devServerUrl) {
