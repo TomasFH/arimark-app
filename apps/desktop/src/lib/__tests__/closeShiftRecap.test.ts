@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { buildCloseShiftRecapLines, formatRecapMoney, type CloseRecapInput } from '../closeShiftRecap'
+import { buildCloseShiftRecap, formatRecapMoney, type CloseRecapInput, type CloseRecapLine } from '../closeShiftRecap'
 
 function base(over: Partial<CloseRecapInput> = {}): CloseRecapInput {
   return {
@@ -31,92 +31,113 @@ function base(over: Partial<CloseRecapInput> = {}): CloseRecapInput {
   }
 }
 
-describe('buildCloseShiftRecapLines', () => {
-  it('suma las entregas parciales al total a los dueños', () => {
-    expect(buildCloseShiftRecapLines(base()).some(l => l.label === 'Entregas parciales')).toBe(false)
-    const lines = buildCloseShiftRecapLines(base({ partialDeliveredTotal: 3_000, deliveredAmount: 2_000, sobreAparteTotal: 500 }))
-    expect(lines.find(l => l.label === 'Entregas parciales')?.value).toBe(formatRecapMoney(3_000))
-    expect(lines.find(l => l.label === 'Total a los dueños')?.value).toBe(formatRecapMoney(5_500))
+/** Todas las líneas, sin importar en qué tarjeta caen. */
+function allLines(over: Partial<CloseRecapInput> = {}): CloseRecapLine[] {
+  const recap = buildCloseShiftRecap(base(over))
+  return [...recap.groups.flatMap(g => g.lines), ...recap.account, recap.left]
+}
+
+function valueOf(lines: CloseRecapLine[], label: string): string | undefined {
+  return lines.find(l => l.label === label)?.value
+}
+
+describe('buildCloseShiftRecap', () => {
+  it('un turno simple muestra solo Ventas, el esperado y lo que queda', () => {
+    const recap = buildCloseShiftRecap(base())
+    expect(recap.shiftLabel).toBe('Turno mañana')
+    expect(recap.groups.map(g => g.title)).toEqual(['Ventas (3)'])
+    expect(recap.groups[0]?.lines.map(l => l.label)).toEqual(['Efectivo', 'Total vendido'])
+    expect(recap.account).toEqual([{ label: 'Efectivo esperado', value: formatRecapMoney(15_000) }])
+    expect(recap.left.value).toBe(formatRecapMoney(0))
+    expect(recap.notes).toBe('')
   })
 
-  it('muestra lo vendido a cuenta de proveedor en su línea, solo si hubo', () => {
-    expect(buildCloseShiftRecapLines(base()).some(l => l.label === 'A cuenta de proveedor')).toBe(false)
-    const lines = buildCloseShiftRecapLines(base({ totalProviderAccountSales: 200_000 }))
-    expect(lines.find(l => l.label === 'A cuenta de proveedor')?.value).toBe(formatRecapMoney(200_000))
-    expect(lines.find(l => l.label === 'Efectivo esperado')?.value).toBe(formatRecapMoney(15000))
+  it('suma las entregas parciales y el efectivo por digital al total a los dueños', () => {
+    const recap = buildCloseShiftRecap(base({ partialDeliveredTotal: 3_000, deliveredAmount: 2_000, sobreAparteTotal: 500 }))
+    const owners = recap.groups.find(g => g.title === 'A los dueños')?.lines ?? []
+    expect(valueOf(owners, 'Monto entregado')).toBe(formatRecapMoney(2_000))
+    expect(valueOf(owners, 'Entregas parciales')).toBe(formatRecapMoney(3_000))
+    expect(valueOf(owners, 'Efectivo por digital')).toBe(formatRecapMoney(500))
+    expect(valueOf(owners, 'Total a los dueños')).toBe(formatRecapMoney(5_500))
   })
 
-  it('siempre incluye turno, ventas, total y efectivo esperado', () => {
-    const lines = buildCloseShiftRecapLines(base())
-    expect(lines.find(l => l.label === 'Turno')?.value).toBe('Mañana')
-    expect(lines.find(l => l.label === 'Ventas')?.value).toBe('3')
-    expect(lines.find(l => l.label === 'Total vendido')?.value).toBe(formatRecapMoney(10000))
-    expect(lines.find(l => l.label === 'Efectivo esperado')?.tone).toBe('emphasis')
-  })
-
-  it('omite medios en cero y agrega diferencia de arqueo', () => {
-    const empty = buildCloseShiftRecapLines(base())
-    expect(empty.some(l => l.label.includes('Débito'))).toBe(false)
-
-    const withDiff = buildCloseShiftRecapLines(base({
-      totalDebitSales: 2000,
-      countedRegister: 14000,
-      diff: -1000,
+  it('la entrega al cerrar arma la cuenta y, sola, no repite la tarjeta de los dueños', () => {
+    const recap = buildCloseShiftRecap(base({
+      deliveredAmount: 5_000, deliveredTo: 'Marcos', countedRegister: 9_000, diff: -1_000,
     }))
-    expect(withDiff.find(l => l.label === 'Cobrado digital')?.value).toBe(formatRecapMoney(2000))
-    expect(withDiff.find(l => l.label === 'Débito')?.indent).toBe(true)
-    expect(withDiff.find(l => l.label === 'Faltó')?.tone).toBe('bad')
-
-    const zeroLeft = buildCloseShiftRecapLines(base({ countedRegister: 0, diff: -15000 }))
-    expect(zeroLeft.find(l => l.label === 'Queda en la caja')?.value).toBe(formatRecapMoney(0))
-    expect(zeroLeft.find(l => l.label === 'Faltó')?.value).toBe(formatRecapMoney(15000))
+    expect(recap.account).toEqual([
+      { label: 'Efectivo esperado', value: formatRecapMoney(15_000) },
+      { label: 'Entregado a Marcos', value: `− ${formatRecapMoney(5_000)}`, freeText: true },
+      { label: 'Debería quedar', value: formatRecapMoney(10_000), total: true },
+    ])
+    expect(recap.groups.some(g => g.title === 'A los dueños')).toBe(false)
   })
 
-  it('muestra caja cuadrada y entrega', () => {
-    const lines = buildCloseShiftRecapLines(base({
-      deliveredAmount: 5000,
-      deliveredTo: 'Admin',
-      countedRegister: 10000,
-      diff: 0,
-      notes: 'Todo ok',
-    }))
-    expect(lines.find(l => l.label === 'Entregado a Admin')).toBeTruthy()
-    expect(lines.find(l => l.label === 'Caja')?.value).toBe('Dio bien')
-    expect(lines.find(l => l.label === 'Notas')?.value).toBe('Todo ok')
+  it('muestra lo vendido a cuenta de proveedor, solo si hubo', () => {
+    expect(valueOf(allLines(), 'A cuenta de proveedor')).toBeUndefined()
+    const lines = allLines({ totalProviderAccountSales: 200_000 })
+    expect(valueOf(lines, 'A cuenta de proveedor')).toBe(formatRecapMoney(200_000))
+    expect(valueOf(lines, 'Efectivo esperado')).toBe(formatRecapMoney(15_000))
   })
 
-  it('incluye gastos, ingresos, fiados, señas y sobrante', () => {
-    const lines = buildCloseShiftRecapLines(base({
+  it.each([
+    { diff: 0, cashMargin: undefined, expected: { kind: 'ok', title: 'Dio bien' } },
+    { diff: -300, cashMargin: 500, expected: { kind: 'ok', title: 'Dio bien', detail: 'Faltaron $300' } },
+    { diff: 500, cashMargin: 500, expected: { kind: 'ok', title: 'Dio bien', detail: 'Sobraron $500' } },
+    { diff: 501, cashMargin: 500, expected: { kind: 'over', title: 'Sobró', detail: '$501' } },
+    { diff: -501, cashMargin: 500, expected: { kind: 'short', title: 'Faltó', detail: '$501' } },
+    { diff: -1, cashMargin: undefined, expected: { kind: 'short', title: 'Faltó', detail: '$1' } },
+  ])('diferencia $diff con margen $cashMargin → $expected.title', ({ diff, cashMargin, expected }) => {
+    expect(buildCloseShiftRecap(base({ diff, cashMargin })).result).toEqual(expected)
+  })
+
+  it('no pierde ningún dato de un turno completo', () => {
+    const over: Partial<CloseRecapInput> = {
       shiftType: 'evening',
-      totalWalletSales: 1000,
+      cashSaleCount: 1,
+      digitalSaleCount: 2,
+      totalDebitSales: 2_000,
+      totalWalletSales: 1_000,
       totalCreditSales: 500,
-      totalExpenses: 2000,
-      totalCashInjects: 1500,
+      totalExpenses: 2_100,
+      totalCashInjects: 1_500,
       totalCashDebtPayments: 300,
       debtsCount: 2,
-      totalDebts: 4000,
+      totalDebts: 4_000,
       depositsCount: 3,
-      totalCashDeposits: 1000,
+      totalCashDeposits: 1_100,
       totalDebitDeposits: 200,
       totalWalletDeposits: 100,
       totalCreditDeposits: 50,
       totalDigitalDeposits: 350,
-      countedRegister: 16000,
-      diff: 1000,
-    }))
-    expect(lines.find(l => l.label === 'Turno')?.value).toBe('Tarde')
-    expect(lines.find(l => l.label === 'Cobrado digital')).toBeTruthy()
-    expect(lines.find(l => l.label === 'Billetera virtual')?.indent).toBe(true)
-    expect(lines.find(l => l.label === 'Crédito')?.indent).toBe(true)
-    expect(lines.find(l => l.label === 'Gastos')).toBeTruthy()
-    expect(lines.find(l => l.label === 'Ingresos')).toBeTruthy()
-    expect(lines.find(l => l.label === 'Cobranzas de fiado (efectivo)')).toBeTruthy()
-    expect(lines.find(l => l.label === 'Fiados (2)')).toBeTruthy()
-    expect(lines.find(l => l.label === 'Señas (3)')).toBeTruthy()
-    expect(lines.find(l => l.label === 'Señas en efectivo')?.indent).toBe(true)
-    expect(lines.find(l => l.label === 'Señas Débito')).toBeTruthy()
-    expect(lines.find(l => l.label === 'Señas Billetera Virtual')).toBeTruthy()
-    expect(lines.find(l => l.label === 'Señas Crédito')).toBeTruthy()
-    expect(lines.find(l => l.label === 'Sobró')?.tone).toBe('info')
+      countedRegister: 16_000,
+      diff: 1_000,
+      notes: 'Todo ok',
+    }
+    const recap = buildCloseShiftRecap(base(over))
+    expect(recap.shiftLabel).toBe('Turno tarde')
+    expect(recap.notes).toBe('Todo ok')
+    expect(recap.groups.map(g => g.title)).toEqual(['Ventas (3)', 'Otros movimientos', 'Fiados y señas'])
+    const lines = allLines(over)
+    expect(Object.fromEntries(lines.map(l => [l.label, l.value]))).toEqual({
+      'Efectivo (1 venta)': '$8.000',
+      'Digital (2 ventas)': '$3.500',
+      'Débito': '$2.000',
+      'Billetera virtual': '$1.000',
+      'Crédito': '$500',
+      'Total vendido': '$10.000',
+      'Gastos': '$2.100',
+      'Ingresos': '$1.500',
+      'Cobranzas de fiado (efectivo)': '$300',
+      'Fiados (2)': '$4.000',
+      'Señas (3)': '$1.450',
+      'Señas en efectivo': '$1.100',
+      'Señas débito': '$200',
+      'Señas billetera virtual': '$100',
+      'Señas crédito': '$50',
+      'Efectivo esperado': '$15.000',
+      'Queda en la caja': '$16.000',
+    })
+    expect(lines.find(l => l.label === 'Débito')?.indent).toBe(true)
   })
 })

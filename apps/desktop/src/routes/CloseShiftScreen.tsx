@@ -7,7 +7,7 @@
  *  3. Declarar cuánto queda en la registradora (obligatorio, 0 permitido).
  *  4. El conteo de billetes es una herramienta: si cuentan, completa el monto.
  *     Si después editan el monto, vale lo tipeado.
- *  5. Al confirmar → pantalla de resumen final con botón "Finalizar".
+ *  5. Al confirmar → resumen final a pantalla completa con botón "Finalizar sesión".
  */
 import { useEffect, useRef, useState } from 'react'
 import { billLinesTotal, DEFAULT_CASH_MARGIN, shiftCashStatusText, type ShiftCashStatus } from '@carniceria/shared'
@@ -23,7 +23,7 @@ import {
   type BillMode,
   type BillRowState,
 } from '../lib/billCountUi'
-import { buildCloseShiftRecapLines } from '../lib/closeShiftRecap'
+import { buildCloseShiftRecap, type CloseRecapLine, type CloseShiftRecap } from '../lib/closeShiftRecap'
 import { ventaCountLabel } from '../lib/shiftSaleTally'
 import type { BillLine, ShiftSummary } from '../types/hw-api'
 
@@ -36,6 +36,12 @@ const LIVE_STATUS_TONE: Record<ShiftCashStatus['kind'], string> = {
   ok: 'text-muted',
   short: 'text-danger',
   over: 'text-warning',
+}
+/** Los mismos tres estados, como tarjeta grande del resumen final. */
+const RESULT_TONE: Record<ShiftCashStatus['kind'], string> = {
+  ok: 'bg-success-soft text-success-ink',
+  short: 'bg-danger-soft text-danger-ink',
+  over: 'bg-warning-soft text-warning',
 }
 const isProdEnv = import.meta.env['VITE_APP_ENV'] === 'production'
 
@@ -277,8 +283,8 @@ export default function CloseShiftScreen({ onConfirmed, onCancel, storeId }: Pro
     }
   }
 
-  const recapLines = closed && closedSummary && summary
-    ? buildCloseShiftRecapLines({
+  const recap = closed && closedSummary && summary
+    ? buildCloseShiftRecap({
         shiftType: summary.shiftType,
         salesCount: summary.salesCount,
         totalRevenue: summary.totalRevenue,
@@ -313,7 +319,7 @@ export default function CloseShiftScreen({ onConfirmed, onCancel, storeId }: Pro
         cashMargin,
         notes: closedSummary.notes,
       })
-    : []
+    : null
 
   // ---------------------------------------------------------------------------
   // Formulario de cierre
@@ -328,8 +334,8 @@ export default function CloseShiftScreen({ onConfirmed, onCancel, storeId }: Pro
 
   return (
     <>
-    {closed ? (
-      <div className="flex flex-1 min-h-0 h-full bg-app" aria-hidden />
+    {recap ? (
+      <ClosedRecap recap={recap} onFinish={onConfirmed} />
     ) : (
     <div className="flex flex-1 min-h-0 h-full flex-col bg-app text-ink overflow-hidden">
       <div className="shrink-0 px-6 pt-5 pb-3 border-b border-line bg-panel">
@@ -699,40 +705,6 @@ export default function CloseShiftScreen({ onConfirmed, onCancel, storeId }: Pro
         </>
       )}
     </Modal>
-
-    <Modal
-      open={closed && recapLines.length > 0}
-      onClose={onConfirmed}
-      title="Caja cerrada"
-      size="md"
-      footer={
-        <Button fullWidth onClick={onConfirmed}>
-          Finalizar sesión
-        </Button>
-      }
-    >
-      <p className="text-sm text-muted mb-4">El turno quedó registrado. Este es el resumen del cierre.</p>
-      <div className="space-y-2 text-sm bg-raised rounded-xl p-4">
-        <h3 className="text-xs font-semibold text-muted">Resumen del cierre</h3>
-        {recapLines.map(line => (
-          <div
-            key={line.label}
-            className={`flex justify-between gap-3 ${line.indent ? 'pl-3' : ''}`}
-          >
-            <span className="text-muted min-w-0 truncate" title={line.label}>{line.label}</span>
-            <span className={`shrink-0 font-medium ${
-              line.tone === 'emphasis' ? 'text-success font-semibold'
-                : line.tone === 'ok' ? 'text-success'
-                  : line.tone === 'info' ? 'text-ink'
-                    : line.tone === 'bad' ? 'text-danger'
-                      : 'text-ink'
-            }`}>
-              {line.value}
-            </span>
-          </div>
-        ))}
-      </div>
-    </Modal>
     </>
   )
 }
@@ -740,6 +712,84 @@ export default function CloseShiftScreen({ onConfirmed, onCancel, storeId }: Pro
 // ---------------------------------------------------------------------------
 // Componentes internos
 // ---------------------------------------------------------------------------
+
+/** Resumen final: a la izquierda el detalle del turno; a la derecha cómo dio la caja y la cuenta. */
+function ClosedRecap({ recap, onFinish }: { recap: CloseShiftRecap; onFinish: () => void }) {
+  const { result } = recap
+  // Con cantidad impar, la última tarjeta (o las notas) ocupa el renglón entero.
+  const lastFillsRow = (recap.groups.length + (recap.notes ? 1 : 0)) % 2 === 1
+  return (
+    <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-app text-ink">
+      <div className="flex shrink-0 items-baseline justify-between gap-4 border-b border-line bg-panel px-6 py-3">
+        <h1 className="text-2xl font-bold">Caja cerrada</h1>
+        <p className="text-base text-muted">{recap.shiftLabel} · quedó registrado</p>
+      </div>
+
+      <div className="mx-auto flex min-h-0 w-full max-w-[1600px] flex-1">
+        <div className="min-h-0 min-w-0 flex-1 overflow-y-auto p-4">
+          <div className={`grid grid-cols-2 gap-4 ${lastFillsRow ? '[&>*:last-child]:col-span-2' : ''}`}>
+            {recap.groups.map(group => (
+              <section key={group.title} className="min-w-0 rounded-xl border border-line bg-panel p-4">
+                <h2 className="mb-2 text-base font-semibold">{group.title}</h2>
+                <RecapLines lines={group.lines} />
+              </section>
+            ))}
+            {recap.notes && (
+              <section className="min-w-0 rounded-xl border border-line bg-panel p-4">
+                <h2 className="mb-2 text-base font-semibold">Notas</h2>
+                <p className="whitespace-pre-wrap break-words text-base">{recap.notes}</p>
+              </section>
+            )}
+          </div>
+        </div>
+
+        <aside className="flex min-h-0 w-80 shrink-0 flex-col border-l border-line bg-panel xl:w-[26rem]">
+          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
+            <div role="status" className={`rounded-xl px-5 py-4 ${RESULT_TONE[result.kind]}`}>
+              {result.kind === 'ok' ? (
+                <>
+                  <p className="text-4xl font-bold">{result.title}</p>
+                  {result.detail && <p className="mt-1 text-lg font-medium tabular-nums">{result.detail}</p>}
+                </>
+              ) : (
+                <>
+                  <p className="text-lg font-medium">{result.title}</p>
+                  <p className="text-4xl font-bold tabular-nums">{result.detail}</p>
+                </>
+              )}
+            </div>
+            <div>
+              <RecapLines lines={recap.account} />
+              <div className="mt-2 flex items-baseline justify-between gap-3 border-t border-line pt-3">
+                <span className="text-lg font-medium">{recap.left.label}</span>
+                <span className="shrink-0 text-2xl font-bold tabular-nums">{recap.left.value}</span>
+              </div>
+            </div>
+          </div>
+          <div className="shrink-0 border-t border-line p-4">
+            <Button size="lg" fullWidth onClick={onFinish}>Finalizar sesión</Button>
+          </div>
+        </aside>
+      </div>
+    </div>
+  )
+}
+
+function RecapLines({ lines }: { lines: CloseRecapLine[] }) {
+  return (
+    <div className="space-y-1.5 text-base">
+      {lines.map(line => (
+        <div
+          key={line.label}
+          className={`flex items-baseline justify-between gap-3 ${line.indent ? 'pl-4' : ''} ${line.total ? 'border-t border-line pt-1.5' : ''}`}
+        >
+          <span className={`min-w-0 ${line.freeText ? 'truncate' : ''} ${line.total ? 'text-ink' : 'text-muted'}`} title={line.freeText ? line.label : undefined}>{line.label}</span>
+          <span className={`shrink-0 tabular-nums ${line.total ? 'font-bold' : 'font-medium'}`}>{line.value}</span>
+        </div>
+      ))}
+    </div>
+  )
+}
 
 function fmt(n: number) {
   return `$${n.toLocaleString('es-AR')}`
