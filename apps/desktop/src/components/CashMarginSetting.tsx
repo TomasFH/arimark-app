@@ -1,5 +1,5 @@
 /**
- * «Margen de la caja (todos los locales): $1.000 · Cambiar». Solo los jefes.
+ * Recuadro «Margen de la caja», aparte de las tarjetas de cada local. Solo los jefes.
  * Hasta ese monto, un faltante o sobrante cuenta como «Dio bien».
  */
 import { useEffect, useRef, useState } from 'react'
@@ -55,43 +55,39 @@ export default function CashMarginSetting() {
     ? `Cambiado por ${view.updatedBy} el ${toLocalDateTime(view.updatedAt)}`
     : undefined
 
-  if (!editing) {
-    return (
-      <div className="mb-4 flex min-w-0 items-center gap-2 text-sm" data-testid="cash-margin">
-        <span className="min-w-0 truncate text-muted" title={who}>Margen de la caja (todos los locales):</span>
-        <span className="shrink-0 font-medium tabular-nums text-ink">{formatARS(view.margin)}</span>
-        <span className="text-muted">·</span>
-        <button
-          type="button"
-          onClick={startEdit}
-          className="shrink-0 rounded-md px-1 text-ink underline decoration-line underline-offset-2 hover:bg-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
-        >
-          Cambiar
-        </button>
-      </div>
-    )
-  }
-
   return (
-    <form onSubmit={save} className="mb-4 space-y-1" data-testid="cash-margin">
-      <div className="flex min-w-0 items-center gap-2 text-sm">
-        <label htmlFor="cash-margin-input" className="shrink-0 text-muted">Margen de la caja: $</label>
-        <NumericInput
-          id="cash-margin-input"
-          ref={inputRef}
-          value={text}
-          onChange={value => { setText(value); setError(null) }}
-          aria-invalid={error ? true : undefined}
-          className={`w-28 rounded-lg border bg-panel px-2 py-1 text-right tabular-nums text-ink focus:outline-none focus:ring-2 focus:ring-accent/40 ${
-            error ? 'border-danger' : 'border-line'
-          }`}
-        />
-        <Button type="submit" size="sm" disabled={saving}>{saving ? 'Guardando…' : 'Guardar'}</Button>
-        <Button type="button" size="sm" variant="secondary" onClick={() => setEditing(false)} disabled={saving}>Cancelar</Button>
-      </div>
-      {error
-        ? <p className="text-xs text-danger">{error}</p>
-        : <p className="text-xs text-muted">Hasta ese monto, faltar o sobrar cuenta como «Dio bien».</p>}
-    </form>
+    <aside className="min-h-52 min-w-0 rounded-2xl border border-line bg-raised p-4" data-testid="cash-margin">
+      <p className="text-sm text-muted">Para todos los locales</p>
+      <h2 className="text-lg font-semibold text-ink">Margen de la caja</h2>
+      {editing ? (
+        <form onSubmit={save} className="mt-2 space-y-2">
+          <div className="flex items-center gap-2">
+            <label htmlFor="cash-margin-input" className="text-lg text-muted">$</label>
+            <NumericInput
+              id="cash-margin-input"
+              ref={inputRef}
+              aria-label="Margen de la caja"
+              value={text}
+              onChange={value => { setText(value); setError(null) }}
+              aria-invalid={error ? true : undefined}
+              className={`min-w-0 flex-1 rounded-lg border bg-panel px-3 py-2 text-right text-lg tabular-nums text-ink focus:outline-none focus:ring-2 focus:ring-accent/40 ${
+                error ? 'border-danger' : 'border-line'
+              }`}
+            />
+          </div>
+          {error && <p className="text-sm text-danger">{error}</p>}
+          <div className="flex gap-2">
+            <Button type="submit" size="sm" disabled={saving}>{saving ? 'Guardando…' : 'Guardar'}</Button>
+            <Button type="button" size="sm" variant="secondary" onClick={() => setEditing(false)} disabled={saving}>Cancelar</Button>
+          </div>
+        </form>
+      ) : (
+        <>
+          <p className="text-2xl font-semibold tabular-nums text-ink" title={who}>{formatARS(view.margin)}</p>
+          <Button type="button" size="sm" variant="secondary" className="mt-2" onClick={startEdit}>Cambiar</Button>
+        </>
+      )}
+      <p className="mt-3 text-sm text-muted">Hasta ese monto, faltar o sobrar cuenta como «Dio bien».</p>
+    </aside>
   )
 }
