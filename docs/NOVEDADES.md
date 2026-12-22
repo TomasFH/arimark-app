@@ -28,16 +28,22 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 ### Caja cerrada
 
 - **Se ve enseguida si la caja dio bien.** Antes, al terminar de cerrar el turno salía una ventana angosta con unas 25 líneas iguales. Ahora ocupa toda la pantalla: a la derecha, en grande, si dio bien, faltó o sobró, con la cuenta debajo; a la izquierda, el resto del turno en tarjetas. Está toda la información de antes.
+- **La imagen del cierre se copia sola.** Antes había que sacar la captura a mano. Ahora, al aparecer «Caja cerrada», queda copiada: se abre WhatsApp y se pega con Ctrl + V. Reemplaza lo último que se haya copiado.
+- **«Entrega» en lugar de «A los dueños».** «Entregado al cerrar» es lo que se entrega en ese momento; «Total entregado» suma también las entregas parciales y el efectivo por digital.
 
 ### Historial de turnos
 
 - **El detalle se lee de un vistazo.** Antes había tres tarjetas grandes y casi vacías, y para ver las ventas había que bajar. Ahora una sola tarjeta muestra lo vendido, cómo dio la caja y los talones.
 - **«Ver detalle» muestra la caja como una suma.** Con cuánto se empezó, qué entró, qué salió, el efectivo esperado y cuánto faltó o sobró. Ahora también aparecen los cobros de fiado en efectivo.
 - **Todas las pestañas se ven igual.** Antes Ventas, Gastos, Fiados, Señas y Vales tenían cada una su estilo.
+- **«Dio bien» va en verde.** Antes era gris. «Sobró» sigue en amarillo y «Faltó» en rojo.
+- **«Controlar talones» es un botón arriba a la derecha.** Antes era un texto chico que se pasaba por alto.
+- **«Corregir cierre» se abre en una ventana aparte.** Antes los campos aparecían en medio del detalle.
 
 ### Pagar sueldos
 
 - **Los empleados a la izquierda y el elegido a la derecha.** Antes era una ventana angosta con todos uno abajo del otro. Ahora se ve el sueldo, los vales, el neto y el botón para pagar. Si tiene muchos vales, se ven los 3 más nuevos y un botón muestra todos.
+- **«Anular pago» se ve mejor en modo oscuro.**
 
 ### Registrar pedido
 
@@ -45,11 +51,14 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 - **La seña y la nota aparecen al tocarlas.** Antes estaban siempre a la vista. Ahora se toca «+ Seña» o «+ Nota»; en la seña se elige el medio y se escribe el monto.
 - **Ya no está la casilla «Pedido prioritario».** No se usaba. Los pedidos ya marcados siguen igual.
 - **«Crear pedido» dice qué falta.** Antes el botón quedaba apagado sin explicar. Ahora lleva al dato que falta y lo marca en rojo.
+- **Con seña y nota abiertas entra todo sin bajar.** Con tres o más medios de seña puede aparecer la barra.
 
 ### Empleados
 
 - **La lista y la ficha en la misma pantalla.** Antes la ficha se abría como otra ventana encima. Ahora la lista está a la izquierda, con buscador, y la ficha al costado.
 - **Si falta un dato al guardar, lo marca en rojo y lo explica.**
+- **En la ficha solo se mueve la lista de vales.** El sueldo queda fijo arriba y «Eliminar» abajo. Antes se veían como mucho 30 vales, empezando por los más viejos; ahora están todos, con el último arriba.
+- **«Dar acceso al celular» no aparece por ahora.** Tampoco se pide el email al crear un carnicero.
 
 ### Gestión de locales
 
@@ -97,6 +106,7 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 
 - **La venta cargada ya no se pierde al ir a otra pantalla.** Antes, si había productos cargados y se entraba a «Cerrar caja», Historial, Mercadería recibida o Entre locales, al volver la venta estaba vacía. Ahora, al volver, sigue todo como estaba.
 - **Ticket sin PLU: la misma ventanita que el precio especial.** Antes, al elegir el producto de un ticket sin PLU, la app calculaba los kilos con el precio de lista; si el carnicero había tipeado otro precio en la balanza, los kilos quedaban mal (la plata sí daba bien). Ahora, al elegir el producto se abre «Precio de esta venta», la misma ventana del PLU de precio especial, con el precio de lista ya puesto. Si coincide con el del papel, Enter; si no, se escribe el precio por kilo del ticket y los kilos salen bien. «Cancelar» deja la línea sin producto, como antes.
+- **Si hay un ticket sin producto, Cobrar explica por qué no se puede.** Antes, al apretar F1 se repetía el mismo texto en un recuadro rojo. Ahora sale un aviso arriba.
 
 ### Efectivo por digital
 
