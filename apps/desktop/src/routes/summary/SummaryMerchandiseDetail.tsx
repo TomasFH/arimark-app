@@ -29,8 +29,8 @@ export interface SummaryCeboRow {
 
 /** El título y las filas comparten columnas (subgrid): cada columna toma el ancho de su texto más largo. */
 const ROW = 'col-span-full grid grid-cols-subgrid'
-const HEAD = cx(ROW, 'px-2 pb-2 text-xs font-medium text-muted')
-const LINE = cx(ROW, 'items-center border-t border-line px-2 py-2.5')
+const HEAD = cx(ROW, 'px-2 pb-2 text-sm font-medium text-muted')
+const LINE = cx(ROW, 'items-center border-t border-line px-2 py-2')
 
 export function dayLabel(ymd: string): string {
   return `${ymd.slice(8, 10)}/${ymd.slice(5, 7)}`
@@ -47,7 +47,7 @@ function mediaResPriceText(cost: number | null | undefined): string {
 function PieceWeights({ visit }: { visit: MediaResVisit }) {
   if (visit.pieces.length === 0) return <span className="text-sm text-muted">—</span>
   return (
-    <span className="grid grid-cols-[repeat(auto-fill,minmax(2.5rem,1fr))] gap-x-1.5 rounded-md bg-app px-2 py-1 text-xs leading-5 tabular-nums text-muted">
+    <span className="grid grid-cols-[repeat(auto-fill,minmax(2.75rem,1fr))] gap-x-2 rounded-md bg-app px-2 py-1 text-sm leading-6 tabular-nums text-muted">
       {visit.pieces.map((piece, index) => (
         <span key={index}>{formatKg3(piece.kg).replace(' kg', '')}</span>
       ))}
@@ -72,7 +72,7 @@ export function DetailFrame({
   children: ReactNode
 }) {
   return (
-    <section className="min-w-0 rounded-xl border border-line bg-panel p-5">
+    <section className="min-w-0 rounded-xl border border-line bg-panel p-4">
       <div className="mb-4 flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
         <div className="min-w-0 flex-1">
           <h2 className="truncate text-lg font-semibold text-ink">{title}</h2>
@@ -106,10 +106,10 @@ export function PiecesTable({
   return (
     <div
       className={cx(
-        'grid gap-x-5',
+        'grid gap-x-4',
         showPrice
-          ? 'grid-cols-[auto_minmax(0,3fr)_minmax(0,1fr)_auto_minmax(0,5fr)_auto_auto]'
-          : 'grid-cols-[auto_minmax(0,3fr)_minmax(0,1fr)_auto_minmax(0,5fr)_auto]',
+          ? 'grid-cols-[auto_minmax(5rem,1fr)_fit-content(7rem)_auto_minmax(9rem,17rem)_auto_auto]'
+          : 'grid-cols-[auto_minmax(5rem,1fr)_fit-content(7rem)_auto_minmax(9rem,17rem)_auto]',
       )}
     >
       <div className={HEAD}>
@@ -125,14 +125,14 @@ export function PiecesTable({
         {rows.map(visit => {
           return (
             <li key={visit.id} className={LINE}>
-              <span className="text-sm font-medium tabular-nums text-ink">{dayLabel(visit.ymd)}</span>
-              <span className="min-w-0 truncate text-sm text-ink" title={visit.providerName}>{visit.providerName}</span>
-              <span className="min-w-0 truncate text-sm text-muted" title={visit.receivedByName}>{visit.receivedByName}</span>
-              <span className="text-right text-sm tabular-nums text-ink">{visit.count}</span>
+              <span className="text-base font-medium tabular-nums text-ink">{dayLabel(visit.ymd)}</span>
+              <span className="line-clamp-2 min-w-0 text-base leading-snug text-ink" title={visit.providerName}>{visit.providerName}</span>
+              <span className="min-w-0 truncate text-base text-muted" title={visit.receivedByName}>{visit.receivedByName}</span>
+              <span className="text-right text-base tabular-nums text-ink">{visit.count}</span>
               <span className="min-w-0"><PieceWeights visit={visit} /></span>
-              <span className="text-right text-sm font-medium tabular-nums text-ink">{formatKg3(visit.kg)}</span>
+              <span className="text-right text-base font-medium tabular-nums text-ink">{formatKg3(visit.kg)}</span>
               {showPrice && (
-                <span className={cx('text-right text-sm tabular-nums', visit.cost != null && visit.cost > 0 ? 'text-ink' : 'text-muted')}>
+                <span className={cx('text-right text-base tabular-nums', visit.cost != null && visit.cost > 0 ? 'text-ink' : 'text-muted')}>
                   {mediaResPriceText(visit.cost)}
                 </span>
               )}
@@ -147,7 +147,7 @@ export function PiecesTable({
 export function ChickenTable({ rows }: { rows: ChickenVisit[] }) {
   if (rows.length === 0) return <Empty text="No hay pollo en este período." />
   return (
-    <div className="grid grid-cols-[auto_minmax(0,1fr)_auto_auto_auto] gap-x-5">
+    <div className="grid grid-cols-[auto_minmax(0,1fr)_auto_auto_auto] gap-x-4">
       <div className={HEAD}>
         <span>Día</span>
         <span>Proveedor</span>
@@ -160,11 +160,11 @@ export function ChickenTable({ rows }: { rows: ChickenVisit[] }) {
           const storeLabel = visit.storeName?.trim() ?? ''
           return (
             <li key={visit.id} className={LINE}>
-              <span className="text-sm font-medium tabular-nums text-ink">{dayLabel(visit.ymd)}</span>
-              <span className="min-w-0 truncate text-sm text-ink" title={visit.providerName}>{visit.providerName}</span>
-              <span className="text-sm text-muted" title={storeLabel}>{storeLabel}</span>
-              <span className="text-right text-sm tabular-nums text-ink">{visit.crates}</span>
-              <span className="text-right text-sm font-medium tabular-nums text-ink">{formatKg3(visit.grossKg)}</span>
+              <span className="text-base font-medium tabular-nums text-ink">{dayLabel(visit.ymd)}</span>
+              <span className="min-w-0 truncate text-base text-ink" title={visit.providerName}>{visit.providerName}</span>
+              <span className="text-base text-muted" title={storeLabel}>{storeLabel}</span>
+              <span className="text-right text-base tabular-nums text-ink">{visit.crates}</span>
+              <span className="text-right text-base font-medium tabular-nums text-ink">{formatKg3(visit.grossKg)}</span>
             </li>
           )
         })}
@@ -184,7 +184,7 @@ export function CeboTable({ cebo, showStore }: { cebo: SummaryCeboRow[]; showSto
   return (
     <div
       className={cx(
-        'grid gap-x-5',
+        'grid gap-x-4',
         showStore ? 'grid-cols-[auto_minmax(0,1fr)_auto_auto]' : 'grid-cols-[minmax(0,1fr)_auto_auto]',
       )}
     >
@@ -212,18 +212,18 @@ export function CeboTable({ cebo, showStore }: { cebo: SummaryCeboRow[]; showSto
                   'items-center px-2 py-2.5 text-left hover:bg-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
                 )}
               >
-                <span className="text-sm font-medium tabular-nums text-ink">{dayLabel(civilYmd(new Date(entry.createdAt)))}</span>
+                <span className="text-base font-medium tabular-nums text-ink">{dayLabel(civilYmd(new Date(entry.createdAt)))}</span>
                 {showStore && (
-                  <span className="min-w-0 truncate text-sm text-muted" title={entry.storeName}>{entry.storeName}</span>
+                  <span className="min-w-0 truncate text-base text-muted" title={entry.storeName}>{entry.storeName}</span>
                 )}
-                <span className="text-right text-sm tabular-nums text-ink">{ceboKgText(entry.seboKg)}</span>
-                <span className="text-right text-sm tabular-nums text-ink">{ceboKgText(entry.bonesKg)}</span>
+                <span className="text-right text-base tabular-nums text-ink">{ceboKgText(entry.seboKg)}</span>
+                <span className="text-right text-base tabular-nums text-ink">{ceboKgText(entry.bonesKg)}</span>
               </button>
               {isOpen && (
                 <div className="col-span-full min-w-0 space-y-1 px-2 pb-2.5">
-                  <p className="truncate text-sm text-muted" title={loaded}>{loaded}</p>
-                  {charged && <p className="truncate text-sm text-ink" title={charged}>{charged}</p>}
-                  {entry.notes && <p className="truncate text-sm text-muted" title={entry.notes}>{entry.notes}</p>}
+                  <p className="truncate text-base text-muted" title={loaded}>{loaded}</p>
+                  {charged && <p className="truncate text-base text-ink" title={charged}>{charged}</p>}
+                  {entry.notes && <p className="truncate text-base text-muted" title={entry.notes}>{entry.notes}</p>}
                 </div>
               )}
             </li>
@@ -231,10 +231,10 @@ export function CeboTable({ cebo, showStore }: { cebo: SummaryCeboRow[]; showSto
         })}
         {showStore && storesWithEntries.length > 1 && storesWithEntries.map(row => (
           <li key={`total-${row.storeId}`} className={LINE}>
-            <span className="text-sm text-muted">Total</span>
-            <span className="min-w-0 truncate text-sm text-muted" title={row.storeName}>{row.storeName}</span>
-            <span className="text-right text-sm tabular-nums text-muted">{formatKg3(row.seboKg)}</span>
-            <span className="text-right text-sm tabular-nums text-muted">{formatKg3(row.bonesKg)}</span>
+            <span className="text-base text-muted">Total</span>
+            <span className="min-w-0 truncate text-base text-muted" title={row.storeName}>{row.storeName}</span>
+            <span className="text-right text-base tabular-nums text-muted">{formatKg3(row.seboKg)}</span>
+            <span className="text-right text-base tabular-nums text-muted">{formatKg3(row.bonesKg)}</span>
           </li>
         ))}
       </ul>
@@ -273,22 +273,22 @@ export function TransfersDetail({
     <div className="space-y-6">
       <section aria-labelledby="summary-transfers-pending">
         <SubTitle><span id="summary-transfers-pending">Pendiente entre locales</span></SubTitle>
-        {pendingError && <p className="truncate text-sm text-danger" title={pendingError}>{pendingError}</p>}
-        {pendingLoading && !pendingError && <p className="text-sm text-muted">Cargando…</p>}
+        {pendingError && <p className="truncate text-base text-danger" title={pendingError}>{pendingError}</p>}
+        {pendingLoading && !pendingError && <p className="text-base text-muted">Cargando…</p>}
         {pending && !pendingLoading && !pendingError && pendingShown.length === 0 && (
-          <p className="text-sm text-muted">No hay mercadería pendiente.</p>
+          <p className="text-base text-muted">No hay mercadería pendiente.</p>
         )}
         {pendingShown.length > 0 && (
-          <div className="grid grid-cols-[minmax(0,1.4fr)_auto_minmax(0,1.6fr)_auto_auto] gap-x-5">
+          <div className="grid grid-cols-[minmax(0,1.4fr)_auto_minmax(0,1.6fr)_auto_auto] gap-x-4">
             <ul className={ROW}>
               {pendingShown.map(row => {
                 const route = `${nameOf(row.fromStoreId)} → ${nameOf(row.toStoreId)}`
                 return (
                   <li key={row.id} className={LINE}>
-                    <span className="min-w-0 truncate text-sm font-medium text-ink" title={row.productName}>{row.productName}</span>
-                    <span className="text-right text-sm tabular-nums text-ink">{transferQuantityText(row.quantity, row.unit)}</span>
-                    <span className="min-w-0 truncate text-sm text-muted" title={route}>{route}</span>
-                    <span className="text-right text-sm tabular-nums text-ink">
+                    <span className="min-w-0 truncate text-base font-medium text-ink" title={row.productName}>{row.productName}</span>
+                    <span className="text-right text-base tabular-nums text-ink">{transferQuantityText(row.quantity, row.unit)}</span>
+                    <span className="min-w-0 truncate text-base text-muted" title={route}>{route}</span>
+                    <span className="text-right text-base tabular-nums text-ink">
                       {row.estimatedValue != null ? `Valor estimado ${formatARS(row.estimatedValue)}` : ''}
                     </span>
                     <TransferStatusTag label={storeTransferLabel(row)} />
@@ -298,20 +298,20 @@ export function TransfersDetail({
             </ul>
           </div>
         )}
-        {pending?.incomplete && <p className="mt-2 text-sm text-muted">incompleta</p>}
+        {pending?.incomplete && <p className="mt-2 text-base text-muted">incompleta</p>}
       </section>
 
       <section aria-labelledby="summary-transfers-detail">
         <SubTitle><span id="summary-transfers-detail">Detalle de transferencias</span></SubTitle>
         {transferDetailError && (
-          <p className="truncate text-sm text-danger" title={transferDetailError}>{transferDetailError}</p>
+          <p className="truncate text-base text-danger" title={transferDetailError}>{transferDetailError}</p>
         )}
-        {transferDetailLoading && !transferDetailError && <p className="text-sm text-muted">Cargando…</p>}
+        {transferDetailLoading && !transferDetailError && <p className="text-base text-muted">Cargando…</p>}
         {transferDetail && !transferDetailLoading && !transferDetailError && transferShown.length === 0 && (
-          <p className="text-sm text-muted">No hay movimientos en este período.</p>
+          <p className="text-base text-muted">No hay movimientos en este período.</p>
         )}
         {transferShown.length > 0 && (
-          <div className="grid grid-cols-[auto_minmax(0,1.4fr)_auto_minmax(0,1.6fr)_auto_auto] gap-x-5">
+          <div className="grid grid-cols-[auto_minmax(0,1.4fr)_auto_minmax(0,1.6fr)_auto_auto] gap-x-4">
             <div className={HEAD}>
               <span>Día</span>
               <span>Producto</span>
@@ -328,14 +328,14 @@ export function TransfersDetail({
                   : null
                 return (
                   <li key={row.id} className={cx(LINE, row.status === 'cancelled' && 'line-through')}>
-                    <span className="text-sm font-medium tabular-nums text-ink">{dayLabel(civilYmd(new Date(row.occurredAt)))}</span>
-                    <span className="min-w-0 truncate text-sm text-ink" title={row.productName}>{row.productName}</span>
-                    <span className="text-right text-sm tabular-nums text-ink">
+                    <span className="text-base font-medium tabular-nums text-ink">{dayLabel(civilYmd(new Date(row.occurredAt)))}</span>
+                    <span className="min-w-0 truncate text-base text-ink" title={row.productName}>{row.productName}</span>
+                    <span className="text-right text-base tabular-nums text-ink">
                       {transferQuantityText(row.quantity, row.unit)}
-                      {received && <span className="block text-xs text-muted">{received}</span>}
+                      {received && <span className="block text-sm text-muted">{received}</span>}
                     </span>
-                    <span className="min-w-0 truncate text-sm text-muted" title={route}>{route}</span>
-                    <span className="text-right text-sm tabular-nums text-ink">
+                    <span className="min-w-0 truncate text-base text-muted" title={route}>{route}</span>
+                    <span className="text-right text-base tabular-nums text-ink">
                       {row.estimatedValue != null ? formatARS(row.estimatedValue) : '—'}
                     </span>
                     <TransferStatusTag label={storeTransferLabel(row)} />

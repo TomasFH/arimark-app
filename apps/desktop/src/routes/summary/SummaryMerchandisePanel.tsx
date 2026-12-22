@@ -191,8 +191,8 @@ export function SummaryMerchandisePanel({
 
   return (
     <div className="space-y-4">
-      <div className="grid items-start gap-4 md:grid-cols-[15rem_minmax(0,1fr)]">
-        <div className="grid gap-2 md:sticky md:top-0" aria-label="Tipo de mercadería">
+      <div className="grid items-start gap-4 grid-cols-[minmax(0,1fr)] xl:grid-cols-[13.5rem_minmax(0,1fr)]">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] gap-2 xl:sticky xl:top-0 xl:grid-cols-1" aria-label="Tipo de mercadería">
           {cards.map(card => (
             <KindButton
               key={card.kind}

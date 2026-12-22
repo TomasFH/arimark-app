@@ -21,6 +21,7 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 
 - **Los filtros ocupan un renglón.** Antes, el local y el período se llevaban buena parte de la pantalla. Ahora van en una sola línea y queda más lugar para lo de abajo.
 - **Se ven los kilos de todas las medias.** Antes, si una visita traía muchas medias, los pesos se cortaban. Ahora se ven todos, en un recuadro gris aparte, para no confundirlos con el total de kilos.
+- **Letra más grande en las tablas de Mercadería.** Antes se leían chicas al lado de las tarjetas. Ahora la letra es más grande sin tocar el zoom, el nombre del proveedor usa dos renglones si hace falta y, con mucho zoom, las tarjetas pasan arriba para que la tabla entre entera.
 
 ### Consultar turno
 
