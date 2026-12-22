@@ -67,7 +67,7 @@ export default function CashHandoverAuditCard({ audit }: { audit: CashHandoverAu
   const match = audit.amountDiff === 0
 
   return (
-    <div className="overflow-hidden rounded-xl border border-line bg-panel">
+    <div className="border-t border-line">
       <button
         type="button"
         aria-expanded={open}
