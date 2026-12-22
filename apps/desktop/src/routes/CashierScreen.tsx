@@ -6,6 +6,7 @@ import CartPriceTag from '../components/CartPriceTag'
 import { OTHER_PLU, cartItemPriceCheck, cartItemPriceOrigin } from '../lib/cartPrice'
 import PaymentModal, { paymentMethodFromFunctionKey, type PaymentMethod } from '../components/PaymentModal'
 import CatalogAssignField from '../components/CatalogAssignField'
+import { showAppToast } from '../components/ui/AppToast'
 import BagsPanel from '../components/BagsPanel'
 import CartSectionBlock from '../components/CartTicketSection'
 import ProductsListModal from '../components/ProductsListModal'
@@ -1057,6 +1058,11 @@ export default function CashierScreen({
 
   // ── Sale handlers ──────────────────────────────────────────────────────────
 
+  /** El renglón chico ya lo dice; si igual se intenta cobrar, sale un aviso que lo explica. */
+  function warnPendingCatalog() {
+    showAppToast('No se puede cobrar: hay un ticket sin producto. Buscalo en «Asignar producto».', 'danger')
+  }
+
   async function handleConfirmSale(
     payments: SalePaymentPayload[],
     notes?: string,
@@ -1070,7 +1076,7 @@ export default function CashierScreen({
     }
     const items = saleItemsFromCart()
     if (!items) {
-      setError('Asigná un producto del catálogo a cada ticket.')
+      warnPendingCatalog()
       return
     }
     setLoading(true)
@@ -1109,7 +1115,7 @@ export default function CashierScreen({
 
   function openPaymentModal(method?: PaymentMethod | 'split') {
     if (cart.some(item => !item.productId)) {
-      setError('Asigná un producto del catálogo a cada ticket.')
+      warnPendingCatalog()
       return
     }
     setError('')
@@ -1721,9 +1727,10 @@ export default function CashierScreen({
                     variant="primary"
                     size="lg"
                     loading={loading}
-                    disabled={cart.length === 0 || pendingCatalog}
+                    disabled={cart.length === 0}
+                    aria-disabled={pendingCatalog || undefined}
                     onClick={() => openPaymentModal()}
-                    className="!h-14 w-full text-lg"
+                    className={`!h-14 w-full text-lg ${pendingCatalog ? 'opacity-40' : ''}`}
                   >
                     Cobrar
                   </Button>

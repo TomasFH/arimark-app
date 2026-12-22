@@ -135,7 +135,11 @@ export function AppToastHost() {
   const [paused, setPaused] = useState(false)
 
   useEffect(() => {
-    const add: Listener = toast => setToasts(prev => [...prev, toast].slice(-TOAST_MAX))
+    // Un error que se repite (apretar F1 varias veces) reemplaza al anterior, no se apila.
+    const add: Listener = toast => setToasts(prev => [
+      ...prev.filter(t => toast.tone !== 'danger' || t.tone !== 'danger' || t.message !== toast.message),
+      toast,
+    ].slice(-TOAST_MAX))
     listener = add
     return () => {
       if (listener === add) listener = null

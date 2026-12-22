@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { AppToastHost } from '../../components/ui/AppToast'
 import CashierScreen from '../CashierScreen'
 import type { ProductRow, SessionInfo, ShiftInfo } from '../../types/hw-api'
 
@@ -159,6 +160,23 @@ describe('CashierScreen — precio abierto al escanear', () => {
     await screen.findByRole('dialog', { name: 'Precio de esta venta' })
     await user.keyboard('{Enter}')
     expect(screen.getByText(/1 kg @/)).toBeInTheDocument()
+  })
+
+  it('con un ticket sin producto, cobrar avisa por qué no se puede y no abre el cobro', async () => {
+    const user = userEvent.setup()
+    render(<AppToastHost />)
+    await openCashier()
+    scanBarcode(kretzBarcode(777, 21000))
+    await screen.findByText('Asignar producto')
+
+    await user.keyboard('{F1}')
+    await user.click(screen.getByRole('button', { name: 'Cobrar' }))
+
+    // Dos intentos, un solo aviso; el renglón de siempre queda una sola vez.
+    expect(screen.getAllByRole('alert')).toHaveLength(1)
+    expect(screen.getByRole('alert')).toHaveTextContent('No se puede cobrar: hay un ticket sin producto.')
+    expect(screen.getAllByText('Asigná un producto del catálogo a cada ticket.')).toHaveLength(1)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   it('un precio de lista mayor a 0 entra sin preguntar', async () => {
