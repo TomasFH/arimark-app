@@ -118,12 +118,9 @@ function CalendarIcon() {
 export function SummaryPeriodPicker({
   pick,
   onChange,
-  caption,
 }: {
   pick: SummaryPeriodPick
   onChange: (next: SummaryPeriodPick) => void
-  /** Fechas exactas del período, debajo. */
-  caption: string
 }) {
   const [open, setOpen] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
@@ -164,8 +161,8 @@ export function SummaryPeriodPicker({
   }
 
   return (
-    <div ref={rootRef} className="relative z-20 min-w-0">
-      <div className="relative">
+    <div ref={rootRef} className="relative z-20 flex min-w-0 items-center gap-3">
+      <div className="relative min-w-0 flex-1">
         <div className="flex h-9 min-w-0 items-center overflow-hidden rounded-lg border border-line bg-input">
           <button
             type="button"
@@ -206,18 +203,15 @@ export function SummaryPeriodPicker({
         </div>
         {open && <PeriodCalendar id={dialogId} pick={pick} onPick={choose} />}
       </div>
-      <div className="mt-1 flex min-w-0 items-center gap-3 text-xs">
-        <p className="min-w-0 truncate text-muted" title={caption}>{caption}</p>
-        {pick.offset !== 0 && (
+      {pick.offset !== 0 && (
           <button
             type="button"
             onClick={() => onChange({ kind: pick.kind, offset: 0 })}
-            className="shrink-0 rounded text-ink underline underline-offset-2 hover:text-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-[color-mix(in_srgb,var(--accent)_55%,transparent)]"
+            className="shrink-0 rounded text-xs text-ink underline underline-offset-2 hover:text-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-[color-mix(in_srgb,var(--accent)_55%,transparent)]"
           >
             {summaryPickBackLabel(pick.kind)}
           </button>
-        )}
-      </div>
+      )}
     </div>
   )
 }

@@ -596,6 +596,21 @@ describe('SummaryScreen', () => {
     vi.unstubAllEnvs()
   })
 
+  it('los datos de prueba llenan Gastos y Mercadería, y los gastos cierran con la ficha', async () => {
+    vi.stubEnv('VITE_APP_ENV', 'dev')
+    const user = userEvent.setup()
+    render(<SummaryScreen onBack={vi.fn()} />)
+    await user.click(screen.getByRole('checkbox', { name: 'Datos de prueba' }))
+    await openSummaryTab('Gastos')
+    expect(screen.queryByText('No hay gastos en este período.')).not.toBeInTheDocument()
+    expect(screen.queryByText('Las filas no alcanzan el total de la ficha.')).not.toBeInTheDocument()
+    await openSummaryTab('Mercadería')
+    for (const name of [/Delantero/, /Pollo/, /Sebo y huesos/]) {
+      expect(screen.getByRole('button', { name })).not.toHaveTextContent(/Sin /)
+    }
+    vi.unstubAllEnvs()
+  })
+
   it('sin pollo dice que no hay, y no muestra cero', async () => {
     render(<SummaryScreen onBack={vi.fn()} />)
     await openSummaryTab('Mercadería')

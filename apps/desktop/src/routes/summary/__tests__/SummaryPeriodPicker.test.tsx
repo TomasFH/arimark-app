@@ -10,7 +10,7 @@ const NOW = new Date('2026-12-08T15:00:00.000-03:00')
 function setup(pick: SummaryPeriodPick = { kind: 'week', offset: 0 }) {
   const onChange = vi.fn()
   const user = userEvent.setup()
-  render(<SummaryPeriodPicker pick={pick} onChange={onChange} caption="07/12 al 13/12" />)
+  render(<SummaryPeriodPicker pick={pick} onChange={onChange} />)
   return { onChange, user }
 }
 

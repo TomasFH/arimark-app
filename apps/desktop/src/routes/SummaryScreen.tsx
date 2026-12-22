@@ -451,19 +451,35 @@ export default function SummaryScreen({ onBack, onLogout, onOpenDebts }: Props) 
   }, [selected, data, isDay, dates.startYmd, dates.endYmd])
 
   const shownDelantero = useMemo(() => {
-    if (selected) return []
+    if (selected) return selected.delantero.filter(visit => ymdInRange(visit.ymd, dates.startYmd, dates.endYmd))
     const rows = data?.delantero ?? []
     if (isDay) return rows.filter(visit => visit.ymd === dates.startYmd)
     return rows
-  }, [selected, data, isDay, dates.startYmd])
+  }, [selected, data, isDay, dates.startYmd, dates.endYmd])
 
   const shownChicken = useMemo(() => {
-    if (selected) return []
+    if (selected) return selected.chicken.filter(visit => ymdInRange(visit.ymd, dates.startYmd, dates.endYmd))
     const rows = data?.chicken ?? []
     if (isDay) return rows.filter(visit => visit.ymd === dates.startYmd)
     return rows
-  }, [selected, data, isDay, dates.startYmd])
+  }, [selected, data, isDay, dates.startYmd, dates.endYmd])
   const chicken = chickenTotals(shownChicken)
+
+  const shownCebo = useMemo<SummaryCeboRow[]>(() => {
+    if (!previewPack || !selected) return ceboByStore
+    return previewPack.stores.flatMap(store => {
+      const entries = selected.cebo.filter(entry =>
+        entry.storeId === store.id && ymdInRange(entry.ymd, dates.startYmd, dates.endYmd))
+      if (entries.length === 0) return []
+      return [{
+        storeId: store.id,
+        storeName: store.name,
+        seboKg: entries.reduce((sum, entry) => sum + entry.seboKg, 0),
+        bonesKg: entries.reduce((sum, entry) => sum + entry.bonesKg, 0),
+        entries,
+      }]
+    })
+  }, [previewPack, selected, ceboByStore, dates.startYmd, dates.endYmd])
 
   const providers = useMemo(() => mediaResProviders(shownVisits), [shownVisits])
   const providerFilter = provider && providers.includes(provider) ? provider : null
@@ -494,7 +510,7 @@ export default function SummaryScreen({ onBack, onLogout, onOpenDebts }: Props) 
   const money = useMemo(() => summaryMoneyView(shownShifts), [shownShifts])
   const payment = useMemo(() => summaryPaymentBreakdown(shownShifts), [shownShifts])
   const expenseDetail = useMemo(() => {
-    if (selected) return summarizeExpenses([], [])
+    if (selected) return summarizeExpenses(selected.expenses, shownShifts)
     const ids = new Set(shownShifts.map(shift => shift.id))
     const storeNameByShift = new Map(shownShifts.map(shift => [shift.id, shift.storeName?.trim() ?? '']))
     const byId = new Map<string, SummaryExpenseInput>()
@@ -604,12 +620,11 @@ export default function SummaryScreen({ onBack, onLogout, onOpenDebts }: Props) 
           </Button>
         )}
       />
-      <div className="mx-auto flex min-h-0 w-full max-w-[1600px] flex-1 flex-col self-center px-6 py-5">
-        <div className="space-y-3">
-            <p className="text-sm font-medium text-ink">Filtros</p>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div className="min-w-0">
-                <label className="mb-1 block text-xs text-muted" htmlFor="summary-store">Local</label>
+      <div className="mx-auto flex min-h-0 w-full max-w-[1600px] flex-1 flex-col self-center px-6 pb-3 pt-3">
+        {/* Un solo renglón: el alto queda para las secciones de abajo. */}
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+              <div className="flex min-w-[16rem] flex-1 items-center gap-2 [&>div]:min-w-0 [&>div]:flex-1">
+                <label className="shrink-0 text-xs text-muted" htmlFor="summary-store">Local</label>
                 <HistoryStoreSelect
                   id="summary-store"
                   stores={storeOptions}
@@ -617,13 +632,12 @@ export default function SummaryScreen({ onBack, onLogout, onOpenDebts }: Props) 
                   onChange={setStoreId}
                 />
               </div>
-              <div className="min-w-0">
-                <p className="mb-1 block text-xs text-muted">Período</p>
-                <SummaryPeriodPicker pick={pick} onChange={setPick} caption={caption} />
+              <div className="flex min-w-[20rem] flex-1 items-center gap-2 [&>div]:min-w-0 [&>div]:flex-1">
+                <p className="shrink-0 text-xs text-muted">Período</p>
+                <SummaryPeriodPicker pick={pick} onChange={setPick} />
               </div>
-            </div>
             {allowPreview && (
-              <label className="flex w-fit items-center gap-2 text-sm text-ink">
+              <label className="flex w-fit shrink-0 items-center gap-2 text-sm text-ink">
                 <input
                   type="checkbox"
                   checked={preview}
@@ -635,7 +649,7 @@ export default function SummaryScreen({ onBack, onLogout, onOpenDebts }: Props) 
             )}
           </div>
 
-          <div className="mt-6 flex min-h-0 flex-1 flex-col gap-6 lg:flex-row">
+          <div className="mt-3 flex min-h-0 flex-1 flex-col gap-6 lg:flex-row">
             <SummaryNav section={section} onChange={setSection} />
             <div
               role="tabpanel"
@@ -730,7 +744,7 @@ export default function SummaryScreen({ onBack, onLogout, onOpenDebts }: Props) 
                   chicken={chicken}
                   delantero={shownDelantero}
                   chickenRows={shownChicken}
-                  cebo={previewOn ? [] : ceboByStore}
+                  cebo={shownCebo}
                   showBoxes={SHOW_SUMMARY_BOXES}
                   money={money}
                   showStore={showStore}

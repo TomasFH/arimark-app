@@ -10,9 +10,11 @@ import {
   type ChickenVisit,
   type MediaResVisit,
 } from '@carniceria/shared'
+import TransferStatusTag from '../../components/TransferStatusTag'
 import { cx } from '../../components/ui'
 import { formatARS, toLocalTime } from '../../lib/datetime'
 import { PAYMENT_LABELS } from '../../lib/paymentMethod'
+import { transferQuantityText } from '../../lib/transferText'
 import type { AdminSummaryResult, StoreTransferRow } from '../../types/hw-api'
 
 type CeboEntry = NonNullable<AdminSummaryResult['cebo']>['entries'][number]
@@ -38,19 +40,21 @@ function mediaResPriceText(cost: number | null | undefined): string {
   return cost != null && cost > 0 ? formatARS(cost) : 'sin precio'
 }
 
-function piecesText(visit: MediaResVisit): string {
-  return visit.pieces.length > 0 ? visit.pieces.map(piece => formatKg3(piece.kg)).join(' · ') : `${visit.count}`
+/** Los kilos de cada pieza, en columnas parejas que bajan de renglón. */
+function PieceWeights({ visit }: { visit: MediaResVisit }) {
+  if (visit.pieces.length === 0) return <span className="text-sm text-muted">—</span>
+  return (
+    <span className="grid grid-cols-[repeat(auto-fill,minmax(2.75rem,1fr))] gap-x-1.5 text-sm tabular-nums text-ink">
+      {visit.pieces.map((piece, index) => (
+        <span key={index}>{formatKg3(piece.kg).replace(' kg', '')}</span>
+      ))}
+    </span>
+  )
 }
 
 /** 0 kg se muestra como «—»: en esa entrega no hubo de ese tipo. */
 function ceboKgText(kg: number): string {
   return kg > 0 ? formatKg3(kg) : '—'
-}
-
-export function transferQuantityText(quantity: number, unit: StoreTransferRow['unit']): string {
-  if (unit === 'kg') return formatKg3(quantity)
-  if (unit === 'u') return quantity === 1 ? '1 unidad' : `${quantity} unidades`
-  return quantity === 1 ? '1 cajón' : `${quantity} cajones`
 }
 
 export function DetailFrame({
@@ -101,8 +105,8 @@ export function PiecesTable({
       className={cx(
         'grid gap-x-5',
         showPrice
-          ? 'grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)_auto_minmax(0,2fr)_auto_auto]'
-          : 'grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)_auto_minmax(0,2fr)_auto]',
+          ? 'grid-cols-[auto_minmax(0,3fr)_minmax(0,1fr)_auto_minmax(0,5fr)_auto_auto]'
+          : 'grid-cols-[auto_minmax(0,3fr)_minmax(0,1fr)_auto_minmax(0,5fr)_auto]',
       )}
     >
       <div className={HEAD}>
@@ -110,20 +114,19 @@ export function PiecesTable({
         <span>Proveedor</span>
         <span>Recibió</span>
         <span className="text-right">{countLabel}</span>
-        <span>Peso de cada una</span>
+        <span>Peso de cada una (kg)</span>
         <span className="text-right">Kilos</span>
         {showPrice && <span className="text-right">Precio</span>}
       </div>
       <ul className={ROW}>
         {rows.map(visit => {
-          const pieces = piecesText(visit)
           return (
             <li key={visit.id} className={LINE}>
               <span className="text-sm font-medium tabular-nums text-ink">{dayLabel(visit.ymd)}</span>
               <span className="min-w-0 truncate text-sm text-ink" title={visit.providerName}>{visit.providerName}</span>
               <span className="min-w-0 truncate text-sm text-muted" title={visit.receivedByName}>{visit.receivedByName}</span>
               <span className="text-right text-sm tabular-nums text-ink">{visit.count}</span>
-              <span className="min-w-0 truncate text-sm tabular-nums text-muted" title={pieces}>{pieces}</span>
+              <span className="min-w-0"><PieceWeights visit={visit} /></span>
               <span className="text-right text-sm font-medium tabular-nums text-ink">{formatKg3(visit.kg)}</span>
               {showPrice && (
                 <span className={cx('text-right text-sm tabular-nums', visit.cost != null && visit.cost > 0 ? 'text-ink' : 'text-muted')}>
@@ -285,7 +288,7 @@ export function TransfersDetail({
                     <span className="text-right text-sm tabular-nums text-ink">
                       {row.estimatedValue != null ? `Valor estimado ${formatARS(row.estimatedValue)}` : ''}
                     </span>
-                    <span className="text-xs text-muted">{storeTransferLabel(row)}</span>
+                    <TransferStatusTag label={storeTransferLabel(row)} />
                   </li>
                 )
               })}
@@ -332,7 +335,7 @@ export function TransfersDetail({
                     <span className="text-right text-sm tabular-nums text-ink">
                       {row.estimatedValue != null ? formatARS(row.estimatedValue) : '—'}
                     </span>
-                    <span className="text-xs text-muted">{storeTransferLabel(row)}</span>
+                    <TransferStatusTag label={storeTransferLabel(row)} />
                   </li>
                 )
               })}
