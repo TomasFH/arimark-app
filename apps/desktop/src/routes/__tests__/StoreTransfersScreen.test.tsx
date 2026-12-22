@@ -49,8 +49,7 @@ describe('StoreTransfersScreen', () => {
     } as unknown as typeof window.hw
   })
 
-  it('abre con la lista ya guardada y Actualizar vuelve a pedirla', async () => {
-    const user = userEvent.setup()
+  it('al entrar lee de nuevo la semana, sin botón para actualizar', async () => {
     const week = mondayWeekRange(0)
     render(<StoreTransfersScreen session={{ userId: 'ana', role: 'cashier', storeId: 'norte' }} onBack={vi.fn()} onLogout={vi.fn()} />)
 
@@ -60,16 +59,9 @@ describe('StoreTransfersScreen', () => {
     expect(window.hw.listStoreTransfers).toHaveBeenCalledWith({
       startIso: week.startIso,
       endIso: week.endIso,
-      refresh: false,
-    })
-
-    await user.click(screen.getByRole('button', { name: 'Actualizar' }))
-    await waitFor(() => expect(window.hw.listStoreTransfers).toHaveBeenCalledTimes(2))
-    expect(window.hw.listStoreTransfers).toHaveBeenLastCalledWith({
-      startIso: week.startIso,
-      endIso: week.endIso,
       refresh: true,
     })
+    expect(screen.queryByRole('button', { name: 'Actualizar' })).not.toBeInTheDocument()
   })
 
   it('filtra los pendientes y muestra la cantidad de cada grupo', async () => {

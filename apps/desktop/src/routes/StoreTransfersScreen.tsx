@@ -1,8 +1,8 @@
 /**
  * Mercadería entre locales: cargar un envío (uno o varios productos), ver los
  * de la semana y confirmar lo que llegó.
- * Abrir la pantalla no vuelve a pedir Firestore si este rango ya se leyó
- * en la sesión. Actualizar sí.
+ * Entrar lee de nuevo la semana en curso (una consulta). Las otras semanas ya
+ * leídas en la sesión salen de la PC.
  */
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import {
@@ -59,7 +59,8 @@ function shipmentsOf(rows: StoreTransferRow[]): StoreTransferRow[][] {
 export default function StoreTransfersScreen({ session, onBack, onLogout }: Props) {
   const [weekOffset, setWeekOffset] = useState(0)
   const [reload, setReload] = useState(0)
-  const refreshRef = useRef(false)
+  /** Al entrar se lee de nuevo la semana: puede haber llegado algo del otro local. */
+  const refreshRef = useRef(true)
   const [stores, setStores] = useState<StoreRow[]>([])
   const [rows, setRows] = useState<StoreTransferRow[]>([])
   const [loading, setLoading] = useState(true)
@@ -107,8 +108,7 @@ export default function StoreTransfersScreen({ session, onBack, onLogout }: Prop
     return () => { cancelled = true }
   }, [week.startIso, week.endIso, reload])
 
-  function reloadList(refresh: boolean): void {
-    refreshRef.current = refresh
+  function reloadList(): void {
     setReload(token => token + 1)
   }
 
@@ -124,11 +124,6 @@ export default function StoreTransfersScreen({ session, onBack, onLogout }: Prop
         subtitle={caption}
         onBack={onBack}
         onLogout={onLogout}
-        actions={(
-          <Button variant="secondary" size="sm" onClick={() => reloadList(true)}>
-            Actualizar
-          </Button>
-        )}
       />
       <SuggestLayer className="min-h-0 flex-1">
         <div className="flex h-full min-h-0 gap-4 px-6 py-4">
@@ -136,7 +131,7 @@ export default function StoreTransfersScreen({ session, onBack, onLogout }: Prop
             <TransferForm
               stores={stores}
               defaultFromStoreId={session.storeId ?? ''}
-              onCreated={() => reloadList(false)}
+              onCreated={reloadList}
             />
           </aside>
 
@@ -177,7 +172,7 @@ export default function StoreTransfersScreen({ session, onBack, onLogout }: Prop
                         session={session}
                         fromName={storeName.get(first.fromStoreId) ?? first.fromStoreId}
                         toName={storeName.get(first.toStoreId) ?? first.toStoreId}
-                        onChanged={() => reloadList(false)}
+                        onChanged={reloadList}
                       />
                     </li>
                   )

@@ -40,7 +40,6 @@ export default function ExpenseListPanel({ initialExpenses = null, onChanged }: 
   const [deleting, setDeleting] = useState(false)
   // Balance actual por proveedor: undefined = no consultado aún, null = sin historial de deuda
   const [providerStatuses, setProviderStatuses] = useState<Record<string, ProviderDebtRow | null>>({})
-  const [refreshing, setRefreshing] = useState(false)
 
   async function loadExpenses() {
     const r = await window.hw.getShiftExpenses()
@@ -57,12 +56,6 @@ export default function ExpenseListPanel({ initialExpenses = null, onChanged }: 
       results[pid] = dr.ok ? (dr.data ?? null) : null
     }))
     setProviderStatuses(results)
-  }
-
-  async function handleRefresh() {
-    setRefreshing(true)
-    await loadExpenses()
-    setRefreshing(false)
   }
 
   useEffect(() => { void loadExpenses() }, [])
@@ -97,15 +90,10 @@ export default function ExpenseListPanel({ initialExpenses = null, onChanged }: 
             <>
             <div className="mb-2 flex items-center justify-between gap-3">
               <p className="text-xs text-muted">Tocá un gasto para ver el detalle.</p>
-              <div className="flex shrink-0 items-center gap-2">
-                <p className="text-sm text-ink">
-                  <span className="text-muted">Total </span>
-                  <span className="font-bold tabular-nums">{formatARS(total)}</span>
-                </p>
-                <Button size="sm" variant="ghost" onClick={() => void handleRefresh()} disabled={refreshing} title="Actualizar estado de deudas" aria-label="Actualizar estado de deudas">
-                  {refreshing ? '…' : '↻'}
-                </Button>
-              </div>
+              <p className="shrink-0 text-sm text-ink">
+                <span className="text-muted">Total </span>
+                <span className="font-bold tabular-nums">{formatARS(total)}</span>
+              </p>
             </div>
             <ul className="divide-y divide-line">
               {expenses.map(e => {

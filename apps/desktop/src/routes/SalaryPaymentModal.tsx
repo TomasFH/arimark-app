@@ -20,6 +20,7 @@ import type {
 } from '../types/hw-api'
 import { Button, ModalCloseButton, ModalLayer } from '../components/ui'
 import {
+  clearSalaryWeekRemoteCache,
   getSalaryWeekRemoteCache,
   invalidateSalaryWeekRemoteCache,
   setSalaryWeekRemoteCache,
@@ -100,6 +101,9 @@ export default function SalaryPaymentModal({ onClose, onPaid, isBoss = false }: 
       setOpenShiftId(r.ok && r.data ? r.data.shiftId : null)
     })
   }, [])
+
+  // Cerrar y volver a abrir trae siempre lo último, también de las semanas pasadas.
+  useEffect(() => clearSalaryWeekRemoteCache, [])
 
   async function load(force = false) {
     setLoading(true)
@@ -325,35 +329,25 @@ export default function SalaryPaymentModal({ onClose, onPaid, isBoss = false }: 
           <div className="min-w-0 flex-1">
             <h2 className="truncate text-base font-semibold tracking-tight text-ink">Pagar sueldos</h2>
             <p className="mt-0.5 truncate text-xs text-muted" title={weekLabel}>
-              Semana {weekLabel} · lun–dom
-              {!isCurrentWeek && <span className="text-warning"> · Semana anterior: solo consulta</span>}
+              {isCurrentWeek ? 'Esta semana' : <span className="text-warning">Semana pasada: solo consulta</span>}
             </p>
           </div>
-          <div className="flex items-center gap-1 shrink-0">
+          <div className="flex shrink-0 items-center gap-2">
             <button
               type="button"
               onClick={() => setWeekStart(addDaysYmd(weekStart, -7))}
-              className="rounded-md border border-line px-3 py-1.5 text-sm text-ink hover:bg-hover transition-colors"
-              aria-label="Semana anterior"
+              className="rounded-lg border border-line px-3 py-1.5 text-sm text-ink hover:bg-hover transition-colors"
             >
-              ←
+              ← Semana anterior
             </button>
+            <span className="px-1 text-center text-sm font-semibold tabular-nums text-ink">{weekLabel}</span>
             <button
               type="button"
               onClick={() => setWeekStart(addDaysYmd(weekStart, 7))}
               disabled={weekStart >= currentWeekStart}
-              className="rounded-md border border-line px-3 py-1.5 text-sm text-ink hover:bg-hover transition-colors disabled:opacity-40"
-              aria-label="Semana siguiente"
+              className="rounded-lg border border-line px-3 py-1.5 text-sm text-ink hover:bg-hover transition-colors disabled:opacity-40"
             >
-              →
-            </button>
-            <button
-              type="button"
-              onClick={() => void load(true)}
-              disabled={loading}
-              className="rounded-md px-3 py-1.5 text-sm text-danger hover:bg-hover transition-colors disabled:opacity-40"
-            >
-              Actualizar
+              Semana siguiente →
             </button>
             <ModalCloseButton onClick={onClose} />
           </div>
@@ -362,6 +356,9 @@ export default function SalaryPaymentModal({ onClose, onPaid, isBoss = false }: 
         {error && (
           <div className="m-3 shrink-0 rounded-lg bg-danger/10 border border-danger/30 px-3 py-2">
             <p className="text-sm text-danger">{error}</p>
+            <button type="button" onClick={() => void load(true)} className="mt-1 text-sm text-ink underline underline-offset-4">
+              Reintentar
+            </button>
           </div>
         )}
 
