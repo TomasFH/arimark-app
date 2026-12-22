@@ -20,10 +20,10 @@ describe('PaymentModal — atajos de cobro', () => {
   it('F2 deja débito sin confirmar', () => {
     const { onConfirm } = renderModal()
 
-    expect(screen.getByRole('button', { name: 'Efectivo' })).toHaveTextContent('(F1)')
-    expect(screen.getByRole('button', { name: 'Débito' })).toHaveTextContent('(F2)')
-    expect(screen.getByRole('button', { name: 'Billetera Virtual' })).toHaveTextContent('(F3)')
-    expect(screen.getByRole('button', { name: /Crédito/ })).toHaveTextContent('(F9)')
+    expect(screen.getByRole('button', { name: 'Efectivo' })).toHaveTextContent('F1')
+    expect(screen.getByRole('button', { name: 'Débito' })).toHaveTextContent('F2')
+    expect(screen.getByRole('button', { name: 'Billetera Virtual' })).toHaveTextContent('F3')
+    expect(screen.getByRole('button', { name: /Crédito/ })).toHaveTextContent('F9')
     expect(screen.getByRole('button', { name: /Dividir en varios medios de pago/ })).toHaveTextContent('(F5)')
 
     fireEvent.keyDown(document, { key: 'F2' })

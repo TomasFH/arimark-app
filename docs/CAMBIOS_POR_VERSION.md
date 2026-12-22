@@ -19,6 +19,7 @@ Empezó con la 0.7.12. Para versiones anteriores, ver Novedades.
 - Control de talones: ahora se puede explicar un talón sin venta.
 - Proveedores: ahora hay un buscador.
 - Empleados: ahora hay un buscador y se puede filtrar por local.
+- Caja: ahora se puede elegir el tamaño (Chico, Normal, Grande o Muy grande). Por ahora, solo en la caja y Cobrar venta.
 
 **Cambió**
 - Diseño nuevo, más ancho y ordenado: Proveedores, Resumen, Cerrar caja, Caja cerrada, Historial de turnos, Pagar sueldos, Registrar pedido, Empleados, Gestión de locales, Vales, Sebo y Mercadería entre locales.
@@ -30,6 +31,9 @@ Empezó con la 0.7.12. Para versiones anteriores, ver Novedades.
 - Caja: con un ticket sin número de producto, ahora se pone el precio por kilo.
 - Catálogo: «Editar precios y números» va directo a los precios.
 - Control de talones: al volver, sigue donde quedó.
+- Caja: los botones van en un renglón y la carga manual, en una fila.
+- Caja: los nombres largos de los productos se leen mejor.
+- Cobrar venta: las formas de pago van arriba, con color, y la nota se abre al tocarla.
 - «Entre locales» ahora se llama «Mercadería entre locales».
 - «Descuentos» ahora se llama «Descuentos y recargos».
 

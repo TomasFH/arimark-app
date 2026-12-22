@@ -8,6 +8,22 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 
 ## En preparación
 
+### Tamaño de pantalla (prueba: solo la caja y Cobrar venta)
+
+- **Se elige un tamaño en lugar de un porcentaje.** Antes, el zoom agrandaba todo, también los espacios, y las pantallas se cortaban. Ahora, en Menú → Ajustes, se elige Chico, Normal, Grande o Muy grande: crece sobre todo la letra. Cada usuaria tiene el suyo en cada PC. Con un tamaño elegido, Ctrl + y Ctrl − pasan al siguiente o al anterior, y Ctrl 0 vuelve a Normal. Quien no elija ninguno sigue con el zoom que tenía.
+
+### Caja
+
+- **Los botones van en un solo renglón.** Antes había títulos y botones repartidos en varios. Ahora Vaciar, Poner en espera, Bolsas y Manual están juntos arriba de la lista, y queda más lugar para los productos.
+- **Los nombres largos se leen mejor.** Antes compartían el renglón con las etiquetas «manual» y «precio cambiado». Ahora el nombre usa todo el ancho y las etiquetas van abajo.
+- **La carga manual va en una fila.** Antes ocupaba varios renglones. Los importes se calculan igual.
+- **El total siempre se ve entero.** Si es muy largo, se achica un poco en vez de cortarse.
+
+### Cobrar venta
+
+- **Las formas de pago van arriba, con color.** Quedan siempre a la vista, y el total está al lado del título.
+- **La nota aparece al tocarla.** Antes el campo estaba siempre abierto. Si cambió un precio y falta explicarlo, el botón se ve rojo y dice «¿Por qué cambió el precio?». No obliga a escribir.
+
 ### Proveedores
 
 - **La pantalla Proveedores aprovecha todo el ancho.** Antes, cada proveedor se abría como una fila que se estiraba hacia abajo y el resto de la pantalla quedaba vacío; para ver la cuenta había que abrir una ventana. Ahora la lista está a la izquierda y, al tocar un proveedor, su cuenta aparece a la derecha, con los movimientos, el saldo por local y los botones de saldar, registrar y ajustar. Editar, compensar entre locales y eliminar están en el menú de arriba de la cuenta.

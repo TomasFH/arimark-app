@@ -109,6 +109,12 @@ const CATEGORY_LABELS: Record<string, string> = {
 // Componente
 // ---------------------------------------------------------------------------
 
+const labelClass = 'mb-1 block truncate text-xs text-muted'
+const inputClass =
+  'h-10 w-full min-w-0 rounded-lg border bg-input px-2.5 text-base text-ink placeholder:text-subtle focus:outline-none'
+const weightFieldClass = 'w-[calc(4.75rem*var(--letter))] shrink-0'
+const idleBorder = 'border-line focus:border-line-accent'
+
 function kgTotalRaw(weight: string, unitPrice: number): string {
   const w = parseDecimalInput(weight)
   if (w == null || w <= 0 || unitPrice <= 0) return ''
@@ -441,297 +447,230 @@ export default function ScanInput({ onAddItem, products, specialPriceByProductId
 
   // ── Render ─────────────────────────────────────────────────────────────
 
+  /** Lo que va a sumar la línea, cuando no está ya escrito en un campo. */
+  const lineTotal = (() => {
+    if (isOther) return null
+    if (isUnit) {
+      if (autoPrice !== null) return { amount: autoPrice, detail: null }
+      const qty = parseNumericInput(weightRaw)
+      const price = needsTypedUnitPrice ? parseNumericInput(priceRaw) : parseDecimalInput(priceRaw)
+      return qty && price ? { amount: qty * price, detail: null } : null
+    }
+    const line = specialPrice ? kgSpecialLine(weightRaw, priceRaw) : null
+    return line
+      ? { amount: line.subtotal, detail: `${formatKg(line.weightKg)} × ${formatARS(line.unitPrice)}/kg` }
+      : null
+  })()
+
+  const productInfo = matchedProduct
+    ? `${matchedProduct.name} · ${CATEGORY_LABELS[matchedProduct.category] ?? matchedProduct.category}${usablePrice ? ` · ${formatARS(usablePrice)}/${isUnit ? 'u.' : 'kg'}` : ''}`
+    : null
+
   return (
-    <div className="border-t border-line px-3 py-2 space-y-2">
-        <form onSubmit={handleManualSubmit} className="space-y-2">
-          {/* PLU con autocomplete — acepta número PLU o nombre del producto */}
-          <div className="relative">
-            <label htmlFor="manual-plu" className="block text-[9px] text-muted mb-0.5">PLU o nombre</label>
-            <input
-              id="manual-plu"
-              ref={pluInputRef}
-              type="text"
-              value={pluRaw}
-              onChange={e => handlePluChange(e.target.value)}
-              onKeyDown={handlePluKeyDown}
-              onBlur={scheduleHideSuggestions}
-              onFocus={() => {
-                if (pluRaw.trim() && !/^\d{1,3}\s*-\s+\S/.test(pluRaw)) setShowSuggestions(true)
+    <form onSubmit={handleManualSubmit} className="space-y-2 px-3 py-2.5 short:space-y-1.5 short:py-2">
+      <div className="flex min-w-0 items-end gap-2">
+        {/* PLU con autocomplete — acepta número PLU o nombre del producto */}
+        <div className="relative min-w-0 flex-[1.7] tight:flex-[1.3]">
+          <label htmlFor="manual-plu" className={labelClass}>PLU o nombre</label>
+          <input
+            id="manual-plu"
+            ref={pluInputRef}
+            type="text"
+            value={pluRaw}
+            onChange={e => handlePluChange(e.target.value)}
+            onKeyDown={handlePluKeyDown}
+            onBlur={scheduleHideSuggestions}
+            onFocus={() => {
+              if (pluRaw.trim() && !/^\d{1,3}\s*-\s+\S/.test(pluRaw)) setShowSuggestions(true)
+            }}
+            placeholder=""
+            autoComplete="off"
+            title={productInfo ?? undefined}
+            className={`${inputClass} ${idleBorder}`}
+          />
+          {showSuggestions && suggestions.length > 0 && (
+            <ul className="absolute left-0 top-full z-50 mt-1 max-h-52 w-[max(100%,20rem*var(--letter))] overflow-y-auto rounded-lg border border-line bg-panel shadow-xl">
+              {suggestions.map((p, index) => (
+                <li key={p.id}>
+                  <button
+                    type="button"
+                    ref={node => suggestionRef(index, node)}
+                    data-scan-marked={index === highlight ? 'true' : undefined}
+                    onMouseDown={() => pickSuggestion(p)}
+                    onMouseEnter={() => setHighlight(index)}
+                    className={`flex w-full min-w-0 items-center gap-2 px-3 py-1.5 text-left transition-colors ${
+                      index === highlight ? 'bg-accent-soft' : 'hover:bg-hover'
+                    }`}
+                  >
+                    <span className="shrink-0 text-xs font-bold text-muted">{p.pluNumber}</span>
+                    <span className="min-w-0 flex-1 truncate text-sm text-ink" title={p.name}>{p.name}</span>
+                    {p.price != null && (
+                      <span className="shrink-0 text-xs text-muted">
+                        {formatARS(p.price)}/{p.unit === 'unit' ? 'u.' : 'kg'}
+                      </span>
+                    )}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        {isOther ? (
+          /* «Otros», solo el importe */
+          <div className="min-w-0 flex-1">
+            <label htmlFor="manual-other-amount" className={labelClass}>Importe ($)</label>
+            <NumericInput
+              id="manual-other-amount"
+              ref={priceInputRef}
+              value={priceRaw}
+              onChange={v => {
+                setPriceRaw(v)
+                setManualError('')
               }}
               placeholder=""
-              autoComplete="off"
-              className="w-full rounded-md border border-line bg-app px-2 py-1.5 text-xs text-ink placeholder:text-subtle focus:border-line-accent focus:outline-none"
+              aria-invalid={manualError ? true : undefined}
+              className={`${inputClass} ${manualError ? 'border-danger' : idleBorder}`}
             />
-            {showSuggestions && suggestions.length > 0 && (
-              <ul className="absolute top-full mt-1 left-0 right-0 z-50 max-h-52 overflow-y-auto rounded-md border border-line bg-panel shadow-xl">
-                {suggestions.map((p, index) => (
-                  <li key={p.id}>
-                    <button
-                      type="button"
-                      ref={node => suggestionRef(index, node)}
-                      data-scan-marked={index === highlight ? 'true' : undefined}
-                      onMouseDown={() => pickSuggestion(p)}
-                      onMouseEnter={() => setHighlight(index)}
-                      className={`flex w-full min-w-0 items-center gap-1 px-2 py-1.5 text-left transition-colors ${
-                        index === highlight ? 'bg-accent-soft' : 'hover:bg-hover'
-                      }`}
-                    >
-                      <span className="shrink-0 text-[10px] font-bold text-muted">{p.pluNumber}</span>
-                      <span className="min-w-0 flex-1 truncate text-[10px] text-ink" title={p.name}>{p.name}</span>
-                      {p.price != null && (
-                        <span className="shrink-0 text-[10px] text-muted">
-                          {formatARS(p.price)}/{p.unit === 'unit' ? 'u.' : 'kg'}
-                        </span>
-                      )}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
           </div>
-
-          {/* Info del producto */}
-          {pluNum !== null && matchedProduct && (
-            <div className="flex items-center gap-1.5 min-w-0">
-              <p
-                className="min-w-0 flex-1 truncate text-[10px] text-ink"
-                title={`${matchedProduct.name} · ${CATEGORY_LABELS[matchedProduct.category] ?? matchedProduct.category}${usablePrice ? ` · ${formatARS(usablePrice)}/${isUnit ? 'u.' : 'kg'}` : ''}`}
-              >
-                {matchedProduct.name} · {CATEGORY_LABELS[matchedProduct.category] ?? matchedProduct.category}
-                {usablePrice && (
-                  <span className="text-muted"> · {formatARS(usablePrice)}/{isUnit ? 'u.' : 'kg'}</span>
-                )}
-              </p>
-              <span className={`shrink-0 rounded px-1 py-0.5 text-[9px] font-semibold ${
-                isUnit ? 'bg-raised text-muted' : 'bg-raised text-muted'
-              }`}>
-                {isOther ? 'Solo importe' : isUnit ? 'Por unidad' : 'Por kg'}
-              </span>
-            </div>
-          )}
-          {pluNum !== null && !matchedProduct && pluRaw.trim() && (
-            <p className="text-[10px] text-muted">PLU {pluNum} — no encontrado en el catálogo</p>
-          )}
-
-          {/* ── Campo: «Otros», solo el importe ── */}
-          {isOther ? (
-            <div>
-              <label htmlFor="manual-other-amount" className="block text-[9px] text-muted mb-0.5">Importe ($)</label>
+        ) : isUnit ? (
+          <>
+            <div className={needsTypedUnitPrice || specialPrice ? weightFieldClass : 'min-w-0 flex-1'}>
+              <label htmlFor="manual-unit-qty" className={labelClass}>Cantidad</label>
               <NumericInput
-                id="manual-other-amount"
-                ref={priceInputRef}
-                value={priceRaw}
-                onChange={v => {
-                  setPriceRaw(v)
-                  setManualError('')
-                }}
+                id="manual-unit-qty"
+                value={weightRaw}
+                onChange={handleUnitQuantityChange}
                 placeholder=""
-                aria-invalid={manualError ? true : undefined}
-                className={`w-full rounded-md border bg-app px-2 py-1.5 text-xs text-ink placeholder:text-subtle focus:outline-none ${
-                  manualError ? 'border-danger' : 'border-line focus:border-line-accent'
-                }`}
+                ref={weightInputRef}
+                className={`${inputClass} ${idleBorder}`}
               />
             </div>
-          ) : isUnit ? (
-            <div className="space-y-2">
-              <div>
-                <label htmlFor="manual-unit-qty" className="block text-[9px] text-muted mb-0.5">Cantidad</label>
+            {needsTypedUnitPrice && (
+              <div className="min-w-0 flex-1">
+                <label htmlFor="manual-unit-price" className={labelClass}>$ por unidad</label>
                 <NumericInput
-                  id="manual-unit-qty"
-                  value={weightRaw}
-                  onChange={handleUnitQuantityChange}
+                  id="manual-unit-price"
+                  aria-label="Precio por unidad ($)"
+                  ref={priceInputRef}
+                  value={priceRaw}
+                  onChange={v => {
+                    setPriceRaw(v)
+                    setManualError('')
+                  }}
                   placeholder=""
-                  ref={weightInputRef}
-                  className="w-full rounded-md border border-line bg-app px-2 py-1.5 text-xs text-ink placeholder:text-subtle focus:border-line-accent focus:outline-none"
+                  className={`${inputClass} ${idleBorder}`}
                 />
               </div>
-
-              {needsTypedUnitPrice && (
-                <div>
-                  <label htmlFor="manual-unit-price" className="block text-[9px] text-muted mb-0.5">
-                    Precio por unidad ($)
-                  </label>
-                  <NumericInput
-                    id="manual-unit-price"
-                    ref={priceInputRef}
-                    value={priceRaw}
-                    onChange={v => {
-                      setPriceRaw(v)
-                      setManualError('')
-                    }}
-                    placeholder=""
-                    className="w-full rounded-md border border-line bg-app px-2 py-1.5 text-xs text-ink placeholder:text-subtle focus:border-line-accent focus:outline-none"
-                  />
-                  {parseNumericInput(weightRaw) != null && parseNumericInput(priceRaw) != null && (
-                    <p className="mt-0.5 text-[9px] text-muted">
-                      Total: {formatARS((parseNumericInput(priceRaw) ?? 0) * (parseNumericInput(weightRaw) ?? 0))}
-                    </p>
-                  )}
-                </div>
-              )}
-
-              {/* Precio calculado (solo lectura, sin precio especial) */}
-              {!needsTypedUnitPrice && !specialPrice && autoPrice !== null && (
-                <div className="rounded-md bg-raised px-2 py-1.5 flex justify-between items-center">
-                  <span className="text-[10px] text-muted">Precio total</span>
-                  <span className="text-xs font-semibold text-ink">{formatARS(autoPrice)}</span>
-                </div>
-              )}
-
-              {/* Campo de precio por unidad con precio especial */}
-              {specialPrice && !needsTypedUnitPrice && (
-                <div>
-                  <label className="block text-[9px] text-muted mb-0.5">
-                    Precio por unidad ($)
-                    {usablePrice && (
-                      <span className="ml-1 text-muted">· Lista: {formatARS(usablePrice)}/u.</span>
-                    )}
-                  </label>
-                  <DecimalInput
-                    ref={priceInputRef}
-                    value={priceRaw}
-                    onChange={v => {
-                      setPriceRaw(v)
-                      setManualError('')
-                    }}
-                    placeholder=""
-                    className="w-full rounded-md border border-orange-700 bg-app px-2 py-1.5 text-xs text-ink placeholder:text-subtle focus:border-line-accent focus:outline-none"
-                  />
-                  {priceRaw && parseNumericInput(weightRaw) && parseDecimalInput(priceRaw) && (
-                    <p className="mt-0.5 text-[9px] text-orange-300">
-                      Total: {formatARS((parseDecimalInput(priceRaw) ?? 0) * (parseNumericInput(weightRaw) ?? 0))}
-                    </p>
-                  )}
-                </div>
-              )}
-            </div>
-          ) : (
-            /* ── Campos: productos por kg ── */
-            <div className="space-y-1.5">
-              <div className="flex gap-2">
-                <div className="w-24 shrink-0">
-                  <label htmlFor="manual-kg-weight" className="block text-[9px] text-muted mb-0.5">Peso (kg)</label>
-                  <DecimalInput
-                    id="manual-kg-weight"
-                    value={weightRaw}
-                    onChange={handleKgWeightChange}
-                    maxDecimals={3}
-                    weightMode
-                    ref={weightInputRef}
-                    placeholder=""
-                    className="w-full rounded-md border border-line bg-app px-2 py-1.5 text-xs text-ink placeholder:text-subtle focus:border-line-accent focus:outline-none"
-                  />
-                </div>
-                {specialPrice ? (
-                  <div className="min-w-0 flex-1">
-                    <label htmlFor="manual-kg-kilo" className="block min-w-0 truncate text-[9px] text-muted mb-0.5" title={usablePrice ? `Precio por kilo ($). Lista: ${formatARS(usablePrice)}/kg` : 'Precio por kilo ($)'}>
-                      Precio por kilo ($)
-                      {usablePrice ? (
-                        <span className="ml-1">· Lista: {formatARS(usablePrice)}/kg</span>
-                      ) : null}
-                    </label>
-                    <NumericInput
-                      id="manual-kg-kilo"
-                      ref={priceInputRef}
-                      value={priceRaw}
-                      onChange={handleKgKiloChange}
-                      placeholder=""
-                      className="w-full rounded-md border border-line-strong bg-app px-2 py-1.5 text-xs text-ink placeholder:text-subtle focus:border-line-accent focus:outline-none"
-                    />
-                  </div>
-                ) : (
-                  <div className="min-w-0 flex-1">
-                    <label htmlFor="manual-kg-price" className="block min-w-0 truncate text-[9px] text-muted mb-0.5" title={usablePrice ? `Precio total ($). ${formatARS(usablePrice)}/kg` : 'Precio total ($)'}>
-                      Precio total ($)
-                      {usablePrice ? (
-                        <span className="ml-1">· {formatARS(usablePrice)}/kg</span>
-                      ) : null}
-                    </label>
-                    <DecimalInput
-                      id="manual-kg-price"
-                      ref={priceInputRef}
-                      value={priceRaw}
-                      onChange={handleKgPriceChange}
-                      placeholder=""
-                      className="w-full rounded-md border border-line bg-app px-2 py-1.5 text-xs text-ink placeholder:text-subtle focus:border-line-accent focus:outline-none"
-                    />
-                  </div>
-                )}
-              </div>
-              {specialPrice && (() => {
-                const line = kgSpecialLine(weightRaw, priceRaw)
-                if (!line) return null
-                const detail = `${formatKg(line.weightKg)} × ${formatARS(line.unitPrice)}/kg`
-                return (
-                  <div className="flex items-center justify-between gap-3 rounded-lg bg-raised px-3 py-2.5">
-                    <div className="min-w-0">
-                      <p className="text-sm text-muted">Total</p>
-                      <p className="truncate text-xs text-muted" title={detail}>{detail}</p>
-                    </div>
-                    <p className="shrink-0 font-mono text-2xl font-bold tabular-nums text-ink">
-                      {formatARS(line.subtotal)}
-                    </p>
-                  </div>
-                )
-              })()}
-              {matchedProduct && !usablePrice && (
-                <p className="text-[10px] text-muted leading-snug">
-                  {specialPrice
-                    ? 'Sin precio de lista — ingresá el precio por kilo.'
-                    : 'Sin precio de lista — ingresá el precio total manualmente.'}
-                </p>
-              )}
-            </div>
-          )}
-
-          {!isOther && (
-          <div className="space-y-1.5">
-            <label className="flex items-center gap-2 select-none">
-              <input
-                type="checkbox"
-                checked={specialPrice}
-                onChange={e => handleSpecialPriceToggle(e.target.checked)}
-                className="accent-accent h-3.5 w-3.5 shrink-0"
-              />
-              <span className="text-xs text-ink">Precio especial</span>
-              <span className="text-[10px] text-muted">
-                {isUnit ? 'precio por unidad distinto de lista' : 'precio por kilo distinto de lista'}
-              </span>
-            </label>
-            {specialPrice && (
-              <p className="rounded bg-raised px-2 py-1.5 text-[10px] text-muted leading-snug">
-                Precio fuera de lista. Confirmá que no es un error antes de agregar.
-              </p>
             )}
-          </div>
-          )}
+            {specialPrice && !needsTypedUnitPrice && (
+              <div className="min-w-0 flex-1">
+                <label htmlFor="manual-unit-special" className={labelClass}>$ por unidad</label>
+                <DecimalInput
+                  id="manual-unit-special"
+                  aria-label="Precio por unidad ($)"
+                  ref={priceInputRef}
+                  value={priceRaw}
+                  onChange={v => {
+                    setPriceRaw(v)
+                    setManualError('')
+                  }}
+                  placeholder=""
+                  className={`${inputClass} ${idleBorder}`}
+                />
+              </div>
+            )}
+          </>
+        ) : (
+          <>
+            <div className={weightFieldClass}>
+              <label htmlFor="manual-kg-weight" className={labelClass}>Peso (kg)</label>
+              <DecimalInput
+                id="manual-kg-weight"
+                value={weightRaw}
+                onChange={handleKgWeightChange}
+                maxDecimals={3}
+                weightMode
+                ref={weightInputRef}
+                placeholder=""
+                className={`${inputClass} ${idleBorder}`}
+              />
+            </div>
+            {specialPrice ? (
+              <div className="min-w-0 flex-1">
+                <label htmlFor="manual-kg-kilo" className={labelClass}>$ por kilo</label>
+                <NumericInput
+                  id="manual-kg-kilo"
+                  aria-label="Precio por kilo ($)"
+                  ref={priceInputRef}
+                  value={priceRaw}
+                  onChange={handleKgKiloChange}
+                  placeholder=""
+                  className={`${inputClass} ${idleBorder}`}
+                />
+              </div>
+            ) : (
+              <div className="min-w-0 flex-1">
+                <label htmlFor="manual-kg-price" className={labelClass}>Total ($)</label>
+                <DecimalInput
+                  id="manual-kg-price"
+                  aria-label="Precio total ($)"
+                  ref={priceInputRef}
+                  value={priceRaw}
+                  onChange={handleKgPriceChange}
+                  placeholder=""
+                  className={`${inputClass} ${idleBorder}`}
+                />
+              </div>
+            )}
+          </>
+        )}
 
-          {/* Preview del cálculo (productos por kg, sin precio especial) */}
-          {!isOther && !isUnit && !specialPrice && (() => {
-            const w = parseDecimalInput(weightRaw)
-            const p = parseDecimalInput(priceRaw)
-            if (!w || !p) return null
-            const implied = usablePrice ? w * usablePrice : null
-            const match = implied !== null && Math.abs(implied - p) < 1
-            return (
-              <p className={`text-[10px] ${match ? 'text-success' : 'text-ink'}`}>
-                {formatKg(w)} · {formatARS(p)} {match ? '✓' : ''}
-              </p>
-            )
-          })()}
+        <button
+          type="submit"
+          disabled={!canSubmit}
+          aria-label="Agregar a la venta"
+          className="h-10 shrink-0 rounded-lg bg-accent px-4 text-base tight:px-3 font-semibold text-accent-fg disabled:opacity-40"
+        >
+          Agregar
+        </button>
+      </div>
 
-          {manualError && (
-            <p className="text-[10px] text-red-400">{manualError}</p>
-          )}
-
-          <button
-            type="submit"
-            disabled={!canSubmit}
-            className="w-full rounded-md bg-accent px-2 py-1.5 text-xs font-semibold text-ink hover:bg-accent disabled:opacity-40"
+      <div className="flex min-w-0 items-center gap-3">
+        <p className="min-w-0 flex-1 truncate text-sm text-muted" title={productInfo ?? undefined}>
+          {productInfo ?? (pluNum !== null && pluRaw.trim() ? `PLU ${pluNum} — no encontrado en el catálogo` : '')}
+        </p>
+        {lineTotal && (
+          <p className="flex shrink-0 items-baseline gap-1.5 text-sm text-muted" title={lineTotal.detail ?? undefined}>
+            <span>Total</span>
+            <span className="font-mono text-base font-bold tabular-nums text-ink">{formatARS(lineTotal.amount)}</span>
+          </p>
+        )}
+        {!isOther && (
+          <label
+            className="flex shrink-0 cursor-pointer select-none items-center gap-2 text-sm text-ink"
+            title={isUnit ? 'Precio por unidad distinto de lista' : 'Precio por kilo distinto de lista'}
           >
-            Agregar a la venta
-          </button>
-        </form>
-    </div>
+            <input
+              type="checkbox"
+              checked={specialPrice}
+              onChange={e => handleSpecialPriceToggle(e.target.checked)}
+              className="h-4 w-4 shrink-0 accent-accent"
+            />
+            Precio especial
+          </label>
+        )}
+      </div>
+
+      {matchedProduct && !isOther && !isUnit && !usablePrice && (
+        <p className="text-xs text-muted">
+          {specialPrice ? 'Sin precio de lista: escribí el precio por kilo.' : 'Sin precio de lista: escribí el precio total.'}
+        </p>
+      )}
+      {specialPrice && (
+        <p className="text-xs text-muted">Precio fuera de lista: confirmá que esté bien.</p>
+      )}
+      {manualError && <p className="text-sm text-danger">{manualError}</p>}
+    </form>
   )
 }

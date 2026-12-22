@@ -15,7 +15,7 @@ export default function CartPriceTag({ check, unit }: { check: CartPriceCheck | 
     : `Lista ${formatARS(check.listPrice ?? 0)}/${per} · se cobra ${formatARS(check.charged)}/${per}. Queda anotado en la venta.`
   return (
     <span
-      className="shrink-0 rounded border border-[color-mix(in_srgb,var(--warning)_35%,transparent)] bg-warning-soft text-warning px-1 py-0.5 text-[10px] font-medium"
+      className="shrink-0 rounded border border-[color-mix(in_srgb,var(--warning)_35%,transparent)] bg-warning-soft text-warning px-1 text-2xs font-medium"
       title={title}
     >
       {noList ? 'sin precio de lista' : 'precio cambiado'}

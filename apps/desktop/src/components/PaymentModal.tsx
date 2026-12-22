@@ -8,10 +8,11 @@ import {
 import NumericInput from './NumericInput'
 import BagsPanel from './BagsPanel'
 import SurchargeControl from './SurchargeControl'
+import { TOOLBAR_ACTIVE, TOOLBAR_BUTTON, TOOLBAR_IDLE } from './toolbarButtonClasses'
 import { parseNumericInput, formatIntegerWithDots } from '../lib/numericInput'
 import { formatARS } from '../lib/datetime'
 import type { ProductRow, SalePaymentPayload } from '../types/hw-api'
-import { Button, Modal, ModalCloseButton, useModalDismiss } from './ui'
+import { Button, Modal, ModalCloseButton, cx, useModalDismiss } from './ui'
 
 export type PaymentMethod = 'cash' | 'debit' | 'wallet' | 'credit'
 
@@ -85,6 +86,13 @@ const METHOD_LABELS: Record<PaymentMethod, string> = {
   credit: 'Crédito',
 }
 
+const METHOD_TILES: { method: PaymentMethod; shortcut: string; tone: string; title?: string }[] = [
+  { method: 'cash', shortcut: 'F1', tone: 'bg-pay-cash-soft text-pay-cash' },
+  { method: 'debit', shortcut: 'F2', tone: 'bg-pay-debit-soft text-pay-debit' },
+  { method: 'wallet', shortcut: 'F3', tone: 'bg-pay-wallet-soft text-pay-wallet' },
+  { method: 'credit', shortcut: 'F9', tone: 'bg-pay-credit-soft text-pay-credit', title: 'Uso excepcional' },
+]
+
 const METHOD_ICONS: Record<PaymentMethod, string> = {
   cash: '💵',
   debit: '💳',
@@ -98,7 +106,7 @@ const fieldClass =
 const successNoticeClass =
   'border-line-strong bg-[color-mix(in_srgb,var(--success)_12%,transparent)]'
 const tileClass =
-  'flex h-full flex-col items-center justify-center gap-1.5 rounded-xl border border-line bg-raised px-3 py-4 text-center transition-colors hover:border-line-strong hover:bg-hover'
+  'flex min-w-0 flex-col items-center justify-center gap-1.5 rounded-xl border border-transparent px-2 py-5 text-center transition-colors hover:border-current short:gap-0.5 short:py-1.5'
 const presetIdle =
   'rounded-lg border border-line bg-raised py-2.5 text-sm font-semibold text-ink transition-colors hover:bg-hover'
 const presetActive =
@@ -138,6 +146,8 @@ export default function PaymentModal({
   const [clientCash, setClientCash] = useState('')
   const cashAmountRef = useRef<HTMLInputElement>(null)
   const [notes, setNotes] = useState('')
+  const [noteOpen, setNoteOpen] = useState(false)
+  const notesRef = useRef<HTMLTextAreaElement>(null)
   /** Método seleccionado pendiente de confirmación (digital-confirm / credit-detail). */
   const [pendingMethod, setPendingMethod] = useState<PaymentMethod | null>(initialMethod ?? null)
   /** Cuotas para crédito — string para permitir tipeo libre. */
@@ -460,6 +470,10 @@ export default function PaymentModal({
     return () => document.removeEventListener('keydown', onKey)
   }, [])
 
+  useEffect(() => {
+    if (noteOpen) notesRef.current?.focus()
+  }, [noteOpen])
+
   // El modal enfoca el panel al abrirse y le saca el autoFocus a este campo.
   // Este efecto corre después, solo en efectivo, y no toca los demás modos.
   useEffect(() => {
@@ -498,6 +512,110 @@ export default function PaymentModal({
       prominent={surchargeProminent}
       missing={surchargeMissing}
     />
+  )
+
+  const noteLabel = priceChanged ? '¿Por qué cambió el precio?' : 'Notas de la venta'
+  const noteText = notes.trim()
+  // Cerrada y con el precio cambiado, pide la nota en rojo. No obliga.
+  const noteWanted = priceChanged && noteText === ''
+
+  /** Descuento, recargo, bolsas, nota y dividir: siempre debajo de lo que se cobra. */
+  const saleOptions = (
+    <div className="mt-4 space-y-2.5 short:mt-2 short:space-y-2">
+      <div className="flex min-w-0 flex-wrap items-start gap-2">
+        {(showApplyControl || showExceptionControl) && (
+          <div className={cx(TOOLBAR_BUTTON, discountChecked ? TOOLBAR_ACTIVE : TOOLBAR_IDLE)}>
+            <label className="flex h-full cursor-pointer select-none items-center gap-2">
+              <input
+                type="checkbox"
+                checked={showApplyControl ? applyDiscount : exceptionDiscount}
+                onChange={e => {
+                  if (showApplyControl) setApplyDiscount(e.target.checked)
+                  else handleExceptionToggle(e.target.checked)
+                }}
+                aria-label={showApplyControl ? 'Aplicar descuento' : 'Descuento en esta venta'}
+                className="h-4 w-4 shrink-0 accent-accent"
+              />
+              Descuento
+            </label>
+            {showPercentField && (
+              <>
+                <NumericInput
+                  id="sale-discount-percent"
+                  value={showApplyControl ? applyPercentText : exceptionPercentText}
+                  onChange={handleSalePercentChange}
+                  aria-label="Descuento de esta venta"
+                  className="w-[calc(3rem*var(--letter))] rounded-md border border-line bg-input px-2 py-0.5 text-right text-sm text-ink focus:outline-none focus:border-line-accent"
+                />
+                <span>%</span>
+              </>
+            )}
+          </div>
+        )}
+        {!surchargeProminent && !discountChecked && surchargeControl}
+        {onAddBag && onRemoveBag && (
+          <BagsPanel
+            products={products}
+            lines={cartLines}
+            onAdd={onAddBag}
+            onRemove={onRemoveBag}
+          />
+        )}
+        <button
+          type="button"
+          onClick={() => setNoteOpen(open => !open)}
+          aria-expanded={noteOpen}
+          title={noteText || noteLabel}
+          className={cx(
+            TOOLBAR_BUTTON,
+            noteWanted
+              ? 'border-danger/40 bg-danger-soft text-danger-ink'
+              : noteOpen || noteText !== '' ? TOOLBAR_ACTIVE : TOOLBAR_IDLE,
+          )}
+        >
+          {priceChanged ? noteLabel : 'Nota'}
+          {noteText !== '' && <span className="font-medium text-muted" aria-hidden>✓</span>}
+        </button>
+        {mode === 'single' && (
+          <button
+            type="button"
+            onClick={() => setMode('split')}
+            aria-keyshortcuts="F5"
+            aria-label="Dividir en varios medios de pago"
+            className={cx(TOOLBAR_BUTTON, TOOLBAR_IDLE, 'ml-auto')}
+          >
+            Dividir <span className="font-medium text-muted" aria-hidden>(F5)</span>
+          </button>
+        )}
+      </div>
+
+      {noteOpen && (
+        <textarea
+          ref={notesRef}
+          id="sale-notes"
+          aria-label={noteLabel}
+          value={notes}
+          onChange={e => setNotes(e.target.value)}
+          placeholder={priceChanged ? 'ej. precio del pedido, precio a un familiar… (opcional)' : 'ej. pedido para retirar… (opcional)'}
+          rows={2}
+          maxLength={500}
+          className={`${fieldClass} resize-none`}
+        />
+      )}
+      {priceChanged && !noteOpen && (
+        <p className="text-xs text-danger-ink">
+          Hay productos con un precio distinto al de la lista. Queda anotado para los jefes.
+        </p>
+      )}
+      {discountHint != null && (
+        <p className="text-sm text-success-ink">
+          {discountHint.lead}
+          {' · '}Queda {formatARS(discountHint.discounted)}
+          {discountHint.deposit > 0 ? ` · seña ${formatARS(discountHint.deposit)}` : ''}
+          {' · '}<span className="font-semibold">A cobrar {formatARS(discountHint.due)}</span>
+        </p>
+      )}
+    </div>
   )
 
   const footer = (() => {
@@ -579,6 +697,7 @@ export default function PaymentModal({
       onClose={onClose}
       closeOnEscape={false}
       size="md"
+      className="letter-scale !max-w-[calc(42rem*var(--letter))]"
       footer={footer}
       header={(
         <div className="flex min-w-0 flex-1 items-center gap-2">
@@ -587,12 +706,10 @@ export default function PaymentModal({
               ←
             </Button>
           )}
-          <div className="min-w-0 flex-1">
-            <h2 className="truncate text-base font-semibold tracking-tight text-ink" title={headerTitle}>
-              {headerTitle}
-            </h2>
-            <p className="text-2xl font-bold tabular-nums text-ink">{formatARS(chargeTotal)}</p>
-          </div>
+          <h2 className="min-w-0 flex-1 truncate text-base font-semibold tracking-tight text-ink" title={headerTitle}>
+            {headerTitle}
+          </h2>
+          <p className="shrink-0 text-3xl font-bold tabular-nums tracking-tight text-ink">{formatARS(chargeTotal)}</p>
           <ModalCloseButton onClick={onClose} />
         </div>
       )}
@@ -600,127 +717,26 @@ export default function PaymentModal({
       {surchargeProminent && (
         <div className="mb-3">{surchargeControl}</div>
       )}
-      <div className="mb-2 flex min-w-0 flex-wrap items-start gap-x-5 gap-y-1">
-      {(showApplyControl || showExceptionControl) && (
-        <label className="flex cursor-pointer select-none items-center gap-2">
-          <input
-            type="checkbox"
-            checked={showApplyControl ? applyDiscount : exceptionDiscount}
-            onChange={e => {
-              if (showApplyControl) setApplyDiscount(e.target.checked)
-              else handleExceptionToggle(e.target.checked)
-            }}
-            className="h-3.5 w-3.5 shrink-0 rounded border-line bg-raised text-accent focus:ring-accent focus:ring-offset-panel"
-          />
-          <span
-            className="min-w-0 truncate text-xs text-muted"
-            title={showApplyControl ? 'Aplicar descuento' : 'Descuento en esta venta'}
-          >
-            {showApplyControl ? 'Aplicar descuento' : 'Descuento en esta venta'}
-          </span>
-        </label>
-      )}
-      {!surchargeProminent && !discountChecked && surchargeControl}
-      </div>
-      {showPercentField && (
-        <div className="mb-3 flex items-center gap-2 min-w-0">
-          <label
-            htmlFor="sale-discount-percent"
-            className="min-w-0 flex-1 truncate text-xs text-muted"
-            title="Descuento de esta venta"
-          >
-            Descuento de esta venta
-          </label>
-          <div className="flex shrink-0 items-center gap-1">
-            <NumericInput
-              id="sale-discount-percent"
-              value={showApplyControl ? applyPercentText : exceptionPercentText}
-              onChange={handleSalePercentChange}
-              aria-label="Descuento de esta venta"
-              className="w-14 rounded-md border border-line bg-input px-2 py-1 text-right text-xs text-ink focus:outline-none focus:border-line-accent"
-            />
-            <span className="text-xs text-muted">%</span>
-          </div>
-        </div>
-      )}
-      {discountHint != null && (
-        <div className="mb-3 space-y-0.5 text-xs text-success">
-          <p>{discountHint.lead}</p>
-          <p>
-            Queda {formatARS(discountHint.discounted)}
-            {discountHint.deposit > 0 ? ` · seña ${formatARS(discountHint.deposit)}` : ''}
-          </p>
-          <p className="font-semibold">A cobrar {formatARS(discountHint.due)}</p>
-        </div>
-      )}
-      {onAddBag && onRemoveBag && (
-        <div className="mb-4">
-          <BagsPanel
-            products={products}
-            lines={cartLines}
-            onAdd={onAddBag}
-            onRemove={onRemoveBag}
-          />
-        </div>
-      )}
-
-      <div className="mb-4">
-        {priceChanged && (
-          <p className="mb-1.5 text-xs text-danger">
-            Hay productos con un precio distinto al de la lista. Queda anotado para los jefes.
-          </p>
-        )}
-        <label htmlFor="sale-notes" className="mb-1 block text-xs text-muted">
-          {priceChanged ? '¿Por qué cambió el precio?' : 'Notas de la venta'} <span className="text-subtle">(opcional)</span>
-        </label>
-        <textarea
-          id="sale-notes"
-          value={notes}
-          onChange={e => setNotes(e.target.value)}
-          placeholder={priceChanged ? 'ej. le dejé el precio del pedido, precio a un familiar…' : 'ej. pedido para retirar…'}
-          rows={2}
-          maxLength={500}
-          className={`${fieldClass} resize-none`}
-        />
-      </div>
 
       {mode === 'single' && (
-        <>
-          <div className="grid grid-cols-2 items-stretch gap-3">
-            <button type="button" onClick={() => handleSingleMethod('cash')} className={tileClass} aria-keyshortcuts="F1">
-              <span className="text-3xl" aria-hidden>{METHOD_ICONS.cash}</span>
-              <span className="text-sm font-semibold text-ink">Efectivo <span className="font-medium text-muted" aria-hidden>(F1)</span></span>
-            </button>
-            <button type="button" onClick={() => handleSingleMethod('debit')} className={tileClass} aria-keyshortcuts="F2">
-              <span className="text-3xl" aria-hidden>{METHOD_ICONS.debit}</span>
-              <span className="text-sm font-semibold text-ink">Débito <span className="font-medium text-muted" aria-hidden>(F2)</span></span>
-            </button>
-            <button type="button" onClick={() => handleSingleMethod('wallet')} className={tileClass} aria-keyshortcuts="F3">
-              <span className="text-3xl" aria-hidden>{METHOD_ICONS.wallet}</span>
-              <span className="text-sm font-semibold text-ink">Billetera Virtual <span className="font-medium text-muted" aria-hidden>(F3)</span></span>
-            </button>
+        <div className="grid grid-cols-4 gap-3">
+          {METHOD_TILES.map(({ method, shortcut, tone, title }) => (
             <button
+              key={method}
               type="button"
-              onClick={() => handleSingleMethod('credit')}
-              aria-keyshortcuts="F9"
-              title="Uso excepcional"
-              className={tileClass}
+              onClick={() => handleSingleMethod(method)}
+              aria-keyshortcuts={shortcut}
+              title={title}
+              className={cx(tileClass, tone)}
             >
-              <span className="text-3xl" aria-hidden>{METHOD_ICONS.credit}</span>
-              <span className="text-sm font-semibold text-danger">Crédito <span className="font-medium" aria-hidden>(F9)</span></span>
+              <span className="text-3xl leading-none" aria-hidden>{METHOD_ICONS[method]}</span>
+              <span className="text-base font-semibold leading-tight">{METHOD_LABELS[method]}</span>
+              <span className="rounded-md border border-[color-mix(in_srgb,currentColor_25%,transparent)] px-1.5 text-xs font-semibold" aria-hidden>
+                {shortcut}
+              </span>
             </button>
-          </div>
-          <div className="mt-4">
-            <button
-              type="button"
-              onClick={() => setMode('split')}
-              aria-keyshortcuts="F5"
-              className="text-xs text-muted underline underline-offset-2 transition-colors hover:text-ink"
-            >
-              Dividir en varios medios de pago <span aria-hidden>(F5)</span>
-            </button>
-          </div>
-        </>
+          ))}
+        </div>
       )}
 
       {mode === 'cash-detail' && (
@@ -758,8 +774,8 @@ export default function PaymentModal({
           {cashChange > 0.005 && (
             <div className={`rounded-xl border ${successNoticeClass} p-4`}>
               <div className="flex items-center justify-between gap-2">
-                <span className="text-sm text-success">Vuelto a entregar</span>
-                <span className="text-2xl font-bold tabular-nums text-success">{formatARS(cashChange)}</span>
+                <span className="text-sm text-success-ink">Vuelto a entregar</span>
+                <span className="text-2xl font-bold tabular-nums text-success-ink">{formatARS(cashChange)}</span>
               </div>
             </div>
           )}
@@ -773,8 +789,8 @@ export default function PaymentModal({
       )}
 
       {mode === 'digital-confirm' && pendingMethod && (
-        <div className="space-y-5">
-          <div className="rounded-xl border border-line bg-raised p-5 text-center space-y-2">
+        <div className="space-y-5 short:space-y-2">
+          <div className="space-y-2 rounded-xl border border-line bg-raised p-5 text-center short:space-y-0 short:p-2">
             <p className="text-4xl" aria-hidden>{METHOD_ICONS[pendingMethod]}</p>
             <p className="text-base font-semibold text-ink">{METHOD_LABELS[pendingMethod]}</p>
             <p className="text-3xl font-bold tabular-nums text-ink">{formatARS(chargeTotal)}</p>
@@ -786,10 +802,10 @@ export default function PaymentModal({
       )}
 
       {mode === 'credit-detail' && (
-        <div className="space-y-5">
+        <div className="space-y-5 short:space-y-2">
           <div>
-            <p className="mb-3 text-sm text-ink">¿En cuántas cuotas?</p>
-            <div className="mb-3 grid grid-cols-3 gap-2">
+            <p className="mb-3 text-sm short:mb-2 text-ink">¿En cuántas cuotas?</p>
+            <div className="mb-3 grid grid-cols-6 gap-2 short:mb-2">
               {CREDIT_PRESET_INSTALLMENTS.map(n => (
                 <button
                   key={n}
@@ -810,7 +826,7 @@ export default function PaymentModal({
           </div>
 
           {installmentsValid && installments > 1 && (
-            <div className="space-y-1 rounded-xl border border-line bg-raised p-4">
+            <div className="space-y-1 rounded-xl border border-line bg-raised p-4 short:hidden">
               <div className="flex justify-between text-sm">
                 <span className="text-muted">Total</span>
                 <span className="font-semibold text-ink">{formatARS(chargeTotal)}</span>
@@ -853,7 +869,7 @@ export default function PaymentModal({
 
             return (
               <div key={row.id} className="space-y-1.5">
-                <div className={`grid items-center gap-2 ${showRemove ? 'grid-cols-[minmax(0,10.5rem)_minmax(0,1fr)_9.25rem_2rem]' : 'grid-cols-[minmax(0,10.5rem)_minmax(0,1fr)_9.25rem]'}`}>
+                <div className={`grid items-center gap-2 ${showRemove ? 'grid-cols-[minmax(0,calc(10.5rem*var(--letter)))_minmax(0,1fr)_calc(9.25rem*var(--letter))_2rem]' : 'grid-cols-[minmax(0,calc(10.5rem*var(--letter)))_minmax(0,1fr)_calc(9.25rem*var(--letter))]'}`}>
                   <select
                     value={row.method}
                     onChange={e => {
@@ -914,13 +930,13 @@ export default function PaymentModal({
 
                 {isCreditRow && (
                   <div className="ml-1 flex flex-wrap items-center gap-1.5 border-l border-line pl-2">
-                    <span className="shrink-0 text-[11px] text-muted">Cuotas:</span>
+                    <span className="shrink-0 text-xs text-muted">Cuotas:</span>
                     {CREDIT_PRESET_INSTALLMENTS.map(n => (
                       <button
                         key={n}
                         type="button"
                         onClick={() => updateRow(row.id, { installments: n })}
-                        className={`rounded-lg px-2 py-0.5 text-[11px] font-semibold transition-colors ${
+                        className={`rounded-lg px-2 py-0.5 text-xs font-semibold transition-colors ${
                           rowInstallments === n
                             ? 'bg-accent-soft text-accent'
                             : 'bg-raised text-muted hover:bg-hover hover:text-ink'
@@ -930,7 +946,7 @@ export default function PaymentModal({
                       </button>
                     ))}
                     {rowPerInstallment !== null && (
-                      <span className="ml-1 text-[11px] text-muted">
+                      <span className="ml-1 text-xs text-muted">
                         = {formatARS(rowPerInstallment)}/cuota
                       </span>
                     )}
@@ -947,7 +963,7 @@ export default function PaymentModal({
           <div
             className={`rounded-xl border p-3.5 ${
               balanceCovered
-                ? `${successNoticeClass} text-success`
+                ? `${successNoticeClass} text-success-ink`
                 : balanceExcess
                   ? 'border-danger/30 bg-danger/10 text-danger'
                   : 'border-line bg-raised text-ink'
@@ -962,13 +978,14 @@ export default function PaymentModal({
               </span>
             </div>
             {focusedRowId !== null && !totalCovered && (
-              <p className="mt-1 text-[10px] text-muted">
+              <p className="mt-1 text-xs text-muted">
                 Saldo pendiente para este campo — se actualiza al confirmar el monto
               </p>
             )}
           </div>
         </div>
       )}
+      {saleOptions}
     </Modal>
   )
 }

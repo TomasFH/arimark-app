@@ -53,7 +53,7 @@ export function ListRow({
 
   const classes = cx(
     'flex w-full min-w-0 items-center text-left transition-colors',
-    dense ? 'gap-2 px-3 py-1.5' : 'gap-3 px-4 py-3',
+    dense ? 'gap-2 px-3 py-1.5 short:py-0.5' : 'gap-3 px-4 py-3',
     selected ? 'bg-accent-soft' : 'bg-transparent hover:bg-hover',
     onClick && !disabled && 'cursor-pointer',
     disabled && 'pointer-events-none opacity-40',

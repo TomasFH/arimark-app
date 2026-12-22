@@ -1,4 +1,14 @@
+import plugin from 'tailwindcss/plugin'
 import type { Config } from 'tailwindcss'
+
+/**
+ * Letra que acompaña al tamaño de pantalla. `--letter` vale 1 en toda la app,
+ * salvo en las zonas con la clase `letter-scale` (ver index.css).
+ */
+function letter(rem: number, lineHeight: number | string): [string, { lineHeight: string }] {
+  const scaled = (value: number) => `calc(${value}rem * var(--letter, 1))`
+  return [scaled(rem), { lineHeight: typeof lineHeight === 'string' ? lineHeight : scaled(lineHeight) }]
+}
 
 const config: Config = {
   content: [
@@ -7,6 +17,19 @@ const config: Config = {
   ],
   theme: {
     extend: {
+      // Los mismos tamaños de Tailwind, por la escala de letra. `2xs` es el mínimo.
+      fontSize: {
+        '2xs': letter(0.6875, 0.875),
+        xs: letter(0.75, 1),
+        sm: letter(0.875, 1.25),
+        base: letter(1, 1.5),
+        lg: letter(1.125, 1.75),
+        xl: letter(1.25, 1.75),
+        '2xl': letter(1.5, 2),
+        '3xl': letter(1.875, 2.25),
+        '4xl': letter(2.25, 2.5),
+        '5xl': letter(3, '1'),
+      },
       colors: {
         // Fallback para pantallas aún no migradas a tokens (theme-pass).
         zinc: {
@@ -62,7 +85,16 @@ const config: Config = {
       },
     },
   },
-  plugins: [],
+  plugins: [
+    // Van como variantes y no en `screens`: con medidas escritas ahí, Tailwind
+    // deja de generar los `max-lg:` y `min-[1200px]:` de toda la app.
+    plugin(({ addVariant }) => {
+      // Poco alto: monitor chico o tamaño muy grande.
+      addVariant('short', '@media (max-height: 640px)')
+      // Poco ancho para la caja con la letra grande.
+      addVariant('tight', '@media (max-width: 1100px)')
+    }),
+  ],
 }
 
 export default config

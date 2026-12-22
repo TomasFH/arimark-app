@@ -5,9 +5,11 @@ import OpenPriceModal from '../components/OpenPriceModal'
 import CartPriceTag from '../components/CartPriceTag'
 import { OTHER_PLU, cartItemPriceCheck, cartItemPriceOrigin } from '../lib/cartPrice'
 import PaymentModal, { paymentMethodFromFunctionKey, type PaymentMethod } from '../components/PaymentModal'
+import ScreenSizePicker from '../components/ScreenSizePicker'
 import CatalogAssignField from '../components/CatalogAssignField'
 import { showAppToast } from '../components/ui/AppToast'
 import BagsPanel from '../components/BagsPanel'
+import { TOOLBAR_ACTIVE, TOOLBAR_BUTTON, TOOLBAR_IDLE } from '../components/toolbarButtonClasses'
 import CartSectionBlock from '../components/CartTicketSection'
 import ProductsListModal from '../components/ProductsListModal'
 import ExpenseModal from './ExpenseModal'
@@ -37,7 +39,7 @@ import type { SaleItemDraft, SaleItemPayload, SalePaymentPayload, ShiftInfo, Ses
 import { formatARS, formatKg } from '../lib/datetime'
 import { applyColorScheme, type ColorScheme } from '../lib/theme'
 import { useBarcodeScanner } from '../lib/useBarcodeScanner'
-import { argentinaMidnightIso, readScaleCode, normalizeCashDiscountRule, saleSurchargeAmount, parseCashDiscountSchedule, resolveCashDiscountRule, weekdayInTimeZone, type CashDiscountBlock } from '@carniceria/shared'
+import { argentinaMidnightIso, readScaleCode, normalizeCashDiscountRule, saleSurchargeAmount, parseCashDiscountSchedule, resolveCashDiscountRule, weekdayInTimeZone, type CashDiscountBlock, type ScreenSize } from '@carniceria/shared'
 import { applySpecialUnitPrice, buildItemFromBarcode, linkSaleCut, readScaleTicket, resolveScannedItem, type OpenPriceRequest } from '../lib/barcodeItem'
 import { addBagToCart, collapseDuplicateBags, removeBagQuantity } from '../lib/bags'
 import { useCatalogSyncReload } from '../lib/useCatalogSyncReload'
@@ -347,7 +349,7 @@ function ShortcutList() {
           <ul className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-2 gap-y-1">
             {group.rows.map(([key, label]) => (
               <li key={key} className="col-span-2 grid grid-cols-subgrid items-center">
-                <span className="w-fit justify-self-start whitespace-nowrap rounded-md border border-line bg-raised px-1.5 py-0.5 font-mono text-[10px] text-ink">{key}</span>
+                <span className="w-fit justify-self-start whitespace-nowrap rounded-md border border-line bg-raised px-1.5 py-0.5 font-mono text-2xs text-ink">{key}</span>
                 <span className="min-w-0 text-sm text-ink">{label}</span>
               </li>
             ))}
@@ -356,6 +358,12 @@ function ShortcutList() {
       ))}
     </div>
   )
+}
+
+/** El total ocupa el ancho del panel como mucho: un monto largo se achica en vez de cortarse. */
+function totalFontSize(text: string): string {
+  const MONO_CHAR_WIDTH = 0.6
+  return `min(calc(3rem * var(--letter)), calc(100cqw / ${(text.length * MONO_CHAR_WIDTH).toFixed(2)}))`
 }
 
 /** «Registrar gasto» → «Registrar» arriba y «gasto» abajo. Una palabra queda en una línea. */
@@ -370,7 +378,7 @@ function SidebarBtn({ icon, label, onClick, active }: SidebarBtnProps) {
       aria-label={label}
       aria-current={active ? 'page' : undefined}
       className={cx(
-        'w-full flex flex-col items-center justify-center gap-1 py-2.5 rounded-xl transition-colors duration-150 select-none',
+        'w-full flex flex-col items-center justify-center gap-1 py-2.5 short:gap-0.5 short:py-1.5 rounded-xl transition-colors duration-150 select-none',
         active
           ? 'bg-accent-soft text-accent'
           : 'text-muted hover:bg-hover hover:text-ink',
@@ -378,9 +386,9 @@ function SidebarBtn({ icon, label, onClick, active }: SidebarBtnProps) {
     >
       <span className="flex h-5 w-5 items-center justify-center">{icon}</span>
       {lines.length === 1 ? (
-        <span className="text-[11px] font-medium leading-none">{label}</span>
+        <span className="text-2xs font-medium leading-none">{label}</span>
       ) : (
-        <span className="flex flex-col items-center text-[10px] font-medium leading-[1.15]">
+        <span className="flex flex-col items-center text-2xs font-medium leading-[1.15]">
           {lines.map(line => <span key={line}>{line}</span>)}
         </span>
       )}
@@ -398,10 +406,10 @@ function MenuSection({
   children: ReactNode
 }) {
   return (
-    <section className={cx('min-w-0 pb-2', divided && 'border-t border-line')}>
+    <section className={cx('min-w-0 pb-2 short:pb-1', divided && 'border-t border-line')}>
       <h2
         className={cx(
-          'min-w-0 truncate px-3 pb-2 text-sm font-normal text-muted',
+          'min-w-0 truncate px-3 pb-2 text-sm font-normal text-muted short:!pb-0 short:!pt-1',
           divided ? 'pt-3' : 'pt-2.5',
         )}
         title={title}
@@ -428,17 +436,17 @@ function MenuColumns({ left, right }: { left: ReactNode; right: ReactNode }) {
 }
 
 function PosSettingsPage({
-  zoomFactor,
+  screenSize,
   colorScheme,
   onBack,
-  onZoom,
+  onScreenSize,
   onScheme,
   onPassword,
 }: {
-  zoomFactor: number
+  screenSize: ScreenSize | undefined
   colorScheme: ColorScheme
   onBack: () => void
-  onZoom: (factor: number) => void
+  onScreenSize: (size: ScreenSize) => void
   onScheme: (scheme: ColorScheme) => void
   onPassword: () => void
 }) {
@@ -457,47 +465,8 @@ function PosSettingsPage({
 
       <div className="space-y-4 px-4 py-3">
         <div>
-          <div className="mb-2 flex items-center justify-between gap-2">
-            <p className="text-xs font-medium text-ink">Tamaño</p>
-            <span className="font-mono text-sm font-semibold tabular-nums text-ink">
-              {Math.round(zoomFactor * 100)}%
-            </span>
-          </div>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => onZoom(zoomFactor - 0.1)}
-              disabled={zoomFactor <= 0.6}
-              title="Reducir tamaño"
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-line text-ink hover:bg-hover disabled:opacity-30"
-            >
-              −
-            </button>
-            <div className="relative h-1.5 flex-1 rounded-full bg-hover">
-              <div
-                className="absolute inset-y-0 left-0 rounded-full bg-accent"
-                style={{ width: `${((zoomFactor - 0.6) / 1.4) * 100}%` }}
-              />
-            </div>
-            <button
-              type="button"
-              onClick={() => onZoom(zoomFactor + 0.1)}
-              disabled={zoomFactor >= 2}
-              title="Aumentar tamaño"
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-line text-ink hover:bg-hover disabled:opacity-30"
-            >
-              +
-            </button>
-          </div>
-          {zoomFactor !== 1 && (
-            <button
-              type="button"
-              onClick={() => onZoom(1)}
-              className="mt-2 text-[10px] text-muted hover:text-ink"
-            >
-              Restablecer al 100%
-            </button>
-          )}
+          <p className="mb-2 text-xs font-medium text-ink">Tamaño</p>
+          <ScreenSizePicker value={screenSize} onPick={onScreenSize} />
         </div>
 
         <div className="border-t border-line pt-3">
@@ -643,7 +612,7 @@ export default function CashierScreen({
   const [selectedLine, setSelectedLine] = useState(0)
   const [showMenuPanel, setShowMenuPanel] = useState(false)
   const [menuPage, setMenuPage] = useState<'root' | 'settings'>('root')
-  const [zoomFactor, setZoomFactor] = useState(1)
+  const [screenSize, setScreenSize] = useState<ScreenSize | undefined>(undefined)
   const [colorScheme, setColorScheme] = useState<ColorScheme>(() => (
     document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light'
   ))
@@ -677,20 +646,19 @@ export default function CashierScreen({
     void window.hw.getUiSettings().then(r => {
       if (!r.ok) return
       setColorScheme(r.data.colorScheme)
-      setZoomFactor(r.data.zoomFactor)
+      setScreenSize(r.data.screenSize)
       applyColorScheme(r.data.colorScheme)
     })
     return window.hw.onUiSettingsChanged(settings => {
       setColorScheme(settings.colorScheme)
-      setZoomFactor(settings.zoomFactor)
+      setScreenSize(settings.screenSize)
       applyColorScheme(settings.colorScheme)
     })
   }, [])
 
-  async function handleSetZoom(next: number): Promise<void> {
-    const clamped = Math.max(0.6, Math.min(2, Math.round(next * 10) / 10))
-    const r = await window.hw.setUiSettings({ zoomFactor: clamped })
-    if (r.ok) setZoomFactor(r.data.zoomFactor)
+  async function handleScreenSize(next: ScreenSize): Promise<void> {
+    const r = await window.hw.setUiSettings({ screenSize: next })
+    if (r.ok) setScreenSize(r.data.screenSize)
   }
 
   async function handleColorScheme(scheme: ColorScheme): Promise<void> {
@@ -1231,46 +1199,45 @@ export default function CashierScreen({
         data-cart-line={item.localId}
         data-cart-marked={index === markedIndex ? 'true' : undefined}
         className={cx(
-          'group flex items-center gap-3 min-w-0 rounded-xl px-3 py-3 transition-colors',
+          'group flex items-center gap-3 min-w-0 rounded-xl px-3 py-3 short:py-1.5 transition-colors',
           index === markedIndex ? 'bg-accent-soft' : 'hover:bg-hover',
         )}
       >
         {item.pluNumber ? (
-          <span className="w-9 shrink-0 rounded-md border border-[color-mix(in_srgb,var(--text)_16%,transparent)] bg-[color-mix(in_srgb,var(--text)_9%,transparent)] text-[color-mix(in_srgb,var(--text)_80%,transparent)] px-1.5 py-0.5 text-center font-mono text-[10px] font-bold tabular-nums">
+          <span className="w-[calc(2.25rem*var(--letter))] shrink-0 rounded-md border border-[color-mix(in_srgb,var(--text)_16%,transparent)] bg-[color-mix(in_srgb,var(--text)_9%,transparent)] text-[color-mix(in_srgb,var(--text)_80%,transparent)] px-1 py-0.5 text-center font-mono text-xs font-bold tabular-nums">
             {item.pluNumber}
           </span>
         ) : (
-          <span className="w-9 shrink-0" />
+          <span className="w-[calc(2.25rem*var(--letter))] shrink-0" />
         )}
 
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-1.5 min-w-0">
-            <span className="truncate text-sm text-ink" title={item.productName}>
-              {item.productName}
-            </span>
-            {item.manualEntry && (
-              <span className="shrink-0 rounded border border-[color-mix(in_srgb,var(--text)_16%,transparent)] bg-[color-mix(in_srgb,var(--text)_9%,transparent)] text-[color-mix(in_srgb,var(--text)_80%,transparent)] px-1 py-0.5 text-[10px] font-medium">
-                manual
-              </span>
-            )}
-            <CartPriceTag check={cartItemPriceCheck(item, products)} unit={item.unit} />
-          </div>
+          <p className="truncate text-base font-medium text-ink" title={item.productName}>{item.productName}</p>
           {!item.productId && (
             <CatalogAssignField
               products={products}
               onAssign={product => setAssignPrice({ localId: item.localId, product, totalARS: item.subtotal })}
             />
           )}
-          <p className="mt-0.5 font-mono text-[11px] text-muted tabular-nums">
-            {item.manualEntry && item.pluNumber === OTHER_PLU
-              ? 'Importe escrito a mano'
-              : item.unit === 'unit'
-                ? `${Math.round(item.weightKg)} u. × ${formatARS(item.unitPrice)}/u.`
-                : `${formatKg(item.weightKg)} @ ${formatARS(item.unitPrice)}/kg`}
-          </p>
+          {/* Las etiquetas van acá y no al lado del nombre: así el nombre usa todo el ancho. */}
+          <div className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
+            <p className="truncate font-mono text-xs text-muted tabular-nums">
+              {item.manualEntry && item.pluNumber === OTHER_PLU
+                ? 'Importe escrito a mano'
+                : item.unit === 'unit'
+                  ? `${Math.round(item.weightKg)} u. × ${formatARS(item.unitPrice)}/u.`
+                  : `${formatKg(item.weightKg)} @ ${formatARS(item.unitPrice)}/kg`}
+            </p>
+            {item.manualEntry && (
+              <span className="shrink-0 rounded border border-[color-mix(in_srgb,var(--text)_16%,transparent)] bg-[color-mix(in_srgb,var(--text)_9%,transparent)] text-[color-mix(in_srgb,var(--text)_80%,transparent)] px-1 text-2xs font-medium">
+                manual
+              </span>
+            )}
+            <CartPriceTag check={cartItemPriceCheck(item, products)} unit={item.unit} />
+          </div>
         </div>
 
-        <span className="shrink-0 font-mono text-sm font-semibold text-ink tabular-nums">
+        <span className="shrink-0 font-mono text-base font-semibold text-ink tabular-nums">
           {formatARS(item.subtotal)}
         </span>
 
@@ -1414,7 +1381,7 @@ export default function CashierScreen({
     <div className="flex h-screen overflow-hidden bg-app text-ink font-sans">
 
       {/* ━━━ SIDEBAR ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */}
-      <nav className="flex w-16 flex-none flex-col items-center border-r border-line bg-panel px-1.5 py-2 gap-0.5 z-10">
+      <nav className="letter-scale flex w-[calc(0.75rem_+_3.5rem*var(--letter))] flex-none flex-col items-center gap-0.5 border-r border-line bg-panel px-1.5 py-2 short:gap-0 short:py-1 z-10">
         <SidebarBtn
           icon={<IconMenu />}
           label="Menú"
@@ -1422,7 +1389,7 @@ export default function CashierScreen({
           active={railActive === 'menu'}
         />
 
-        <div className="my-1.5 w-8 h-px bg-line shrink-0" />
+        <div className="my-1.5 h-px w-8 shrink-0 bg-line short:my-1" />
 
         <SidebarBtn
           icon={<IconCart />}
@@ -1466,7 +1433,7 @@ export default function CashierScreen({
           onClick={() => setShowShortcuts(true)}
           title="Atajos"
           aria-label="Atajos"
-          className="mb-2 flex h-8 w-8 items-center justify-center rounded-full border border-line bg-raised text-muted transition-colors hover:bg-hover hover:text-ink"
+          className="mb-2 flex h-8 w-8 shrink-0 items-center justify-center rounded-full short:mb-1 border border-line bg-raised text-muted transition-colors hover:bg-hover hover:text-ink"
         >
           <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8} aria-hidden>
             <circle cx="12" cy="12" r="9" />
@@ -1474,13 +1441,13 @@ export default function CashierScreen({
             <path strokeLinecap="round" d="M12 7.5h.01" />
           </svg>
         </button>
-        <div className="mb-1.5 flex items-center justify-center">
+        <div className="mb-1.5 flex shrink-0 items-center justify-center short:hidden">
           <BrandMark size={32} />
         </div>
       </nav>
 
       {/* ━━━ MAIN ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */}
-      <div className="flex flex-1 flex-col min-w-0 overflow-hidden">
+      <div className="letter-scale flex flex-1 flex-col min-w-0 overflow-hidden">
 
         <ScreenHeader
           title={storeName ?? 'Caja'}
@@ -1503,7 +1470,7 @@ export default function CashierScreen({
                     type="button"
                     onClick={() => setShowCashDetail(true)}
                     disabled={!cashSummary}
-                    className="light-strong rounded-md px-1.5 py-0.5 font-mono text-xs tabular-nums text-success hover:bg-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+                    className="light-strong rounded-md px-1.5 py-0.5 font-mono text-xs tabular-nums text-success-ink hover:bg-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
                     title="Ver la cuenta de la caja"
                   >
                     {formatARS(cashInHand)} en caja
@@ -1552,40 +1519,57 @@ export default function CashierScreen({
 
         {/* Body */}
         <div className="flex-1 overflow-hidden">
-          <div className="flex h-full w-full gap-5 px-6 py-5">
+          <div className="flex h-full w-full gap-5 px-6 py-5 short:gap-4 short:px-4 short:py-3">
 
             {/* ━━━ LEFT COLUMN ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */}
-            <div className="flex flex-1 flex-col min-w-0 gap-4">
+            <div className="flex flex-1 flex-col min-w-0 gap-4 short:gap-2.5">
 
-              <div className="flex shrink-0 items-center justify-between gap-3 min-w-0">
-                <p className="text-base font-semibold text-ink">Área de Venta</p>
-                <div className="flex min-w-0 items-center gap-3">
+              {/* Una sola barra. La lista de bolsas, al abrirse, baja a su propio renglón. */}
+              <div className="flex min-w-0 shrink-0 flex-wrap items-center gap-2">
+                <div className="flex min-w-0 flex-1 items-center">
                   {scanFlash ? (
-                    <span className="flex min-w-0 items-center gap-1.5 text-xs text-success">
+                    <span className="flex min-w-0 items-center gap-1.5 text-sm text-success-ink">
                       <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-success" />
                       <span className="truncate" title={scanFlash}>{scanFlash}</span>
                     </span>
                   ) : (
-                    <span className="flex shrink-0 items-center gap-1.5 text-xs text-muted">
-                      <span className="h-1.5 w-1.5 rounded-full bg-line" />
-                      Lector listo
+                    <span className="flex min-w-0 items-center gap-1.5 text-sm text-muted tight:hidden">
+                      <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-line-strong" />
+                      <span className="truncate">Lector listo</span>
                     </span>
                   )}
+                </div>
+                {cart.length > 0 && (
                   <button
                     type="button"
-                    onClick={() => setShowManualPanel(v => !v)}
-                    title="Cargar un producto por nombre o PLU"
-                    aria-keyshortcuts="F6"
-                    className={cx(
-                      'h-9 shrink-0 whitespace-nowrap rounded-lg border px-3 text-sm font-medium transition-colors',
-                      showManualPanel
-                        ? 'border-accent bg-accent-soft text-ink'
-                        : 'border-line bg-panel text-ink hover:bg-hover',
-                    )}
+                    onClick={clearCart}
+                    className="h-9 shrink-0 rounded-lg px-2 text-sm text-muted transition-colors hover:bg-hover hover:text-danger"
                   >
-                    Manual <span className="font-medium text-muted" aria-hidden>(F6)</span>
+                    Vaciar
                   </button>
-                </div>
+                )}
+                {/* El cobro de un pedido no se aparta: el pedido ya está guardado. */}
+                {cart.length > 0 && !activeOrder && (
+                  <button type="button" onClick={holdCart} className={cx(TOOLBAR_BUTTON, TOOLBAR_IDLE)}>
+                    Poner en espera
+                  </button>
+                )}
+                <BagsPanel
+                  products={products}
+                  lines={cart}
+                  onAdd={addBag}
+                  onRemove={removeBag}
+                  shortcuts={!saleOverlayOpen && !showMenuPanel}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowManualPanel(v => !v)}
+                  title="Cargar un producto por nombre o PLU"
+                  aria-keyshortcuts="F6"
+                  className={cx(TOOLBAR_BUTTON, showManualPanel ? TOOLBAR_ACTIVE : TOOLBAR_IDLE)}
+                >
+                  Manual <span className="font-medium text-muted tight:hidden" aria-hidden>(F6)</span>
+                </button>
               </div>
 
               {/* Manual PLU panel */}
@@ -1600,46 +1584,11 @@ export default function CashierScreen({
                 </div>
               )}
 
-              {/* Cart section header */}
-              <div className="flex items-center justify-between shrink-0 gap-2 min-w-0">
-                <span className="min-w-0 truncate text-xs font-medium text-muted">
-                  {cart.length > 0
-                    ? `${cart.length} producto${cart.length !== 1 ? 's' : ''} en la venta`
-                    : 'Sin productos'}
-                </span>
-                {cart.length > 0 && (
-                  <div className="flex shrink-0 items-center gap-3">
-                    {/* El cobro de un pedido no se aparta: el pedido ya está guardado. */}
-                    {!activeOrder && (
-                      <Button variant="secondary" size="sm" onClick={holdCart}>
-                        Poner en espera
-                      </Button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={clearCart}
-                      className="shrink-0 text-xs text-muted hover:text-danger transition-colors"
-                    >
-                      Vaciar
-                    </button>
-                  </div>
-                )}
-              </div>
-
               {/* Cart items — panel elevado para no fundirse con el fondo */}
               <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-line bg-panel shadow-[0_8px_24px_rgba(28,28,30,0.06)]">
-                <div className="shrink-0 border-b border-line px-3 py-2">
-                  <BagsPanel
-                    products={products}
-                    lines={cart}
-                    onAdd={addBag}
-                    onRemove={removeBag}
-                    shortcuts={!saleOverlayOpen && !showMenuPanel}
-                  />
-                </div>
                 <div className="min-h-0 flex-1 overflow-y-auto space-y-0.5 p-1">
                 {cart.length === 0 ? (
-                  <div className="flex h-48 flex-col items-center justify-center gap-3 text-muted">
+                  <div className="flex h-full min-h-32 flex-col items-center justify-center gap-3 text-muted">
                     <svg className="h-10 w-10 text-subtle" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.2} aria-hidden>
                       <path strokeLinecap="round" strokeLinejoin="round" d="M2.25 3h1.386c.51 0 .955.343 1.087.835l.383 1.437M7.5 14.25a3 3 0 0 0-3 3h15.75m-12.75-3h11.218c1.121-2.3 2.1-4.684 2.924-7.138a60.114 60.114 0 0 0-16.536-1.84M7.5 14.25 5.106 5.272M6 20.25a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0Zm12.75 0a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0Z" />
                     </svg>
@@ -1668,20 +1617,24 @@ export default function CashierScreen({
             </div>
 
             {/* ━━━ RIGHT COLUMN — CHECKOUT ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */}
-            <div className="w-80 flex-none flex flex-col gap-4">
-              <div className="flex flex-col flex-1 rounded-xl border border-line bg-panel overflow-hidden shadow-[0_8px_24px_rgba(28,28,30,0.06)]">
+            <div className="flex w-[min(17.5rem*var(--letter),36vw)] flex-none flex-col gap-4">
+              <div className="flex min-h-0 flex-col flex-1 rounded-xl border border-line bg-panel overflow-hidden shadow-[0_8px_24px_rgba(28,28,30,0.06)]">
 
-                <div className="border-b border-line px-5 py-4 shrink-0">
-                  <h2 className="text-sm font-semibold text-ink">Total de la Venta</h2>
+                <div className="border-b border-line px-5 py-4 shrink-0 short:py-2.5">
+                  <h2 className="truncate text-sm font-semibold text-ink">
+                    {cart.length > 0
+                      ? `${cart.length} producto${cart.length !== 1 ? 's' : ''} en la venta`
+                      : 'Sin productos'}
+                  </h2>
                 </div>
 
                 {activeOrder && (
-                  <div className="mx-3 mt-3 rounded-xl bg-accent-soft px-3 py-2.5 space-y-2">
+                  <div className="mx-3 mt-3 shrink-0 rounded-xl bg-accent-soft px-3 py-2.5 space-y-2 short:mt-2 short:space-y-1 short:py-1.5">
                     <div className="min-w-0">
-                      <p className="text-[10px] font-semibold uppercase tracking-wider text-accent mb-0.5">Pedido activo</p>
+                      <p className="mb-0.5 text-xs font-semibold text-accent">Pedido activo</p>
                       <p className="text-sm text-ink truncate" title={activeOrder.customerName}>{activeOrder.customerName}</p>
                       {activeOrder.depositAmount > 0 && (
-                        <p className="text-xs text-muted">Seña: <span className="font-semibold text-ink">{formatARS(activeOrder.depositAmount)}</span></p>
+                        <p className="text-xs text-muted short:hidden">Seña: <span className="font-semibold text-ink">{formatARS(activeOrder.depositAmount)}</span></p>
                       )}
                     </div>
                     <Button variant="secondary" size="sm" fullWidth onClick={clearCart}>
@@ -1690,7 +1643,7 @@ export default function CashierScreen({
                   </div>
                 )}
 
-                <div className="relative flex-1 space-y-2 px-5 py-4">
+                <div className="relative min-h-0 flex-1 space-y-2 overflow-y-auto px-5 py-4 short:space-y-0.5 short:py-1">
                   <div className="flex items-center justify-between">
                     <span className="text-sm text-muted">Subtotal</span>
                     <span className="font-mono text-sm text-ink tabular-nums">{formatARS(cartTotal)}</span>
@@ -1701,7 +1654,8 @@ export default function CashierScreen({
                       <span className="font-mono text-sm text-accent tabular-nums">−{formatARS(activeOrder.depositAmount)}</span>
                     </div>
                   )}
-                  <div className="flex items-center justify-between">
+                  {/* En poco alto se ve solo el total grande, que es el mismo número. */}
+                  <div className="flex items-center justify-between short:hidden">
                     <span className="text-sm text-ink font-medium">A cobrar</span>
                     <span className="font-mono text-sm text-ink tabular-nums">{formatARS(cartNetTotal)}</span>
                   </div>
@@ -1713,12 +1667,15 @@ export default function CashierScreen({
                   )}
                 </div>
 
-                <div className="shrink-0 space-y-4 border-t border-line px-5 pb-5 pt-4">
-                  <div>
+                <div className="shrink-0 space-y-4 border-t border-line px-5 pb-5 pt-4 short:space-y-2 short:pb-3 short:pt-2">
+                  <div className="[container-type:inline-size]">
                     <p className="text-xs font-semibold text-muted mb-1.5">
                       {activeOrder ? 'A cobrar' : 'Total'}
                     </p>
-                    <p className="font-mono text-5xl font-bold leading-none text-ink tabular-nums tracking-tight">
+                    <p
+                      className="whitespace-nowrap font-mono font-bold leading-none text-ink tabular-nums tracking-tight"
+                      style={{ fontSize: totalFontSize(formatARS(cartNetTotal)) }}
+                    >
                       {formatARS(cartNetTotal)}
                     </p>
                   </div>
@@ -1763,9 +1720,9 @@ export default function CashierScreen({
           <div
             role="dialog"
             aria-label="Opciones"
-            className="fixed left-[calc(4rem+0.5rem)] top-2 z-50 h-auto max-h-[calc(100vh-1rem)] w-[min(28rem,calc(100vw-6rem))] overflow-y-auto rounded-xl border border-line bg-raised shadow-[0_8px_28px_rgba(28,28,30,0.16)]"
+            className="letter-scale fixed left-[calc(1.25rem_+_3.5rem*var(--letter))] top-2 z-50 h-auto max-h-[calc(100vh-1rem)] w-[min(28rem*var(--letter),calc(100vw-8rem))] overflow-y-auto rounded-xl border border-line bg-raised shadow-[0_8px_28px_rgba(28,28,30,0.16)]"
           >
-            <div className="border-b border-line px-4 py-3">
+            <div className="border-b border-line px-4 py-3 short:hidden">
               <p className="text-sm font-semibold text-ink">Opciones</p>
               {storeName && (
                 <p className="mt-0.5 min-w-0 truncate text-xs text-muted" title={`${storeName} · Turno ${shiftLabel}`}>
@@ -1776,10 +1733,10 @@ export default function CashierScreen({
 
             {menuPage === 'settings' ? (
               <PosSettingsPage
-                zoomFactor={zoomFactor}
+                screenSize={screenSize}
                 colorScheme={colorScheme}
                 onBack={() => setMenuPage('root')}
-                onZoom={factor => { void handleSetZoom(factor) }}
+                onScreenSize={size => { void handleScreenSize(size) }}
                 onScheme={scheme => { void handleColorScheme(scheme) }}
                 onPassword={() => { setShowChangePassword(true); closeMenu() }}
               />
