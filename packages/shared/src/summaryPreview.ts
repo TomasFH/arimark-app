@@ -215,7 +215,7 @@ export function summaryPreview(now: Date = new Date()): SummaryPreview {
       const base = {
         createdAt: noon(ymd),
         providerName: VISIT_PROVIDERS[index % VISIT_PROVIDERS.length]!,
-        receivedByName: isNorte ? 'Ana' : 'Luis',
+        receivedByName: isNorte ? 'Ana Belén Rodríguez' : 'Maximiliano',
         storeId,
       }
       // De 6 a 10 medias; la de hoy en el norte es siempre la más grande.

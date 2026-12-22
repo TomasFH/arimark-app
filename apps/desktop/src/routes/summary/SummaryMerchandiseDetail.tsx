@@ -106,16 +106,16 @@ export function PiecesTable({
   return (
     <div
       className={cx(
-        'grid gap-x-4',
+        'grid gap-x-4 xl:gap-x-7',
         showPrice
-          ? 'grid-cols-[auto_minmax(5rem,1fr)_fit-content(7rem)_auto_minmax(9rem,17rem)_auto_auto]'
-          : 'grid-cols-[auto_minmax(5rem,1fr)_fit-content(7rem)_auto_minmax(9rem,17rem)_auto]',
+          ? 'grid-cols-[auto_minmax(6rem,1.3fr)_minmax(6rem,1fr)_auto_minmax(9rem,17rem)_auto_auto]'
+          : 'grid-cols-[auto_minmax(6rem,1.3fr)_minmax(6rem,1fr)_auto_minmax(9rem,17rem)_auto]',
       )}
     >
       <div className={HEAD}>
         <span>Día</span>
         <span>Proveedor</span>
-        <span>Recibió</span>
+        <span>Recibido por</span>
         <span className="text-center">{countLabel}</span>
         <span className="px-2">Peso de cada una (kg)</span>
         <span className="text-right">Kilos</span>
@@ -127,7 +127,7 @@ export function PiecesTable({
             <li key={visit.id} className={LINE}>
               <span className="text-base font-medium tabular-nums text-ink">{dayLabel(visit.ymd)}</span>
               <span className="line-clamp-2 min-w-0 text-base leading-snug text-ink" title={visit.providerName}>{visit.providerName}</span>
-              <span className="min-w-0 truncate text-base text-muted" title={visit.receivedByName}>{visit.receivedByName}</span>
+              <span className="line-clamp-2 min-w-0 text-base leading-snug text-muted" title={visit.receivedByName}>{visit.receivedByName}</span>
               <span className="text-center text-base tabular-nums text-ink">{visit.count}</span>
               <span className="min-w-0"><PieceWeights visit={visit} /></span>
               <span className="text-right text-base font-medium tabular-nums text-ink">{formatKg3(visit.kg)}</span>

@@ -15,13 +15,13 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 
 ### Resumen
 
-- **Mercadería, más ordenada.** Antes, Medias reses, Delantero, Pollo, Sebo y huesos y lo de Entre locales eran recuadros sueltos, cada uno de un tamaño distinto. Ahora, a la izquierda hay una tarjeta por cada uno, todas iguales, con su total; al tocar una, a la derecha se ve su tabla, con una fila por cada ingreso (en las medias, con el peso de cada una y el precio). Lo pendiente y los movimientos entre locales quedan juntos en «Entre locales». Desde la pestaña Resumen, «Pendientes entre locales» abre directo esa tarjeta.
+- **Mercadería, más ordenada.** Antes, Medias reses, Delantero, Pollo, Sebo y huesos y lo de Entre locales eran recuadros sueltos, cada uno de un tamaño distinto. Ahora, arriba hay una tarjeta por cada uno, todas iguales, con su total; al tocar una, abajo se ve su tabla a todo el ancho, con una fila por cada ingreso (en las medias, con el peso de cada una y el precio). Lo pendiente y los movimientos entre locales quedan juntos en «Entre locales». Desde la pestaña Resumen, «Pendientes entre locales» abre directo esa tarjeta.
 - **Gastos se ve de entrada.** Antes había que tocar «Ver detalle de gastos» para ver la lista. Ahora, al entrar a Gastos, arriba están el total y cuánto se fue en Mercadería, Sueldos, Vales y Otros gastos, cada uno en una tarjeta del mismo tamaño; abajo, la lista por día (con el total de cada día) y, al costado, «En qué se fue», con barras por concepto, proveedor o tipo. Tocar una tarjeta deja solo esos gastos.
 - **Fiados: un solo número desde el principio.** Antes, «Fiado nuevo» y «Cobros del período» mostraban un número al abrir y otro distinto después de tocar «Ver fiado del período». Ahora no hay botón: al entrar a Fiados dice «Leyendo…» un momento y aparece el número completo (con los cobros sin turno incluidos). Arriba se ve grande el total de fiados de hoy; abajo, el período como una cuenta (+ fiado nuevo, − cobros y cuánto subió o bajó la deuda) y, al costado, «Los que más deben» con barras.
 
 - **Los filtros ocupan un renglón.** Antes, el local y el período se llevaban buena parte de la pantalla. Ahora van en una sola línea y queda más lugar para lo de abajo.
 - **Se ven los kilos de todas las medias.** Antes, si una visita traía muchas medias, los pesos se cortaban. Ahora se ven todos, en un recuadro gris aparte, para no confundirlos con el total de kilos.
-- **Letra más grande en Mercadería, Gastos y Fiados.** Antes las listas se leían chicas al lado de las tarjetas. Ahora la letra es más grande sin tocar el zoom, los nombres largos usan dos renglones si hace falta y, con mucho zoom, las tarjetas pasan arriba para que la tabla entre entera.
+- **Letra más grande en Mercadería, Gastos y Fiados.** Antes las listas se leían chicas al lado de las tarjetas. Ahora la letra es más grande sin tocar el zoom y los nombres largos usan dos renglones si hace falta.
 
 ### Consultar turno
 
