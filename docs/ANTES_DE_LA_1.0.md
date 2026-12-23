@@ -125,13 +125,13 @@ Tamaño de pantalla ya está unido: esto es lo que sigue. **Bocetos antes de toc
 
 #### Registrar gasto en dos paneles
 
-- ✅ **Hecho el 2026-12-23, rama `claude/segunda-vuelta-rediseno` (boceto C aprobado; falta probarlo en la app y unirlo).** Quién vino arriba, qué dejó a la izquierda, plata a la derecha. «Otros» y la edición siguen en una ventana chica. Mismos importes guardados; se corrigió lo que se mostraba al pagar deuda de otro local. Lo de abajo es el pedido original.
+- ✅ **Hecho el 2026-12-23, aprobado y unido a `pre-1.0` (boceto C).** Quién vino arriba, qué dejó a la izquierda, plata a la derecha. «Otros» y la edición siguen en una ventana chica. Mismos importes guardados; se corrigió lo que se mostraba al pagar deuda de otro local. Lo de abajo es el pedido original.
 - Hoy va todo de arriba para abajo y hay que desplazarse a medida que se agregan cosas. Se busca algo parecido a Registrar pedido o a Vales: un panel a la izquierda y otro más grande a la derecha con lo más importante.
 - **Dónde:** `src/routes/ExpenseModal.tsx` y `ProviderVisitMerchBlock.tsx`. Mismos cálculos.
 
 #### Mercadería entre locales: que se distinga cada envío
 
-- ✅ **Hecho el 2026-12-23, misma rama (boceto B aprobado; falta probarlo en la app y unirlo).** Lista a la izquierda; a la derecha, envío nuevo o detalle. **Deshacer:** se cancela de verdad cuando el aviso se va o al salir de la pantalla; si la app se cierra antes, el envío queda pendiente. Los nombres de quién cargó y recibió salen de esta PC, sin lecturas nuevas. Lo de abajo es el pedido original.
+- ✅ **Hecho el 2026-12-23, aprobado y unido a `pre-1.0` (boceto B).** Lista a la izquierda; a la derecha, envío nuevo o detalle. **Deshacer:** se cancela de verdad cuando el aviso se va o al salir de la pantalla; si la app se cierra antes, el envío queda pendiente. Los nombres de quién cargó y recibió salen de esta PC, sin lecturas nuevas. Lo de abajo es el pedido original.
 - Al desarrollador le gusta la información, pero la lista de la derecha abruma: todo está muy junto y no se nota dónde termina un envío y empieza otro (la ruta se repite en todos).
 - **Propuesta para el boceto:** cada envío cerrado en un renglón (producto y cantidad primero, después ruta, fecha y estado) y se abre uno por vez para poner cuánto llegó, confirmar o cancelar. Los pendientes primero, con más aire entre uno y otro.
 - **Deshacer «Cancelar envío»:** hoy un toque lo cancela sin vuelta atrás. Se pide un botón «Deshacer» en el aviso. Las reglas de la nube no dejan que un cancelado vuelva a pendiente, así que **la propuesta es** que el envío recién se cancele cuando el aviso desaparece: si se toca «Deshacer», no pasó nada. Sin reglas nuevas ni lecturas. Cuidar qué pasa si se sale de la pantalla o se cierra la app en esos segundos. `AppToast` todavía no acepta botones. Sin decidir.
