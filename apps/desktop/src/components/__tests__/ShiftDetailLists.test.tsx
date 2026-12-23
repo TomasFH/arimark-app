@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { DepositList, PartialDeliveryList, ValeList } from '../ShiftDetailLists'
@@ -58,5 +58,33 @@ describe('listas del turno', () => {
     expect(screen.getByText('devuelta')).toBeInTheDocument()
     expect(screen.getByText('Club')).not.toHaveClass('line-through')
     expect(screen.getByText('Total').parentElement).toHaveTextContent(/7\.000/)
+  })
+
+  it('lo último va arriba, y una seña sin nada más para contar no se abre', () => {
+    const dep = { phone: null, items: 'Asado', depositPayments: null, depositMethod: 'cash' as const, status: 'pending' as const, depositAmount: 5000 }
+    render(<DepositList deposits={[
+      { ...dep, id: 'a', customerName: 'Vieja', createdAt: '2026-12-05T10:00:00.000Z', phone: '1144556677' },
+      { ...dep, id: 'b', customerName: 'Nueva', createdAt: '2026-12-05T14:00:00.000Z' },
+    ]} />)
+    const rows = screen.getAllByRole('listitem')
+    expect(rows[0]).toHaveTextContent('Nueva')
+    expect(rows[1]).toHaveTextContent('Vieja')
+    expect(screen.queryByRole('button', { name: /Nueva/ })).toBeNull()
+    expect(screen.getByRole('button', { name: /Vieja/ })).toBeInTheDocument()
+  })
+
+  it('una seña con el pedido cortado sí se abre, para leerlo entero', async () => {
+    const width = vi.spyOn(Element.prototype, 'scrollWidth', 'get').mockReturnValue(900)
+    const user = userEvent.setup()
+    render(<DepositList deposits={[{
+      id: 'a', customerName: 'Club', phone: null, items: 'Un pedido larguísimo', depositAmount: 5000, depositPayments: null, depositMethod: 'cash', createdAt: AT, status: 'pending',
+    }]} />)
+    const row = screen.getByRole('button', { name: /Club/ })
+    await user.click(row)
+    expect(row).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByText('Un pedido larguísimo')).toHaveClass('break-words')
+    await user.click(row)
+    expect(row).toHaveAttribute('aria-expanded', 'false')
+    width.mockRestore()
   })
 })

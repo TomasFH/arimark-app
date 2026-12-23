@@ -100,7 +100,8 @@ export default function ShiftInjectList({ kind, onChanged, renderHeader, listCla
     return all ? all.filter(ofKind(kind)) : null
   }, [controlled, givenRows, ownRows, kind])
 
-  const chains = useMemo(() => buildInjectChains(rows ?? []), [rows])
+  // Lo último arriba; adentro, el mini historial sigue en el orden en que pasó.
+  const chains = useMemo(() => buildInjectChains(rows ?? []).reverse(), [rows])
 
   if (rows === null || rows.length === 0) return <>{empty}</>
 

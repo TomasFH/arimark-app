@@ -33,6 +33,7 @@ Empezó con la 0.7.12. Para versiones anteriores, ver Novedades.
 - Los avisos se ven igual en toda la app y se van solos.
 - Contador de billetes: escribís la cantidad o el monto y el otro se completa solo.
 - Consultar turno e Historial de turnos: Gastos, Aportes, Señas y Vales ahora se ven todos igual.
+- Consultar turno e Historial de turnos: lo último ahora aparece arriba en todas las pestañas.
 - Consultar turno: un gasto anulado ahora queda tachado en la lista.
 - Pedidos: si se devuelve en efectivo una seña del mismo turno, ahora queda tachada y no se cuenta.
 - Los botones rojos ya no se ponen verdes al pasar el mouse.
@@ -67,6 +68,7 @@ Empezó con la 0.7.12. Para versiones anteriores, ver Novedades.
 - Un pago a un proveedor ya no aparece partido en dos.
 - Consultar turno: las ventas ya no se ven por detrás del encabezado.
 - Saldar deuda: ahora se ve cuánto queda debiendo mientras se escribe el pago.
+- Consultar turno: las filas sin nada más para mostrar ya no se abren vacías.
 - Consultar turno: la nota y el concepto ya no aparecen dos veces.
 - Consultar turno: si el turno lleva muchos días abierto, ahora se ven todas las pestañas.
 - Resumen: un gasto anulado ya no aparece en la lista de Gastos.

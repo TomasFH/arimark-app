@@ -6,6 +6,7 @@
  */
 import { useState, type ReactNode } from 'react'
 import { Button, CollapseReveal } from './ui'
+import { newestFirst } from '../lib/newestFirst'
 import { activeCount, activeTotal, buildDebtBlocks, type DebtBlockRow } from '../lib/shiftDebtBlocks'
 import { formatARS, formatKg, toLocalTime } from '../lib/datetime'
 import MovementRow, { DetailAmount, DetailRow, MovementBadge, MovementFooter, MovementHeader, VoidedNote } from './MovementRow'
@@ -209,7 +210,7 @@ export function DebtBlocks({ debts, sales, actions }: {
   return (
     <div className="space-y-8">
       <Block title="Fiados creados" rows={created} emptyText="No se fió nada en este turno.">
-        {created.map(row => (
+        {newestFirst(created).map(row => (
           <DebtRowView
             key={row.key}
             row={row}
@@ -219,7 +220,7 @@ export function DebtBlocks({ debts, sales, actions }: {
         ))}
       </Block>
       <Block title="Cobros de fiado" rows={payments} emptyText="No se cobró ningún fiado en este turno.">
-        {payments.map(row => (
+        {newestFirst(payments).map(row => (
           <DebtRowView
             key={row.key}
             row={row}
@@ -230,7 +231,7 @@ export function DebtBlocks({ debts, sales, actions }: {
       </Block>
       {others.length > 0 && (
         <Block title="Cancelados" rows={others} emptyText="">
-          {others.map(row => (
+          {newestFirst(others).map(row => (
             <Row
               key={row.key}
               title={row.customerName}
@@ -261,15 +262,20 @@ function depositMethods(dep: HistoryOrderRow): Array<{ method: DebtPaymentMethod
     : []
 }
 
+/** Lo que el renglón no dice: el teléfono, la devolución o cuánto con cada medio. */
+function depositHasDetail(dep: HistoryOrderRow): boolean {
+  return Boolean(dep.phone || dep.refundedAt) || depositMethods(dep).length > 1
+}
+
 export function DepositList({ deposits }: { deposits: readonly HistoryOrderRow[] }) {
   const row = useOpenRow()
   if (deposits.length === 0) return <Empty>Sin señas en este turno.</Empty>
   return (
     <div>
       {/* La seña de un pedido cancelado entró igual, salvo que se haya devuelto en este turno. */}
-      <MovementHeader hint="Tocá una seña para ver el detalle." total={deposits.reduce((sum, d) => (d.refundedAt ? sum : sum + d.depositAmount), 0)} />
+      <MovementHeader hint={deposits.some(depositHasDetail) ? 'Tocá una seña para ver el detalle.' : ''} total={deposits.reduce((sum, d) => (d.refundedAt ? sum : sum + d.depositAmount), 0)} />
       <ul className="divide-y divide-line">
-        {deposits.map(dep => {
+        {newestFirst(deposits).map(dep => {
           const methods = depositMethods(dep)
           return (
             <MovementRow
@@ -279,6 +285,7 @@ export function DepositList({ deposits }: { deposits: readonly HistoryOrderRow[]
               subtitle={dep.items}
               amount={dep.depositAmount}
               struck={Boolean(dep.refundedAt)}
+              hasDetail={depositHasDetail(dep)}
               open={row.isOpen(dep.id)}
               onToggle={() => row.toggle(dep.id)}
               badge={(
@@ -322,7 +329,7 @@ export function ValeList({ vales }: { vales: readonly HistoryValeRow[] }) {
         total={vales.reduce((sum, v) => (v.cancelledAt ? sum : sum + v.amount), 0)}
       />
       <ul className="divide-y divide-line">
-        {vales.map(vale => {
+        {newestFirst(vales).map(vale => {
           const items = vale.items ?? []
           const voided = Boolean(vale.cancelledAt)
           const what = items.length > 0
@@ -338,6 +345,7 @@ export function ValeList({ vales }: { vales: readonly HistoryValeRow[] }) {
               subtitle={what}
               hideSubtitleWhenOpen={items.length > 0}
               amount={vale.amount}
+              hasDetail={items.length > 0 || voided || Boolean(vale.recordedByName)}
               struck={voided}
               open={row.isOpen(vale.id)}
               onToggle={() => row.toggle(vale.id)}
@@ -380,7 +388,7 @@ export function PartialDeliveryList({ deliveries }: { deliveries: readonly Parti
         total={deliveries.reduce((sum, d) => (d.voidedAt ? sum : sum + d.amount), 0)}
       />
       <ul className="divide-y divide-line">
-        {deliveries.map(d => {
+        {newestFirst(deliveries).map(d => {
           const voided = Boolean(d.voidedAt)
           return (
             <MovementRow

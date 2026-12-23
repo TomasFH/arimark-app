@@ -5,7 +5,7 @@
  * Panel derecho: detalle completo del turno seleccionado.
  */
 import { ItemPriceNote, SaleNotesLine, SalePriceChangedTag, SaleSurchargeLine, saleHasPriceFlag } from '../components/SalePriceInfo'
-import { useState, useEffect, useCallback, useRef, type ReactNode } from 'react'
+import { useState, useEffect, useCallback, useRef, useMemo, type ReactNode } from 'react'
 import HistoryShiftSummary from '../components/HistoryShiftSummary'
 import { Button } from '../components/ui'
 import HistoryStoreSelect from '../components/HistoryStoreSelect'
@@ -15,6 +15,7 @@ import { AdminSectionHeader } from '../components/AdminSectionHeader'
 import { DebtBlocks, DepositList, ValeList } from '../components/ShiftDetailLists'
 import MovementRow, { MovementBadge, VoidedNote } from '../components/MovementRow'
 import { buildDebtBlocks, debtBlocksCount } from '../lib/shiftDebtBlocks'
+import { newestFirst } from '../lib/newestFirst'
 import { formatARS, formatKg, toLocalTime, toVisitDayLabel, todayLocalYmd, addDaysYmd, utcToLocalYmd } from '../lib/datetime'
 import { activePartialTotal } from '../lib/shiftCashAccount'
 import { getCachedHistoryDetail, rememberHistoryDetail } from '../lib/historyDetailCache'
@@ -586,7 +587,9 @@ function ShiftDetail({
   onCorrected: () => void
   onOpenVisit?: (visit: { id: string; createdAt: string }) => void
 }) {
-  const { shift, sales, expenses, debts, deposits, summary } = detail
+  const { shift, debts, deposits, summary } = detail
+  const sales = useMemo(() => newestFirst(detail.sales), [detail.sales])
+  const expenses = useMemo(() => newestFirst(detail.expenses), [detail.expenses])
   const amountSearch = useSaleAmountSearch(sales)
   const vales = detail.vales ?? []
 
@@ -871,6 +874,8 @@ function ShiftDetail({
             const visitLines = exp.visitLines && exp.visitLines.length > 0
               ? exp.visitLines
               : (exp.lineNames ?? []).map(name => ({ name, quantityLabel: '', unitPrice: 0, subtotal: 0 }))
+            const canFix = canCorrect && !voided
+            const canOpenVisit = Boolean(exp.intakeId && exp.intakeCreatedAt && onOpenVisit)
             return (
             <MovementRow
               key={exp.id}
@@ -882,6 +887,7 @@ function ShiftDetail({
               struck={voided}
               open={open}
               onToggle={() => onOpenExpense(open ? null : exp.id)}
+              hasDetail={voided || visitLines.length > 0 || canOpenVisit || canFix}
             >
                 {open && <div className="space-y-1 text-xs">
                   {voided && <VoidedNote by={exp.voidedByName ?? 'Usuario desconocido'} at={exp.voidedAt} reason={exp.voidedReason} />}
@@ -914,7 +920,7 @@ function ShiftDetail({
                       Ver visita
                     </button>
                   )}
-                  {canCorrect && !voided && (
+                  {canFix && (
                     <div className="flex flex-wrap justify-end gap-2 pt-1">
                       {exp.intakeId ? (
                         <>

@@ -6,8 +6,11 @@
  *
  * Abierto, el dato de abajo del nombre se lee entero ahí mismo. El detalle solo
  * suma lo que el renglón no dice: nunca repite el nombre, la nota ni el importe.
+ *
+ * Sin detalle (`hasDetail={false}`) solo se abre si el texto está cortado; si no,
+ * queda fijo y sin flecha.
  */
-import type { ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { formatARS, toLocalTime } from '../lib/datetime'
 import { Chevron } from './ActionIcons'
 import { CollapseReveal } from './ui'
@@ -93,34 +96,64 @@ interface Props {
   onToggle: () => void
   /** Letra más chica, para las ventanas angostas («Plata en la caja»). */
   dense?: boolean
+  /** `false`: no hay nada más para contar que lo que ya dice el renglón. */
+  hasDetail?: boolean
   children: ReactNode
 }
 
-export default function MovementRow({ time, title, subtitle, hideSubtitleWhenOpen = false, badge, amount, struck = false, open, onToggle, dense = false, children }: Props) {
+export default function MovementRow({ time, title, subtitle, hideSubtitleWhenOpen = false, badge, amount, struck = false, open, onToggle, dense = false, hasDetail = true, children }: Props) {
+  const titleRef = useRef<HTMLSpanElement>(null)
+  const subtitleRef = useRef<HTMLSpanElement>(null)
+  const [cut, setCut] = useState(false)
+
+  // Se mide cerrado: abierto, el texto ya ocupa los renglones que necesita.
+  useLayoutEffect(() => {
+    if (hasDetail || open) return
+    const measure = () => setCut([titleRef.current, subtitleRef.current].some(el => el != null && el.scrollWidth > el.clientWidth))
+    measure()
+    if (typeof ResizeObserver === 'undefined' || !titleRef.current) return
+    const observer = new ResizeObserver(measure)
+    observer.observe(titleRef.current)
+    return () => observer.disconnect()
+  }, [hasDetail, open, title, subtitle])
+
+  const canOpen = hasDetail || cut
+  const rowClass = `flex w-full items-center rounded-lg text-left ${dense ? 'gap-2 py-2' : 'gap-3 py-2.5'}`
   const text = struck ? 'text-muted line-through' : 'text-ink'
+  const line = (
+    <>
+      <span className={`shrink-0 whitespace-nowrap text-xs tabular-nums text-muted ${dense ? '' : 'w-[calc(4.5rem*var(--letter))]'}`}>{time}</span>
+      <span className="min-w-0 flex-1">
+        <span ref={titleRef} className={`block font-medium ${open ? 'break-words' : 'truncate'} ${dense ? 'text-xs' : 'text-sm'} ${text}`} title={title}>{title}</span>
+        {subtitle && !(open && hideSubtitleWhenOpen) && (
+          <span ref={subtitleRef} className={`block text-xs text-muted ${open ? 'break-words' : 'truncate'} ${struck ? 'line-through' : ''}`} title={subtitle}>{subtitle}</span>
+        )}
+      </span>
+      {badge}
+      <span className={`shrink-0 tabular-nums ${dense ? 'text-xs' : 'text-sm font-semibold'} ${text}`}>{formatARS(amount)}</span>
+      {/* Sin flecha queda su lugar, para que los importes sigan alineados. */}
+      <span className={canOpen ? 'contents' : 'invisible flex'} aria-hidden={!canOpen}><Chevron open={open} /></span>
+    </>
+  )
+
   return (
     <li>
-      <div className={`-mx-2 my-0.5 rounded-lg px-2 transition-colors ${open ? 'bg-hover' : 'hover:bg-hover'}`}>
-        <button
-          type="button"
-          onClick={onToggle}
-          aria-expanded={open}
-          className={`flex w-full items-center rounded-lg text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 ${dense ? 'gap-2 py-2' : 'gap-3 py-2.5'}`}
-        >
-          <span className={`shrink-0 whitespace-nowrap text-xs tabular-nums text-muted ${dense ? '' : 'w-[calc(4.5rem*var(--letter))]'}`}>{time}</span>
-          <span className="min-w-0 flex-1">
-            <span className={`block font-medium ${open ? 'break-words' : 'truncate'} ${dense ? 'text-xs' : 'text-sm'} ${text}`} title={title}>{title}</span>
-            {subtitle && !(open && hideSubtitleWhenOpen) && (
-              <span className={`block text-xs text-muted ${open ? 'break-words' : 'truncate'} ${struck ? 'line-through' : ''}`} title={subtitle}>{subtitle}</span>
-            )}
-          </span>
-          {badge}
-          <span className={`shrink-0 tabular-nums ${dense ? 'text-xs' : 'text-sm font-semibold'} ${text}`}>{formatARS(amount)}</span>
-          <Chevron open={open} />
-        </button>
-        <CollapseReveal open={open}>
-          <div className="space-y-3 pb-3 pt-1 text-sm">{children}</div>
-        </CollapseReveal>
+      <div className={`-mx-2 my-0.5 rounded-lg px-2 transition-colors ${!canOpen ? '' : open ? 'bg-hover' : 'hover:bg-hover'}`}>
+        {canOpen ? (
+          <button
+            type="button"
+            onClick={onToggle}
+            aria-expanded={open}
+            className={`${rowClass} focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40`}
+          >
+            {line}
+          </button>
+        ) : <div className={rowClass}>{line}</div>}
+        {hasDetail && (
+          <CollapseReveal open={open}>
+            <div className="space-y-3 pb-3 pt-1 text-sm">{children}</div>
+          </CollapseReveal>
+        )}
       </div>
     </li>
   )
