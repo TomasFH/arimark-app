@@ -284,6 +284,8 @@ export interface ShiftInjectRow {
   surchargeAmount?: number | null
   notes: string | null
   createdAt: string
+  /** Quién lo cargó. */
+  createdByName?: string | null
   voidedAt: string | null
   voidedByName: string | null
   voidedReason: string | null
@@ -1208,7 +1210,7 @@ export interface ProviderWithDebtRow {
   name: string
   /** Deuda total combinada entre todos los locales. */
   total: number
-  /** Desglose por local (solo visible para admin). */
+  /** Desglose por local. */
   perStore: Array<{ storeId: string; storeName: string; balance: number }>
   /** Todos los saldos de la fila están confirmados por la nube. */
   confirmed: boolean
@@ -1794,6 +1796,8 @@ export interface HistoryValeRow {
   items: ValeItem[] | null
   cancelledAt: string | null
   createdAt: string
+  /** Quién lo cargó. Falta si el detalle vino de la nube. */
+  recordedByName?: string | null
 }
 
 export interface HistoryOrderRow {

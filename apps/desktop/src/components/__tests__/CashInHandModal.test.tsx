@@ -51,7 +51,7 @@ describe('CashInHandModal', () => {
     const user = userEvent.setup()
     render(<CashInHandModal summary={{ ...BASE, totalCashInjects: 5_000 }} onClose={() => {}} onChanged={onChanged} />)
 
-    expect(await screen.findByText('Dueño')).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: /Dueño/ })).toBeInTheDocument()
     expect(screen.getByText('Ingresos de efectivo')).toBeInTheDocument()
     expect(screen.queryByText('clienta')).not.toBeInTheDocument()
 
@@ -79,7 +79,7 @@ describe('SobreModal', () => {
       listShiftInjects: vi.fn().mockResolvedValue({ ok: true, data: ROWS }),
     } as unknown as typeof window.hw
     render(<SobreModal total={570_000} onClose={() => {}} onChanged={() => {}} />)
-    expect(await screen.findByText('clienta')).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: /clienta/ })).toBeInTheDocument()
     expect(screen.queryByText('Dueño')).not.toBeInTheDocument()
     expect(screen.getByText('En el sobre')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /clienta/ })).toHaveAttribute('aria-expanded', 'false')

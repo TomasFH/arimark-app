@@ -123,7 +123,7 @@ describe('ExpenseListPanel — aviso al efectivo en caja', () => {
     const user = userEvent.setup()
     render(<ExpenseListPanel />)
 
-    const name = await screen.findByText('Prueba', { selector: 'p' })
+    const name = await screen.findByText('Prueba', { selector: '.font-medium' })
     expect(name).toHaveClass('line-through')
     expect(screen.getByText('anulada')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /Prueba/ }))

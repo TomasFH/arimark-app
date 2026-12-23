@@ -18,6 +18,8 @@ Empezó con la 0.7.12. Para versiones anteriores, ver Novedades.
 - Mercadería entre locales: ahora se mandan varios productos juntos.
 - Control de talones: ahora se puede explicar un talón sin venta.
 - Proveedores: ahora hay un buscador.
+- Proveedores: ahora la cajera puede consultarlos desde el Menú.
+- Consultar turno: ahora se puede tocar una seña, un vale o una entrega parcial para ver el detalle.
 - Empleados: ahora hay un buscador y se puede filtrar por local.
 - Cobro dividido: ahora dice desde cuánto efectivo hay descuento.
 - Cobro dividido: ahora se entiende mejor el descuento por efectivo, y con «?» se ve la cuenta.
@@ -28,6 +30,7 @@ Empezó con la 0.7.12. Para versiones anteriores, ver Novedades.
 - Diseño nuevo, más ancho y ordenado: Proveedores, Resumen, Cerrar caja, Caja cerrada, Historial de turnos, Pagar sueldos, Registrar pedido, Empleados, Gestión de locales, Vales, Sebo y Mercadería entre locales.
 - Los avisos se ven igual en toda la app y se van solos.
 - Contador de billetes: escribís la cantidad o el monto y el otro se completa solo.
+- Consultar turno e Historial de turnos: Gastos, Aportes, Señas y Vales ahora se ven todos igual.
 - Abrir turno: contar los billetes ahora es opcional.
 - Mercadería recibida: cada visita muestra cuánto se debía, cuánto entró, cuánto se pagó y cuánto queda.
 - Mercadería recibida: la cuenta del proveedor se abre ahí mismo.

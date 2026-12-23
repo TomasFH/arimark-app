@@ -109,12 +109,13 @@ Pantalla: Menú de la caja → Mercadería recibida (`src/routes/IngresosScreen.
 - Poco para mejorar, pero pasa lo mismo que con Vales: los registros se apilan en la ventana, que se estira o se llena de desplazamiento.
 - **Reforzado el 2026-12-17:** cada entrega de sebo o huesos de la semana suma una fila a la ventana, así que una semana con muchas entregas la estira y queda muy fea. La ventana tiene que tener un alto fijo y aguantar muchos registros (por ejemplo, lista con desplazamiento propio o lista y detalle al costado), como pide el criterio de toda la tanda.
 
-### Segunda vuelta (pedida el 2026-12-23, sin empezar)
+### Segunda vuelta (pedida el 2026-12-23)
 
 Tamaño de pantalla ya está unido: esto es lo que sigue. **Bocetos antes de tocar código** en los tres rediseños. Se revisa en claro, en oscuro, y en Normal y Muy grande.
 
 #### Consultar turno: todas las pestañas como Gastos
 
+- ✅ **Hecho el 2026-12-23 en la rama `claude/segunda-vuelta-rediseno`, sin unir: falta probarlo.** El renglón es uno solo para todas (`src/components/MovementRow.tsx`), también en Gastos y en el Historial. Fiados y Ventas no se tocaron.
 - Aportes, Efectivo por digital, Señas, Vales y Entregas parciales tienen que verse lo más parecido posible a Gastos: fila un poco más alta, nombre en negrita, hora a la izquierda y algún dato a la derecha. Si un dato no corresponde, no se pone.
 - **Dónde:** `src/components/ShiftDetailLists.tsx` (Señas, Vales, Entregas parciales), `ShiftInjectList` (Aportes y Efectivo por digital) y `ExpenseListPanel` (el modelo). Las listas de `ShiftDetailLists` también las usa el Historial: ver que quede bien en los dos.
 
@@ -131,6 +132,7 @@ Tamaño de pantalla ya está unido: esto es lo que sigue. **Bocetos antes de toc
 
 #### Proveedores en el Menú de la caja (Consultas)
 
+- ✅ **Hecho el 2026-12-23 en la misma rama, sin unir: falta probarlo.** Lo de abajo es el pedido original.
 - **Pedido:** que la cajera pueda consultar la cuenta de cualquier proveedor, también de uno al que no se le debe nada, sin pasar por «Saldar deuda».
 - **Se sostiene:** solo los jefes corrigen una deuda a mano; las cajeras ven que ese movimiento se hizo.
 - **Averiguado:** no se encontró una decisión escrita en contra (documentos e historial de cambios). La pantalla nació solo para los jefes; el 27/11 (`e04aa36`) se abrió la cuenta a la cajera en solo lectura, desde Mercadería recibida, y ahí quedó. Hoy la ve en «Ver cuenta», pero solo de un proveedor con una visita en la semana que se mira.

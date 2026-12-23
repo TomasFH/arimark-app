@@ -19,6 +19,7 @@ import { useMemo, useState, type ReactNode } from 'react'
 import { isSobreAparte } from '@carniceria/shared'
 import { Modal, ModalCloseButton } from '../components/ui'
 import ShiftInjectList from '../components/ShiftInjectList'
+import { MovementHeader } from '../components/MovementRow'
 import { DebtBlocks, DepositList, PartialDeliveryList, ValeList } from '../components/ShiftDetailLists'
 import { buildInjectChains } from '../lib/injectChains'
 import { buildDebtBlocks, debtBlocksCount, type DebtBlockRow } from '../lib/shiftDebtBlocks'
@@ -139,6 +140,7 @@ export default function ShiftConsultModal({ shiftId, onClose, onChanged }: Props
           <ShiftInjectList
             kind="caja"
             rows={injects}
+            renderHeader={total => <MovementHeader hint="Tocá un aporte para ver el detalle." total={total} />}
             onChanged={changed}
             empty={<Empty>Sin aportes en este turno.</Empty>}
           />
@@ -147,6 +149,7 @@ export default function ShiftConsultModal({ shiftId, onClose, onChanged }: Props
           <ShiftInjectList
             kind="sobre"
             rows={injects}
+            renderHeader={total => <MovementHeader hint="Tocá un movimiento para ver el detalle." total={total} />}
             onChanged={changed}
             empty={<Empty>Sin efectivo por digital en este turno.</Empty>}
           />

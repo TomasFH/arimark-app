@@ -61,6 +61,8 @@ export interface ProviderDebtHistoryModalProps {
   embedded?: boolean
   /** Botones del encabezado (editar, eliminar…), solo en el panel. */
   headerExtra?: ReactNode
+  /** El local lo elige la pantalla (null = todos): la cuenta no muestra sus pestañas. */
+  lockedStoreId?: string | null
   /** Línea chica bajo el nombre (teléfono, notas). */
   subtitle?: string
 }
@@ -116,14 +118,16 @@ function openingLines(
     }))
 }
 
-export default function ProviderDebtHistoryModal({ provider, initialStoreId, onClose, onSettled, onOpenVisit, canManageDebt = true, embedded = false, headerExtra, subtitle }: ProviderDebtHistoryModalProps & { canManageDebt?: boolean }) {
+export default function ProviderDebtHistoryModal({ provider, initialStoreId, onClose, onSettled, onOpenVisit, canManageDebt = true, embedded = false, headerExtra, subtitle, lockedStoreId }: ProviderDebtHistoryModalProps & { canManageDebt?: boolean }) {
   const [loading, setLoading] = useState(true)
   const [account, setAccount] = useState<ProviderAccountHistory>({ openings: [], events: [], confirmed: true })
   const [error, setError] = useState<string | null>(null)
-  const [storeFilter, setStoreFilter] = useState<string | null>(initialStoreId ?? null)
+  const [ownStoreFilter, setStoreFilter] = useState<string | null>(initialStoreId ?? null)
+  const storeFilter = lockedStoreId !== undefined ? lockedStoreId : ownStoreFilter
   const [stores, setStores] = useState<StoreRow[]>([])
   const [overlay, setOverlay] = useState<'none' | 'settle' | 'debt' | 'adjust'>('none')
   const [page, setPage] = useState(0)
+  useEffect(() => { setPage(0) }, [lockedStoreId])
   const historyListRef = useRef<HTMLDivElement>(null)
 
   async function fetchHistory() {
@@ -265,7 +269,7 @@ export default function ProviderDebtHistoryModal({ provider, initialStoreId, onC
     onSettled?.()
   }
 
-  const showTabs = storeList.length > 1
+  const showTabs = lockedStoreId === undefined && storeList.length > 1
 
   const card = (
       <div className={embedded

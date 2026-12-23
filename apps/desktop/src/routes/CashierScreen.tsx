@@ -60,6 +60,7 @@ interface Props {
   onViewOrders?: () => void
   onViewTransfers?: () => void
   onViewMerch?: () => void
+  onViewProviders?: () => void
   onViewHistory?: () => void
   /** Pantalla completa del Catálogo (precios en tanda, mapa de números); vuelve a la caja. */
   onViewCatalog?: () => void
@@ -200,6 +201,14 @@ const IconHistory = () => (
     <path strokeLinecap="round" strokeLinejoin="round" d="M12 6v6l4 2" />
     <path strokeLinecap="round" strokeLinejoin="round" d="M21 12a9 9 0 1 1-3.2-6.9" />
     <path strokeLinecap="round" strokeLinejoin="round" d="M21 4.5V8h-3.5" />
+  </svg>
+)
+
+const IconProviders = () => (
+  <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8} aria-hidden>
+    <path strokeLinecap="round" strokeLinejoin="round" d="M5 17H3V6h11v11H9m5-8h4l3 4v4h-2m-4 0h-1" />
+    <circle cx="7" cy="17.5" r="2" />
+    <circle cx="17" cy="17.5" r="2" />
   </svg>
 )
 
@@ -526,6 +535,7 @@ export default function CashierScreen({
   onViewOrders,
   onViewTransfers,
   onViewMerch,
+  onViewProviders,
   onViewHistory,
   onViewCatalog,
   isActive = true,
@@ -1858,6 +1868,14 @@ export default function CashierScreen({
                           title="Mercadería recibida"
                           leading={menuLeading(<IconMerch />)}
                           onClick={() => { onViewMerch(); closeMenu() }}
+                        />
+                      )}
+                      {onViewProviders && (
+                        <ListRow
+                          dense
+                          title="Proveedores"
+                          leading={menuLeading(<IconProviders />)}
+                          onClick={() => { onViewProviders(); closeMenu() }}
                         />
                       )}
                       {onViewHistory && (

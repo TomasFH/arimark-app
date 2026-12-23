@@ -550,6 +550,10 @@ export function registerHistoryHandlers(): void {
           if (employeeIds.includes(e.id)) employeeNameById.set(e.id, e.name)
         }
       }
+      const valeAuthorIds = [...new Set(valeRows.map(v => v.recordedBy))]
+      const valeAuthorById = new Map(valeAuthorIds.length > 0
+        ? db.select({ id: users.id, name: users.name }).from(users).where(inArray(users.id, valeAuthorIds)).all().map(u => [u.id, u.name] as const)
+        : [])
       const historyVales: HistoryValeRow[] = valeRows
         .map(r => {
           let parsedItems: ValeItem[] | null = null
@@ -564,6 +568,7 @@ export function registerHistoryHandlers(): void {
             items: parsedItems,
             cancelledAt: r.cancelledAt ?? null,
             createdAt: r.createdAt,
+            recordedByName: valeAuthorById.get(r.recordedBy) ?? null,
           }
         })
         .sort((a, b) => a.createdAt.localeCompare(b.createdAt))

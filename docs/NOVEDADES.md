@@ -37,6 +37,7 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 
 ### Proveedores
 
+- **La cajera puede consultar a cualquier proveedor.** Antes, para saber si se le debía algo había que entrar a «Saldar deuda» o buscar una visita. Ahora está en Menú → Consultas → Proveedores, con todos los proveedores, también los que están al día. Abre en el local donde se trabaja y arriba se puede elegir otro. Es solo para mirar: corregir una deuda sigue siendo de los jefes.
 - **La pantalla Proveedores aprovecha todo el ancho.** Antes, cada proveedor se abría como una fila que se estiraba hacia abajo y el resto de la pantalla quedaba vacío; para ver la cuenta había que abrir una ventana. Ahora la lista está a la izquierda y, al tocar un proveedor, su cuenta aparece a la derecha, con los movimientos, el saldo por local y los botones de saldar, registrar y ajustar. Editar, compensar entre locales y eliminar están en el menú de arriba de la cuenta.
 - **Buscador de proveedores.** Arriba de la lista se busca por nombre o por teléfono. Mercadería recibida sigue abriendo la cuenta en una ventana, como antes.
 
@@ -116,6 +117,9 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 
 ### Consultar turno
 
+- **Aportes, Efectivo por digital, Señas, Vales y Entregas parciales se ven como Gastos.** Antes cada pestaña tenía su propio estilo. Ahora todas muestran la hora a la izquierda, el nombre en negrita, un dato y el importe a la derecha, y el total arriba.
+- **Señas, Vales y Entregas parciales se abren al tocarlas.** Antes, un pedido largo quedaba cortado y no se podía leer. Ahora se ve entero, con cuánto se pagó con cada medio, los productos de cada vale y quién lo cargó.
+- **El Historial de turnos usa los mismos renglones.**
 - **Las ventas ya no se ven por detrás del encabezado.** Antes, al bajar en la lista, las filas asomaban arriba de «Hora, Ítems, Medio…». Ahora quedan tapadas.
 - **En Gastos ya no está la flechita para actualizar.** Se lee al abrir la ventana.
 

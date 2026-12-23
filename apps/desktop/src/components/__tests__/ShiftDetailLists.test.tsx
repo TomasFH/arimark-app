@@ -1,0 +1,50 @@
+import { describe, expect, it } from 'vitest'
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { DepositList, PartialDeliveryList, ValeList } from '../ShiftDetailLists'
+
+const AT = '2026-12-20T15:00:00.000Z'
+
+describe('listas del turno', () => {
+  it('Vales: el total no cuenta los anulados y el detalle muestra productos, descuento y quién', async () => {
+    const user = userEvent.setup()
+    render(<ValeList vales={[
+      { id: 'v1', employeeName: 'Mauri', amount: 9000, description: null, cancelledAt: null, createdAt: AT, recordedByName: 'Ana',
+        items: [{ productId: 'p', productName: 'Milanesa', unit: 'kg', quantity: 1, unitPrice: 10000, subtotal: 10000 }] },
+      { id: 'v2', employeeName: 'Nico', amount: 5000, description: null, items: null, cancelledAt: AT, createdAt: AT },
+    ]} />)
+
+    expect(screen.getByText('Total').parentElement).toHaveTextContent(/9\.000/)
+    expect(screen.getByText('anulado')).toBeInTheDocument()
+    const row = screen.getByRole('button', { name: /Mauri/ })
+    expect(row).toHaveAttribute('aria-expanded', 'false')
+    await user.click(row)
+    expect(row).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByText('Descuento').parentElement).toHaveTextContent(/1\.000/)
+    expect(screen.getByText('Registrado por Ana')).toBeInTheDocument()
+  })
+
+  it('Señas: dice con qué se pagó y cuánto con cada medio', async () => {
+    const user = userEvent.setup()
+    render(<DepositList deposits={[{
+      id: 's1', customerName: 'Marta', phone: null, items: 'Asado 5 kg', depositAmount: 7000, createdAt: AT, depositMethod: null, status: 'cancelled',
+      depositPayments: [{ method: 'debit', amount: 5000 }, { method: 'cash', amount: 2000 }],
+    }]} />)
+    expect(screen.getByText('Débito')).toBeInTheDocument()
+    expect(screen.getByText('pedido anulado')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Marta/ }))
+    expect(screen.getByText('Seña en débito').parentElement).toHaveTextContent(/5\.000/)
+    expect(screen.getByText('Seña en efectivo').parentElement).toHaveTextContent(/2\.000/)
+  })
+
+  it('Entregas parciales: una anulada no suma y dice quién y por qué', async () => {
+    const user = userEvent.setup()
+    render(<PartialDeliveryList deliveries={[
+      { id: 'e1', amount: 30000, notes: 'Se lo llevó Jorge', createdByName: 'Ana', createdAt: AT, voidedAt: null, voidedByName: null, voidedReason: null },
+      { id: 'e2', amount: 10000, notes: null, createdByName: 'Ana', createdAt: AT, voidedAt: AT, voidedByName: 'Jaz', voidedReason: 'Monto equivocado' },
+    ]} />)
+    expect(screen.getByText('Total').parentElement).toHaveTextContent(/30\.000/)
+    await user.click(screen.getByRole('button', { name: /10\.000/ }))
+    expect(screen.getByText('por Jaz: Monto equivocado')).toBeInTheDocument()
+  })
+})

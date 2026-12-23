@@ -7,7 +7,8 @@
 import { useState, type ReactNode } from 'react'
 import { Button, CollapseReveal } from './ui'
 import { activeTotal, buildDebtBlocks, type DebtBlockRow } from '../lib/shiftDebtBlocks'
-import { formatARS, toLocalTime } from '../lib/datetime'
+import { formatARS, formatKg, toLocalTime } from '../lib/datetime'
+import MovementRow, { DetailAmount, DetailRow, MovementBadge, MovementHeader } from './MovementRow'
 import type {
   DebtPaymentMethod,
   HistoryDebtRow,
@@ -28,19 +29,6 @@ const METHOD_CHIP: Record<DebtPaymentMethod, string> = {
   debit: 'bg-pay-debit-soft text-pay-debit',
   wallet: 'bg-pay-wallet-soft text-pay-wallet',
   credit: 'bg-pay-credit-soft text-pay-credit',
-}
-
-/** «Débito $5.000 · Efectivo $2.000» con lo que se cobró de seña. */
-export function depositBreakdown(dep: HistoryOrderRow): string | null {
-  const payments = dep.depositPayments && dep.depositPayments.length > 0
-    ? dep.depositPayments
-    : dep.depositMethod && dep.depositAmount > 0
-      ? [{ method: dep.depositMethod, amount: dep.depositAmount }]
-      : []
-  if (payments.length === 0) return null
-  return payments
-    .map(p => `${METHOD_LABEL[p.method as DebtPaymentMethod] ?? p.method} ${formatARS(p.amount)}`)
-    .join(' · ')
 }
 
 /** Renglón base: nombre y detalle a la izquierda, importe a la derecha. */
@@ -261,81 +249,158 @@ export function DebtBlocks({ debts, sales, actions }: {
   )
 }
 
+/** Una fila abierta por vez. */
+function useOpenRow() {
+  const [openId, setOpenId] = useState<string | null>(null)
+  return { isOpen: (id: string) => openId === id, toggle: (id: string) => setOpenId(prev => (prev === id ? null : id)) }
+}
+
+function depositMethods(dep: HistoryOrderRow): Array<{ method: DebtPaymentMethod; amount: number }> {
+  if (dep.depositPayments && dep.depositPayments.length > 0) return dep.depositPayments as Array<{ method: DebtPaymentMethod; amount: number }>
+  return dep.depositMethod && dep.depositAmount > 0
+    ? [{ method: dep.depositMethod as DebtPaymentMethod, amount: dep.depositAmount }]
+    : []
+}
+
 export function DepositList({ deposits }: { deposits: readonly HistoryOrderRow[] }) {
+  const row = useOpenRow()
   if (deposits.length === 0) return <Empty>Sin señas en este turno.</Empty>
   return (
-    <ul className="divide-y divide-line">
-      {deposits.map(dep => {
-        const breakdown = depositBreakdown(dep)
-        return (
-          <li key={dep.id} className="flex items-center justify-between gap-3 py-2 text-sm">
-            <div className="min-w-0">
-              <p className="truncate text-ink" title={dep.customerName}>{dep.customerName}</p>
-              <div className="flex min-w-0 gap-3 text-xs text-muted">
-                <span className="shrink-0 tabular-nums">{toLocalTime(dep.createdAt)}</span>
-                <Truncated text={dep.items} />
+    <div>
+      {/* La seña de un pedido anulado entró igual: la devolución figura en Gastos. */}
+      <MovementHeader hint="Tocá una seña para ver el detalle." total={deposits.reduce((sum, d) => sum + d.depositAmount, 0)} />
+      <ul className="divide-y divide-line">
+        {deposits.map(dep => {
+          const methods = depositMethods(dep)
+          return (
+            <MovementRow
+              key={dep.id}
+              time={toLocalTime(dep.createdAt)}
+              title={dep.customerName}
+              subtitle={dep.items}
+              amount={dep.depositAmount}
+              open={row.isOpen(dep.id)}
+              onToggle={() => row.toggle(dep.id)}
+              badge={(
+                <>
+                  {dep.status === 'cancelled' && <MovementBadge tone="danger">pedido anulado</MovementBadge>}
+                  {methods.map(({ method }) => (
+                    <MovementBadge key={method} className={`border-transparent ${METHOD_CHIP[method] ?? 'bg-hover text-muted'}`}>
+                      {METHOD_LABEL[method] ?? method}
+                    </MovementBadge>
+                  ))}
+                </>
+              )}
+            >
+              <DetailRow label="Pedido" value={dep.items} />
+              {dep.phone && <DetailRow label="Teléfono" value={dep.phone} />}
+              <div className="space-y-1">
+                {methods.map(({ method, amount }) => (
+                  <DetailAmount key={method} label={`Seña en ${(METHOD_LABEL[method] ?? method).toLowerCase()}`} value={formatARS(amount)} />
+                ))}
               </div>
-              {breakdown && <p className="truncate text-2xs text-muted" title={breakdown}>{breakdown}</p>}
-            </div>
-            <div className="shrink-0 text-right">
-              <p className="font-medium tabular-nums text-ink">{formatARS(dep.depositAmount)}</p>
-              {dep.status === 'cancelled' && <p className="text-2xs text-danger">Pedido anulado</p>}
-            </div>
-          </li>
-        )
-      })}
-    </ul>
+            </MovementRow>
+          )
+        })}
+      </ul>
+    </div>
   )
 }
 
 export function ValeList({ vales }: { vales: readonly HistoryValeRow[] }) {
+  const row = useOpenRow()
   if (vales.length === 0) return <Empty>Sin vales en este turno.</Empty>
   return (
-    <ul className="divide-y divide-line">
-      {vales.map(vale => {
-        const what = vale.items && vale.items.length > 0
-          ? vale.items.map(i => i.productName).join(', ')
-          : vale.description || 'Adelanto en efectivo'
-        return (
-          <Row
-            key={vale.id}
-            title={vale.employeeName}
-            time={toLocalTime(vale.createdAt)}
-            detail={<Truncated text={what} />}
-            aside={vale.cancelledAt ? <span className="text-2xs text-danger">Anulado</span> : null}
-            amount={vale.amount}
-            struck={Boolean(vale.cancelledAt)}
-          />
-        )
-      })}
-    </ul>
+    <div>
+      <MovementHeader
+        hint="Tocá un vale para ver el detalle."
+        total={vales.reduce((sum, v) => (v.cancelledAt ? sum : sum + v.amount), 0)}
+      />
+      <ul className="divide-y divide-line">
+        {vales.map(vale => {
+          const items = vale.items ?? []
+          const voided = Boolean(vale.cancelledAt)
+          const what = items.length > 0
+            ? items.map(i => i.productName).join(', ')
+            : vale.description || 'Adelanto en efectivo'
+          // Los productos van a precio de lista; si el vale tuvo descuento, se dice cuánto.
+          const discount = items.reduce((sum, i) => sum + i.subtotal, 0) - vale.amount
+          return (
+            <MovementRow
+              key={vale.id}
+              time={toLocalTime(vale.createdAt)}
+              title={vale.employeeName}
+              subtitle={what}
+              amount={vale.amount}
+              struck={voided}
+              open={row.isOpen(vale.id)}
+              onToggle={() => row.toggle(vale.id)}
+              badge={voided
+                ? <MovementBadge>anulado</MovementBadge>
+                : items.length > 0
+                  ? <MovementBadge>Mercadería</MovementBadge>
+                  : <MovementBadge className={`border-transparent ${METHOD_CHIP.cash}`}>Efectivo</MovementBadge>}
+            >
+              {items.length > 0 ? (
+                <div className="space-y-1">
+                  {items.map((item, index) => (
+                    <DetailAmount
+                      key={index}
+                      label={`${item.productName} × ${item.unit === 'kg' ? formatKg(item.quantity) : item.quantity}`}
+                      value={formatARS(item.subtotal)}
+                    />
+                  ))}
+                  {discount > 0 && <DetailAmount label="Descuento" value={`− ${formatARS(discount)}`} />}
+                </div>
+              ) : (
+                <DetailRow label="Detalle" value={what} />
+              )}
+              {items.length > 0 && vale.description && <DetailRow label="Notas" value={vale.description} />}
+              {vale.recordedByName && <p className="text-xs text-muted">Registrado por {vale.recordedByName}</p>}
+            </MovementRow>
+          )
+        })}
+      </ul>
+    </div>
   )
 }
 
 export function PartialDeliveryList({ deliveries }: { deliveries: readonly PartialDeliveryRow[] }) {
+  const row = useOpenRow()
   if (deliveries.length === 0) return <Empty>Sin entregas parciales en este turno.</Empty>
   return (
-    <ul className="divide-y divide-line">
-      {deliveries.map(d => {
-        const voided = Boolean(d.voidedAt)
-        const who = d.notes ?? (d.createdByName ? `Registró ${d.createdByName}` : null)
-        return (
-          <li key={d.id} className="py-2 text-sm">
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex min-w-0 gap-3">
-                <span className="shrink-0 tabular-nums text-muted">{toLocalTime(d.createdAt)}</span>
-                <span className={`truncate ${voided ? 'text-muted line-through' : 'text-ink'}`} title={who ?? undefined}>{who ?? 'Entrega parcial'}</span>
-              </div>
-              <span className={`shrink-0 font-medium tabular-nums ${voided ? 'text-muted line-through' : 'text-ink'}`}>{formatARS(d.amount)}</span>
-            </div>
-            {voided && (
-              <p className="mt-0.5 text-xs text-subtle">
-                Anulada{d.voidedByName ? ` por ${d.voidedByName}` : ''}{d.voidedReason ? `: ${d.voidedReason}` : ''}
-              </p>
-            )}
-          </li>
-        )
-      })}
-    </ul>
+    <div>
+      <MovementHeader
+        hint="Tocá una entrega para ver el detalle."
+        total={deliveries.reduce((sum, d) => (d.voidedAt ? sum : sum + d.amount), 0)}
+      />
+      <ul className="divide-y divide-line">
+        {deliveries.map(d => {
+          const voided = Boolean(d.voidedAt)
+          return (
+            <MovementRow
+              key={d.id}
+              time={toLocalTime(d.createdAt)}
+              title="Entrega parcial"
+              subtitle={d.notes}
+              amount={d.amount}
+              struck={voided}
+              open={row.isOpen(d.id)}
+              onToggle={() => row.toggle(d.id)}
+              badge={voided ? <MovementBadge>anulada</MovementBadge> : null}
+            >
+              {d.notes && <DetailRow label="Notas" value={d.notes} />}
+              {voided && (
+                <DetailRow
+                  label="Anulada"
+                  value={[d.voidedByName ? `por ${d.voidedByName}` : '', d.voidedReason ?? ''].filter(Boolean).join(': ') || 'Sin motivo'}
+                />
+              )}
+              <p className="text-xs text-muted">Registró {d.createdByName ?? 'Usuario desconocido'}</p>
+            </MovementRow>
+          )
+        })}
+      </ul>
+    </div>
   )
 }

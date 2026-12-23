@@ -365,12 +365,16 @@ describe('providers.handler', () => {
 
   // -------------------------------------------------------------------------
   describe('GET_PROVIDERS_WITH_DEBT (ipc:get-providers-with-debt)', () => {
-    it('rechaza si no es admin', async () => {
+    it('la cajera consulta la lista, pero no los eliminados', async () => {
       vi.mocked(getActiveSession).mockReturnValue(CASHIER_SESSION as ReturnType<typeof getActiveSession>)
       const handler = getHandler('ipc:get-providers-with-debt')
-      const result = await (handler(null) as Promise<{ ok: boolean; code: string }>)
-      expect(result.ok).toBe(false)
-      expect(result.code).toBe('FORBIDDEN')
+      const result = await (handler(null) as Promise<{ ok: boolean; data: unknown[] }>)
+      expect(result.ok).toBe(true)
+      expect(result.data).toBeInstanceOf(Array)
+
+      const archived = await (handler(null, { includeArchived: true }) as Promise<{ ok: boolean; code: string }>)
+      expect(archived.ok).toBe(false)
+      expect(archived.code).toBe('FORBIDDEN')
     })
 
     it('admin recibe lista (vacía si no hay eventos)', async () => {

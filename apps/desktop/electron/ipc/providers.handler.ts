@@ -6,8 +6,8 @@
  *   CREATE_PROVIDER         admin (+ implícito desde gasto): crea en cache + push
  *   UPDATE_PROVIDER         admin: edita name/phone/notes + push
  *   ARCHIVE_PROVIDER        admin: soft-delete + push
- *   GET_PROVIDERS_WITH_DEBT admin: agrega deuda por (provider, local) desde Firestore
- *                           fallback a SQLite local si Firebase no disponible
+ *   GET_PROVIDERS_WITH_DEBT cajera + admin: saldo por (provider, local), sin leer la nube.
+ *                           La cajera solo consulta y no ve los eliminados
  */
 
 import { ipcMain } from 'electron'
@@ -972,8 +972,8 @@ export function registerProvidersHandlers(): void {
   })
 
   // -----------------------------------------------------------------------
-  // GET_PROVIDERS_WITH_DEBT — admin: agrega deuda cross-local desde Firestore
-  //   Fallback a SQLite local si Firebase no disponible (dev / sin conexión).
+  // GET_PROVIDERS_WITH_DEBT — saldo de cada proveedor por local. Solo lectura:
+  //   la cajera también consulta. Los eliminados, solo para los jefes.
   // -----------------------------------------------------------------------
   ipcMain.handle(IPC.GET_PROVIDERS_WITH_DEBT, async (_event, payload: unknown): Promise<IpcResult<ProviderWithDebtRow[]>> => {
     const parsed = z.object({ includeArchived: z.boolean().optional() }).safeParse(payload ?? {})
@@ -983,9 +983,11 @@ export function registerProvidersHandlers(): void {
 
     const session = getActiveSession()
     if (!session) return { ok: false, error: 'No hay sesión activa.', code: 'NO_SESSION' }
-    if (session.role !== 'admin') return { ok: false, error: 'Solo disponible para los jefes.', code: 'FORBIDDEN' }
 
     const includeArchived = parsed.data.includeArchived === true
+    if (includeArchived && session.role !== 'admin') {
+      return { ok: false, error: 'Solo disponible para los jefes.', code: 'FORBIDDEN' }
+    }
 
     try {
       return getProvidersWithDebt(includeArchived)

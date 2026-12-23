@@ -9,9 +9,10 @@ import type { ExpenseRow, ProviderDebtRow } from '../types/hw-api'
 import { formatARS } from '../lib/datetime'
 import ExpenseModal from './ExpenseModal'
 import MerchVisitCorrectionModal, { type MerchVisitCorrectionMode } from './MerchVisitCorrectionModal'
-import { Button, CollapseReveal } from '../components/ui'
+import { Button } from '../components/ui'
+import MovementRow, { DetailRow, MovementBadge, MovementHeader } from '../components/MovementRow'
 import { ACTION_BUTTON, DANGER_ACTION_BUTTON, SUCCESS_SOFT_BG } from '../components/actionButtonClasses'
-import { Chevron, CrossIcon, PencilIcon, TrashIcon } from '../components/ActionIcons'
+import { CrossIcon, PencilIcon, TrashIcon } from '../components/ActionIcons'
 import ConfirmActionModal from '../components/ConfirmActionModal'
 import { showAppToast } from '../components/ui/AppToast'
 
@@ -88,13 +89,7 @@ export default function ExpenseListPanel({ initialExpenses = null, onChanged }: 
             <p className="py-6 text-center text-sm text-muted">No hay gastos registrados en este turno.</p>
           ) : (
             <>
-            <div className="mb-2 flex items-center justify-between gap-3">
-              <p className="text-xs text-muted">Tocá un gasto para ver el detalle.</p>
-              <p className="shrink-0 text-sm text-ink">
-                <span className="text-muted">Total </span>
-                <span className="font-bold tabular-nums">{formatARS(total)}</span>
-              </p>
-            </div>
+            <MovementHeader hint="Tocá un gasto para ver el detalle." total={total} />
             <ul className="divide-y divide-line">
               {expenses.map(e => {
                 const isExpanded = expandedId === e.id
@@ -110,8 +105,6 @@ export default function ExpenseListPanel({ initialExpenses = null, onChanged }: 
                   : e.newDebtAmount
                     ? paidThisVisit + e.newDebtAmount
                     : (e.paysOldDebt && paidThisVisit > 0 ? paidThisVisit : null)
-                const rowText = voided ? 'text-muted line-through' : 'text-ink'
-
                 // Estado actual de la deuda (puede haber sido saldada después de este turno)
                 const debtStatus = e.providerId ? providerStatuses[e.providerId] : undefined
                 const currentBalance = debtStatus?.balance
@@ -125,53 +118,25 @@ export default function ExpenseListPanel({ initialExpenses = null, onChanged }: 
                   : null
 
                 return (
-                  <li key={e.id}>
-                    {/* Tarjeta: la fila y su detalle forman un solo bloque gris al abrirse (igual que Aportes). */}
-                    <div className={`-mx-2 my-0.5 rounded-lg px-2 transition-colors ${isExpanded ? "bg-hover" : "hover:bg-hover"}`}>
-                    {/* Fila principal — siempre visible */}
-                    <button
-                      onClick={() => toggleExpand(e.id)}
-                      className="flex w-full items-center gap-3 py-2.5 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
-                    >
-                      {/* Hora */}
-                      <span className="w-16 shrink-0 whitespace-nowrap text-xs text-muted">{formatTime(e.createdAt)}</span>
-
-                      {/* Proveedor / concepto */}
-                      <div className="flex-1 min-w-0">
-                        <p className={`truncate text-sm font-medium ${rowText}`} title={label}>{label}</p>
-                        {e.provider && e.concept && (
-                          <p className={`truncate text-xs text-muted ${voided ? 'line-through' : ''}`} title={e.concept}>{e.concept}</p>
-                        )}
-                      </div>
-
-                      {/* Indicador deuda — verde si ya fue saldada, ámbar si sigue pendiente */}
-                      {hasDebtDetail && (
-                        debtWasPaid ? (
-                          <span className="shrink-0 text-2xs text-success-ink bg-success/10 border border-success/30 rounded px-1.5 py-0.5">
-                            pagada
-                          </span>
-                        ) : (
-                          <span className="shrink-0 text-2xs text-warning bg-warning-soft border border-warning/30 rounded px-1.5 py-0.5">
-                            deuda
-                          </span>
-                        )
-                      )}
-
-                      {voided && (
-                        <span className="shrink-0 text-2xs text-muted bg-hover border border-line rounded px-1.5 py-0.5">
-                          anulada
-                        </span>
-                      )}
-
-                      {/* Monto */}
-                      <span className={`shrink-0 text-sm font-semibold tabular-nums ${rowText}`}>{formatARS(e.amount)}</span>
-                      <Chevron open={isExpanded} />
-                    </button>
-
-                    {/* Panel de detalle — se expande al hacer clic */}
-                    <CollapseReveal open={isExpanded}>
-                      <div className="space-y-3 pb-3 pt-1 text-sm">
-
+                  <MovementRow
+                    key={e.id}
+                    time={formatTime(e.createdAt)}
+                    title={label}
+                    subtitle={e.provider ? e.concept : null}
+                    amount={e.amount}
+                    struck={voided}
+                    open={isExpanded}
+                    onToggle={() => toggleExpand(e.id)}
+                    badge={(
+                      <>
+                        {/* Verde si la deuda ya se saldó, ámbar si sigue pendiente */}
+                        {hasDebtDetail && (debtWasPaid
+                          ? <MovementBadge tone="success">pagada</MovementBadge>
+                          : <MovementBadge tone="warning">deuda</MovementBadge>)}
+                        {voided && <MovementBadge>anulada</MovementBadge>}
+                      </>
+                    )}
+                  >
                         {/* Proveedor y concepto */}
                         {e.provider && (
                           <DetailRow label="Proveedor" value={e.provider} />
@@ -282,10 +247,7 @@ export default function ExpenseListPanel({ initialExpenses = null, onChanged }: 
                           <span>Registrado por <span className="text-muted">{e.createdBy}</span></span>
                           <span>{formatDate(e.createdAt)} {formatTime(e.createdAt)}</span>
                         </div>
-                      </div>
-                    </CollapseReveal>
-                    </div>
-                  </li>
+                  </MovementRow>
                 )
               })}
             </ul>
@@ -323,15 +285,6 @@ export default function ExpenseListPanel({ initialExpenses = null, onChanged }: 
           onDone={() => { setCorrecting(null); void loadExpenses(); onChanged?.() }}
         />
       )}
-    </div>
-  )
-}
-
-function DetailRow({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex gap-2 min-w-0">
-      <span className="shrink-0 text-xs text-muted w-24">{label}</span>
-      <span className="flex-1 min-w-0 text-xs text-ink break-words">{value}</span>
     </div>
   )
 }
