@@ -91,6 +91,14 @@ Otras palabras de este documento:
 44. **Salida de mercadería:** una sola opción para todo lo que sale sin venderse. Los motivos se sugieren y no son obligatorios, y cubre también el consumo de los jefes. Ver «Salida de mercadería».
 45. **La milanesa de pollo entra en la familia del pollo**, sin receta: cada kilo vendido descuenta un kilo de pollo. Descuenta un poco de más por el rebozado, y el conteo lo corrige. Es la única excepción a la decisión 41: las milanesas de carne y de cerdo siguen sin descontar nada.
 
+### Cuarta tanda (2026-12-15)
+
+Salió de pasar a la app el balance semanal de Camarones del 14/12.
+
+46. **Tren de bife: PLU 413, por kilo, $17.000.** Son tres bifes juntos (ancho, angosto y mediano) en una sola pieza. Hoy lo lleva un solo cliente y se cobraba con «Precio especial» (998), así que la venta no descontaba de nada; en el balance había 60 kg. Que lo compre una sola persona no quita que sea mercadería: tiene PLU igual que el Mocho (34). No es un apodo (decisión 1): es una pieza física distinta. **Para el stock:** no es una variante de una familia, porque mezcla tres cortes. Se trata como la media res y el delantero: mientras está entera se cuenta como tren de bife; cuando la cortan, sus kilos pasan a cada bife. Cómo se registra ese paso se decide al llegar al stock.
+47. **Marucha: PLU 30, $15.000.** Se cobraba con «Asado x2kg» porque valía lo mismo, y sus ventas se mezclaban con las del asado.
+48. **Recorte = Carnaza común (28).** Lo que queda de los cortes y se raspa de los huesos. No lleva PLU propio.
+
 ---
 
 ## Filosofía del sistema
@@ -562,7 +570,10 @@ Bloquean solo la parte que nombran.
 
 Cerradas el 2026-12-10: qué puede hacer la cajera con las familias (decisión 17), devoluciones de clientes (25 y 33), consumo interno (26 y 37), envíos (27 y 33), alertas (28), costo de la vaca y el pollo (36), quién carga el descarte (38), tolerancia (39), salida de mercadería en una sola opción (44) y milanesa de pollo en la familia del pollo (45).
 
-1. **Milanesas x3kg (PLU 343):** postergado (decisión 23). Mezcla de milanesas, con precio que depende de cuánto lleva de cada una. Opciones: retirar el PLU y pesar cada tipo con el PLU de su oferta (309, 310, 311), o crear variantes. Mientras siga, la venta no sabe de qué milanesa descontar.
+1. **Milanesas x3kg (PLU 343):** postergado (decisión 23). Mezcla de milanesas, con precio que depende de cuánto lleva de cada una. Mientras siga, la venta no sabe de qué milanesa descontar.
+   - **Aprobado el 2026-12-15, falta el precio:** un PLU por tipo, no uno por combinación (serían 10). **316 «Milanesa de carne x3kg», 317 «Milanesa de cerdo x3kg», 318 «Milanesa de pollo x3kg»**, en el mismo orden que la x2kg (309, 310, 311) y pegados a los otros x3kg (314, 315). Cada uno con su precio por kilo dentro de la oferta. Si el cliente lleva dos tipos, el carnicero pesa cada uno con su PLU: son dos tickets.
+   - **Falta preguntar a los jefes:** a cuánto queda el kilo de cada milanesa en la oferta de 3 kg. El de pollo ya se sabe: $8.000. Si en cambio cobran un total redondo por combinación, esta idea no sirve y se repiensa.
+   - **Al cargarlo:** confirmar en el campo PLU que 316 a 318 siguen libres, crear los tres y que un jefe dé de baja el 343. No reusar el 343 para otra cosa: las ventas viejas lo tienen.
 2. **Recetas de milanesas y hamburguesas:** postergadas (decisión 41). Los datos que ya se saben están en «Elaborados».
 3. **Comida del personal:** si los jefes la quieren, cuál es el tope y si lo que pasa del tope se cobra (decisión 37).
 4. **Precio abierto (PLU 998/950):** regla cerrada, no reabrir. Lista en 0, el código no trae el peso, y el kilo a descontar del corte elegido es el importe del ticket dividido por el precio tipeado en esa venta.
