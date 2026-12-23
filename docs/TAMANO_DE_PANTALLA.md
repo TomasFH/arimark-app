@@ -1,6 +1,6 @@
 # Tamaño de pantalla (sin abusar del zoom)
 
-**Estado:** propuesta aprobada. Entra en la 1.0: terminarlo la primera semana de enero de 2027. **Es lo próximo** (decidido el 2026-12-22), en un chat nuevo con Opus y en una rama propia que sale de `pre-1.0`. El plan está abajo. Bocetos en `docs/privado/tamano-propuestas.html` (solo en la PC del desarrollador).
+**Estado:** terminado y unido a `pre-1.0` el 2026-12-23. Entra en la 0.9.0. El plan está abajo. Bocetos en `docs/privado/tamano-propuestas.html` (solo en la PC del desarrollador).
 
 ## El problema
 
