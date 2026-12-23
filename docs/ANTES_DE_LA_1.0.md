@@ -134,8 +134,8 @@ Tamaño de pantalla ya está unido: esto es lo que sigue. **Bocetos antes de toc
 - **Pedido:** que la cajera pueda consultar la cuenta de cualquier proveedor, también de uno al que no se le debe nada, sin pasar por «Saldar deuda».
 - **Se sostiene:** solo los jefes corrigen una deuda a mano; las cajeras ven que ese movimiento se hizo.
 - **Averiguado:** no se encontró una decisión escrita en contra (documentos e historial de cambios). La pantalla nació solo para los jefes; el 27/11 (`e04aa36`) se abrió la cuenta a la cajera en solo lectura, desde Mercadería recibida, y ahí quedó. Hoy la ve en «Ver cuenta», pero solo de un proveedor con una visita en la semana que se mira.
-- **Qué falta:** la entrada en el Menú y que la lista funcione para la cajera (`GET_PROVIDERS_WITH_DEBT` solo responde a los jefes). La cuenta ya tiene el modo solo lectura (`canManageDebt`), pero en `ProvidersScreen` hay que esconder también Nuevo, editar, ocultar, borrar y compensar entre locales. Revisar cuántas lecturas a la nube suma abrir la lista.
-- **Antes de hacerlo, confirmar:** si la cajera ve las deudas de los dos locales (hoy «Saldar deuda» ya se las muestra al buscar).
+- **Qué falta:** la entrada en el Menú y que la lista funcione para la cajera (`GET_PROVIDERS_WITH_DEBT` solo responde a los jefes). La cuenta ya tiene el modo solo lectura (`canManageDebt`), pero en `ProvidersScreen` hay que esconder también Nuevo, editar, ocultar, borrar y compensar entre locales. La lista no lee la nube (usa los saldos que ya tiene la PC); abrir una cuenta sí. Por eso, para la cajera no conviene abrir sola la cuenta del primero de la lista.
+- **Decidido (2026-12-23):** la cajera puede ver las deudas de los dos locales, pero la pantalla abre en el local donde trabaja, como en otras partes de la app. Para ver el otro se elige arriba (`HistoryStoreSelect` ya hace eso).
 
 ## Balance semanal de la carnicería (cuándo, sin decidir)
 
