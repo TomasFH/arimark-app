@@ -307,6 +307,14 @@ describe('providers.handler', () => {
     })
   })
 
+  it('la cajera no edita ni oculta proveedores: el proveedor queda igual', async () => {
+    const id = providerIdFromName('oso')
+    db.insert(providers).values({ id, name: 'Oso', nameKey: 'oso', createdAt: new Date().toISOString() }).run()
+    expect(await getHandler('ipc:update-provider')(null, { id, name: 'Otro' })).toMatchObject({ ok: false, code: 'FORBIDDEN' })
+    expect(await getHandler('ipc:archive-provider')(null, { id })).toMatchObject({ ok: false, code: 'FORBIDDEN' })
+    expect(db.select().from(providers).all()[0]).toMatchObject({ name: 'Oso', archivedAt: null })
+  })
+
   describe('UNARCHIVE_PROVIDER (ipc:unarchive-provider)', () => {
     it('restaura un proveedor archivado', async () => {
       vi.mocked(getActiveSession).mockReturnValue(ADMIN_SESSION as ReturnType<typeof getActiveSession>)
