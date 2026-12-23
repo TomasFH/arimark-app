@@ -80,13 +80,13 @@ function CorrectionReceiptModal({
       concept={voided ? 'Visita anulada' : 'Visita corregida'}
       items={receipt.items}
       onClose={onClose}
-      resultClassName={owes ? 'border border-amber-500/30 bg-amber-500/10' : `border ${successNoticeClass}`}
+      resultClassName={owes ? 'border border-warning/30 bg-warning-soft' : `border ${successNoticeClass}`}
       result={
         <>
-          <p className={`text-xs font-semibold uppercase tracking-wide ${owes ? 'text-amber-700' : 'text-success'}`}>
+          <p className={`text-xs font-semibold uppercase tracking-wide ${owes ? 'text-warning' : 'text-success-ink'}`}>
             {storeLabel}
           </p>
-          <p className={`mt-1 text-2xl font-bold ${owes ? 'text-amber-600' : 'text-success'}`}>
+          <p className={`mt-1 text-2xl font-bold ${owes ? 'text-warning' : 'text-success-ink'}`}>
             {after == null ? 'Sin dato' : providerBalanceLabel(after)}
           </p>
           {receipt.balanceBefore != null && receipt.balanceBefore !== after && (
@@ -413,7 +413,7 @@ export default function MerchVisitCorrectionModal({ intakeId, mode, onClose, onD
             {correction?.ok && (correction.overpaidAmount > 0 || visit.overpaidAmount > 0) && (
               <div className="flex items-center justify-between gap-2">
                 <span className="text-muted">Queda a favor</span>
-                <span className="tabular-nums text-success">
+                <span className="tabular-nums text-success-ink">
                   {formatARS(visit.overpaidAmount)} → {formatARS(correction.overpaidAmount)}
                 </span>
               </div>

@@ -157,7 +157,7 @@ export default function StaffScreen({ onBack, isBoss = false }: Props) {
         )}
       />
 
-      <div className="mx-auto grid min-h-0 w-full max-w-[1600px] flex-1 grid-cols-[minmax(0,1fr)_minmax(calc(18rem*var(--letter)),calc(30rem*var(--letter)))] grid-rows-[minmax(0,1fr)]">
+      <div className="mx-auto grid min-h-0 w-full max-w-[1600px] flex-1 grid-cols-[minmax(0,1fr)_clamp(calc(18rem*var(--letter)),42vw,calc(30rem*var(--letter)))] grid-rows-[minmax(0,1fr)]">
         <div className="flex min-h-0 flex-col border-r border-line bg-panel">
           <div className="flex shrink-0 flex-wrap items-center gap-3 border-b border-line px-5 py-3">
             <input

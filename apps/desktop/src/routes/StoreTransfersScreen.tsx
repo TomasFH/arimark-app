@@ -136,8 +136,8 @@ export default function StoreTransfersScreen({ session, onBack, onLogout }: Prop
           </aside>
 
           <section className="flex min-h-0 min-w-0 flex-1 flex-col rounded-xl border border-line bg-panel">
-            <div className="flex shrink-0 items-center justify-between gap-3 border-b border-line px-4 py-3">
-              <div className="flex gap-1" role="tablist" aria-label="Filtrar envíos">
+            <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-line px-4 py-3">
+              <div className="flex gap-1 whitespace-nowrap" role="tablist" aria-label="Filtrar envíos">
                 <FilterTab active={filter === 'all'} onClick={() => setFilter('all')}>
                   {`Todos (${shipments.length})`}
                 </FilterTab>
@@ -145,7 +145,7 @@ export default function StoreTransfersScreen({ session, onBack, onLogout }: Prop
                   {`Pendientes (${pendingShipments.length})`}
                 </FilterTab>
               </div>
-              <div className="flex min-w-0 items-center gap-2">
+              <div className="flex items-center gap-2 whitespace-nowrap">
                 <Button variant="secondary" size="sm" disabled={weekOffset <= MIN_WEEK_OFFSET} onClick={() => setWeekOffset(value => value - 1)}>
                   Semana anterior
                 </Button>
@@ -666,8 +666,9 @@ function TransferForm({
   )
 }
 
-/** Tres columnas fijas: así los números quedan alineados entre envíos. */
-const SHIPMENT_GRID = 'grid grid-cols-[minmax(0,1fr)_calc(7rem*var(--letter))_calc(8rem*var(--letter))_calc(11rem*var(--letter))] items-center gap-x-4'
+/** Tres columnas fijas: así los números quedan alineados entre envíos. Si no entra, el producto va arriba. */
+const SHIPMENT_GRID = 'grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_calc(9rem*var(--letter))] items-center gap-x-4 lg:grid-cols-[minmax(0,1fr)_calc(6rem*var(--letter))_calc(7rem*var(--letter))_calc(9.5rem*var(--letter))]'
+const SHIPMENT_PRODUCT = 'col-span-full min-w-0 lg:col-span-1'
 
 function Shipment({
   rows,
@@ -741,7 +742,7 @@ function Shipment({
   return (
     <article aria-label={`Envío ${route}`} className="space-y-2">
       <div className="flex min-w-0 items-center gap-3">
-        <p className="min-w-0 flex-1 truncate text-sm font-semibold text-ink" title={route}>
+        <p className="min-w-0 flex-1 text-sm font-semibold text-ink">
           {route}
           <span className="ml-2 font-normal text-muted">
             {`${day.slice(8, 10)}/${day.slice(5, 7)}`}
@@ -759,7 +760,7 @@ function Shipment({
 
       <div className="rounded-lg border border-line bg-app px-3">
         <div className={`${SHIPMENT_GRID} py-1.5 text-xs text-muted`}>
-          <span>Producto</span>
+          <span className="hidden lg:block">Producto</span>
           <span className="text-right">Se mandó</span>
           <span className="text-right">Valor</span>
           <span className="text-right">Llegó</span>
@@ -777,7 +778,7 @@ function Shipment({
             }
             return (
               <li key={row.id} className={`${SHIPMENT_GRID} min-h-[2.75rem] border-t border-line py-1.5 text-sm`}>
-                <span className={`min-w-0 truncate font-medium ${cancelled ? 'text-muted line-through' : 'text-ink'}`} title={row.productName}>{row.productName}</span>
+                <span className={`${SHIPMENT_PRODUCT} break-words font-medium ${cancelled ? 'text-muted line-through' : 'text-ink'}`} title={row.productName}>{row.productName}</span>
                 <span className="text-right tabular-nums text-ink">{transferQuantityText(row.quantity, row.unit)}</span>
                 <span className="text-right tabular-nums text-muted">{row.estimatedValue != null ? formatARS(row.estimatedValue) : '—'}</span>
                 {row.status === 'pending' ? (

@@ -170,8 +170,8 @@ export default function StockCountHistoryScreen({ onBack, onLogout }: Props) {
         {loading && <p className="text-sm text-muted text-center py-10">Cargando…</p>}
 
         {error && (
-          <div className="rounded-xl bg-red-950/30 border border-red-900/50 p-3">
-            <p className="text-sm text-red-400/80">{error}</p>
+          <div className="rounded-xl bg-danger-soft border border-danger/30 p-3">
+            <p className="text-sm text-danger-ink">{error}</p>
           </div>
         )}
 
@@ -203,7 +203,7 @@ export default function StockCountHistoryScreen({ onBack, onLogout }: Props) {
                     {toLocalDate(`${row.countDate}T12:00:00.000Z`)} · {row.storeName}
                   </p>
                   {row.status === 'draft' && (
-                    <span className="shrink-0 rounded-md bg-amber-950/60 border border-amber-800/50 px-1.5 py-0.5 text-2xs font-medium text-amber-300">
+                    <span className="shrink-0 rounded-md bg-warning-soft border border-warning/30 px-1.5 py-0.5 text-2xs font-medium text-warning">
                       Borrador
                     </span>
                   )}
@@ -239,7 +239,7 @@ export default function StockCountHistoryScreen({ onBack, onLogout }: Props) {
                       }
                       void loadList()
                     }}
-                    className="rounded-md px-2 py-1 text-2xs font-medium bg-red-800 hover:bg-red-700 text-ink"
+                    className="rounded-md px-2 py-1 text-2xs font-medium bg-red-800 hover:bg-red-700 text-white"
                   >
                     Sí, descartar
                   </button>
@@ -255,7 +255,7 @@ export default function StockCountHistoryScreen({ onBack, onLogout }: Props) {
                 <button
                   type="button"
                   onClick={() => setDiscardId(row.id)}
-                  className="shrink-0 rounded-md px-2 py-1 text-2xs text-muted hover:text-red-300"
+                  className="shrink-0 rounded-md px-2 py-1 text-2xs text-muted hover:text-danger-ink"
                 >
                   Descartar
                 </button>

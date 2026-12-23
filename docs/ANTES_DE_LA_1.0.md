@@ -109,6 +109,34 @@ Pantalla: Menú de la caja → Mercadería recibida (`src/routes/IngresosScreen.
 - Poco para mejorar, pero pasa lo mismo que con Vales: los registros se apilan en la ventana, que se estira o se llena de desplazamiento.
 - **Reforzado el 2026-12-17:** cada entrega de sebo o huesos de la semana suma una fila a la ventana, así que una semana con muchas entregas la estira y queda muy fea. La ventana tiene que tener un alto fijo y aguantar muchos registros (por ejemplo, lista con desplazamiento propio o lista y detalle al costado), como pide el criterio de toda la tanda.
 
+### Segunda vuelta (pedida el 2026-12-23, sin empezar)
+
+Va después de unir Tamaño de pantalla. **Bocetos antes de tocar código** en los tres rediseños. Se revisa en claro, en oscuro, y en Normal y Muy grande.
+
+#### Consultar turno: todas las pestañas como Gastos
+
+- Aportes, Efectivo por digital, Señas, Vales y Entregas parciales tienen que verse lo más parecido posible a Gastos: fila un poco más alta, nombre en negrita, hora a la izquierda y algún dato a la derecha. Si un dato no corresponde, no se pone.
+- **Dónde:** `src/components/ShiftDetailLists.tsx` (Señas, Vales, Entregas parciales), `ShiftInjectList` (Aportes y Efectivo por digital) y `ExpenseListPanel` (el modelo). Las listas de `ShiftDetailLists` también las usa el Historial: ver que quede bien en los dos.
+
+#### Registrar gasto en dos paneles
+
+- Hoy va todo de arriba para abajo y hay que desplazarse a medida que se agregan cosas. Se busca algo parecido a Registrar pedido o a Vales: un panel a la izquierda y otro más grande a la derecha con lo más importante.
+- **Dónde:** `src/routes/ExpenseModal.tsx` y `ProviderVisitMerchBlock.tsx`. Mismos cálculos.
+
+#### Mercadería entre locales: que se distinga cada envío
+
+- Al desarrollador le gusta la información, pero la lista de la derecha abruma: todo está muy junto y no se nota dónde termina un envío y empieza otro (la ruta se repite en todos).
+- **Propuesta para el boceto:** cada envío cerrado en un renglón (producto y cantidad primero, después ruta, fecha y estado) y se abre uno por vez para poner cuánto llegó, confirmar o cancelar. Los pendientes primero, con más aire entre uno y otro.
+- **Deshacer «Cancelar envío»:** hoy un toque lo cancela sin vuelta atrás. Se pide un botón «Deshacer» en el aviso. Las reglas de la nube no dejan que un cancelado vuelva a pendiente, así que **la propuesta es** que el envío recién se cancele cuando el aviso desaparece: si se toca «Deshacer», no pasó nada. Sin reglas nuevas ni lecturas. Cuidar qué pasa si se sale de la pantalla o se cierra la app en esos segundos. `AppToast` todavía no acepta botones. Sin decidir.
+
+#### Proveedores en el Menú de la caja (Consultas)
+
+- **Pedido:** que la cajera pueda consultar la cuenta de cualquier proveedor, también de uno al que no se le debe nada, sin pasar por «Saldar deuda».
+- **Se sostiene:** solo los jefes corrigen una deuda a mano; las cajeras ven que ese movimiento se hizo.
+- **Averiguado:** no se encontró una decisión escrita en contra (documentos e historial de cambios). La pantalla nació solo para los jefes; el 27/11 (`e04aa36`) se abrió la cuenta a la cajera en solo lectura, desde Mercadería recibida, y ahí quedó. Hoy la ve en «Ver cuenta», pero solo de un proveedor con una visita en la semana que se mira.
+- **Qué falta:** la entrada en el Menú y que la lista funcione para la cajera (`GET_PROVIDERS_WITH_DEBT` solo responde a los jefes). La cuenta ya tiene el modo solo lectura (`canManageDebt`), pero en `ProvidersScreen` hay que esconder también Nuevo, editar, ocultar, borrar y compensar entre locales. Revisar cuántas lecturas a la nube suma abrir la lista.
+- **Antes de hacerlo, confirmar:** si la cajera ve las deudas de los dos locales (hoy «Saldar deuda» ya se las muestra al buscar).
+
 ## Balance semanal de la carnicería (cuándo, sin decidir)
 
 Anotado el 2026-12-14. El desarrollador tiene un balance semanal bastante limpio de esta semana (lo que hay en la carnicería al arrancar el lunes 14/12). Quiere pasar esos datos a la app para trabajar con ellos y ver qué se puede sacar. Va esta semana, en otra sesión (decidido el 2026-12-14). Falta decidir cómo entran. Antes de diseñar, ver qué ya existe (conteo de stock, `docs/STOCK_DOMINIO_FUNCIONAL.md`) y pedirle el balance.

@@ -148,7 +148,7 @@ export default function ChangePasswordModal({ onClose }: Props) {
           <p className="rounded-xl border border-danger/30 bg-danger/10 px-3 py-2 text-sm text-danger">{error}</p>
         )}
         {notice && (
-          <p className="rounded-xl border border-success/30 bg-success/10 px-3 py-2 text-sm text-success">{notice}</p>
+          <p className="rounded-xl border border-success/30 bg-success/10 px-3 py-2 text-sm text-success-ink">{notice}</p>
         )}
       </form>
 

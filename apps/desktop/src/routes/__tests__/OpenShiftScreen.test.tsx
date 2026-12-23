@@ -65,7 +65,7 @@ describe('OpenShiftScreen — retomar turno propio', () => {
     expect(denominations).toHaveClass('grid-cols-2')
 
     const form = document.querySelector('form')
-    expect(form).toHaveClass('items-stretch', 'md:grid-cols-[minmax(calc(16rem*var(--letter)),calc(22rem*var(--letter)))_minmax(0,1fr)]')
+    expect(form).toHaveClass('items-stretch', 'md:grid-cols-[clamp(calc(16rem*var(--letter)),calc(100vw-42rem*var(--letter)),calc(22rem*var(--letter)))_minmax(0,1fr)]')
 
     const turno = screen.getByText('Turno')
     const conteo = screen.getByText('Lo que encontré en la registradora')

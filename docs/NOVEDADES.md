@@ -12,6 +12,10 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 
 - **Se elige un tamaño en lugar de un porcentaje, en toda la app.** Antes, el zoom agrandaba todo, también los espacios, y las pantallas se cortaban. Ahora se elige Chico, Normal, Grande o Muy grande y crece sobre todo la letra. Las cajeras lo cambian en Menú → Ajustes; los jefes, en la tuerca. Cada usuaria tiene el suyo en cada PC. Ctrl + y Ctrl − pasan al siguiente o al anterior, y Ctrl 0 vuelve a Normal.
 - **El zoom que tenía cada una pasa solo al tamaño más parecido.** Por ejemplo, 190 % pasa a Muy grande y 140 %, a Normal. Quien nunca lo cambió arranca en Normal, que se lee como antes al 140 %. La pantalla de ingreso queda igual.
+- **En un monitor chico, Muy grande no aparece.** No entra bien: quien lo tenía elegido ve Grande. En un monitor más grande vuelve a Muy grande.
+- **Pedidos, Registrar pedido y Abrir turno ya no se cortan.** Antes, con letra grande en un monitor chico, la lista de pedidos se corría para el costado y no se veía el total. Ahora entra entera, y los nombres largos ocupan dos renglones.
+- **Lo mismo en el resto de la app.** En Mercadería recibida se leen el proveedor y el local; en Mercadería entre locales, el producto y cuánto llegó; en Catálogo y Empleados, el nombre completo; en Historial y Resumen, los textos que terminaban en puntos suspensivos.
+- **Los avisos y saldos se leen bien en claro y en oscuro.** Antes, algunos tenían colores pensados para un solo modo, como «Ajuste» en la cuenta del proveedor o «Saldo a favor».
 
 ### Caja
 

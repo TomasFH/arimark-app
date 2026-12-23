@@ -847,7 +847,7 @@ export default function OrdersScreen({ isAdmin, onBack, currentShiftId, sessionS
         </div>
       )}
 
-      <div className="mt-3.5 grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_calc(22.5rem*var(--letter))] grid-rows-[minmax(0,1fr)] border-t border-line">
+      <div className="mt-3.5 grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_min(calc(22.5rem*var(--letter)),38%)] grid-rows-[minmax(0,1fr)] border-t border-line">
         <div
           ref={listScrollRef}
           className="relative min-h-0 overflow-y-auto"
@@ -933,7 +933,7 @@ export default function OrdersScreen({ isAdmin, onBack, currentShiftId, sessionS
                 <p className="text-xs text-muted truncate" title={chargeModalOrder.customerName}>
                   {chargeModalOrder.customerName}
                   {chargeModalOrder.depositAmount > 0 && (
-                    <> · Seña: <span className="text-blue-300 font-medium">{formatARS(chargeModalOrder.depositAmount)}</span></>
+                    <> · Seña: <span className="text-pay-debit font-medium">{formatARS(chargeModalOrder.depositAmount)}</span></>
                   )}
                 </p>
               </div>
@@ -970,7 +970,7 @@ export default function OrdersScreen({ isAdmin, onBack, currentShiftId, sessionS
                               <div className="flex items-center gap-2 min-w-0">
                                 <p className="min-w-0 flex-1 truncate text-xs text-ink" title={line.name}>{line.name}</p>
                                 {line.extra && (
-                                  <span className="shrink-0 text-2xs font-semibold text-amber-400">Extra</span>
+                                  <span className="shrink-0 text-2xs font-semibold text-warning">Extra</span>
                                 )}
                               </div>
                               {line.orderedName ? (
@@ -1017,7 +1017,7 @@ export default function OrdersScreen({ isAdmin, onBack, currentShiftId, sessionS
                             <span className="text-2xs text-muted shrink-0">{line.unit === 'kg' ? 'kg' : 'u'}</span>
                           </div>
                           {listPrice != null && (
-                            <p className="text-2xs text-amber-400">
+                            <p className="text-2xs text-warning">
                               La lista de hoy es {formatARS(listPrice)}. El precio de la línea no cambió.
                             </p>
                           )}
@@ -1061,7 +1061,7 @@ export default function OrdersScreen({ isAdmin, onBack, currentShiftId, sessionS
                 </p>
               )}
 
-              {chargeNotice && <p className="break-words text-xs text-amber-400">{chargeNotice}</p>}
+              {chargeNotice && <p className="break-words text-xs text-warning">{chargeNotice}</p>}
               {chargeError && <p className="text-xs text-danger">{chargeError}</p>}
 
               <div className="flex gap-2 pt-2">

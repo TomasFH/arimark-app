@@ -39,7 +39,7 @@ function withAverage(kg: number, average: number | null): string {
 }
 
 function boxClass(kind: string): string {
-  if (kind === 'matched') return 'text-success'
+  if (kind === 'matched') return 'text-success-ink'
   if (kind === 'difference') return 'text-danger'
   return 'text-muted'
 }
@@ -69,7 +69,7 @@ function KindButton({
       aria-pressed={selected}
       onClick={onSelect}
       className={cx(
-        'flex h-[calc(6rem*var(--letter))] w-full min-w-0 flex-col justify-center rounded-xl border px-4 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
+        'flex h-full min-h-[calc(6rem*var(--letter))] py-2 w-full min-w-0 flex-col justify-center rounded-xl border px-4 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
         selected ? 'border-line-accent bg-accent-soft' : 'border-line bg-panel hover:bg-hover',
       )}
     >
@@ -79,14 +79,14 @@ function KindButton({
       </span>
       <span
         className={cx(
-          'mt-1 truncate text-2xl font-semibold tabular-nums tracking-tight',
+          'mt-1 line-clamp-2 text-xl font-semibold leading-tight tabular-nums tracking-tight xl:text-2xl',
           card.value == null ? 'text-muted' : 'text-ink',
         )}
         title={card.value ?? undefined}
       >
         {card.value ?? '—'}
       </span>
-      <span className="truncate text-xs text-muted" title={card.detail}>{card.detail}</span>
+      <span className="line-clamp-2 text-xs text-muted" title={card.detail}>{card.detail}</span>
     </button>
   )
 }

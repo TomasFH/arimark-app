@@ -502,7 +502,7 @@ function ShiftListItem({
             <span
               className={`whitespace-nowrap rounded-full px-1.5 py-0.5 text-2xs font-medium ${
                 isOpen
-                  ? 'border border-line-accent bg-accent-soft text-success'
+                  ? 'border border-line-accent bg-accent-soft text-success-ink'
                   : 'border border-line bg-raised text-muted'
               }`}
             >
@@ -880,7 +880,7 @@ function ShiftDetail({
                 <div className="min-w-0">
                   <div className="flex items-center gap-2 min-w-0">
                     {isInject && (
-                      <span className="shrink-0 text-2xs font-medium uppercase tracking-wide text-success border border-line-accent rounded px-1.5 py-0.5 truncate max-w-[calc(11rem*var(--letter))]" title={injectLabel}>
+                      <span className="shrink-0 text-2xs font-medium uppercase tracking-wide text-success-ink border border-line-accent rounded px-1.5 py-0.5 truncate max-w-[calc(11rem*var(--letter))]" title={injectLabel}>
                         {injectLabel}
                       </span>
                     )}

@@ -9,7 +9,7 @@ function amountText(amount: number | null): string {
 
 function coverageTone(amount: number | null): string {
   if (amount == null || amount === 0) return 'text-ink'
-  return amount > 0 ? 'text-success' : 'text-danger'
+  return amount > 0 ? 'text-success-ink' : 'text-danger'
 }
 
 function shiftsLeftOutText(count: number): string {

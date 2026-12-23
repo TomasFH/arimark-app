@@ -146,7 +146,7 @@ export function AdminAccountMenu({ onLogout }: { onLogout: () => void }) {
           <div className="space-y-3 px-3 py-3">
             <div>
               <p className="mb-2 text-xs font-medium text-ink">Tamaño</p>
-              <ScreenSizePicker value={uiSettings.screenSize} onPick={size => void persistUi({ screenSize: size })} />
+              <ScreenSizePicker value={uiSettings.screenSize} smallMonitor={uiSettings.smallMonitor} onPick={size => void persistUi({ screenSize: size })} />
             </div>
             <div>
               <p className="mb-2 text-xs font-medium text-ink">Apariencia</p>

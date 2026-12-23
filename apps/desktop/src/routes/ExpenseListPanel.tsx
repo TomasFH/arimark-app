@@ -147,11 +147,11 @@ export default function ExpenseListPanel({ initialExpenses = null, onChanged }: 
                       {/* Indicador deuda — verde si ya fue saldada, ámbar si sigue pendiente */}
                       {hasDebtDetail && (
                         debtWasPaid ? (
-                          <span className="shrink-0 text-2xs text-success bg-success/10 border border-success/30 rounded px-1.5 py-0.5">
+                          <span className="shrink-0 text-2xs text-success-ink bg-success/10 border border-success/30 rounded px-1.5 py-0.5">
                             pagada
                           </span>
                         ) : (
-                          <span className="shrink-0 text-2xs text-amber-400 bg-amber-950/50 border border-amber-800/40 rounded px-1.5 py-0.5">
+                          <span className="shrink-0 text-2xs text-warning bg-warning-soft border border-warning/30 rounded px-1.5 py-0.5">
                             deuda
                           </span>
                         )
@@ -199,7 +199,7 @@ export default function ExpenseListPanel({ initialExpenses = null, onChanged }: 
                           {overpaid > 0 && (
                             <div className="flex items-baseline justify-between gap-3">
                               <span className="text-muted text-xs">Entregado de más (queda a favor)</span>
-                              <span className="text-success font-semibold">{formatARS(overpaid)}</span>
+                              <span className="text-success-ink font-semibold">{formatARS(overpaid)}</span>
                             </div>
                           )}
                           {e.newDebtAmount && (
@@ -207,24 +207,24 @@ export default function ExpenseListPanel({ initialExpenses = null, onChanged }: 
                               // La deuda fue generada pero luego saldada
                               <div className={`rounded-lg ${SUCCESS_SOFT_BG} px-3 py-2 space-y-0.5`}>
                                 <div className="flex justify-between">
-                                  <span className="text-success text-xs">Deuda generada (ya saldada ✓)</span>
-                                  <span className="text-success font-semibold">{formatARS(e.newDebtAmount)}</span>
+                                  <span className="text-success-ink text-xs">Deuda generada (ya saldada ✓)</span>
+                                  <span className="text-success-ink font-semibold">{formatARS(e.newDebtAmount)}</span>
                                 </div>
                                 {paidByLabel && (
-                                  <p className="text-2xs text-success">Pagada por {paidByLabel}</p>
+                                  <p className="text-2xs text-success-ink">Pagada por {paidByLabel}</p>
                                 )}
                               </div>
                             ) : (
-                              <div className="flex justify-between rounded-lg bg-amber-950/20 px-3 py-2">
-                                <span className="text-amber-400 text-xs">Deuda generada</span>
-                                <span className="text-amber-300 font-semibold">{formatARS(e.newDebtAmount)}</span>
+                              <div className="flex justify-between rounded-lg bg-warning-soft px-3 py-2">
+                                <span className="text-warning text-xs">Deuda generada</span>
+                                <span className="text-warning font-semibold">{formatARS(e.newDebtAmount)}</span>
                               </div>
                             )
                           )}
                           {e.paysOldDebt && (
                             <div className={`flex justify-between rounded-lg ${SUCCESS_SOFT_BG} px-3 py-2`}>
-                              <span className="text-success text-xs">Deuda anterior pagada</span>
-                              <span className="text-success font-semibold">{formatARS(e.paysOldDebt)}</span>
+                              <span className="text-success-ink text-xs">Deuda anterior pagada</span>
+                              <span className="text-success-ink font-semibold">{formatARS(e.paysOldDebt)}</span>
                             </div>
                           )}
                         </div>

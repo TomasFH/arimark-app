@@ -186,7 +186,7 @@ function PriceEditor({ products, initial, isAdmin, onChange }: PriceEditorProps)
               <button
                 type="button"
                 onClick={() => handleRemove(entry.productId)}
-                className="shrink-0 text-subtle hover:text-red-400 text-xs transition-colors"
+                className="shrink-0 text-subtle hover:text-danger-ink text-xs transition-colors"
               >
                 ✕
               </button>
@@ -311,7 +311,7 @@ function SpecialCustomerCard({ customer, prices, products, isAdmin, onEdit, onDe
               {confirmDelete ? (
                 <div className="flex items-center gap-1" onClick={e => e.stopPropagation()}>
                   <button onClick={() => onDelete(customer.id)}
-                    className="rounded-md bg-red-700 px-2 py-0.5 text-xs text-ink hover:bg-red-600">
+                    className="rounded-md bg-red-700 px-2 py-0.5 text-xs text-white hover:bg-red-600">
                     Confirmar
                   </button>
                   <button onClick={() => setConfirmDelete(false)}
@@ -323,7 +323,7 @@ function SpecialCustomerCard({ customer, prices, products, isAdmin, onEdit, onDe
                 <span
                   role="button"
                   onClick={e => { e.stopPropagation(); setConfirmDelete(true) }}
-                  className="text-subtle hover:text-red-400 text-xs px-1.5 py-0.5 rounded border border-line hover:border-red-700 transition-colors"
+                  className="text-subtle hover:text-danger-ink text-xs px-1.5 py-0.5 rounded border border-line hover:border-red-700 transition-colors"
                 >
                   🗑
                 </span>
@@ -591,7 +591,7 @@ export default function SpecialCustomersScreen({ onBack, onLogout, isAdmin = fal
       {/* Lista */}
       <div className="flex-1 overflow-y-auto px-6 py-4 space-y-3">
         {loading && <p className="text-center text-muted py-8">Cargando…</p>}
-        {error && <p className="text-center text-red-400 py-8">{error}</p>}
+        {error && <p className="text-center text-danger-ink py-8">{error}</p>}
         {!loading && !error && filtered.length === 0 && (
           <p className="text-center text-subtle py-8 italic">
             {customers.length === 0
@@ -657,7 +657,7 @@ export default function SpecialCustomersScreen({ onBack, onLogout, isAdmin = fal
                 isAdmin={true}
                 onChange={setFormEntries}
               />
-              {formError && <p className="text-xs text-red-400">{formError}</p>}
+              {formError && <p className="text-xs text-danger-ink">{formError}</p>}
             </div>
 
             <div className="px-5 py-4 border-t border-line flex gap-2">

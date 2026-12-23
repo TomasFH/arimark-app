@@ -46,7 +46,7 @@ function HourChart({
       {peak && <p className="text-sm text-muted">{peak}</p>}
       {incomplete && <p className="text-sm text-muted">{incomplete}</p>}
       {view.openNotices.map(notice => (
-        <p key={notice.id} className="min-w-0 truncate text-sm text-muted" title={notice.text}>
+        <p key={notice.id} className="min-w-0 text-sm text-muted">
           {notice.text}
         </p>
       ))}
@@ -154,7 +154,7 @@ export function SummarySalesPanel({
             const who = shifts.find(shift => shift.id === gap.shiftId)?.cashierName ?? 'Un turno'
             const text = `${who}: diferencia ${formatARS(gap.difference)}. ${gap.cause}`
             return (
-              <p key={gap.shiftId} className="min-w-0 truncate text-sm text-muted" title={text}>
+              <p key={gap.shiftId} className="min-w-0 text-sm text-muted">
                 {text}
               </p>
             )

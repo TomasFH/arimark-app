@@ -85,7 +85,7 @@ export function SaleAmountHitLine({ hit }: { hit: SaleAmountHit<TicketSale & { d
   const several = views.filter(view => view.code != null).length > 1
   return (
     <p className="min-w-0 truncate text-xs text-muted">
-      <span className={hit.diff === 0 ? 'font-medium text-success' : 'font-medium text-ink'}>
+      <span className={hit.diff === 0 ? 'font-medium text-success-ink' : 'font-medium text-ink'}>
         {hit.diff === 0 ? 'Exacta' : `${formatARS(hit.diff)} de diferencia`}
       </span>
       {' · '}Ticket {formatARS(ticketAmount)}{charged}

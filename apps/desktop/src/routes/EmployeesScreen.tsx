@@ -195,7 +195,7 @@ export default function EmployeesScreen({
                       <span className="ml-2 text-muted">· Eliminado</span>
                     )}
                     {emp.kind === 'butcher' && emp.firebaseUid && (
-                      <span className="ml-2 text-success">· Acceso celular activo</span>
+                      <span className="ml-2 text-success-ink">· Acceso celular activo</span>
                     )}
                   </p>
                 </div>
@@ -225,7 +225,7 @@ export default function EmployeesScreen({
                           type="button"
                           disabled={grantingAccessId === emp.id}
                           onClick={() => void handleGrantAccess(emp)}
-                          className="shrink-0 text-xs text-success hover:text-success px-2 py-1 rounded-lg hover:bg-hover disabled:opacity-50"
+                          className="shrink-0 text-xs text-success-ink hover:text-success-ink px-2 py-1 rounded-lg hover:bg-hover disabled:opacity-50"
                           title="Dar acceso al celular"
                         >
                           {grantingAccessId === emp.id ? 'Restableciendo…' : 'Dar acceso'}

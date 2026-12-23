@@ -14,7 +14,7 @@ export function VisitRevisionBadge({ revision }: { revision: VisitRevisionInfo }
   return (
     <span
       className={`shrink-0 rounded px-1.5 py-0.5 text-2xs font-semibold uppercase tracking-wide ${
-        revision.voided ? 'bg-danger/15 text-danger' : 'bg-amber-500/15 text-amber-600'
+        revision.voided ? 'bg-danger/15 text-danger' : 'bg-warning-soft text-warning'
       }`}
     >
       {revision.voided ? 'Anulada' : 'Corregida'}

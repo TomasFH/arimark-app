@@ -1,16 +1,18 @@
-/** Chico / Normal / Grande / Muy grande. */
+/** Chico / Normal / Grande / Muy grande. En un monitor chico, sin Muy grande. */
 import { SCREEN_SIZES, SCREEN_SIZE_IDS, type ScreenSize } from '@carniceria/shared'
 import { cx } from './ui'
 
 interface Props {
   value: ScreenSize | undefined
+  smallMonitor?: boolean | undefined
   onPick: (size: ScreenSize) => void
 }
 
-export default function ScreenSizePicker({ value, onPick }: Props) {
+export default function ScreenSizePicker({ value, smallMonitor = false, onPick }: Props) {
+  const sizes = SCREEN_SIZE_IDS.filter(id => !(smallMonitor && id === 'xlarge'))
   return (
-    <div role="group" aria-label="Tamaño" className="grid grid-cols-4 rounded-xl bg-hover p-1">
-      {SCREEN_SIZE_IDS.map(id => (
+    <div role="group" aria-label="Tamaño" className={cx('grid rounded-xl bg-hover p-1', smallMonitor ? 'grid-cols-3' : 'grid-cols-4')}>
+      {sizes.map(id => (
         <button
           key={id}
           type="button"

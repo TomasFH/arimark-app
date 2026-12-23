@@ -64,7 +64,9 @@ Con «Muy grande», las cajeras leerían como hoy al 190 % y tendrían el lugar 
    - f. Control de talones, Descuentos y recargos, Contador de billetes, Fiados.
    - g. Jefes: Resumen, Historial, Empleados, Gestión de locales, Catálogo.
    - h. Conteo de stock e Historial de conteos: solo que no se corten; el resto va con Stock.
+   - **Estado (2026-12-23):** todos los grupos hechos en la rama `claude/tamano-de-pantalla-d14ee2`, sin unir. Probados y aprobados por el desarrollador el 23/12. Se midieron 487 vistas en Normal, Grande y Muy grande, en 1920 × 1080 y 1366 × 768, también con importes de millones. Quedan con puntos suspensivos a propósito las notas largas, el detalle de un gasto en el Historial y algún nombre muy largo: se leen al abrirlos o al pasar el mouse. También se cambiaron los colores fijos de avisos y saldos por los del tema.
 5. **Red de seguridad:** en un monitor chico, si «Muy grande» no entra, baja solo a «Grande».
+   - **Estado (2026-12-23):** hecho en la misma rama. Es monitor chico si mide menos de 1500 de ancho, con la escala de Windows ya contada. Lo elegido no se pierde: en un monitor más grande vuelve «Muy grande». Por eso, en 1366 × 768 alcanza con revisar hasta «Grande».
 
 De los bocetos ya aprobados salen también, en 4a: formas de pago arriba y con color, nota cerrada, y carga manual en una fila.
 

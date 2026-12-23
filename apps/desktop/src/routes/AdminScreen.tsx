@@ -70,11 +70,11 @@ function CatalogColgroup({ bulk = false }: { bulk?: boolean }) {
       {bulk && <col className="w-12" />}
       <col className="w-16" />
       <col />
-      <col className="w-28" />
-      <col className="w-20" />
-      <col className={bulk ? 'w-56' : 'w-28'} />
       <col className="w-24" />
       <col className="w-20" />
+      <col className={bulk ? 'w-52' : 'w-28'} />
+      <col className="w-24" />
+      <col className={bulk ? 'w-4' : 'w-20'} />
     </colgroup>
   )
 }
@@ -1109,7 +1109,7 @@ export default function AdminScreen({ session, onLogout, onReturnToHub, startInB
                       </td>
                       <td className={`min-w-0 border-t border-line px-3 py-2.5 font-medium ${rowBg}`}>
                         <span className="flex min-w-0 items-center gap-2">
-                          <span className="min-w-0 flex-1 truncate" title={p.name}>{p.name}</span>
+                          <span className="line-clamp-2 min-w-0 flex-1 break-words" title={p.name}>{p.name}</span>
                           {bulkMode && p.baseProductId && (
                             <span className="shrink-0 rounded border border-[color-mix(in_srgb,var(--warning)_35%,transparent)] bg-warning-soft px-1 py-0.5 text-2xs font-medium text-warning">
                               oferta
@@ -1149,7 +1149,7 @@ export default function AdminScreen({ session, onLogout, onReturnToHub, startInB
                             <button
                               type="button"
                               onClick={() => setPriceProduct(p)}
-                              className="tabular-nums text-ink hover:text-success transition-colors"
+                              className="tabular-nums text-ink hover:text-success-ink transition-colors"
                               title="Cambiar precio"
                             >
                               {p.price != null ? fmtARS(p.price) : <span className="text-xs text-muted">Sin precio</span>}
@@ -1363,7 +1363,7 @@ function PriceHistoryBlock({ productId, storeId, rowBg = 'bg-raised' }: { produc
           <div className="flex items-center justify-between">
             <span className="font-semibold tabular-nums">{fmtARS(h.price)}</span>
             {h.validTo == null
-              ? <span className="text-xs text-success font-medium">Vigente</span>
+              ? <span className="text-xs text-success-ink font-medium">Vigente</span>
               : <span className="text-xs text-muted">Hasta {fmtDate(h.validTo)}</span>}
           </div>
           <p className="text-xs text-muted mt-0.5 truncate" title={`Desde ${fmtDate(h.validFrom)} · Por ${h.createdBy}`}>
@@ -1704,7 +1704,7 @@ export function ProductFormModal({ storeId, stores, product, catalogProducts, on
               )}
 
               {anyPriceOverLimit && (
-                <p className="text-xs text-amber-400">
+                <p className="text-xs text-warning">
                   Un precio supera ${KRETZ_MAX_PRICE.toLocaleString('es-AR')} — ese local no podrá cargar el producto en la balanza.
                 </p>
               )}
@@ -1832,7 +1832,7 @@ export function PriceModal({ product, storeId, onClose, onSaved }: PriceModalPro
           </p>
         )}
         {priceOverLimit && (
-          <p className="mt-2 text-xs text-amber-400">
+          <p className="mt-2 text-xs text-warning">
             El precio supera ${KRETZ_MAX_PRICE.toLocaleString('es-AR')} — este producto no podrá cargarse en la balanza.
           </p>
         )}
@@ -2006,7 +2006,7 @@ function GlobalDeleteProductModal({ product, deleting, onConfirm, onCancel }: Gl
           </span>
           {' '}del catálogo?
         </p>
-        <p className="mb-3 text-xs text-amber-400/80">
+        <p className="mb-3 text-xs text-warning">
           Desaparece de todos los locales y libera el PLU {product.pluNumber ?? '—'}.
           Usalo para productos de prueba o fichas que no deberían existir.
         </p>

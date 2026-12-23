@@ -69,7 +69,7 @@ export default function CashInHandModal({
         )}
         <div className="flex items-baseline justify-between gap-3 border-t border-line pt-2">
           <span className="font-semibold text-ink">Tiene que haber en la caja</span>
-          <span className="shrink-0 text-lg font-bold tabular-nums text-success">{formatARS(summary.cashInHand)}</span>
+          <span className="shrink-0 text-lg font-bold tabular-nums text-success-ink">{formatARS(summary.cashInHand)}</span>
         </div>
         <p className="text-xs text-muted">Lo cobrado con débito, billetera o crédito no está en la caja.</p>
       </div>

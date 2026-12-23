@@ -687,7 +687,7 @@ export default function OrderFormModal({
             )}
 
             <Section icon="client" title="Cliente">
-              <div className="grid gap-1.5 [@media(max-height:639px)]:grid-cols-2">
+              <div className="grid gap-1.5 [@media(max-height:639px)]:grid-cols-[4fr_5fr]">
                 <div className="min-w-0 space-y-1.5">
                   <input
                     ref={customerNameRef}
@@ -696,7 +696,7 @@ export default function OrderFormModal({
                     aria-invalid={missing?.field === 'name' || undefined}
                     value={form.customerName}
                     onChange={event => patchForm(prev => ({ ...prev, customerName: event.target.value }))}
-                    placeholder="Nombre del cliente"
+                    placeholder="Nombre"
                     maxLength={100}
                     className={fieldClass(missing?.field === 'name')}
                   />
@@ -736,14 +736,14 @@ export default function OrderFormModal({
                 className={fieldClass(missing?.field === 'date')}
               />
               <FieldError show={missing?.field === 'date'}>{missing?.message}</FieldError>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 {pickupSlotOptions.map(slot => (
                   <button
                     key={slot}
                     type="button"
                     aria-pressed={form.timeSlot === slot}
                     onClick={() => patchForm(prev => ({ ...prev, timeSlot: prev.timeSlot === slot ? '' : slot }))}
-                    className={`min-w-0 flex-auto whitespace-nowrap rounded-lg border px-2 py-2 text-sm font-medium transition-colors ${
+                    className={`flex-auto whitespace-nowrap rounded-lg border px-2 py-2 text-sm font-medium transition-colors ${
                       form.timeSlot === slot
                         ? 'bg-accent border-line-accent text-accent-fg'
                         : 'bg-panel border-line-strong text-ink hover:bg-hover'
@@ -1089,12 +1089,12 @@ export default function OrderFormModal({
             {form.depositPayments.map(payment => (
               <div key={payment.method} className="flex justify-between">
                 <span className="text-muted">{DEPOSIT_METHOD_LABELS[payment.method]}</span>
-                <span className="text-blue-300 font-semibold">{formatARS(payment.amount)}</span>
+                <span className="text-pay-debit font-semibold">{formatARS(payment.amount)}</span>
               </div>
             ))}
             <div className="flex justify-between border-t border-line pt-1">
               <span className="text-ink font-semibold">Total seña</span>
-              <span className="text-blue-300 font-bold">{formatARS(totalDeposit)}</span>
+              <span className="text-pay-debit font-bold">{formatARS(totalDeposit)}</span>
             </div>
           </div>
         </div>

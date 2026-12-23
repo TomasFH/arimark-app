@@ -28,6 +28,19 @@ export function screenSizeFromZoom(zoom: number): ScreenSize {
   return 'xlarge'
 }
 
+/** Ancho de monitor desde el que entra «Muy grande». 1366 y 1440 quedan abajo. */
+const XLARGE_MIN_WIDTH = 1500
+
+/** En un monitor chico no entra «Muy grande». */
+export function isSmallMonitor(width: number): boolean {
+  return width < XLARGE_MIN_WIDTH
+}
+
+/** El tamaño que se usa en ese monitor: si «Muy grande» no entra, «Grande». */
+export function screenSizeForMonitor(size: ScreenSize, width: number): ScreenSize {
+  return size === 'xlarge' && isSmallMonitor(width) ? 'large' : size
+}
+
 /** El tamaño siguiente (+1) o anterior (−1). En las puntas se queda donde está. */
 export function stepScreenSize(size: ScreenSize, step: 1 | -1): ScreenSize {
   return SCREEN_SIZE_IDS[SCREEN_SIZE_IDS.indexOf(size) + step] ?? size

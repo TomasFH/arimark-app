@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { SCREEN_SIZE_IDS, SCREEN_SIZES, screenSizeFromZoom, stepScreenSize } from '../screenSize'
+import { SCREEN_SIZE_IDS, SCREEN_SIZES, isSmallMonitor, screenSizeForMonitor, screenSizeFromZoom, stepScreenSize } from '../screenSize'
 
 describe('tamaños de pantalla', () => {
   it('se leen como el zoom que reemplazan (120 / 140 / 165 / 190 %)', () => {
@@ -21,5 +21,15 @@ describe('tamaños de pantalla', () => {
     [1, 'normal'],
   ])('un zoom de %s pasa a %s', (zoom, size) => {
     expect(screenSizeFromZoom(zoom)).toBe(size)
+  })
+})
+
+describe('monitor chico', () => {
+  it('Muy grande baja a Grande y los demás no cambian', () => {
+    expect(isSmallMonitor(1366)).toBe(true)
+    expect(isSmallMonitor(1920)).toBe(false)
+    expect(screenSizeForMonitor('xlarge', 1366)).toBe('large')
+    expect(screenSizeForMonitor('xlarge', 1920)).toBe('xlarge')
+    expect(screenSizeForMonitor('normal', 1366)).toBe('normal')
   })
 })

@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import fs from 'fs'
 import path from 'path'
 
@@ -7,6 +7,7 @@ vi.mock('electron', () => ({
   app: { getPath: vi.fn(() => '/tmp/test-ui-settings') },
   BrowserWindow: { getAllWindows: vi.fn(() => []) },
   nativeTheme: { themeSource: 'system' },
+  screen: { getPrimaryDisplay: vi.fn(() => ({ size: { width: 1920 } })), getDisplayMatching: vi.fn(() => ({ size: { width: 1920 } })) },
 }))
 
 vi.mock('electron-log', () => ({
@@ -20,7 +21,7 @@ vi.mock('electron-log', () => ({
 
 vi.mock('fs')
 
-import { ipcMain, BrowserWindow } from 'electron'
+import { ipcMain, BrowserWindow, screen } from 'electron'
 import { registerUiSettingsHandlers, readSettings, applyInitialZoom, hookZoomShortcuts } from '../uiSettings.handler'
 import { setActiveSession, type ActiveSession } from '../../activeSession'
 
@@ -67,7 +68,7 @@ describe('uiSettings.handler', () => {
     })
     vi.mocked(fs.writeFileSync).mockImplementation((_p, data) => { content = String(data) })
     const setZoomFactor = vi.fn()
-    vi.mocked(BrowserWindow.getAllWindows).mockReturnValue([{ webContents: { setZoomFactor } } as never])
+    vi.mocked(BrowserWindow.getAllWindows).mockReturnValue([{ webContents: { setZoomFactor }, getBounds: () => ({}) } as never])
     registerUiSettingsHandlers()
     setActiveSession(session('ana'))
     return {
@@ -84,6 +85,25 @@ describe('uiSettings.handler', () => {
   }
 
   const NORMAL = { zoomFactor: 1.2, screenSize: 'normal', colorScheme: 'light' }
+
+  describe('monitor chico', () => {
+    beforeEach(() => { vi.mocked(screen.getDisplayMatching).mockReturnValue({ size: { width: 1366 } } as never) })
+    afterEach(() => { vi.mocked(screen.getDisplayMatching).mockReturnValue({ size: { width: 1920 } } as never) })
+
+    it('Muy grande baja a Grande sin tocar lo guardado', () => {
+      const { disk } = setup(stored({ screenSizeByUser: { ana: 'xlarge' } }))
+      expect(readSettings()).toEqual({ zoomFactor: 1.3, screenSize: 'large', colorScheme: 'light', smallMonitor: true })
+      expect(disk()).toMatchObject({ screenSizeByUser: { ana: 'xlarge' } })
+      vi.mocked(screen.getDisplayMatching).mockReturnValue({ size: { width: 1920 } } as never)
+      expect(readSettings()).toEqual({ zoomFactor: 1.4, screenSize: 'xlarge', colorScheme: 'light' })
+    })
+
+    it('Ctrl + se queda en Grande', () => {
+      const { disk } = setup(stored({ screenSizeByUser: { ana: 'large' } }))
+      press('Equal')
+      expect(disk()).toMatchObject({ screenSizeByUser: { ana: 'large' } })
+    })
+  })
 
   // -------------------------------------------------------------------------
   // Lectura

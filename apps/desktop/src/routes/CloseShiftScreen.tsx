@@ -479,7 +479,7 @@ export default function CloseShiftScreen({ onConfirmed, onCancel, storeId, cashi
             </div>
             <div className="flex justify-between">
               <span className="text-muted">Efectivo esperado</span>
-              <span className="text-success font-semibold">{fmt(summary.cashInHand)}</span>
+              <span className="text-success-ink font-semibold">{fmt(summary.cashInHand)}</span>
             </div>
             {deliveredAmount > 0 && (
               <div className="flex justify-between gap-3">

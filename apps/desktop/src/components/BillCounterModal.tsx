@@ -58,7 +58,7 @@ export default function BillCounterModal({ shiftId, expectedCash, onClose }: Pro
           <div className="flex items-baseline justify-between gap-3 rounded-lg bg-raised px-4 py-2.5 text-sm">
             <span className="text-muted">Tiene que haber {formatARS(expectedCash)}</span>
             {comparison?.kind === 'even' && (
-              <span className="font-semibold text-success">Cuadra justo</span>
+              <span className="font-semibold text-success-ink">Cuadra justo</span>
             )}
             {comparison && comparison.kind !== 'even' && (
               <span className={differenceClass(comparison)}>

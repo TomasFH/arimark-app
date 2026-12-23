@@ -91,7 +91,7 @@ const PluField = forwardRef<HTMLInputElement, PluFieldProps>(function PluField(
   const toneClass = message?.tone === 'danger'
     ? 'text-danger'
     : message?.tone === 'success'
-      ? 'text-success'
+      ? 'text-success-ink'
       : 'text-subtle'
 
   return (

@@ -317,7 +317,7 @@ export default function SettleProviderDebtModal({ onClose, onSaved }: Props) {
           receipt.unconfirmed
             ? 'border border-warning/30 bg-warning-soft'
             : leftover > 0
-            ? 'border border-amber-500/30 bg-amber-500/10'
+            ? 'border border-warning/30 bg-warning-soft'
             : `border ${successNoticeClass}`
         }
         result={
@@ -328,19 +328,19 @@ export default function SettleProviderDebtModal({ onClose, onSaved }: Props) {
             </>
           ) : leftover > 0 ? (
             <>
-              <p className="text-xs font-semibold text-amber-700 uppercase tracking-wide">Deuda restante</p>
-              <p className="text-2xl font-bold text-amber-600 mt-1">{formatARS(leftover)}</p>
-              <p className="text-2xs text-amber-600/80 mt-0.5">suma de los locales que aún deben</p>
+              <p className="text-xs font-semibold text-warning uppercase tracking-wide">Deuda restante</p>
+              <p className="text-2xl font-bold text-warning mt-1">{formatARS(leftover)}</p>
+              <p className="text-2xs text-warning mt-0.5">suma de los locales que aún deben</p>
             </>
           ) : leftoverCredit > 0 ? (
             <>
-              <p className="text-xs font-semibold text-success uppercase tracking-wide">Sin deuda</p>
-              <p className="text-2xl font-bold text-success mt-1">A favor {formatARS(leftoverCredit)}</p>
+              <p className="text-xs font-semibold text-success-ink uppercase tracking-wide">Sin deuda</p>
+              <p className="text-2xl font-bold text-success-ink mt-1">A favor {formatARS(leftoverCredit)}</p>
             </>
           ) : (
             <>
-              <p className="text-xs font-semibold text-success uppercase tracking-wide">Saldado ✓</p>
-              <p className="text-2xl font-bold text-success mt-1">Sin deuda</p>
+              <p className="text-xs font-semibold text-success-ink uppercase tracking-wide">Saldado ✓</p>
+              <p className="text-2xl font-bold text-success-ink mt-1">Sin deuda</p>
             </>
           )
         }
@@ -351,7 +351,7 @@ export default function SettleProviderDebtModal({ onClose, onSaved }: Props) {
             <span className="font-bold text-ink">{formatARS(receipt.cashOut)}</span>
           </div>
           {receipt.usedCredit && (
-            <div className="flex justify-between text-success">
+            <div className="flex justify-between text-success-ink">
               <span>Compensación entre locales</span>
               <span className="font-semibold">Aplicada</span>
             </div>
@@ -360,7 +360,7 @@ export default function SettleProviderDebtModal({ onClose, onSaved }: Props) {
             <div key={l.storeName} className="border-t border-line pt-2 space-y-0.5">
               <p className="min-w-0 text-xs text-muted truncate" title={l.storeName}>{l.storeName}</p>
               {l.creditUsed > 0 && (
-                <div className="flex justify-between text-success">
+                <div className="flex justify-between text-success-ink">
                   <span>Saldo a favor usado</span>
                   <span>− {formatARS(l.creditUsed)}</span>
                 </div>
@@ -373,7 +373,7 @@ export default function SettleProviderDebtModal({ onClose, onSaved }: Props) {
               )}
               {!receipt.unconfirmed && <div className="flex justify-between">
                 <span className="text-muted">Saldo del local</span>
-                <span className={`font-semibold ${l.remaining > 0 ? 'text-amber-700' : 'text-success'}`}>
+                <span className={`font-semibold ${l.remaining > 0 ? 'text-warning' : 'text-success-ink'}`}>
                   {l.remaining > 0
                     ? formatARS(l.remaining)
                     : l.remaining < 0
@@ -384,7 +384,7 @@ export default function SettleProviderDebtModal({ onClose, onSaved }: Props) {
             </div>
           ))}
           {isSettled && receipt.usedCredit && (
-            <p className="text-2xs text-success pt-1">
+            <p className="text-2xs text-success-ink pt-1">
               Se usó saldo a favor de otro local. No hace falta anotarlo de nuevo.
             </p>
           )}
@@ -506,7 +506,7 @@ export default function SettleProviderDebtModal({ onClose, onSaved }: Props) {
                     className="mt-0.5 rounded border-line bg-raised text-accent focus:ring-accent focus:ring-offset-panel"
                   />
                   <span className="min-w-0 flex-1">
-                    <span className="block text-sm text-success">Usar saldo a favor de otros locales</span>
+                    <span className="block text-sm text-success-ink">Usar saldo a favor de otros locales</span>
                     <span className="block text-2xs text-muted mt-0.5">
                       Opcional. Aplica {formatARS(creditTotal)} de {creditRows.map(r => r.storeName).join(', ')} contra la deuda. No sale efectivo. Podés desmarcarlo.
                     </span>
@@ -517,7 +517,7 @@ export default function SettleProviderDebtModal({ onClose, onSaved }: Props) {
                 <button
                   type="button"
                   onClick={fillAllDebts}
-                  className="w-full py-2 rounded-lg border border-line bg-hover text-success text-xs font-medium hover:border-line-strong"
+                  className="w-full py-2 rounded-lg border border-line bg-hover text-success-ink text-xs font-medium hover:border-line-strong"
                 >
                   Pagar todo (todos los locales)
                 </button>
@@ -536,7 +536,7 @@ export default function SettleProviderDebtModal({ onClose, onSaved }: Props) {
                       </p>
                       <p
                         className={`shrink-0 text-xs font-semibold ${
-                          debt > 0 ? 'text-orange-400' : credit > 0 ? 'text-success' : 'text-muted'
+                          debt > 0 ? 'text-warning' : credit > 0 ? 'text-success-ink' : 'text-muted'
                         }`}
                       >
                         {debt > 0
@@ -547,18 +547,18 @@ export default function SettleProviderDebtModal({ onClose, onSaved }: Props) {
                       </p>
                     </div>
                     {applyCredit && originalDebt > debt && (
-                      <p className="text-2xs text-success">
+                      <p className="text-2xs text-success-ink">
                         Resta pagar {formatARS(debt)}
                         {originalDebt > 0 ? ` (era ${formatARS(originalDebt)})` : ''}
                       </p>
                     )}
                     {applyCredit && originalCredit > 0 && credit === 0 && originalDebt === 0 && (
-                      <p className="text-2xs text-success">
+                      <p className="text-2xs text-success-ink">
                         Se usa el saldo a favor de {formatARS(originalCredit)}
                       </p>
                     )}
                     {isAdminAdjustNote(r.lastEventNotes) && (
-                      <p className="text-2xs text-violet-300/90 min-w-0" title={r.lastEventNotes ?? undefined}>
+                      <p className="text-2xs text-muted min-w-0" title={r.lastEventNotes ?? undefined}>
                         {r.lastEventNotes}
                       </p>
                     )}
@@ -597,7 +597,7 @@ export default function SettleProviderDebtModal({ onClose, onSaved }: Props) {
             <div className="space-y-1 border-t border-line pt-3 text-sm">
               {!unconfirmed && <div className="flex items-center justify-between">
                 <span className="text-muted">Resta pagar</span>
-                <span className={`font-bold ${remainingTotal > 0 ? 'text-amber-300' : 'text-success'}`}>
+                <span className={`font-bold ${remainingTotal > 0 ? 'text-warning' : 'text-success-ink'}`}>
                   {formatARS(remainingTotal)}
                 </span>
               </div>}

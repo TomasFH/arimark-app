@@ -11,7 +11,7 @@ import {
 import type { OrderRow, OrderStatus } from '../types/hw-api'
 
 /** Rejilla compartida por el encabezado y los renglones de la lista. */
-export const ORDER_ROW_GRID = 'grid grid-cols-[calc(6.5rem*var(--letter))_minmax(calc(8.75rem*var(--letter)),1fr)_minmax(calc(13.75rem*var(--letter)),1.4fr)_calc(6.5rem*var(--letter))] items-center gap-3'
+export const ORDER_ROW_GRID = 'grid grid-cols-[calc(6.25rem*var(--letter))_minmax(0,1fr)_minmax(0,1.4fr)_calc(6rem*var(--letter))] items-center gap-3'
 
 const STATUS_LABELS: Record<OrderStatus, string> = {
   pending: 'Pendiente',
@@ -65,14 +65,14 @@ export default function OrderListRow({ order, selected, late, isNew, showReadySt
       </div>
       <div className="flex min-w-0 items-center gap-1.5 font-semibold text-ink">
         {order.priority && <PriorityBolt />}
-        <span className="min-w-0 flex-1 truncate" title={order.customerName}>{order.customerName}</span>
+        <span className="line-clamp-2 min-w-0 flex-1 break-words" title={order.customerName}>{order.customerName}</span>
         {showReadyState && (
           <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold ${STATUS_CHIP[order.status]}`}>
             {STATUS_LABELS[order.status]}
           </span>
         )}
       </div>
-      <div className="flex min-w-0 items-center gap-2 text-sm text-muted" title={allProductsText(order)}>
+      <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted" title={allProductsText(order)}>
         <span className="min-w-0 break-words">{first}</span>
         {more > 0 && (
           <span className="inline-flex h-5 shrink-0 items-center rounded-full border border-line bg-app px-[7px] text-xs font-medium text-muted">
