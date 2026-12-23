@@ -64,7 +64,7 @@ Con «Muy grande», las cajeras leerían como hoy al 190 % y tendrían el lugar 
    - f. Control de talones, Descuentos y recargos, Contador de billetes, Fiados.
    - g. Jefes: Resumen, Historial, Empleados, Gestión de locales, Catálogo.
    - h. Conteo de stock e Historial de conteos: solo que no se corten; el resto va con Stock.
-   - **Estado (2026-12-23):** todos los grupos hechos en la rama `claude/tamano-de-pantalla-d14ee2`, sin unir. Probados y aprobados por el desarrollador el 23/12. Se midieron 487 vistas en Normal, Grande y Muy grande, en 1920 × 1080 y 1366 × 768, también con importes de millones. Quedan con puntos suspensivos a propósito las notas largas, el detalle de un gasto en el Historial y algún nombre muy largo: se leen al abrirlos o al pasar el mouse. También se cambiaron los colores fijos de avisos y saldos por los del tema.
+   - **Estado (2026-12-23):** todos los grupos hechos, probados por el desarrollador y unidos a `pre-1.0`. Se midieron 487 vistas en Normal, Grande y Muy grande, en 1920 × 1080 y 1366 × 768, también con importes de millones. Quedan con puntos suspensivos a propósito las notas largas, el detalle de un gasto en el Historial y algún nombre muy largo: se leen al abrirlos o al pasar el mouse. También se cambiaron los colores fijos de avisos y saldos por los del tema.
 5. **Red de seguridad:** en un monitor chico, si «Muy grande» no entra, baja solo a «Grande».
    - **Estado (2026-12-23):** hecho en la misma rama. Es monitor chico si mide menos de 1500 de ancho, con la escala de Windows ya contada. Lo elegido no se pierde: en un monitor más grande vuelve «Muy grande». Por eso, en 1366 × 768 alcanza con revisar hasta «Grande».
 
@@ -78,4 +78,4 @@ De los bocetos ya aprobados salen también, en 4a: formas de pago arriba y con c
 
 1. **Tamaños:** 140 / 165 / 190 para empezar. No hay forma de saberlo hasta verlo: se confirma con la prueba del paso 1.
 2. **El zoom en porcentaje se va.** Quedan los tamaños, más uno **«Chico»** por si alguien usa una pantalla muy grande. **Por defecto, Normal** (lo que hoy es 140 %).
-3. **0.9.0:** la idea es tenerlo listo para el 26/12 e incluirlo. Si no se llegó a probar del todo, la 0.9.0 sale sin esto. Por eso queda en su rama, sin unir a `pre-1.0`, hasta que él lo apruebe. *(23/12: aprobó y se unieron los pasos 1 a 3; el paso 4 va en una rama nueva.)*
+3. **0.9.0:** la idea es tenerlo listo para el 26/12 e incluirlo. Si no se llegó a probar del todo, la 0.9.0 sale sin esto. Por eso queda en su rama, sin unir a `pre-1.0`, hasta que él lo apruebe. *(23/12: aprobó y se unieron los pasos 1 a 3; ese mismo día aprobó y se unieron también el 4 y el 5.)*

@@ -26,7 +26,7 @@ Orden acordado el 2026-12-12 (a la noche): **primero el 4 (deudas de proveedores
   - El margen de los jefes se guarda en la ficha de cada local (`stores`), igual en todos: se lee con los locales, sin lecturas nuevas y sin cambiar reglas. El turno guarda el suyo al cerrar; los turnos viejos usan el de hoy.
 - **«Quedó en la caja» aparece dos veces:** arreglado en `2caf49b`. Si se puede corregir el cierre, aparece solo al lado de «Corregir cierre»; si no, en las cuentas de la caja.
 
-## Tamaño de pantalla (lo próximo, decidido el 2026-12-22)
+## Tamaño de pantalla (hecho y unido el 2026-12-23)
 
 - Que las cajeras lean grande sin usar el zoom y sin que se rompan las pantallas. Lo decidido y el plan están en `docs/TAMANO_DE_PANTALLA.md`.
 
@@ -111,7 +111,7 @@ Pantalla: Menú de la caja → Mercadería recibida (`src/routes/IngresosScreen.
 
 ### Segunda vuelta (pedida el 2026-12-23, sin empezar)
 
-Va después de unir Tamaño de pantalla. **Bocetos antes de tocar código** en los tres rediseños. Se revisa en claro, en oscuro, y en Normal y Muy grande.
+Tamaño de pantalla ya está unido: esto es lo que sigue. **Bocetos antes de tocar código** en los tres rediseños. Se revisa en claro, en oscuro, y en Normal y Muy grande.
 
 #### Consultar turno: todas las pestañas como Gastos
 
