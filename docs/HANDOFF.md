@@ -6,6 +6,8 @@ Para seguir en Claude Code. No publica reglas ni arma instalador.
 
 Para un chat nuevo: «leé el HANDOFF y decime en qué quedamos».
 
+- **0.9.0 cerrada el 23/12 (número y documentos listos; el estado del instalador está al final de este punto).** Es todo lo hecho desde la 0.8.2: el rediseño, tamaño de pantalla, carrito en espera, avisos, recargo del efectivo por digital, seña devuelta y turno ajeno abierto. Migraciones locales nuevas `0086`, `0087` y `0088`, se aplican solas. Sin reglas ni índices nuevos: no hay que publicar nada. `NOVEDADES.md` y `CAMBIOS_POR_VERSION.md` revisados punto por punto contra el código. **Se instala después de Navidad, posiblemente el 26/12.** `main` no se mueve hasta que esté instalada y probada en el local. **Instalador: falta armarlo** (`pnpm build:prod` en la carpeta principal, con `pre-1.0`).
+- **Stock (decidido el 23/12, manda sobre lo que digan otras notas):** nada de Stock entra en la 0.9.0. Va después, en las 0.9.x, empezando por arreglar la pantalla de Conteo de stock. La versión definitiva, después de la 1.0.
 - **Lista para la próxima sesión (armada el 22/12, de lo más simple a lo más complejo):**
   1. **Pedir el conteo del domingo 20/12** a la cajera (lo hace el desarrollador). Sin eso, el balance no se puede cerrar.
   2. **Chorizo Rosca:** crear el producto con su propio PLU y el mismo precio que el Chorizo parrillero (202). Falta después cargarlo en las balanzas del local: hasta entonces los tickets siguen saliendo con el 202.

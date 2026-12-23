@@ -6,7 +6,13 @@ Empezó con la 0.7.12. Para versiones anteriores, ver Novedades.
 
 ---
 
-## En preparación (después de la 0.8.2)
+## En preparación (después de la 0.9.0)
+
+Nada todavía.
+
+---
+
+## 0.9.0 — 23 de diciembre de 2026
 
 **Nuevo**
 - Caja: ahora se puede dejar una venta en espera y seguir con otra.
@@ -29,6 +35,8 @@ Empezó con la 0.7.12. Para versiones anteriores, ver Novedades.
 - Cobro dividido: ahora dice desde cuánto efectivo hay descuento.
 - Cobro dividido: ahora se entiende mejor el descuento por efectivo, y con «?» se ve la cuenta.
 - Cobro dividido: ahora avisa cuánta plata de menos se cobra al poner un descuento a mano, y con «?» explica por qué.
+- Al confirmar una venta, el aviso ahora dice cuánto se cobró.
+- Ahora hay un aviso al guardar un gasto, un ingreso, un cobro de fiado o un sueldo.
 - Ahora se puede volver a la pantalla anterior con la tecla Escape.
 - Ahora se puede elegir el tamaño de la app: Chico, Normal, Grande o Muy grande.
 

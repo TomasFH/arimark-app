@@ -8,6 +8,12 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 
 ## En preparación
 
+Nada todavía.
+
+---
+
+## 0.9.0 — instalador armado el 23 de diciembre de 2026
+
 ### Tamaño de pantalla
 
 - **Se elige un tamaño en lugar de un porcentaje, en toda la app.** Antes, el zoom agrandaba todo, también los espacios, y las pantallas se cortaban. Ahora se elige Chico, Normal, Grande o Muy grande y crece sobre todo la letra. Las cajeras lo cambian en Menú → Ajustes; los jefes, en la tuerca. Cada usuaria tiene el suyo en cada PC. Ctrl + y Ctrl − pasan al siguiente o al anterior, y Ctrl 0 vuelve a Normal.
@@ -19,7 +25,7 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 
 ### Teclado
 
-- **Escape vuelve a la pantalla anterior.** Antes había que tocar «Volver». Ahora la tecla Escape hace lo mismo en todas las pantallas que tienen ese botón, para las cajeras y para los jefes. Si hay una ventana abierta, primero la cierra. Si se está escribiendo en un campo, el primer Escape sale del campo y el segundo vuelve.
+- **Escape vuelve a la pantalla anterior.** Antes había que tocar «Volver». Ahora la tecla Escape hace lo mismo en las pantallas que tienen «Volver» arriba a la izquierda y en Cerrar caja, para las cajeras y para los jefes. Si hay una ventana abierta, primero la cierra. Si se está escribiendo en un campo, el primer Escape sale del campo y el segundo vuelve.
 
 ### Caja
 
@@ -27,6 +33,11 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 - **Los nombres largos se leen mejor.** Antes compartían el renglón con las etiquetas «manual» y «precio cambiado». Ahora el nombre usa todo el ancho y las etiquetas van abajo.
 - **La carga manual va en una fila.** Antes ocupaba varios renglones. Los importes se calculan igual.
 - **El total siempre se ve entero.** Si es muy largo, se achica un poco en vez de cortarse.
+- **La venta cargada ya no se pierde al ir a otra pantalla.** Antes, si había productos cargados y se entraba a «Cerrar caja», Historial, Mercadería recibida o Entre locales, al volver la venta estaba vacía. Ahora, al volver, sigue todo como estaba.
+- **Ticket sin PLU: la misma ventanita que el precio especial.** Antes, al elegir el producto de un ticket sin PLU, la app calculaba los kilos con el precio de lista; si el carnicero había tipeado otro precio en la balanza, los kilos quedaban mal (la plata sí daba bien). Ahora, al elegir el producto se abre «Precio de esta venta», la misma ventana del PLU de precio especial, con el precio de lista ya puesto. Si coincide con el del papel, Enter; si no, se escribe el precio por kilo del ticket y los kilos salen bien. «Cancelar» deja la línea sin producto, como antes.
+- **Si hay un ticket sin producto, Cobrar explica por qué no se puede.** Antes, al apretar F1 se repetía el mismo texto en un recuadro rojo. Ahora sale un aviso arriba.
+- **«Asignar producto» se ve más grande y en rojo.** Al intentar cobrar sin producto, el carrito baja solo hasta el primero que falta, lo marca y pone el cursor ahí. Antes había que buscarlo a mano.
+- **Las flechas mueven el carrito.** Antes, al bajar con las flechas, el producto marcado podía quedar fuera de la vista.
 
 ### Cobrar venta
 
@@ -153,7 +164,7 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 - **El signo $ está siempre adelante del monto** y no se puede borrar.
 - **Pagar la deuda de otro local ya no figura como saldo a favor.** Antes, el resumen y el comprobante mostraban esa plata «a favor» en este local, aunque se había usado para el otro. Era solo lo que se mostraba: la deuda se guardaba bien.
 
-### Cebo
+### Sebo
 
 - **La ventana de Sebo ya no se estira.** Antes, cada entrega de sebo o huesos sumaba una fila y la ventana crecía. Ahora es ancha y siempre del mismo tamaño: a la izquierda se anota y a la derecha están las entregas de la semana, que se desplazan solas. Arriba de la lista se ve el total de kilos de la semana y cuántas entregas hubo, y cada entrega muestra también el día en que se cargó.
 
@@ -172,7 +183,7 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 
 ### Vales
 
-- **La ventana de Vales ya no se estira ni aprieta lo que se carga.** Antes, los vales de la semana se apilaban uno abajo del otro y el vale nuevo se cargaba en una parte chica debajo. Ahora la ventana es ancha y siempre del mismo tamaño: a la izquierda de cada empleado se carga el vale (con productos o adelanto en efectivo) y a la derecha están los vales de la semana, que se desplazan solos. Arriba siguen el sueldo, los vales y el neto. En «con productos», la lista de lo que se va agregando se desplaza sola y el total queda siempre a la vista.
+- **La ventana de Vales ya no se estira ni aprieta lo que se carga.** Antes, los vales de la semana se apilaban uno abajo del otro y el vale nuevo se cargaba en una parte chica debajo. Ahora la ventana es ancha y siempre del mismo tamaño: se elige el empleado, a la izquierda se carga el vale (con productos o adelanto en efectivo) y a la derecha están los vales de la semana, que se desplazan solos. Arriba siguen el sueldo, los vales y el neto. En «con productos», la lista de lo que se va agregando se desplaza sola y el total queda siempre a la vista.
 - **Más fácil de leer.** Antes la ventana era toda gris y los vales de productos se veían más apagados que los adelantos. Ahora cada parte tiene su fondo, Sueldo, Vales y Neto van con números más grandes y de distinto color, y cada vale dice si es de «Productos» o de «Efectivo», los dos con la misma importancia.
 - **El último vale, arriba.** Antes el nuevo quedaba al final y había que bajar. Ahora aparece primero y se pinta de verde unos segundos.
 
@@ -185,14 +196,6 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 ### Carrito en espera
 
 - **Dejar una venta en espera.** Antes, si una clienta con una compra grande pedía que la esperen, había que vaciar el carrito para atender a la siguiente. Ahora, con «Poner en espera» (al lado de «Vaciar»), la venta queda guardada en una franja arriba de la caja con el importe, los productos y hace cuánto. «Retomar» la trae entera, con los precios cargados a mano y los totales de ticket; si ya había otra venta cargada, se intercambian. Hay dos lugares como máximo y la cruz descarta (pide confirmar). Queda guardado en esa PC aunque se cierre la app o cambie el turno, y «Cerrar caja» avisa si quedó alguna. El cobro de un pedido no se puede poner en espera.
-
-### Caja
-
-- **La venta cargada ya no se pierde al ir a otra pantalla.** Antes, si había productos cargados y se entraba a «Cerrar caja», Historial, Mercadería recibida o Entre locales, al volver la venta estaba vacía. Ahora, al volver, sigue todo como estaba.
-- **Ticket sin PLU: la misma ventanita que el precio especial.** Antes, al elegir el producto de un ticket sin PLU, la app calculaba los kilos con el precio de lista; si el carnicero había tipeado otro precio en la balanza, los kilos quedaban mal (la plata sí daba bien). Ahora, al elegir el producto se abre «Precio de esta venta», la misma ventana del PLU de precio especial, con el precio de lista ya puesto. Si coincide con el del papel, Enter; si no, se escribe el precio por kilo del ticket y los kilos salen bien. «Cancelar» deja la línea sin producto, como antes.
-- **Si hay un ticket sin producto, Cobrar explica por qué no se puede.** Antes, al apretar F1 se repetía el mismo texto en un recuadro rojo. Ahora sale un aviso arriba.
-- **«Asignar producto» se ve más grande y en rojo.** Al intentar cobrar sin producto, el carrito baja solo hasta el primero que falta, lo marca y pone el cursor ahí. Antes había que buscarlo a mano.
-- **Las flechas mueven el carrito.** Antes, al bajar con las flechas, el producto marcado podía quedar fuera de la vista.
 
 ### Efectivo por digital
 
