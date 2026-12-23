@@ -13,7 +13,7 @@ import { ShiftCorrectionModal, type ShiftCorrectionAction } from '../components/
 import MerchVisitCorrectionModal, { type MerchVisitCorrectionMode } from './MerchVisitCorrectionModal'
 import { AdminSectionHeader } from '../components/AdminSectionHeader'
 import { DebtBlocks, DepositList, ValeList } from '../components/ShiftDetailLists'
-import MovementRow, { MovementBadge } from '../components/MovementRow'
+import MovementRow, { MovementBadge, VoidedNote } from '../components/MovementRow'
 import { buildDebtBlocks, debtBlocksCount } from '../lib/shiftDebtBlocks'
 import { formatARS, formatKg, toLocalTime, toVisitDayLabel, todayLocalYmd, addDaysYmd, utcToLocalYmd } from '../lib/datetime'
 import { activePartialTotal } from '../lib/shiftCashAccount'
@@ -680,15 +680,15 @@ function ShiftDetail({
       {/* Tabs */}
       <div className="flex gap-1 border-b border-line">
         {([
-          { key: 'sales' as const, label: `Ventas (${sales.length})` },
-          { key: 'expenses' as const, label: `Gastos (${expenses.filter(row => row.kind !== 'inject').length})` },
-          { key: 'injects' as const, label: `Ingresos (${expenses.filter(row => row.kind === 'inject' && !isSobreAparte(row.injectReason)).length})` },
+          { key: 'sales' as const, label: `Ventas (${sales.filter(sale => sale.status !== 'cancelled').length})` },
+          { key: 'expenses' as const, label: `Gastos (${expenses.filter(row => row.kind !== 'inject' && !row.voidedAt).length})` },
+          { key: 'injects' as const, label: `Ingresos (${expenses.filter(row => row.kind === 'inject' && !isSobreAparte(row.injectReason) && !row.voidedAt).length})` },
           ...(expenses.some(row => isSobreAparte(row.injectReason))
-            ? [{ key: 'sobres' as const, label: `Efectivo por digital (${expenses.filter(row => isSobreAparte(row.injectReason)).length})` }]
+            ? [{ key: 'sobres' as const, label: `Efectivo por digital (${expenses.filter(row => isSobreAparte(row.injectReason) && !row.voidedAt).length})` }]
             : []),
           { key: 'debts' as const, label: `Fiados (${debtBlocksCount(buildDebtBlocks(debts, sales))})` },
           { key: 'deposits' as const, label: `Señas (${deposits.length})` },
-          { key: 'vales' as const, label: `Vales (${vales.length})` },
+          { key: 'vales' as const, label: `Vales (${vales.filter(vale => !vale.cancelledAt).length})` },
         ]).map(tab => (
           <button
             key={tab.key}
@@ -876,7 +876,7 @@ function ShiftDetail({
               key={exp.id}
               time={toLocalTime(exp.createdAt)}
               title={isInject ? injectLabel : (title || '—')}
-              subtitle={(isInject ? [exp.notes?.trim(), credited] : [exp.provider ? exp.concept : null, exp.notes]).filter(Boolean).join(' · ')}
+              subtitle={(isInject ? [exp.notes?.trim(), credited] : [exp.provider && !(open && visitLines.length > 0) ? exp.concept : null, exp.notes]).filter(Boolean).join(' · ')}
               badge={voided && <MovementBadge>anulado</MovementBadge>}
               amount={exp.amount}
               struck={voided}
@@ -884,16 +884,7 @@ function ShiftDetail({
               onToggle={() => onOpenExpense(open ? null : exp.id)}
             >
                 {open && <div className="space-y-1 text-xs">
-                  <p className="break-words text-ink">{title || '—'}</p>
-                  {voided && (
-                    <p className="break-words text-muted">
-                      Anulado por {exp.voidedByName ?? 'Usuario desconocido'}{exp.voidedReason ? ` · Motivo: ${exp.voidedReason}` : ''}
-                    </p>
-                  )}
-                  {!isInject && exp.provider && exp.concept && (
-                    <p className="break-words text-muted">{exp.concept}</p>
-                  )}
-                  {exp.notes && <p className="break-words text-muted">{exp.notes}</p>}
+                  {voided && <VoidedNote by={exp.voidedByName ?? 'Usuario desconocido'} at={exp.voidedAt} reason={exp.voidedReason} />}
                   {visitLines.length > 0 && (
                     <div className="grid w-full grid-cols-[minmax(0,1fr)_auto_auto_auto] gap-x-6 gap-y-1 pt-1">
                       <span className="text-muted">Producto</span>

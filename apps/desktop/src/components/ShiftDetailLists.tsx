@@ -6,9 +6,9 @@
  */
 import { useState, type ReactNode } from 'react'
 import { Button, CollapseReveal } from './ui'
-import { activeTotal, buildDebtBlocks, type DebtBlockRow } from '../lib/shiftDebtBlocks'
+import { activeCount, activeTotal, buildDebtBlocks, type DebtBlockRow } from '../lib/shiftDebtBlocks'
 import { formatARS, formatKg, toLocalTime } from '../lib/datetime'
-import MovementRow, { DetailAmount, DetailRow, MovementBadge, MovementHeader } from './MovementRow'
+import MovementRow, { DetailAmount, DetailRow, MovementBadge, MovementFooter, MovementHeader, VoidedNote } from './MovementRow'
 import type {
   DebtPaymentMethod,
   HistoryDebtRow,
@@ -66,11 +66,10 @@ function Empty({ children }: { children: ReactNode }) {
   return <p className="py-6 text-center text-sm text-muted">{children}</p>
 }
 
-/** Bloque con título, cantidad y total. */
-function Block({ title, count, total, emptyText, children }: {
+/** Bloque con título, cantidad y total. Lo anulado se ve, pero no cuenta ni suma. */
+function Block({ title, rows, emptyText, children }: {
   title: string
-  count: number
-  total: number
+  rows: readonly DebtBlockRow[]
   emptyText: string
   children: ReactNode
 }) {
@@ -80,11 +79,11 @@ function Block({ title, count, total, emptyText, children }: {
           pestañas (texto gris corrido), del título del modal (grande) y de los renglones (texto normal). */}
       <header className="flex items-baseline justify-between gap-3 border-b border-line pb-2">
         <h3 className="text-xs font-semibold uppercase tracking-[0.14em] text-muted">
-          {title} <span className="font-normal normal-case tracking-normal text-subtle">· {count}</span>
+          {title} <span className="font-normal normal-case tracking-normal text-subtle">· {activeCount(rows)}</span>
         </h3>
-        {count > 0 && <span className="text-xs tabular-nums text-muted">Total {formatARS(total)}</span>}
+        {rows.length > 0 && <span className="text-xs tabular-nums text-muted">Total {formatARS(activeTotal(rows))}</span>}
       </header>
-      {count === 0
+      {rows.length === 0
         ? <p className="py-3 text-xs text-muted">{emptyText}</p>
         : <ul className="divide-y divide-line">{children}</ul>}
     </section>
@@ -209,7 +208,7 @@ export function DebtBlocks({ debts, sales, actions }: {
 
   return (
     <div className="space-y-8">
-      <Block title="Fiados creados" count={created.length} total={activeTotal(created)} emptyText="No se fió nada en este turno.">
+      <Block title="Fiados creados" rows={created} emptyText="No se fió nada en este turno.">
         {created.map(row => (
           <DebtRowView
             key={row.key}
@@ -219,7 +218,7 @@ export function DebtBlocks({ debts, sales, actions }: {
           />
         ))}
       </Block>
-      <Block title="Cobros de fiado" count={payments.length} total={activeTotal(payments)} emptyText="No se cobró ningún fiado en este turno.">
+      <Block title="Cobros de fiado" rows={payments} emptyText="No se cobró ningún fiado en este turno.">
         {payments.map(row => (
           <DebtRowView
             key={row.key}
@@ -230,7 +229,7 @@ export function DebtBlocks({ debts, sales, actions }: {
         ))}
       </Block>
       {others.length > 0 && (
-        <Block title="Cancelados" count={others.length} total={activeTotal(others)} emptyText="">
+        <Block title="Cancelados" rows={others} emptyText="">
           {others.map(row => (
             <Row
               key={row.key}
@@ -292,13 +291,15 @@ export function DepositList({ deposits }: { deposits: readonly HistoryOrderRow[]
                 </>
               )}
             >
-              <DetailRow label="Pedido" value={dep.items} />
               {dep.phone && <DetailRow label="Teléfono" value={dep.phone} />}
-              <div className="space-y-1">
-                {methods.map(({ method, amount }) => (
-                  <DetailAmount key={method} label={`Seña en ${(METHOD_LABEL[method] ?? method).toLowerCase()}`} value={formatARS(amount)} />
-                ))}
-              </div>
+              {/* Con un solo medio, el renglón ya dice cuál y cuánto. */}
+              {methods.length > 1 && (
+                <div className="space-y-1">
+                  {methods.map(({ method, amount }) => (
+                    <DetailAmount key={method} label={`Seña en ${(METHOD_LABEL[method] ?? method).toLowerCase()}`} value={formatARS(amount)} />
+                  ))}
+                </div>
+              )}
             </MovementRow>
           )
         })}
@@ -331,6 +332,7 @@ export function ValeList({ vales }: { vales: readonly HistoryValeRow[] }) {
               time={toLocalTime(vale.createdAt)}
               title={vale.employeeName}
               subtitle={what}
+              hideSubtitleWhenOpen={items.length > 0}
               amount={vale.amount}
               struck={voided}
               open={row.isOpen(vale.id)}
@@ -341,7 +343,7 @@ export function ValeList({ vales }: { vales: readonly HistoryValeRow[] }) {
                   ? <MovementBadge>Mercadería</MovementBadge>
                   : <MovementBadge className={`border-transparent ${METHOD_CHIP.cash}`}>Efectivo</MovementBadge>}
             >
-              {items.length > 0 ? (
+              {items.length > 0 && (
                 <div className="space-y-1">
                   {items.map((item, index) => (
                     <DetailAmount
@@ -352,11 +354,10 @@ export function ValeList({ vales }: { vales: readonly HistoryValeRow[] }) {
                   ))}
                   {discount > 0 && <DetailAmount label="Descuento" value={`− ${formatARS(discount)}`} />}
                 </div>
-              ) : (
-                <DetailRow label="Detalle" value={what} />
               )}
               {items.length > 0 && vale.description && <DetailRow label="Notas" value={vale.description} />}
-              {vale.recordedByName && <p className="text-xs text-muted">Registrado por {vale.recordedByName}</p>}
+              {voided && <VoidedNote at={vale.cancelledAt} />}
+              <MovementFooter by={vale.recordedByName} />
             </MovementRow>
           )
         })}
@@ -389,14 +390,8 @@ export function PartialDeliveryList({ deliveries }: { deliveries: readonly Parti
               onToggle={() => row.toggle(d.id)}
               badge={voided ? <MovementBadge>anulada</MovementBadge> : null}
             >
-              {d.notes && <DetailRow label="Notas" value={d.notes} />}
-              {voided && (
-                <DetailRow
-                  label="Anulada"
-                  value={[d.voidedByName ? `por ${d.voidedByName}` : '', d.voidedReason ?? ''].filter(Boolean).join(': ') || 'Sin motivo'}
-                />
-              )}
-              <p className="text-xs text-muted">Registró {d.createdByName ?? 'Usuario desconocido'}</p>
+              {voided && <VoidedNote word="Anulada" by={d.voidedByName} at={d.voidedAt} reason={d.voidedReason} />}
+              <MovementFooter by={d.createdByName ?? 'Usuario desconocido'} />
             </MovementRow>
           )
         })}

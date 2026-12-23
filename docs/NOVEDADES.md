@@ -17,6 +17,10 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 - **Lo mismo en el resto de la app.** En Mercadería recibida se leen el proveedor y el local; en Mercadería entre locales, el producto y cuánto llegó; en Catálogo y Empleados, el nombre completo; en Historial y Resumen, los textos que terminaban en puntos suspensivos.
 - **Los avisos y saldos se leen bien en claro y en oscuro.** Antes, algunos tenían colores pensados para un solo modo, como «Ajuste» en la cuenta del proveedor o «Saldo a favor».
 
+### Teclado
+
+- **Escape vuelve a la pantalla anterior.** Antes había que tocar «Volver». Ahora la tecla Escape hace lo mismo en todas las pantallas que tienen ese botón, para las cajeras y para los jefes. Si hay una ventana abierta, primero la cierra. Si se está escribiendo en un campo, el primer Escape sale del campo y el segundo vuelve.
+
 ### Caja
 
 - **Los botones van en un solo renglón.** Antes había títulos y botones repartidos en varios. Ahora Vaciar, Poner en espera, Bolsas y Manual están juntos arriba de la lista, y queda más lugar para los productos.
@@ -121,6 +125,10 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 - **Aportes, Efectivo por digital, Señas, Vales y Entregas parciales se ven como Gastos.** Antes cada pestaña tenía su propio estilo. Ahora todas muestran la hora a la izquierda, el nombre en negrita, un dato y el importe a la derecha, y el total arriba.
 - **Señas, Vales y Entregas parciales se abren al tocarlas.** Antes, un pedido largo quedaba cortado y no se podía leer. Ahora se ve entero, con cuánto se pagó con cada medio, los productos de cada vale y quién lo cargó.
 - **El Historial de turnos usa los mismos renglones.**
+- **Al abrir una fila ya no se repite lo mismo.** Antes, la nota o el concepto aparecían dos veces. Ahora la nota está debajo del nombre, también en Gastos; si es larga, al abrir la fila se lee entera ahí mismo. Abajo solo aparece lo que falta saber.
+- **Un gasto anulado queda tachado.** Antes desaparecía de la lista. Ahora se ve tachado, con quién lo anuló y a qué hora, igual que los aportes. La plata vuelve a la caja como siempre.
+- **Lo anulado no se cuenta.** Antes, «Aportes (12)» incluía los anulados. Ahora el número de cada pestaña cuenta solo lo que vale, igual que el total. También en el Historial.
+- **La cajera ve siempre todo su turno abierto.** Antes, si el turno llevaba más de una semana abierto, Fiados, Señas, Vales y Entregas parciales quedaban en «…».
 - **Las ventas ya no se ven por detrás del encabezado.** Antes, al bajar en la lista, las filas asomaban arriba de «Hora, Ítems, Medio…». Ahora quedan tapadas.
 - **En Gastos ya no está la flechita para actualizar.** Se lee al abrir la ventana.
 

@@ -48,7 +48,6 @@ vi.mock('../../licensing/merchRubroSync', () => ({
 
 vi.mock('../../licensing/expenseSync', () => ({
   pushUnsyncedExpenses: vi.fn().mockResolvedValue(undefined),
-  markExpensesDeletedInFirestore: vi.fn().mockResolvedValue(undefined),
 }))
 
 vi.mock('../../licensing/providerSync', () => ({

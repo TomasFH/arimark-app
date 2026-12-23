@@ -220,7 +220,9 @@ export function registerHistoryHandlers(): void {
         }
         return { ok: false, error: 'Turno no encontrado.', code: 'NOT_FOUND' }
       }
-      if (cashierShiftOutsideWindow(session.role, shift.startedAt)) return CASHIER_WINDOW_DENIED
+      // Su propio turno abierto lo ve siempre («Consultar turno»), aunque lo haya abierto hace semanas.
+      const ownOpenShift = shift.closedAt == null && shift.id === session.shiftId
+      if (!ownOpenShift && cashierShiftOutsideWindow(session.role, shift.startedAt)) return CASHIER_WINDOW_DENIED
 
       const cashierRow = db.select({ name: users.name }).from(users).where(eq(users.id, shift.userId)).all()[0]
       const cashierName = cashierRow?.name ?? shift.userId

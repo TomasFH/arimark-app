@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { createPortal } from 'react-dom'
 import ChangePasswordModal from './ChangePasswordModal'
 import ScreenSizePicker from './ScreenSizePicker'
+import { useEscapeBack } from '../lib/useEscapeBack'
 import { BrandMark, Button, Modal } from './ui'
 import { applyColorScheme } from '../lib/theme'
 import type { ColorScheme, UiSettings, UiSettingsPatch } from '../types/hw-api'
@@ -25,9 +26,13 @@ export function GearIcon({ className = 'h-4 w-4' }: { className?: string }) {
  * se suma al padding y el lado izquierdo queda más ancho.
  */
 function BackButton({ onClick }: { onClick: () => void }) {
+  const ref = useRef<HTMLButtonElement>(null)
+  useEscapeBack(ref, onClick)
   return (
     <button
+      ref={ref}
       type="button"
+      title="Volver (Esc)"
       onClick={onClick}
       className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg pl-2.5 pr-2.5 text-sm font-medium text-muted hover:bg-hover hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
     >
@@ -71,7 +76,8 @@ export function AdminAccountMenu({ onLogout }: { onLogout: () => void }) {
   useEffect(() => {
     if (!open) return
     function onKey(event: KeyboardEvent) {
-      if (event.key !== 'Escape') return
+      if (event.key !== 'Escape' || event.defaultPrevented) return
+      event.preventDefault()
       setOpen(false)
     }
     function onPointer(event: PointerEvent) {

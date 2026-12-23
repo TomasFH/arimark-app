@@ -15,7 +15,7 @@ import { digitalCashCreditedText, isSobreAparte } from '@carniceria/shared'
 import { formatARS, toLocalTime } from '../lib/datetime'
 import { buildInjectChains, isCorrection, voidReasonText, type InjectChain } from '../lib/injectChains'
 import { Button } from './ui'
-import MovementRow, { DetailRow, MovementBadge } from './MovementRow'
+import MovementRow, { MovementBadge, MovementFooter, VoidedNote } from './MovementRow'
 import { CrossIcon, PencilIcon } from './ActionIcons'
 import { ACTION_BUTTON, DANGER_ACTION_BUTTON } from './actionButtonClasses'
 import InjectFixModal, { type InjectFixMode } from './InjectFixModal'
@@ -130,21 +130,19 @@ export default function ShiftInjectList({ kind, onChanged, renderHeader, listCla
               onToggle={() => setOpenKey(open ? null : chain.key)}
               dense={dense}
             >
-                  {(note || credited) && (
-                    <div className="space-y-1">
-                      {note && <DetailRow label="Notas" value={note} />}
-                      {credited && <DetailRow label="Recargo" value={credited} />}
-                    </div>
+                  {chain.entries.length === 1 && voided && (
+                    <VoidedNote by={current.voidedByName} at={current.voidedAt} reason={voidReasonText(current)} />
                   )}
-                  {chain.entries.length > 1 || voided ? (
+                  {chain.entries.length > 1 ? (
                     <ol className="space-y-2 text-xs">
                       {chain.entries.map((row, i) => (
                         <HistoryEntry key={row.id} row={row} isCurrent={i === chain.entries.length - 1} />
                       ))}
                     </ol>
                   ) : null}
+                  <MovementFooter by={current.createdByName}>
                   {!voided && (
-                    <div className="flex justify-end gap-2 border-t border-line-strong pt-3">
+                    <>
                       <Button variant="secondary" size="sm" className={ACTION_BUTTON} onClick={() => setFixing({ row: current, mode: 'correct' })}>
                         <PencilIcon />
                         Corregir
@@ -153,11 +151,9 @@ export default function ShiftInjectList({ kind, onChanged, renderHeader, listCla
                         <CrossIcon />
                         Anular
                       </Button>
-                    </div>
+                    </>
                   )}
-                  {current.createdByName && (
-                    <p className="text-xs text-muted">Registrado por {current.createdByName}</p>
-                  )}
+                  </MovementFooter>
             </MovementRow>
           )
         })}

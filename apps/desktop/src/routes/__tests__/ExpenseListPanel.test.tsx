@@ -130,4 +130,29 @@ describe('ExpenseListPanel — aviso al efectivo en caja', () => {
     expect(screen.queryByRole('button', { name: 'Corregir visita' })).not.toBeInTheDocument()
     expect(screen.getByText(/Visita anulada/)).toBeInTheDocument()
   })
+
+  it('un gasto anulado queda tachado, dice quién, no suma y no se puede tocar', async () => {
+    installHw({
+      getShiftExpenses: vi.fn().mockResolvedValue({ ok: true, data: [
+        HIELO,
+        { ...HIELO, id: 'exp-2', concept: 'Bolsas', amount: 700, voidedAt: '2026-10-20T18:30:00.000Z', voidedByName: 'Jaz' },
+      ] }),
+    })
+    const user = userEvent.setup()
+    render(<ExpenseListPanel />)
+    expect(await screen.findByText('Bolsas')).toHaveClass('line-through')
+    expect(screen.getByText('Total').parentElement).toHaveTextContent(/5\.000/)
+    await user.click(screen.getByRole('button', { name: /Bolsas/ }))
+    expect(screen.getByText(/^Anulado por Jaz/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Anular' })).toBeNull()
+  })
+
+  it('al abrir no repite el concepto ni la nota', async () => {
+    installHw({ getShiftExpenses: vi.fn().mockResolvedValue({ ok: true, data: [{ ...HIELO, notes: 'Dos bolsas' }] }) })
+    const user = userEvent.setup()
+    render(<ExpenseListPanel />)
+    await user.click(await screen.findByRole('button', { name: /Hielo/ }))
+    expect(screen.getAllByText('Hielo')).toHaveLength(1)
+    expect(screen.getAllByText('Dos bolsas')).toHaveLength(1)
+  })
 })

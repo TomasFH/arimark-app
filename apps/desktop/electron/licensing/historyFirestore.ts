@@ -532,7 +532,8 @@ export async function fetchHistoryShiftDetailFromFirestore(
     const historyExpenses: HistoryExpenseRow[] = []
     for (const d of expensesSnap.docs) {
       const e = d.data() as FsExpense
-      if (e.deleted === true) continue
+      // Un gasto anulado también viaja con `deleted` (por el celu): acá se muestra tachado.
+      if (e.deleted === true && !e.voidedAt) continue
       historyExpenses.push({
         id: e.id ?? d.id,
         createdAt: e.createdAt,

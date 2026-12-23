@@ -3,9 +3,12 @@
  * Aportes, Efectivo por digital, Señas, Vales, Entregas parciales): hora a la
  * izquierda, nombre en negrita, un dato y el importe a la derecha. Al tocarlo
  * se abre el detalle y los dos forman un solo bloque gris.
+ *
+ * Abierto, el dato de abajo del nombre se lee entero ahí mismo. El detalle solo
+ * suma lo que el renglón no dice: nunca repite el nombre, la nota ni el importe.
  */
 import type { ReactNode } from 'react'
-import { formatARS } from '../lib/datetime'
+import { formatARS, toLocalTime } from '../lib/datetime'
 import { Chevron } from './ActionIcons'
 import { CollapseReveal } from './ui'
 
@@ -46,6 +49,26 @@ export function DetailRow({ label, value }: { label: string; value: ReactNode })
   )
 }
 
+/** «Anulado por Ana · 10:20: lo cargué dos veces». */
+export function VoidedNote({ word = 'Anulado', by, at, reason }: { word?: string; by?: string | null; at?: string | null; reason?: string | null }) {
+  return (
+    <p className="break-words text-xs text-muted">
+      {word}{by ? ` por ${by}` : ''}{at ? ` · ${toLocalTime(at)}` : ''}{reason ? `: ${reason}` : ''}
+    </p>
+  )
+}
+
+/** Al pie del detalle: quién lo cargó y, a la derecha, los botones. */
+export function MovementFooter({ by, children }: { by?: string | null; children?: ReactNode }) {
+  if (!by && !children) return null
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+      <p className="min-w-0 break-words text-xs text-muted">{by && `Registrado por ${by}`}</p>
+      {children && <div className="flex flex-wrap justify-end gap-2">{children}</div>}
+    </div>
+  )
+}
+
 /** Renglón del detalle con un importe o una cantidad a la derecha. */
 export function DetailAmount({ label, value }: { label: string; value: string }) {
   return (
@@ -60,6 +83,8 @@ interface Props {
   time: string
   title: string
   subtitle?: string | null
+  /** El detalle ya lo cuenta mejor (los productos de un vale, con su precio). */
+  hideSubtitleWhenOpen?: boolean
   badge?: ReactNode
   amount: number
   /** Anulado: gris y tachado. */
@@ -71,7 +96,7 @@ interface Props {
   children: ReactNode
 }
 
-export default function MovementRow({ time, title, subtitle, badge, amount, struck = false, open, onToggle, dense = false, children }: Props) {
+export default function MovementRow({ time, title, subtitle, hideSubtitleWhenOpen = false, badge, amount, struck = false, open, onToggle, dense = false, children }: Props) {
   const text = struck ? 'text-muted line-through' : 'text-ink'
   return (
     <li>
@@ -84,9 +109,9 @@ export default function MovementRow({ time, title, subtitle, badge, amount, stru
         >
           <span className={`shrink-0 whitespace-nowrap text-xs tabular-nums text-muted ${dense ? '' : 'w-[calc(4.5rem*var(--letter))]'}`}>{time}</span>
           <span className="min-w-0 flex-1">
-            <span className={`block truncate font-medium ${dense ? 'text-xs' : 'text-sm'} ${text}`} title={title}>{title}</span>
-            {subtitle && (
-              <span className={`block truncate text-xs text-muted ${struck ? 'line-through' : ''}`} title={subtitle}>{subtitle}</span>
+            <span className={`block font-medium ${open ? 'break-words' : 'truncate'} ${dense ? 'text-xs' : 'text-sm'} ${text}`} title={title}>{title}</span>
+            {subtitle && !(open && hideSubtitleWhenOpen) && (
+              <span className={`block text-xs text-muted ${open ? 'break-words' : 'truncate'} ${struck ? 'line-through' : ''}`} title={subtitle}>{subtitle}</span>
             )}
           </span>
           {badge}

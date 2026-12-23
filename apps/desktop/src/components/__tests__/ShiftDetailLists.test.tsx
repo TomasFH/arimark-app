@@ -45,6 +45,6 @@ describe('listas del turno', () => {
     ]} />)
     expect(screen.getByText('Total').parentElement).toHaveTextContent(/30\.000/)
     await user.click(screen.getByRole('button', { name: /10\.000/ }))
-    expect(screen.getByText('por Jaz: Monto equivocado')).toBeInTheDocument()
+    expect(screen.getByText(/^Anulada por Jaz .*: Monto equivocado$/)).toBeInTheDocument()
   })
 })

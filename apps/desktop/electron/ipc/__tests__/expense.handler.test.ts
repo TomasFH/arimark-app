@@ -44,14 +44,12 @@ vi.mock('../../licensing/providerCheckpointRead', () => ({
   readProviderCheckpointBalance: vi.fn(async () => null),
 }))
 
-const { mockPushUnsyncedExpenses, mockMarkExpensesDeleted } = vi.hoisted(() => ({
+const { mockPushUnsyncedExpenses } = vi.hoisted(() => ({
   mockPushUnsyncedExpenses: vi.fn().mockResolvedValue(undefined),
-  mockMarkExpensesDeleted: vi.fn().mockResolvedValue(undefined),
 }))
 
 vi.mock('../../licensing/expenseSync', () => ({
   pushUnsyncedExpenses: mockPushUnsyncedExpenses,
-  markExpensesDeletedInFirestore: mockMarkExpensesDeleted,
 }))
 
 import { ipcMain } from 'electron'
@@ -499,7 +497,7 @@ describe('expense.handler', () => {
       expect(db.select().from(merchandiseIntakes).all()[0]?.debtAmount).toBe(1_563_693)
     })
 
-    it('sigue eliminando un gasto que no es de una visita', async () => {
+    it('anula un gasto que no es de una visita: queda, con quién y cuándo, y no se anula ni edita dos veces', async () => {
       const expenseId = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee'
       db.insert(expenses).values({
         id: expenseId,
@@ -513,7 +511,14 @@ describe('expense.handler', () => {
 
       const result = await getHandler('ipc:delete-expense')(null, { id: expenseId }) as { ok: boolean }
       expect(result.ok).toBe(true)
-      expect(db.select().from(expenses).all()).toHaveLength(0)
+      const [row] = db.select().from(expenses).all()
+      expect(row).toMatchObject({ amount: 5000, voidedBy: 'user-001', syncedAt: null })
+      expect(row?.voidedAt).toBeTruthy()
+      const list = getHandler('ipc:get-shift-expenses')(null) as { data: Array<{ voidedAt?: string }> }
+      expect(list.data[0]?.voidedAt).toBe(row?.voidedAt)
+
+      const again = await getHandler('ipc:delete-expense')(null, { id: expenseId }) as { ok: boolean; code?: string }
+      expect(again).toMatchObject({ ok: false, code: 'ALREADY_VOIDED' })
     })
 
     it('deja anotado para borrar en la nube el movimiento de deuda que ya se había subido', async () => {

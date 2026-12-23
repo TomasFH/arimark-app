@@ -136,7 +136,7 @@ function lastInsumosConcepts(
     providerId: expenses.providerId,
     concept: expenses.concept,
   }).from(expenses)
-    .where(and(inArray(expenses.providerId, providerIds), isNotNull(expenses.concept)))
+    .where(and(inArray(expenses.providerId, providerIds), isNotNull(expenses.concept), isNull(expenses.voidedAt)))
     .orderBy(desc(expenses.createdAt))
     .all()
   for (const row of rows) {

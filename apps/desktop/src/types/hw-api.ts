@@ -378,6 +378,9 @@ export interface ExpenseRow {
   notes?: string
   createdAt: string
   createdBy: string
+  /** Anulado: se ve tachado, pero no cuenta ni suma. */
+  voidedAt?: string
+  voidedByName?: string
   /**
    * Visita confirmada vinculada a este gasto.
    * Al editar, su deuda y lo ya pagado de la mercadería no se renegocian:

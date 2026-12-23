@@ -25,6 +25,7 @@ Empezó con la 0.7.12. Para versiones anteriores, ver Novedades.
 - Cobro dividido: ahora dice desde cuánto efectivo hay descuento.
 - Cobro dividido: ahora se entiende mejor el descuento por efectivo, y con «?» se ve la cuenta.
 - Cobro dividido: ahora avisa cuánta plata de menos se cobra al poner un descuento a mano, y con «?» explica por qué.
+- Ahora se puede volver a la pantalla anterior con la tecla Escape.
 - Ahora se puede elegir el tamaño de la app: Chico, Normal, Grande o Muy grande.
 
 **Cambió**
@@ -32,6 +33,8 @@ Empezó con la 0.7.12. Para versiones anteriores, ver Novedades.
 - Los avisos se ven igual en toda la app y se van solos.
 - Contador de billetes: escribís la cantidad o el monto y el otro se completa solo.
 - Consultar turno e Historial de turnos: Gastos, Aportes, Señas y Vales ahora se ven todos igual.
+- Consultar turno: un gasto anulado ahora queda tachado en la lista.
+- Consultar turno e Historial de turnos: lo anulado ya no se cuenta en el número de cada pestaña.
 - Abrir turno: contar los billetes ahora es opcional.
 - Mercadería recibida: cada visita muestra cuánto se debía, cuánto entró, cuánto se pagó y cuánto queda.
 - Mercadería recibida: la cuenta del proveedor se abre ahí mismo.
@@ -61,6 +64,9 @@ Empezó con la 0.7.12. Para versiones anteriores, ver Novedades.
 - La venta cargada ya no se borra al ir a otra pantalla.
 - Un pago a un proveedor ya no aparece partido en dos.
 - Consultar turno: las ventas ya no se ven por detrás del encabezado.
+- Consultar turno: la nota y el concepto ya no aparecen dos veces.
+- Consultar turno: si el turno lleva muchos días abierto, ahora se ven todas las pestañas.
+- Resumen: un gasto anulado ya no aparece en la lista de Gastos.
 - Control de talones: la venta dudosa ahora se ve entera.
 
 ---

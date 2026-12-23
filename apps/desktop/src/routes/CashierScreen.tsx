@@ -325,6 +325,12 @@ const SHORTCUT_GROUPS: { title: string; rows: [string, string][] }[] = [
     ],
   },
   {
+    title: 'Otras pantallas',
+    rows: [
+      ['Escape', 'Volver'],
+    ],
+  },
+  {
     title: 'Bolsas abiertas',
     rows: [
       ['Derecha', 'Sumar una'],
@@ -1283,12 +1289,14 @@ export default function CashierScreen({
     function onKey(event: KeyboardEvent) {
       if (event.key === 'Escape') {
         event.stopPropagation()
-        setShowMenuPanel(false)
+        // En Ajustes, Escape vuelve al menú, como su flecha.
+        if (menuPage === 'settings') setMenuPage('root')
+        else setShowMenuPanel(false)
       }
     }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
-  }, [showMenuPanel])
+  }, [showMenuPanel, menuPage])
 
   const onSaleKeyRef = useRef<(event: KeyboardEvent) => void>(() => {})
   onSaleKeyRef.current = (event: KeyboardEvent) => {

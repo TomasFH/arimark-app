@@ -116,6 +116,8 @@ Tamaño de pantalla ya está unido: esto es lo que sigue. **Bocetos antes de toc
 #### Consultar turno: todas las pestañas como Gastos
 
 - ✅ **Hecho el 2026-12-23 en la rama `claude/segunda-vuelta-rediseno`, sin unir: falta probarlo.** El renglón es uno solo para todas (`src/components/MovementRow.tsx`), también en Gastos y en el Historial. Fiados y Ventas no se tocaron.
+- ✅ **Segunda pasada, 2026-12-23, misma rama (falta probarlo).** La nota va debajo del nombre en todas y no se repite al abrir. **Decidido:** un gasto anulado con el turno abierto queda tachado (antes se borraba de la base) y lo anulado no cuenta en el número de la pestaña. Si pagaba a un proveedor, su movimiento de deuda se sigue borrando, como antes. En la nube el gasto anulado viaja con `voidedAt` y también con `deleted`, para que el celu no lo sume.
+- ✅ **Escape = Volver** en todas las pantallas con ese botón (`src/lib/useEscapeBack.ts`, dentro de `AdminSectionHeader`).
 - Aportes, Efectivo por digital, Señas, Vales y Entregas parciales tienen que verse lo más parecido posible a Gastos: fila un poco más alta, nombre en negrita, hora a la izquierda y algún dato a la derecha. Si un dato no corresponde, no se pone.
 - **Dónde:** `src/components/ShiftDetailLists.tsx` (Señas, Vales, Entregas parciales), `ShiftInjectList` (Aportes y Efectivo por digital) y `ExpenseListPanel` (el modelo). Las listas de `ShiftDetailLists` también las usa el Historial: ver que quede bien en los dos.
 

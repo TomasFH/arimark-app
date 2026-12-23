@@ -10,7 +10,8 @@
  * - Señas, Vales y Entregas parciales: solo se ven. Salen del mismo
  *   detalle que usa el Historial (una sola consulta a la base local).
  *
- * Las pestañas vacías se muestran igual, con su (0).
+ * Las pestañas vacías se muestran igual, con su (0). El número cuenta solo lo
+ * que vale: lo anulado se ve tachado, pero no cuenta ni suma.
  *
  * Los datos vienen de lo que la caja ya guardó (`shiftConsultCache`): la
  * ventana abre con todo listo y por detrás pide lo último. Solo base local.
@@ -26,7 +27,7 @@ import { buildDebtBlocks, debtBlocksCount, type DebtBlockRow } from '../lib/shif
 import DebtPaymentVoidModal from '../components/DebtPaymentVoidModal'
 import { refreshShiftConsult, useShiftConsult } from '../lib/shiftConsultCache'
 import ShiftSalesTable, { CancelSaleDialog, ShiftSalesTotals } from './ShiftSalesPanel'
-import ExpenseListPanel from './ExpenseListPanel'
+import ExpenseListPanel, { isLiveExpense } from './ExpenseListPanel'
 import type { HistoryShiftDetail } from '../types/hw-api'
 
 export type ShiftConsultTab =
@@ -61,7 +62,8 @@ export default function ShiftConsultModal({ shiftId, onClose, onChanged }: Props
     if (!injects) return { caja: null, sobre: null }
     const caja = injects.filter(r => !isSobreAparte(r.injectReason))
     const sobre = injects.filter(r => isSobreAparte(r.injectReason))
-    return { caja: buildInjectChains(caja).length, sobre: buildInjectChains(sobre).length }
+    const live = (rows: typeof injects) => buildInjectChains(rows).filter(chain => !chain.current.voidedAt).length
+    return { caja: live(caja), sobre: live(sobre) }
   }, [injects])
 
   const confirmedSales = (sales ?? []).filter(s => s.status === 'confirmed').length
@@ -71,17 +73,17 @@ export default function ShiftConsultModal({ shiftId, onClose, onChanged }: Props
   const deposits = detail?.deposits ?? []
   const vales = detail?.vales ?? []
   const partials = detail?.shift.partialDeliveries ?? []
-  const expenseCount = (detail?.expenses ?? []).filter(e => e.kind !== 'inject').length
+  const expenseCount = (detail?.expenses ?? []).filter(e => e.kind !== 'inject' && !e.voidedAt).length
 
   const tabs: Array<{ key: ShiftConsultTab; label: string; count: number | null }> = [
     { key: 'sales', label: 'Ventas', count: sales ? confirmedSales : null },
-    { key: 'expenses', label: 'Gastos', count: expenses ? expenses.length : detail ? expenseCount : null },
+    { key: 'expenses', label: 'Gastos', count: expenses ? expenses.filter(isLiveExpense).length : detail ? expenseCount : null },
     { key: 'injects', label: 'Aportes', count: injectCount.caja },
     { key: 'sobre', label: 'Efectivo por digital', count: injectCount.sobre },
     { key: 'debts', label: 'Fiados', count: detail ? debtCount : null },
     { key: 'deposits', label: 'Señas', count: detail ? deposits.length : null },
-    { key: 'vales', label: 'Vales', count: detail ? vales.length : null },
-    { key: 'partials', label: 'Entregas parciales', count: detail ? partials.length : null },
+    { key: 'vales', label: 'Vales', count: detail ? vales.filter(v => !v.cancelledAt).length : null },
+    { key: 'partials', label: 'Entregas parciales', count: detail ? partials.filter(d => !d.voidedAt).length : null },
   ]
 
   const detailBody = (render: (d: HistoryShiftDetail) => ReactNode) =>
