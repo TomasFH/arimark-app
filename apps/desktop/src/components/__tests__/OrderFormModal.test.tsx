@@ -107,7 +107,7 @@ function mockSuggestLayout(): void {
 }
 
 async function fillMinimum(user: ReturnType<typeof userEvent.setup>): Promise<void> {
-  await user.type(screen.getByPlaceholderText('Nombre del cliente'), 'Casa Lopez')
+  await user.type(screen.getByPlaceholderText('Nombre'), 'Casa Lopez')
   await user.type(screen.getByPlaceholderText('Buscar producto…'), 'Mor')
   await user.click(await screen.findByRole('button', { name: /Morcilla/ }))
   await user.type(screen.getByTitle('Cantidad'), '2')
@@ -135,7 +135,7 @@ describe('OrderFormModal — borrador de alta', () => {
       />,
     )
 
-    expect(screen.getByPlaceholderText('Nombre del cliente')).toHaveFocus()
+    expect(screen.getByPlaceholderText('Nombre')).toHaveFocus()
   })
 
   it('cerrar con Escape, Cancelar o la X no borra el borrador', async () => {
@@ -152,7 +152,7 @@ describe('OrderFormModal — borrador de alta', () => {
       />,
     )
 
-    const name = await screen.findByPlaceholderText('Nombre del cliente')
+    const name = await screen.findByPlaceholderText('Nombre')
     await user.type(name, 'Borrador Ana')
 
     fireEvent.keyDown(document, { key: 'Escape' })
@@ -188,7 +188,7 @@ describe('OrderFormModal — borrador de alta', () => {
       />,
     )
     await settle()
-    expect(await screen.findByPlaceholderText('Nombre del cliente')).toHaveValue('Borrador Ana')
+    expect(await screen.findByPlaceholderText('Nombre')).toHaveValue('Borrador Ana')
   })
 
   it('un clic que empieza y termina en el overlay cierra sin resetear', async () => {
@@ -204,7 +204,7 @@ describe('OrderFormModal — borrador de alta', () => {
         stores={NO_STORES}
       />,
     )
-    await user.type(await screen.findByPlaceholderText('Nombre del cliente'), 'Borrador Ana')
+    await user.type(await screen.findByPlaceholderText('Nombre'), 'Borrador Ana')
 
     fireEvent.click(overlay())
     expect(onClose).not.toHaveBeenCalled()
@@ -228,7 +228,7 @@ describe('OrderFormModal — borrador de alta', () => {
         stores={NO_STORES}
       />,
     )
-    const name = await screen.findByPlaceholderText('Nombre del cliente')
+    const name = await screen.findByPlaceholderText('Nombre')
     await user.type(name, 'Borrador Ana')
 
     fireEvent.pointerDown(name, { button: 0 })
@@ -254,11 +254,11 @@ describe('OrderFormModal — borrador de alta', () => {
     )
 
     expect(screen.queryByRole('button', { name: 'Borrar borrador' })).not.toBeInTheDocument()
-    await user.type(await screen.findByPlaceholderText('Nombre del cliente'), 'Borrador Ana')
+    await user.type(await screen.findByPlaceholderText('Nombre'), 'Borrador Ana')
     await user.click(screen.getByRole('button', { name: 'Borrar borrador' }))
 
     expect(screen.getByRole('dialog', { name: 'Nuevo pedido' })).toBeInTheDocument()
-    expect(screen.getByPlaceholderText('Nombre del cliente')).toHaveValue('')
+    expect(screen.getByPlaceholderText('Nombre')).toHaveValue('')
     expect(screen.getByDisplayValue(todayLocalYmd())).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Borrar borrador' })).not.toBeInTheDocument()
     expect(getOrderCreateDraft().customerName).toBe('')
@@ -422,7 +422,7 @@ describe('OrderFormModal — borrador de alta', () => {
     )
 
     expect(screen.getByRole('dialog', { name: 'Editar pedido' })).toBeInTheDocument()
-    expect(screen.getByPlaceholderText('Nombre del cliente')).toHaveValue('Pedido Juan')
+    expect(screen.getByPlaceholderText('Nombre')).toHaveValue('Pedido Juan')
     expect(screen.queryByRole('button', { name: 'Borrar borrador' })).not.toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
@@ -578,7 +578,7 @@ describe('OrderFormModal — teclado de productos', () => {
 
   it('Ctrl+Enter desde el nombre enfoca la búsqueda', async () => {
     await openCreate()
-    const name = await screen.findByPlaceholderText('Nombre del cliente')
+    const name = await screen.findByPlaceholderText('Nombre')
     name.focus()
     fireEvent.keyDown(name, { key: 'Enter', ctrlKey: true })
     expect(screen.getByPlaceholderText('Buscar producto…')).toHaveFocus()

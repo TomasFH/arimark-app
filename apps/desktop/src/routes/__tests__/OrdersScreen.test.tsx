@@ -155,7 +155,7 @@ describe('OrdersScreen — lista Listos / Pendientes', () => {
     expect(await screen.findByText('Update 4')).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: '+ Nuevo pedido' }))
-    await user.type(await screen.findByPlaceholderText('Nombre del cliente'), 'Borrador Ana')
+    await user.type(await screen.findByPlaceholderText('Nombre'), 'Borrador Ana')
     await user.click(screen.getByRole('button', { name: 'Cancelar' }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 
@@ -164,7 +164,7 @@ describe('OrdersScreen — lista Listos / Pendientes', () => {
     expect(await screen.findByText('Update 4')).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: '+ Nuevo pedido' }))
-    expect(await screen.findByPlaceholderText('Nombre del cliente')).toHaveValue('Borrador Ana')
+    expect(await screen.findByPlaceholderText('Nombre')).toHaveValue('Borrador Ana')
     await user.click(screen.getByRole('button', { name: 'Cancelar' }))
 
     await user.click(rowText('Update 4'))
@@ -173,11 +173,11 @@ describe('OrdersScreen — lista Listos / Pendientes', () => {
     await user.click(menuButton(card))
     await user.click(await screen.findByRole('menuitem', { name: 'Editar' }))
     expect(screen.getByRole('dialog', { name: 'Editar pedido' })).toBeInTheDocument()
-    expect(screen.getByPlaceholderText('Nombre del cliente')).toHaveValue('Update 4')
+    expect(screen.getByPlaceholderText('Nombre')).toHaveValue('Update 4')
     await user.click(screen.getByRole('button', { name: 'Cancelar' }))
 
     await user.click(screen.getByRole('button', { name: '+ Nuevo pedido' }))
-    expect(await screen.findByPlaceholderText('Nombre del cliente')).toHaveValue('Borrador Ana')
+    expect(await screen.findByPlaceholderText('Nombre')).toHaveValue('Borrador Ana')
   })
 
   it('al cobrar, la etiqueta del PLU completa el peso y otra agrega un extra', async () => {

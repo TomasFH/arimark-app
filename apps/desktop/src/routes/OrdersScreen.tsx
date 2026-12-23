@@ -847,7 +847,7 @@ export default function OrdersScreen({ isAdmin, onBack, currentShiftId, sessionS
         </div>
       )}
 
-      <div className="mt-3.5 grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_calc(22.5rem*var(--letter))] grid-rows-[minmax(0,1fr)] border-t border-line">
+      <div className="mt-3.5 grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_min(calc(22.5rem*var(--letter)),38%)] grid-rows-[minmax(0,1fr)] border-t border-line">
         <div
           ref={listScrollRef}
           className="relative min-h-0 overflow-y-auto"

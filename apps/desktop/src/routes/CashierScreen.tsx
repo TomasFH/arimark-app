@@ -437,6 +437,7 @@ function MenuColumns({ left, right }: { left: ReactNode; right: ReactNode }) {
 
 function PosSettingsPage({
   screenSize,
+  smallMonitor,
   colorScheme,
   onBack,
   onScreenSize,
@@ -444,6 +445,7 @@ function PosSettingsPage({
   onPassword,
 }: {
   screenSize: ScreenSize | undefined
+  smallMonitor: boolean
   colorScheme: ColorScheme
   onBack: () => void
   onScreenSize: (size: ScreenSize) => void
@@ -466,7 +468,7 @@ function PosSettingsPage({
       <div className="space-y-4 px-4 py-3">
         <div>
           <p className="mb-2 text-xs font-medium text-ink">Tamaño</p>
-          <ScreenSizePicker value={screenSize} onPick={onScreenSize} />
+          <ScreenSizePicker value={screenSize} smallMonitor={smallMonitor} onPick={onScreenSize} />
         </div>
 
         <div className="border-t border-line pt-3">
@@ -613,6 +615,7 @@ export default function CashierScreen({
   const [showMenuPanel, setShowMenuPanel] = useState(false)
   const [menuPage, setMenuPage] = useState<'root' | 'settings'>('root')
   const [screenSize, setScreenSize] = useState<ScreenSize | undefined>(undefined)
+  const [smallMonitor, setSmallMonitor] = useState(false)
   const [colorScheme, setColorScheme] = useState<ColorScheme>(() => (
     document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light'
   ))
@@ -647,11 +650,13 @@ export default function CashierScreen({
       if (!r.ok) return
       setColorScheme(r.data.colorScheme)
       setScreenSize(r.data.screenSize)
+      setSmallMonitor(r.data.smallMonitor ?? false)
       applyColorScheme(r.data.colorScheme)
     })
     return window.hw.onUiSettingsChanged(settings => {
       setColorScheme(settings.colorScheme)
       setScreenSize(settings.screenSize)
+      setSmallMonitor(settings.smallMonitor ?? false)
       applyColorScheme(settings.colorScheme)
     })
   }, [])
@@ -1734,6 +1739,7 @@ export default function CashierScreen({
             {menuPage === 'settings' ? (
               <PosSettingsPage
                 screenSize={screenSize}
+                smallMonitor={smallMonitor}
                 colorScheme={colorScheme}
                 onBack={() => setMenuPage('root')}
                 onScreenSize={size => { void handleScreenSize(size) }}

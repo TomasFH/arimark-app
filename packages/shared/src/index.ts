@@ -750,5 +750,7 @@ export {
   shiftMoneyDeltaJson,
 } from './shiftMoneyDelta'
 export type { ShiftMoneyDelta, ShiftMoneyDeltaKey, ShiftMoneyFigures } from './shiftMoneyDelta'
-export { DEFAULT_SCREEN_SIZE, SCREEN_SIZE_IDS, SCREEN_SIZES, screenSizeFromZoom, stepScreenSize } from './screenSize'
+export { DEFAULT_SCREEN_SIZE, SCREEN_SIZE_IDS, SCREEN_SIZES, isSmallMonitor,
+  screenSizeForMonitor,
+  screenSizeFromZoom, stepScreenSize } from './screenSize'
 export type { ScreenSize } from './screenSize'

@@ -85,7 +85,7 @@ export default function BillCountGrid({
                   value={row.quantity}
                   onChange={v => onUpdate(row.denomination, 'quantity', v)}
                   placeholder="0"
-                  className={`${FIELD} w-20 shrink-0 border-line-strong text-center focus:border-line-accent`}
+                  className={`${FIELD} ${twoColumns ? 'w-14 lg:w-20' : 'w-20'} shrink-0 border-line-strong text-center focus:border-line-accent`}
                 />
                 <span className="shrink-0 text-xs text-muted">=</span>
                 <div className="relative min-w-0 flex-1">

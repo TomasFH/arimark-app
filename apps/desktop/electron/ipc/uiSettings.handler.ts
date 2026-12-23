@@ -5,12 +5,15 @@
  * También expone funciones para que main.ts pueda aplicar el zoom inicial
  * y hookear los atajos de teclado Ctrl+=/Ctrl+-.
  */
-import { ipcMain, app, BrowserWindow, nativeTheme, type WebContents } from 'electron'
+import { ipcMain, app, BrowserWindow, nativeTheme, screen, type WebContents } from 'electron'
 import { z } from 'zod'
 import fs from 'fs'
 import path from 'path'
 import log from 'electron-log'
-import { DEFAULT_SCREEN_SIZE, SCREEN_SIZES, SCREEN_SIZE_IDS, screenSizeFromZoom, stepScreenSize, type ScreenSize } from '@carniceria/shared'
+import {
+  DEFAULT_SCREEN_SIZE, SCREEN_SIZES, SCREEN_SIZE_IDS, isSmallMonitor, screenSizeForMonitor, screenSizeFromZoom, stepScreenSize,
+  type ScreenSize,
+} from '@carniceria/shared'
 import { IPC } from './channels'
 import type { IpcResult } from '../../src/types/hw-api'
 import { notifyRenderer } from '../licensing/notifyRenderer'
@@ -45,6 +48,8 @@ type StoredSettings = z.infer<typeof storedSchema>
 export interface UiSettings {
   zoomFactor: number
   screenSize?: ScreenSize
+  /** «Muy grande» no entra en este monitor: no se ofrece. */
+  smallMonitor?: true
   colorScheme: ColorScheme
 }
 export type ColorScheme = z.infer<typeof colorSchemeSchema>
@@ -94,10 +99,20 @@ function currentUserKey(): string | null {
   return getActiveSession()?.userId ?? null
 }
 
-/** Sin sesión (pantalla de ingreso) no hay tamaño. */
+/** Ancho del monitor donde está la app, con la escala de Windows ya contada. */
+function monitorWidth(): number {
+  const win = BrowserWindow.getAllWindows()[0]
+  return (win ? screen.getDisplayMatching(win.getBounds()) : screen.getPrimaryDisplay()).size.width
+}
+
+/**
+ * Sin sesión (pantalla de ingreso) no hay tamaño.
+ * Lo guardado no cambia por el monitor: en uno más grande vuelve «Muy grande».
+ */
 function screenSizeOf(stored: StoredSettings): ScreenSize | undefined {
   const key = currentUserKey()
-  return key === null ? undefined : stored.screenSizeByUser[key] ?? DEFAULT_SCREEN_SIZE
+  if (key === null) return undefined
+  return screenSizeForMonitor(stored.screenSizeByUser[key] ?? DEFAULT_SCREEN_SIZE, monitorWidth())
 }
 
 function toUiSettings(stored: StoredSettings): UiSettings {
@@ -106,6 +121,7 @@ function toUiSettings(stored: StoredSettings): UiSettings {
     zoomFactor: screenSize ? SCREEN_SIZES[screenSize].zoom : LOGIN_ZOOM,
     colorScheme: stored.colorScheme,
     ...(screenSize ? { screenSize } : {}),
+    ...(screenSize && isSmallMonitor(monitorWidth()) ? { smallMonitor: true as const } : {}),
   }
 }
 
@@ -171,7 +187,7 @@ function changeScreenSize(next: ScreenSize): void {
 
 function stepSize(direction: 1 | -1): void {
   const size = screenSizeOf(readStored())
-  if (size) changeScreenSize(stepScreenSize(size, direction))
+  if (size) changeScreenSize(screenSizeForMonitor(stepScreenSize(size, direction), monitorWidth()))
 }
 
 /**

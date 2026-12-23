@@ -104,6 +104,8 @@ export interface UiSettings {
   zoomFactor: number
   /** Tamaño de la usuaria (Chico, Normal…). En la pantalla de ingreso no hay. */
   screenSize?: ScreenSize
+  /** «Muy grande» no entra en este monitor: no se ofrece. */
+  smallMonitor?: true
   colorScheme: ColorScheme
 }
 

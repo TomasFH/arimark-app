@@ -35,6 +35,8 @@ Empezó con la 0.7.12. Para versiones anteriores, ver Novedades.
 - Catálogo: «Editar precios y números» va directo a los precios.
 - Control de talones: al volver, sigue donde quedó.
 - El zoom de cada una pasa solo al tamaño más parecido.
+- En un monitor chico, el tamaño más grande es Grande.
+- Pedidos: el total siempre se ve y los nombres largos van en dos renglones.
 - Caja: los botones van en un renglón y la carga manual, en una fila.
 - Caja: los nombres largos de los productos se leen mejor.
 - Cobrar venta: las formas de pago van arriba, con color, y la nota se abre al tocarla.
