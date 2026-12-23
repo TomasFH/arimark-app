@@ -137,6 +137,15 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 - **Las ventas ya no se ven por detrás del encabezado.** Antes, al bajar en la lista, las filas asomaban arriba de «Hora, Ítems, Medio…». Ahora quedan tapadas.
 - **En Gastos ya no está la flechita para actualizar.** Se lee al abrir la ventana.
 
+### Registrar gasto
+
+- **Se carga en el orden en que pasa la visita.** Antes iba todo de arriba para abajo y había que desplazarse a medida que se agregaban productos. Ahora, arriba va quién vino; a la izquierda, lo que dejó; a la derecha, cuánto se le entrega.
+- **Un producto abierto por vez.** Antes quedaban todos abiertos. Ahora los demás se cierran en un renglón con la cantidad, el precio y el importe, y dicen si les falta algo. Si al registrar falta un dato, la app abre ese producto y lleva al campo.
+- **La cuenta se lee de corrido.** Antes decía «Entregado − $900.000». Ahora va: deuda anterior, esta visita, total a pagar, entregado y queda debiendo (o queda a favor).
+- **El total se va sumando.** Antes, si a un producto le faltaba el precio, el total quedaba en $0. Ahora suma lo que ya está completo.
+- **El signo $ está siempre adelante del monto** y no se puede borrar.
+- **Pagar la deuda de otro local ya no figura como saldo a favor.** Antes, el resumen y el comprobante mostraban esa plata «a favor» en este local, aunque se había usado para el otro. Era solo lo que se mostraba: la deuda se guardaba bien.
+
 ### Cebo
 
 - **La ventana de Sebo ya no se estira.** Antes, cada entrega de sebo o huesos sumaba una fila y la ventana crecía. Ahora es ancha y siempre del mismo tamaño: a la izquierda se anota y a la derecha están las entregas de la semana, que se desplazan solas. Arriba de la lista se ve el total de kilos de la semana y cuántas entregas hubo, y cada entrega muestra también el día en que se cargó.
@@ -144,11 +153,14 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 ### Mercadería entre locales (antes «Entre locales»)
 
 - **Cambió el nombre.** En el menú de la caja y en el de los jefes ahora dice «Mercadería entre locales», para que se entienda qué es.
-- **Varios productos en un solo envío.** Antes, si se mandaban tres cortes juntos, había que cargar tres envíos sueltos. Ahora se agregan todos al mismo envío con «Agregar otro producto», y en la lista se ven juntos, con un solo «Confirmar llegada» y un solo «Cancelar envío». Los envíos ya cargados siguen como estaban.
+- **Varios productos en un solo envío.** Antes, si se mandaban tres cortes juntos, había que cargar tres envíos sueltos. Ahora se agregan todos al mismo envío con «+ Agregar», y en la lista se ven juntos, con un solo «Confirmar llegada» y un solo «Cancelar envío». Los envíos ya cargados siguen como estaban.
 - **Se entiende qué hay que poner al recibir.** Antes decía «Cantidad recibida», sin aclarar de qué. Ahora hay dos columnas, «Se mandó» y «Llegó», con los kilos, unidades o cajones al lado. «Llegó» ya viene con lo que se mandó: se cambia solo si llegó distinto.
 - **Colores en los estados.** Pendiente en amarillo, Confirmado en verde, Con diferencia en rojo y Cancelado en gris. Antes eran todos iguales.
 - **No se puede mandar de un local al mismo local.** «Llega a» solo ofrece los otros locales y, si hay uno solo, lo completa. Si falta un dato al guardar, la app lleva a ese campo y dice qué falta.
-- **La pantalla ya no se estira.** Antes, el formulario y todos los envíos de la semana iban uno abajo del otro en una columna angosta. Ahora a la izquierda se carga el envío y a la derecha está la lista de la semana, que se desplaza sola, con «Todos» o solo los «Pendientes».
+- **La pantalla ya no se estira.** Antes, el formulario y todos los envíos de la semana iban uno abajo del otro en una columna angosta. Ahora a la izquierda está la lista de la semana, que se desplaza sola, con «Todos» o solo los «Pendientes», y a la derecha se carga el envío nuevo.
+- **Cada envío es un renglón.** Se ven los productos (hasta dos renglones y cuántos más hay), de dónde a dónde va, el día y la hora en que se cargó, y el estado. Los que faltan llegar van primero. Al tocar uno, a la derecha aparece el detalle, donde se confirma o se cancela. Lo que se estaba cargando no se pierde.
+- **Se ve quién lo cargó y quién lo recibió,** con el día y la hora, en el detalle.
+- **Cancelar un envío se puede deshacer.** Antes, un toque lo cancelaba sin vuelta atrás. Ahora el aviso trae «Deshacer» durante unos segundos. Al irse el aviso, o al salir de la pantalla, queda cancelado.
 - **Ya no está «Actualizar».** Al entrar se lee siempre lo último de la semana.
 
 ### Vales

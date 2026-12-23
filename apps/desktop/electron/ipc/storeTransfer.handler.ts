@@ -20,7 +20,8 @@ import { IPC } from './channels'
 import { getDb } from '../db/client'
 import { getActiveSession, type ActiveSession } from '../activeSession'
 import { getBusinessConfig } from '../businessConfig'
-import { listStoreTransfersForRange, loadPendingStoreTransfers, pushUnsyncedStoreTransfers } from '../licensing/storeTransferSync'
+import { listStoreTransfersForRange, loadPendingStoreTransfers, pushUnsyncedStoreTransfers, type StoreTransferListRow } from '../licensing/storeTransferSync'
+import { userNamesById } from '../db/userNames'
 import {
   cancelStoreTransferRow,
   confirmStoreTransferRow,
@@ -182,7 +183,7 @@ export function registerStoreTransferHandlers(): void {
     },
   )
 
-  ipcMain.handle(IPC.LIST_STORE_TRANSFERS, async (_event, payload: unknown): Promise<IpcResult<Awaited<ReturnType<typeof listStoreTransfersForRange>>>> => {
+  ipcMain.handle(IPC.LIST_STORE_TRANSFERS, async (_event, payload: unknown): Promise<IpcResult<Array<StoreTransferListRow & { createdByName: string | null; confirmedByName: string | null }>>> => {
     const actor = readActor(IPC.LIST_STORE_TRANSFERS, listSchema, payload)
     if (!actor.ok) return actor
     let tenantId: string
@@ -199,7 +200,15 @@ export function registerStoreTransferHandlers(): void {
         actor.data.endIso,
         actor.data.refresh === true,
       )
-      return { ok: true, data }
+      const names = userNamesById(data.flatMap(row => [row.createdBy, row.confirmedBy ?? '']))
+      return {
+        ok: true,
+        data: data.map(row => ({
+          ...row,
+          createdByName: names.get(row.createdBy) ?? null,
+          confirmedByName: row.confirmedBy ? names.get(row.confirmedBy) ?? null : null,
+        })),
+      }
     } catch (err) {
       log.error('[ipc:list-store-transfers] Error inesperado', err)
       return { ok: false, error: 'No se pudo leer la mercadería entre locales.' }

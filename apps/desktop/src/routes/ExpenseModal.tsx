@@ -9,6 +9,10 @@
  * El concepto no se pide en una visita: el proveedor identifica el registro.
  * Autocomplete de proveedores (LIST_PROVIDERS). Nombre nuevo se crea al guardar.
  * Deuda pendiente: el exceso entregado se aplica solo. Comprobante al confirmar.
+ *
+ * Una visita nueva se carga en el orden en que pasa: arriba quién vino, a la
+ * izquierda qué dejó y a la derecha cuánto se le entrega. Otros y la edición son
+ * pocos campos: van en una ventana chica de una columna.
  */
 import { useEffect, useRef, useState, useCallback } from 'react'
 import { markedIndex, moveSuggest } from '../lib/suggestKeys'
@@ -19,11 +23,13 @@ import { formatARS } from '../lib/datetime'
 import { formatPhoneInput } from '../lib/phoneInput'
 import PaymentReceipt from '../components/PaymentReceipt'
 import { isAdminAdjustNote } from '../lib/providerLedgerNotes'
-import { Button, CollapseReveal, Modal, SuggestPopover } from '../components/ui'
+import { Button, Modal, ModalCloseButton, SuggestPopover } from '../components/ui'
 import { namedSuggest } from '../lib/namedSuggest'
 import { useCloseAfterBlur } from '../lib/useCloseAfterBlur'
 import type { ExpenseRow, ProviderDebtRow, ProviderRow, StoreRow } from '../types/hw-api'
 import ProviderVisitMerchBlock from './ProviderVisitMerchBlock'
+import MoneyField, { MONEY_FIELD_PADDING } from '../components/MoneyField'
+import { visitLinesTotalSoFar } from '../lib/visitLinesTotal'
 import {
   emptyMediaResFormLine,
   formatPurchaseUnitCost,
@@ -336,7 +342,8 @@ export default function ExpenseModal({ onRegistered, onSaved, onCancel, onDraftC
   const providerMarked = markedIndex(providerHighlight, listedProviders.length)
   const conceptMarked = markedIndex(conceptHighlight, listedConcepts.length)
   const merchResolved = !suppliesOnly && !isEditing && merchLines.length > 0 ? visitLinesFromForm(merchLines) : null
-  const merchTotal = merchResolved?.ok ? merchResolved.total : null
+  // Mientras falta completar algo, suma lo que ya está. Para guardar tiene que estar todo.
+  const merchTotal = merchResolved?.ok ? merchResolved.total : suppliesOnly || isEditing ? null : visitLinesTotalSoFar(merchLines)
   const totalParsed = showVisitFields
     ? (isEditing || suppliesOnly ? (parseNumericInput(totalRaw) ?? 0) : (merchTotal ?? 0))
     : null
@@ -349,8 +356,6 @@ export default function ExpenseModal({ onRegistered, onSaved, onCancel, onDraftC
   })()
   const previousDebt = Math.max(0, previousBalance)
   const previousCredit = Math.max(0, -previousBalance)
-  const hasProviderDebt = previousDebt > 0
-  const hasProviderCredit = previousCredit > 0
 
   // Deuda nueva generada por esta visita. En una visita ya confirmada, ese
   // número es el de la visita: entregado no lo achica.
@@ -386,16 +391,11 @@ export default function ExpenseModal({ onRegistered, onSaved, onCancel, onDraftC
   // Lo que queda después de saldar deuda del otro local → saldo a favor del negocio
   const creditBalance = Math.max(0, excessAfterLocalDebt - crossStoreBalance)
 
-  // Saldo final tras la transacción (positivo = debo, negativo = me deben)
-  // En modo cross-local, el exceso cubre primero la deuda del otro local
-  const finalBalance = (() => {
-    if (totalParsed === null) return 0
-    const totalOwed = previousBalance + totalParsed
-    const effectivePaid = crossLocalDebt && crossStoreBalance > 0
-      ? Math.min(entregadoParsed, totalOwed + crossStoreBalance)
-      : entregadoParsed
-    return totalOwed - effectivePaid
-  })()
+  // Saldo de este local tras la visita (positivo = debo, negativo = a favor), igual
+  // a lo que se guarda: lo que va a la deuda del otro local no cuenta acá.
+  const finalBalance = totalParsed === null
+    ? 0
+    : previousBalance + totalParsed - entregadoParsed + appliedToCrossDebt
 
   function switchKind(next: ExpenseKind) {
     if (next === kind || isEditing) return
@@ -819,20 +819,351 @@ export default function ExpenseModal({ onRegistered, onSaved, onCancel, onDraftC
   }
 
   // ── FORMULARIO ────────────────────────────────────────────────────────
+  const moneyClass = (invalid: boolean) => `${fieldClass(invalid)} ${MONEY_FIELD_PADDING}`
+  const twoPanels = kind === 'provider' && !isEditing
+
+  const providerField = (
+    <div className={twoPanels ? 'flex min-w-0 flex-1 items-center gap-3' : 'space-y-1'}>
+      <label className="shrink-0 text-sm text-muted">Proveedor</label>
+      <input
+        ref={providerInputRef}
+        type="text"
+        value={providerInput}
+        onChange={e => handleProviderInputChange(e.target.value)}
+        onKeyDownCapture={event => moveSuggest(
+          event,
+          providerListOpen,
+          listedProviders.length,
+          providerHighlight,
+          setProviderHighlight,
+          () => { providerInteractedRef.current = true; setShowProviderSuggestions(true) },
+          () => setShowProviderSuggestions(false),
+          index => {
+            const provider = listedProviders[index]
+            if (provider) selectProviderFromList(provider)
+          },
+        )}
+        onFocus={() => { if (providerInteractedRef.current) setShowProviderSuggestions(true) }}
+        onClick={() => { providerInteractedRef.current = true; setShowProviderSuggestions(true) }}
+        onBlur={() => closeAfterBlur(() => setShowProviderSuggestions(false))}
+        placeholder="Nombre del proveedor…"
+        maxLength={100}
+        autoComplete="off"
+        className={fieldClass(errorField === 'provider')}
+      />
+      <SuggestPopover
+        anchorRef={providerInputRef}
+        open={showProviderSuggestions && listedProviders.length > 0 && !showVisitFields}
+      >
+        <ul>
+          {listedProviders.map((p, index) => (
+            <li
+              key={p.id}
+              data-suggest-marked={providerListOpen && index === providerMarked ? 'true' : undefined}
+              onMouseDown={e => { e.preventDefault(); selectProviderFromList(p) }}
+              onMouseEnter={() => setProviderHighlight(index)}
+              className={`px-3 py-2 text-sm cursor-pointer flex items-center gap-2 ${providerListOpen && index === providerMarked ? 'bg-accent-soft' : 'hover:bg-hover'}`}
+            >
+              <span className="flex-1 min-w-0 truncate" title={p.name}>{p.name}</span>
+              {p.phone && (
+                <span className="shrink-0 text-xs text-muted" title={formatPhoneInput(p.phone)}>
+                  {formatPhoneInput(p.phone)}
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
+      </SuggestPopover>
+    </div>
+  )
+
+  const suppliesConcept = (
+    <div className="min-w-0 space-y-1">
+      <label className="text-sm text-muted">Qué se pagó</label>
+      <input
+        ref={insumosConceptRef}
+        type="text"
+        value={concept}
+        onChange={e => handleConceptChange(e.target.value)}
+        onKeyDownCapture={event => moveSuggest(
+          event,
+          conceptListOpen,
+          listedConcepts.length,
+          conceptHighlight,
+          setConceptHighlight,
+          () => { conceptInteractedRef.current = true; setShowConceptSuggestions(true) },
+          () => setShowConceptSuggestions(false),
+          index => {
+            const name = listedConcepts[index]
+            if (!name) return
+            setConcept(name)
+            setShowConceptSuggestions(false)
+          },
+        )}
+        placeholder="Bolsas, limpieza…"
+        maxLength={80}
+        autoComplete="off"
+        onFocus={handleConceptFocus}
+        onClick={handleConceptClick}
+        onBlur={() => closeAfterBlur(() => setShowConceptSuggestions(false))}
+        className={fieldClass(errorField === 'concept')}
+      />
+      <SuggestPopover
+        anchorRef={insumosConceptRef}
+        open={showVisitFields && suppliesOnly && showConceptSuggestions && listedConcepts.length > 0}
+      >
+        <ul>
+          {listedConcepts.map((s, index) => (
+            <li
+              key={s}
+              data-suggest-marked={conceptListOpen && index === conceptMarked ? 'true' : undefined}
+              onMouseDown={e => { e.preventDefault(); setConcept(s); setShowConceptSuggestions(false) }}
+              onMouseEnter={() => setConceptHighlight(index)}
+              className={`px-3 py-2 text-sm cursor-pointer ${conceptListOpen && index === conceptMarked ? 'bg-accent-soft' : 'hover:bg-hover'}`}
+            >
+              {s}
+            </li>
+          ))}
+        </ul>
+      </SuggestPopover>
+    </div>
+  )
+
+  const visitTotalField = (
+    <div className="min-w-0 space-y-1">
+      <label htmlFor="expense-visit-total" className="text-sm text-muted">Total de la visita</label>
+      <MoneyField>
+        <NumericInput
+          id="expense-visit-total"
+          value={totalRaw}
+          onChange={v => { setTotalRaw(v); clearError() }}
+          placeholder="0"
+          className={moneyClass(errorField === 'amount')}
+        />
+      </MoneyField>
+    </div>
+  )
+
+  const notesField = (
+    <div className="space-y-1">
+      <label htmlFor="expense-notes" className="text-sm text-muted">{kind === 'provider' ? 'Observaciones' : 'Notas'}</label>
+      <input
+        id="expense-notes"
+        type="text"
+        value={notes}
+        onChange={e => setNotes(e.target.value)}
+        maxLength={300}
+        className={FIELD}
+      />
+    </div>
+  )
+
+  const paymentFields = (
+    <>
+      <div className="space-y-1">
+        <label htmlFor="expense-handed" className="text-sm text-muted">Entregado al proveedor</label>
+        <MoneyField>
+          <NumericInput
+            id="expense-handed"
+            value={amountRaw}
+            onChange={v => { setAmountRaw(v); clearError() }}
+            placeholder="0"
+            className={moneyClass(false)}
+          />
+        </MoneyField>
+        {editingVisit && (
+          <p className="text-xs text-muted">
+            {visitDebtLocked > 0
+              ? `Lo que entregues ahora sale de la caja y paga deuda anterior. La deuda de esta visita queda en ${formatARS(visitDebtLocked)}.`
+              : 'Lo que entregues de más sale de la caja y paga deuda anterior. Lo ya pagado de esta visita no cambia.'}
+          </p>
+        )}
+        {!isEditing && (
+          <label className="flex items-center gap-2 cursor-pointer select-none pt-1">
+            <input
+              type="checkbox"
+              checked={paymentChannel === 'digital'}
+              onChange={e => setPaymentChannel(e.target.checked ? 'digital' : 'cash')}
+              className="rounded border-line bg-panel text-accent focus:ring-accent focus:ring-offset-panel"
+            />
+            <span className="text-sm text-ink">No salió de la caja</span>
+          </label>
+        )}
+      </div>
+
+      {loadingDebt && <p className="text-xs text-muted" aria-live="polite">Consultando deuda…</p>}
+      {(debtUnconfirmed || (crossLocalDebt && crossStoreDebt?.confirmed === false)) && <UnconfirmedBalanceNotice />}
+
+      {(previousBalance !== 0 || (totalParsed ?? 0) > 0 || entregadoParsed > 0 || crossStoreBalance > 0) && (
+        <VisitBalance
+          previousBalance={previousBalance}
+          visitTotal={totalParsed ?? 0}
+          delivered={entregadoParsed}
+          finalBalance={finalBalance}
+          adminNote={isAdminAdjustNote(providerDebt?.lastEventNotes) ? providerDebt?.lastEventNotes ?? null : null}
+          otherStore={crossLocalDebt && crossStoreBalance > 0
+            ? { paid: appliedToCrossDebt, remaining: remainingCrossDebt }
+            : null}
+        />
+      )}
+
+      {currentStoreId && stores.filter(s => s.id !== currentStoreId).length > 0 && (
+        <div className="space-y-2">
+          <label className="flex items-center gap-2 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={crossLocalDebt}
+              onChange={e => {
+                const checked = e.target.checked
+                setCrossLocalDebt(checked)
+                if (checked && (!debtStoreId || debtStoreId === currentStoreId)) {
+                  const otherStores = stores.filter(s => s.id !== currentStoreId)
+                  setDebtStoreId(otherStores[0]?.id ?? '')
+                }
+              }}
+              className="rounded border-line bg-raised text-accent focus:ring-accent focus:ring-offset-panel"
+            />
+            <span className="text-sm text-muted">
+              El pago corresponde a deuda de otro local
+            </span>
+          </label>
+          {crossLocalDebt && (
+            <div className="space-y-1">
+              <label className="text-xs text-muted">Local al que se imputa la deuda</label>
+              <select
+                value={debtStoreId}
+                onChange={e => setDebtStoreId(e.target.value)}
+                className={FIELD}
+              >
+                {stores.filter(s => s.id !== currentStoreId).map(s => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+              </select>
+              {/* Deuda del otro local con este proveedor */}
+              {matchedProviderId && (
+                <div className="mt-1">
+                  {loadingCrossDebt ? (
+                    <p className="text-xs text-muted">Consultando deuda...</p>
+                  ) : crossStoreDebt && crossStoreDebt.balance < 0 ? (
+                    <p className="text-2xs text-success-ink mt-1">
+                      Ese local tiene saldo a favor {formatARS(-crossStoreDebt.balance)}.
+                    </p>
+                  ) : crossStoreDebt && crossStoreDebt.balance <= 0 ? (
+                    <p className="text-2xs text-success-ink mt-1">Sin deuda pendiente en ese local.</p>
+                  ) : null}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+    </>
+  )
+
+  const simpleFields = (
+    <div className="space-y-4">
+      {!isEditing && (
+        <p className="text-xs text-muted">
+          Otros es lo que se paga entero. Si se le puede quedar debiendo, cargalo en Proveedor. Una devolución de una venta de otro turno va acá; si es de este turno, anulá la venta.
+        </p>
+      )}
+      <div className="space-y-1">
+        <label className="text-sm text-muted">Qué se pagó</label>
+        <input
+          ref={conceptInputRef}
+          type="text"
+          value={concept}
+          onChange={e => handleConceptChange(e.target.value)}
+          onKeyDownCapture={event => moveSuggest(
+            event,
+            conceptListOpen,
+            listedConcepts.length,
+            conceptHighlight,
+            setConceptHighlight,
+            () => { conceptInteractedRef.current = true; setShowConceptSuggestions(true) },
+            () => setShowConceptSuggestions(false),
+            index => {
+              const name = listedConcepts[index]
+              if (!name) return
+              setConcept(name)
+              setShowConceptSuggestions(false)
+            },
+          )}
+          placeholder="Supermercado, seguro, devolución a un cliente…"
+          maxLength={80}
+          autoComplete="off"
+          onFocus={handleConceptFocus}
+          onClick={handleConceptClick}
+          onBlur={() => closeAfterBlur(() => setShowConceptSuggestions(false))}
+          className={fieldClass(errorField === 'concept')}
+        />
+        <SuggestPopover
+          anchorRef={conceptInputRef}
+          open={kind === 'simple' && showConceptSuggestions && listedConcepts.length > 0}
+        >
+          <ul>
+            {listedConcepts.map((s, index) => (
+              <li
+                key={s}
+                data-suggest-marked={conceptListOpen && index === conceptMarked ? 'true' : undefined}
+                onMouseDown={e => { e.preventDefault(); setConcept(s); setShowConceptSuggestions(false) }}
+                onMouseEnter={() => setConceptHighlight(index)}
+                className={`px-3 py-2 text-sm cursor-pointer ${conceptListOpen && index === conceptMarked ? 'bg-accent-soft' : 'hover:bg-hover'}`}
+              >
+                {s}
+              </li>
+            ))}
+          </ul>
+        </SuggestPopover>
+      </div>
+      <div className="space-y-1">
+        <label htmlFor="expense-amount" className="text-sm text-muted">Monto</label>
+        <MoneyField>
+          <NumericInput
+            id="expense-amount"
+            value={amountRaw}
+            onChange={v => { setAmountRaw(v); clearError() }}
+            placeholder="0"
+            className={moneyClass(errorField === 'amount')}
+          />
+        </MoneyField>
+      </div>
+      {notesField}
+    </div>
+  )
+
   return (
     <Modal
       open
       onClose={() => { void handleClose() }}
       closeOnOverlay={!saving}
       closeOnEscape={!saving}
-      title={isEditing ? 'Editar gasto' : 'Gastos'}
+      title={isEditing ? 'Editar gasto' : 'Registrar gasto'}
       size="lg"
-      frame={showVisitFields ? 'workspace' : 'hug'}
+      frame={twoPanels ? 'workspace' : 'hug'}
+      className={twoPanels ? '!max-w-6xl' : undefined}
+      header={isEditing ? undefined : (
+        <>
+          <h2 className="shrink-0 text-base font-semibold tracking-tight text-ink">Registrar gasto</h2>
+          <div className="ml-2 flex gap-1 rounded-lg bg-app p-1" role="tablist" aria-label="Tipo de registro">
+            {([
+              { id: 'provider' as const, label: 'Proveedor' },
+              { id: 'simple' as const, label: 'Otros' },
+            ]).map(opt => (
+              <SegmentTab key={opt.id} selected={kind === opt.id} onClick={() => switchKind(opt.id)}>{opt.label}</SegmentTab>
+            ))}
+          </div>
+          <span className="flex-1" />
+          <ModalCloseButton onClick={() => { void handleClose() }} disabled={saving} />
+        </>
+      )}
       footer={(
         <>
           <div className="mr-auto flex min-w-0 flex-1 items-center gap-3">
             {error && (
-              <p role="alert" className="min-w-0 flex-1 truncate text-sm font-medium text-danger" title={error}>
+              <p role="alert" className="min-w-0 flex-1 truncate text-sm font-medium text-danger-ink" title={error}>
                 {error}
               </p>
             )}
@@ -856,500 +1187,128 @@ export default function ExpenseModal({ onRegistered, onSaved, onCancel, onDraftC
         </>
       )}
     >
-      <div className="space-y-4">
-        {!isEditing && (
-          <div className="grid grid-cols-2 gap-1 rounded-xl bg-app p-1" role="tablist" aria-label="Tipo de registro">
-            {([
-              { id: 'provider' as const, label: 'Proveedor' },
-              { id: 'simple' as const, label: 'Otros' },
-            ]).map(opt => (
-              <button
-                key={opt.id}
-                type="button"
-                role="tab"
-                aria-selected={kind === opt.id}
-                onClick={() => switchKind(opt.id)}
-                className={`rounded-lg px-3 py-2.5 text-sm font-semibold transition-colors ${
-                  kind === opt.id
-                    ? 'bg-panel text-ink shadow-[0_1px_2px_rgba(28,28,30,0.12)]'
-                    : 'text-muted hover:text-ink'
-                }`}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
-        )}
-
-        <CollapseReveal open={kind === 'provider'}>
-        <div className="space-y-4">
-        <div className="space-y-1">
-          <label className="text-sm text-muted">Proveedor</label>
-          <input
-            ref={providerInputRef}
-            type="text"
-            value={providerInput}
-            onChange={e => handleProviderInputChange(e.target.value)}
-            onKeyDownCapture={event => moveSuggest(
-              event,
-              providerListOpen,
-              listedProviders.length,
-              providerHighlight,
-              setProviderHighlight,
-              () => { providerInteractedRef.current = true; setShowProviderSuggestions(true) },
-              () => setShowProviderSuggestions(false),
-              index => {
-                const provider = listedProviders[index]
-                if (provider) selectProviderFromList(provider)
-              },
+      {twoPanels ? (
+        <div className="-mx-5 -my-4 flex h-[calc(100%+2rem)] min-h-0 flex-col">
+          <div className="flex shrink-0 items-center gap-4 border-b border-line px-5 py-2.5">
+            {providerField}
+            {showVisitFields && (
+              <div className="flex shrink-0 gap-1 rounded-lg bg-app p-1" role="tablist" aria-label="Contenido de la visita">
+                <SegmentTab selected={!suppliesOnly} onClick={() => { if (suppliesOnly) selectVisitTab('goods') }}>Mercadería</SegmentTab>
+                <SegmentTab selected={suppliesOnly} onClick={() => { if (!suppliesOnly) selectVisitTab('supplies') }}>Solo insumos</SegmentTab>
+              </div>
             )}
-            onFocus={() => { if (providerInteractedRef.current) setShowProviderSuggestions(true) }}
-            onClick={() => { providerInteractedRef.current = true; setShowProviderSuggestions(true) }}
-            onBlur={() => closeAfterBlur(() => setShowProviderSuggestions(false))}
-            placeholder="Nombre del proveedor…"
-            maxLength={100}
-            autoComplete="off"
-            className={fieldClass(errorField === 'provider')}
-          />
-          <SuggestPopover
-            anchorRef={providerInputRef}
-            open={showProviderSuggestions && listedProviders.length > 0 && !showVisitFields}
-          >
-            <ul>
-              {listedProviders.map((p, index) => (
-                <li
-                  key={p.id}
-                  data-suggest-marked={providerListOpen && index === providerMarked ? 'true' : undefined}
-                  onMouseDown={e => { e.preventDefault(); selectProviderFromList(p) }}
-                  onMouseEnter={() => setProviderHighlight(index)}
-                  className={`px-3 py-2 text-sm cursor-pointer flex items-center gap-2 ${providerListOpen && index === providerMarked ? 'bg-accent-soft' : 'hover:bg-hover'}`}
-                >
-                  <span className="flex-1 min-w-0 truncate" title={p.name}>{p.name}</span>
-                  {p.phone && (
-                    <span className="shrink-0 text-xs text-muted" title={formatPhoneInput(p.phone)}>
-                      {formatPhoneInput(p.phone)}
-                    </span>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </SuggestPopover>
-          {showVisitFields && (
-            <p className="min-h-[1rem] text-2xs text-muted" aria-live="polite">
-              {loadingDebt ? 'Consultando deuda…' : null}
-            </p>
+          </div>
+          {showVisitFields ? (
+            <div className="flex min-h-0 flex-1">
+              <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-app">
+                {suppliesOnly ? (
+                  <div className="grid grid-cols-2 gap-3 px-5 py-4">
+                    {suppliesConcept}
+                    {visitTotalField}
+                  </div>
+                ) : (
+                  <ProviderVisitMerchBlock
+                    fill
+                    products={catalog}
+                    memory={memory}
+                    lines={merchLines}
+                    onChange={lines => { setMerchLines(lines); clearError() }}
+                    invalid={errorField === 'merch'}
+                  />
+                )}
+              </div>
+              <div className="w-[calc(21rem*var(--letter))] max-w-[40%] shrink-0 space-y-3 overflow-y-auto border-l border-line px-5 py-3">
+                {paymentFields}
+                {notesField}
+              </div>
+            </div>
+          ) : (
+            <p className="m-auto px-5 text-sm text-muted">Elegí el proveedor para empezar.</p>
           )}
         </div>
-
-        {showVisitFields && hasProviderDebt && (
-          <div className="rounded-xl border border-danger/30 bg-danger/10 px-4 py-3">
-            <div className="flex items-center justify-between gap-2 min-w-0">
-              <p className="min-w-0 flex-1 truncate text-sm font-medium text-danger">Deuda anterior</p>
-              <span className="shrink-0 text-sm font-bold tabular-nums text-danger">{formatARS(previousDebt)}</span>
-            </div>
-            {isAdminAdjustNote(providerDebt?.lastEventNotes) && (
-              <p className="mt-1 text-2xs text-ink/80" title={providerDebt?.lastEventNotes ?? undefined}>
-                {providerDebt?.lastEventNotes}
-              </p>
-            )}
-          </div>
-        )}
-        {showVisitFields && (debtUnconfirmed || (crossLocalDebt && crossStoreDebt?.confirmed === false)) && (
-          <UnconfirmedBalanceNotice />
-        )}
-        {showVisitFields && hasProviderCredit && (
-          <div className={`rounded-xl border ${successNoticeClass} px-4 py-3`}>
-            <div className="flex items-center justify-between gap-2 min-w-0">
-              <p className="min-w-0 flex-1 truncate text-sm font-medium text-success-ink">Saldo a favor</p>
-              <span className="shrink-0 text-sm font-bold tabular-nums text-success-ink">{formatARS(previousCredit)}</span>
-            </div>
-            {isAdminAdjustNote(providerDebt?.lastEventNotes) && (
-              <p className="mt-1 text-2xs text-ink/80" title={providerDebt?.lastEventNotes ?? undefined}>
-                {providerDebt?.lastEventNotes}
-              </p>
-            )}
-          </div>
-        )}
-
-        {showVisitFields && !isEditing && (
-          <div className="flex flex-wrap gap-2" role="tablist" aria-label="Contenido de la visita">
-            {([
-              { id: 'goods', label: 'Mercadería' },
-              { id: 'supplies', label: 'Solo insumos' },
-            ] as const).map(opt => {
-              const selected = opt.id === 'supplies' ? suppliesOnly : !suppliesOnly
-              return (
-              <button
-                key={opt.id}
-                type="button"
-                role="tab"
-                aria-selected={selected}
-                onClick={() => {
-                  if (selected) return
-                  selectVisitTab(opt.id)
-                }}
-                className={`rounded-lg border px-3 py-1.5 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 ${
-                  selected
-                    ? 'border-line-strong bg-hover font-medium text-ink'
-                    : 'border-line bg-panel font-normal text-ink hover:bg-hover'
-                }`}
-              >
-                {opt.label}
-              </button>
-              )
-            })}
-          </div>
-        )}
-
-        {showVisitFields && !isEditing && !suppliesOnly && (
-          <ProviderVisitMerchBlock
-            products={catalog}
-            memory={memory}
-            lines={merchLines}
-            onChange={lines => { setMerchLines(lines); clearError() }}
-            invalid={errorField === 'merch'}
-          />
-        )}
-
-        {showVisitFields && suppliesOnly && (
-        <div className="space-y-1 rounded-xl border border-line bg-app p-4">
-          <label className="text-sm text-muted">Qué se pagó</label>
-          <input
-            ref={insumosConceptRef}
-            type="text"
-            value={concept}
-            onChange={e => handleConceptChange(e.target.value)}
-            onKeyDownCapture={event => moveSuggest(
-              event,
-              conceptListOpen,
-              listedConcepts.length,
-              conceptHighlight,
-              setConceptHighlight,
-              () => { conceptInteractedRef.current = true; setShowConceptSuggestions(true) },
-              () => setShowConceptSuggestions(false),
-              index => {
-                const name = listedConcepts[index]
-                if (!name) return
-                setConcept(name)
-                setShowConceptSuggestions(false)
-              },
-            )}
-            placeholder="Bolsas, limpieza…"
-            maxLength={80}
-            autoComplete="off"
-            onFocus={handleConceptFocus}
-            onClick={handleConceptClick}
-            onBlur={() => closeAfterBlur(() => setShowConceptSuggestions(false))}
-            className={fieldClass(errorField === 'concept')}
-          />
-          <SuggestPopover
-            anchorRef={insumosConceptRef}
-            open={showVisitFields && suppliesOnly && showConceptSuggestions && listedConcepts.length > 0}
-          >
-            <ul>
-              {listedConcepts.map((s, index) => (
-                <li
-                  key={s}
-                  data-suggest-marked={conceptListOpen && index === conceptMarked ? 'true' : undefined}
-                  onMouseDown={e => { e.preventDefault(); setConcept(s); setShowConceptSuggestions(false) }}
-                  onMouseEnter={() => setConceptHighlight(index)}
-                  className={`px-3 py-2 text-sm cursor-pointer ${conceptListOpen && index === conceptMarked ? 'bg-accent-soft' : 'hover:bg-hover'}`}
-                >
-                  {s}
-                </li>
-              ))}
-            </ul>
-          </SuggestPopover>
-        </div>
-        )}
-
-        {showVisitFields && (
-          <div className="space-y-3 rounded-xl border border-line bg-app p-4">
-            {editingVisit ? (
-            <p className="text-sm text-muted">
-              Total de la visita:{' '}
-              <span className="font-semibold tabular-nums text-ink">{formatARS(visitPaidLocked + visitDebtLocked)}</span>
-            </p>
-            ) : isEditing || suppliesOnly ? (
-            <div className="space-y-1">
-              <label className="text-sm text-muted">Total de la visita ($)</label>
-              <NumericInput
-                value={totalRaw}
-                onChange={v => { setTotalRaw(v); clearError() }}
-                placeholder="0"
-                className={fieldClass(errorField === 'amount')}
-              />
-            </div>
-            ) : (
-            <p className="text-sm text-muted">
-              Total de la visita:{' '}
-              <span className="font-semibold tabular-nums text-ink">{formatARS(totalParsed ?? 0)}</span>
-            </p>
-            )}
-
-            <div className="space-y-1">
-              <label className="text-sm text-muted">Entregado al proveedor ($)</label>
-              <NumericInput
-                value={amountRaw}
-                onChange={v => { setAmountRaw(v); clearError() }}
-                placeholder="0"
-                className={FIELD}
-              />
-              {editingVisit && (
-                <p className="text-xs text-muted">
-                  {visitDebtLocked > 0
-                    ? `Lo que entregues ahora sale de la caja y paga deuda anterior. La deuda de esta visita queda en ${formatARS(visitDebtLocked)}.`
-                    : 'Lo que entregues de más sale de la caja y paga deuda anterior. Lo ya pagado de esta visita no cambia.'}
-                </p>
-              )}
-              {!isEditing && (
-                <label className="flex items-center gap-2 cursor-pointer select-none pt-1">
-                  <input
-                    type="checkbox"
-                    checked={paymentChannel === 'digital'}
-                    onChange={e => setPaymentChannel(e.target.checked ? 'digital' : 'cash')}
-                    className="rounded border-line bg-panel text-accent focus:ring-accent focus:ring-offset-panel"
-                  />
-                  <span className="text-sm text-ink">No salió de la caja</span>
-                </label>
-              )}
-            </div>
-
-            {totalParsed !== null && totalParsed > 0 && (
-              <div className={`space-y-1.5 rounded-xl border px-4 py-3 ${
-                finalBalance > 0 || remainingCrossDebt > 0
-                  ? 'border-warning/30 bg-warning-soft'
-                  : successNoticeClass
-              }`}>
-                {previousDebt > 0 && (
-                  <div className="flex items-center justify-between gap-2 text-sm">
-                    <span className="text-muted">Deuda anterior</span>
-                    <span className="tabular-nums text-ink">{formatARS(previousDebt)}</span>
-                  </div>
-                )}
-
-                {previousDebt > 0 ? (
-                  displayedNewDebt > 0 && (
-                    <div className="flex items-center justify-between gap-2 text-sm">
-                      <span className="text-muted">De esta visita</span>
-                      <span className="tabular-nums text-ink">{formatARS(displayedNewDebt)}</span>
-                    </div>
-                  )
-                ) : (
-                  <div className="flex items-center justify-between gap-2 text-sm">
-                    <span className="text-muted">Esta visita</span>
-                    <span className="tabular-nums text-ink">{formatARS(totalParsed)}</span>
-                  </div>
-                )}
-
-                {creditAppliedToVisit > 0 && (
-                  <div className="flex items-center justify-between gap-2 text-sm">
-                    <span className="text-success-ink">Saldo a favor aplicado</span>
-                    <span className="font-semibold tabular-nums text-success-ink">− {formatARS(creditAppliedToVisit)}</span>
-                  </div>
-                )}
-
-                {autoPaysOldDebt > 0 && (
-                  <div className="flex items-center justify-between gap-2 text-sm">
-                    <span className="text-success-ink">Deuda anterior saldada</span>
-                    <span className="tabular-nums text-success-ink">− {formatARS(autoPaysOldDebt)}</span>
-                  </div>
-                )}
-
-                {finalBalance > 0 && (
-                  <div className="flex items-center justify-between gap-2 border-t border-line pt-1.5 text-sm">
-                    <span className="font-medium text-ink">Saldo de este local</span>
-                    <span className="text-lg font-bold tabular-nums text-ink">{formatARS(finalBalance)}</span>
-                  </div>
-                )}
-
-                {crossLocalDebt && crossStoreBalance > 0 && appliedToCrossDebt > 0 && (
-                  <div className="flex items-center justify-between gap-2 border-t border-line pt-1.5 text-sm">
-                    <span className="text-success-ink">Deuda otro local pagada</span>
-                    <span className="tabular-nums text-success-ink">− {formatARS(appliedToCrossDebt)}</span>
-                  </div>
-                )}
-
-                {crossLocalDebt && remainingCrossDebt > 0 && (
-                  <div className="flex items-center justify-between gap-2 text-sm">
-                    <span className="text-ink">Deuda otro local restante</span>
-                    <span className="font-bold tabular-nums text-ink">{formatARS(remainingCrossDebt)}</span>
-                  </div>
-                )}
-
-                {crossLocalDebt && crossStoreBalance > 0 && remainingCrossDebt === 0 && appliedToCrossDebt > 0 && creditBalance === 0 && autoNewDebt === 0 && (
-                  <div className="text-sm font-medium text-success-ink">Deuda del otro local saldada</div>
-                )}
-
-                {creditBalance > 0 && creditBalance !== Math.abs(Math.min(0, finalBalance)) && (
-                  <div className="flex items-center justify-between gap-2 text-sm">
-                    <span className="text-success-ink">Exceso de este pago</span>
-                    <span className="font-semibold tabular-nums text-success-ink">+ {formatARS(creditBalance)}</span>
-                  </div>
-                )}
-
-                {finalBalance < 0 && (
-                  <div className="flex items-center justify-between gap-2 border-t border-line pt-1.5 text-sm">
-                    <span className="font-medium text-success-ink">Saldo de este local</span>
-                    <span className="text-lg font-bold tabular-nums text-success-ink">A favor {formatARS(-finalBalance)}</span>
-                  </div>
-                )}
-
-                {finalBalance === 0 && creditBalance === 0 && displayedNewDebt === 0 && (!crossLocalDebt || remainingCrossDebt === 0) && (
-                  <div className="text-sm font-medium text-success-ink">Este local queda sin deuda</div>
-                )}
-              </div>
-            )}
-          </div>
-        )}
-
-        {showVisitFields && currentStoreId && stores.filter(s => s.id !== currentStoreId).length > 0 && (
-          <div className="space-y-2">
-            <label className="flex items-center gap-2 cursor-pointer select-none">
-              <input
-                type="checkbox"
-                checked={crossLocalDebt}
-                onChange={e => {
-                  const checked = e.target.checked
-                  setCrossLocalDebt(checked)
-                  if (checked && (!debtStoreId || debtStoreId === currentStoreId)) {
-                    const otherStores = stores.filter(s => s.id !== currentStoreId)
-                    setDebtStoreId(otherStores[0]?.id ?? '')
-                  }
-                }}
-                className="rounded border-line bg-raised text-accent focus:ring-accent focus:ring-offset-panel"
-              />
-              <span className="text-sm text-muted">
-                El pago corresponde a deuda de otro local
-              </span>
-            </label>
-            {crossLocalDebt && (
-              <div className="space-y-1">
-                <label className="text-xs text-muted">Local al que se imputa la deuda</label>
-                <select
-                  value={debtStoreId}
-                  onChange={e => setDebtStoreId(e.target.value)}
-                  className={FIELD}
-                >
-                  {stores.filter(s => s.id !== currentStoreId).map(s => (
-                    <option key={s.id} value={s.id}>
-                      {s.name}
-                    </option>
-                  ))}
-                </select>
-                {/* Deuda del otro local con este proveedor */}
-                {matchedProviderId && (
-                  <div className="mt-1">
-                    {loadingCrossDebt ? (
-                      <p className="text-xs text-muted">Consultando deuda...</p>
-                    ) : crossStoreDebt && crossStoreDebt.balance > 0 ? (
-                      // Solo mostrar el cuadro si la deuda no queda cubierta por el pago actual.
-                      // Si ya está saldada, el resumen de arriba lo indica y este cuadro sería ruido visual.
-                      remainingCrossDebt > 0 ? (
-                        <div className="rounded-lg px-3 py-2 bg-danger/10 border border-danger/30">
-                          <div className="flex justify-between items-center">
-                            <span className="text-xs text-danger">Deuda pendiente de ese local</span>
-                            <span className="text-sm font-bold text-danger">{formatARS(remainingCrossDebt)}</span>
-                          </div>
-                        </div>
-                      ) : null
-                    ) : crossStoreDebt && crossStoreDebt.balance < 0 ? (
-                      <p className="text-2xs text-success-ink mt-1">
-                        Ese local tiene saldo a favor {formatARS(-crossStoreDebt.balance)}.
-                      </p>
-                    ) : crossStoreDebt && crossStoreDebt.balance <= 0 ? (
-                      <p className="text-2xs text-success/70 mt-1">Sin deuda pendiente en ese local.</p>
-                    ) : null}
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-        )}
-        </div>
-        </CollapseReveal>
-
-        <CollapseReveal open={kind === 'simple'}>
+      ) : kind === 'provider' ? (
         <div className="space-y-4">
-        {!isEditing && (
-          <p className="text-xs text-muted">
-            Otros es lo que se paga entero. Si se le puede quedar debiendo, cargalo en Proveedor. Una devolución de una venta de otro turno va acá; si es de este turno, anulá la venta.
-          </p>
-        )}
-        <div className="space-y-1">
-          <label className="text-sm text-muted">Qué se pagó</label>
-          <input
-            ref={conceptInputRef}
-            type="text"
-            value={concept}
-            onChange={e => handleConceptChange(e.target.value)}
-            onKeyDownCapture={event => moveSuggest(
-              event,
-              conceptListOpen,
-              listedConcepts.length,
-              conceptHighlight,
-              setConceptHighlight,
-              () => { conceptInteractedRef.current = true; setShowConceptSuggestions(true) },
-              () => setShowConceptSuggestions(false),
-              index => {
-                const name = listedConcepts[index]
-                if (!name) return
-                setConcept(name)
-                setShowConceptSuggestions(false)
-              },
-            )}
-            placeholder="Supermercado, seguro, devolución a un cliente…"
-            maxLength={80}
-            autoComplete="off"
-            onFocus={handleConceptFocus}
-            onClick={handleConceptClick}
-            onBlur={() => closeAfterBlur(() => setShowConceptSuggestions(false))}
-            className={fieldClass(errorField === 'concept')}
-          />
-          <SuggestPopover
-            anchorRef={conceptInputRef}
-            open={kind === 'simple' && showConceptSuggestions && listedConcepts.length > 0}
-          >
-            <ul>
-              {listedConcepts.map((s, index) => (
-                <li
-                  key={s}
-                  data-suggest-marked={conceptListOpen && index === conceptMarked ? 'true' : undefined}
-                  onMouseDown={e => { e.preventDefault(); setConcept(s); setShowConceptSuggestions(false) }}
-                  onMouseEnter={() => setConceptHighlight(index)}
-                  className={`px-3 py-2 text-sm cursor-pointer ${conceptListOpen && index === conceptMarked ? 'bg-accent-soft' : 'hover:bg-hover'}`}
-                >
-                  {s}
-                </li>
-              ))}
-            </ul>
-          </SuggestPopover>
+          {providerField}
+          {showVisitFields && (
+            <>
+              {editingVisit ? (
+                <p className="text-sm text-muted">
+                  Total de la visita:{' '}
+                  <span className="font-semibold tabular-nums text-ink">{formatARS(visitPaidLocked + visitDebtLocked)}</span>
+                </p>
+              ) : visitTotalField}
+              {paymentFields}
+            </>
+          )}
+          {notesField}
         </div>
-        <div className="space-y-1">
-          <label className="text-sm text-muted">Monto ($)</label>
-          <NumericInput
-            value={amountRaw}
-            onChange={v => { setAmountRaw(v); clearError() }}
-            placeholder="0"
-            className={fieldClass(errorField === 'amount')}
-          />
-        </div>
-        </div>
-        </CollapseReveal>
-
-        <div className="space-y-1">
-          <label className="text-sm text-muted">{kind === 'provider' ? 'Observaciones' : 'Notas'}</label>
-          <input
-            type="text"
-            value={notes}
-            onChange={e => setNotes(e.target.value)}
-            placeholder={kind === 'provider' ? 'Observaciones…' : undefined}
-            maxLength={300}
-            className={FIELD}
-          />
-        </div>
-
-      </div>
+      ) : simpleFields}
     </Modal>
+  )
+}
+
+function SegmentTab({ selected, onClick, children }: { selected: boolean; onClick: () => void; children: string }) {
+  return (
+    <button
+      type="button"
+      role="tab"
+      aria-selected={selected}
+      onClick={onClick}
+      className={`whitespace-nowrap rounded-md px-3.5 py-1.5 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 ${
+        selected ? 'bg-raised text-ink shadow-[0_1px_2px_rgba(28,28,30,0.16)]' : 'text-muted hover:text-ink'
+      }`}
+    >
+      {children}
+    </button>
+  )
+}
+
+/**
+ * La cuenta con el proveedor, de arriba para abajo: lo que se debía, esta visita,
+ * cuánto hay que pagar, cuánto se entrega y cómo queda. Sin signos menos.
+ */
+function VisitBalance({ previousBalance, visitTotal, delivered, finalBalance, adminNote, otherStore }: {
+  previousBalance: number
+  visitTotal: number
+  delivered: number
+  finalBalance: number
+  adminNote: string | null
+  otherStore: { paid: number; remaining: number } | null
+}) {
+  const owes = finalBalance > 0 || (otherStore?.remaining ?? 0) > 0
+  const line = (label: string, amount: number, tone = 'text-ink') => (
+    <div className="flex items-baseline justify-between gap-3">
+      <span className="min-w-0 text-muted">{label}</span>
+      <span className={`shrink-0 tabular-nums ${tone}`}>{formatARS(amount)}</span>
+    </div>
+  )
+  return (
+    <div className={`space-y-1 rounded-xl border px-3.5 py-2.5 text-sm ${owes ? 'border-warning/30 bg-warning-soft' : successNoticeClass}`}>
+      {previousBalance > 0 && line('Deuda anterior', previousBalance)}
+      {previousBalance < 0 && line('Saldo a favor', -previousBalance, 'text-success-ink')}
+      {adminNote && <p className="text-2xs text-muted" title={adminNote}>{adminNote}</p>}
+      {line('Esta visita', visitTotal)}
+      {previousBalance !== 0 && (
+        <div className="flex items-baseline justify-between gap-3 border-t border-line-strong pt-1">
+          <span className="font-medium text-ink">Total a pagar</span>
+          <span className="shrink-0 font-semibold tabular-nums text-ink">{formatARS(Math.max(0, previousBalance + visitTotal))}</span>
+        </div>
+      )}
+      {line('Entregado', delivered)}
+      {otherStore && otherStore.paid > 0 && line('De eso, al otro local', otherStore.paid)}
+      <div className="flex items-baseline justify-between gap-3 border-t border-line-strong pt-1">
+        {finalBalance === 0 ? (
+          <span className="font-semibold text-success-ink">{otherStore ? 'Este local queda sin deuda' : 'Queda sin deuda'}</span>
+        ) : (
+          <>
+            <span className={`font-semibold ${finalBalance > 0 ? 'text-ink' : 'text-success-ink'}`}>{finalBalance > 0 ? 'Queda debiendo' : 'Queda a favor'}</span>
+            <span className={`shrink-0 text-lg font-bold tabular-nums ${finalBalance > 0 ? 'text-ink' : 'text-success-ink'}`}>{formatARS(Math.abs(finalBalance))}</span>
+          </>
+        )}
+      </div>
+      {otherStore && (otherStore.remaining > 0
+        ? line('El otro local queda debiendo', otherStore.remaining)
+        : <p className="text-success-ink">El otro local queda sin deuda</p>)}
+    </div>
   )
 }

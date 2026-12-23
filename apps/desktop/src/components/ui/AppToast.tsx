@@ -5,6 +5,9 @@
  * cerrarse y el cartel sigue hasta desaparecer. Colores del tema (claro y oscuro).
  * Se apilan hasta 3 (el más viejo se va primero). Con el mouse encima la cuenta se
  * pausa; la cruz lo cierra al instante.
+ *
+ * Puede llevar un botón («Deshacer»). `onExpire` avisa, una sola vez, que el cartel se
+ * fue sin que lo tocaran: por tiempo, por la cruz o desplazado por otros más nuevos.
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -24,15 +27,46 @@ interface Toast {
   id: number
   message: string
   tone: ToastTone
+  action?: ToastAction
 }
 
-type Listener = (toast: Toast) => void
-let listener: Listener | null = null
-let lastId = 0
+export interface ToastAction {
+  label: string
+  onClick: () => void
+}
 
-export function showAppToast(message: string, tone: ToastTone = 'success'): void {
+interface Host {
+  add: (toast: Toast) => void
+  remove: (id: number) => void
+}
+let host: Host | null = null
+let lastId = 0
+/** Avisos que todavía se pueden deshacer. */
+const onExpireById = new Map<number, () => void>()
+
+function expire(id: number): void {
+  const run = onExpireById.get(id)
+  onExpireById.delete(id)
+  run?.()
+}
+
+export function showAppToast(
+  message: string,
+  tone: ToastTone = 'success',
+  options: { action?: ToastAction; onExpire?: () => void } = {},
+): number {
   lastId += 1
-  listener?.({ id: lastId, message, tone })
+  const id = lastId
+  if (options.onExpire) onExpireById.set(id, options.onExpire)
+  if (host) host.add({ id, message, tone, action: options.action })
+  else expire(id)
+  return id
+}
+
+/** Saca un aviso sin deshacer ni avisar que venció. */
+export function dismissAppToast(id: number): void {
+  onExpireById.delete(id)
+  host?.remove(id)
 }
 
 const TONE_STYLE: Record<ToastTone, { border: string; tint: string; ink: string; icon: string }> = {
@@ -75,6 +109,7 @@ function ToastCard({ toast, paused, onRemove }: { toast: Toast; paused: boolean;
 
   useEffect(() => {
     if (!leaving) return
+    expire(toast.id)
     const timer = window.setTimeout(() => onRemove(toast.id), TOAST_EXIT_MS)
     return () => window.clearTimeout(timer)
   }, [leaving, onRemove, toast.id])
@@ -91,6 +126,20 @@ function ToastCard({ toast, paused, onRemove }: { toast: Toast; paused: boolean;
             <path d={style.icon} />
           </svg>
           <p className="line-clamp-2 min-w-0 flex-1 text-sm font-medium" title={toast.message}>{toast.message}</p>
+          {toast.action && (
+            <button
+              type="button"
+              disabled={leaving}
+              onClick={() => {
+                onExpireById.delete(toast.id)
+                toast.action!.onClick()
+                setLeaving(true)
+              }}
+              className={`shrink-0 rounded-md px-2 py-0.5 text-sm font-semibold underline underline-offset-2 hover:bg-hover ${style.ink}`}
+            >
+              {toast.action.label}
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setLeaving(true)}
@@ -136,15 +185,23 @@ export function AppToastHost() {
 
   useEffect(() => {
     // Un error que se repite (apretar F1 varias veces) reemplaza al anterior, no se apila.
-    const add: Listener = toast => setToasts(prev => [
+    const add = (toast: Toast) => setToasts(prev => [
       ...prev.filter(t => toast.tone !== 'danger' || t.tone !== 'danger' || t.message !== toast.message),
       toast,
     ].slice(-TOAST_MAX))
-    listener = add
+    const own: Host = { add, remove: id => setToasts(prev => prev.filter(t => t.id !== id)) }
+    host = own
     return () => {
-      if (listener === add) listener = null
+      if (host === own) host = null
     }
   }, [])
+
+  // Los que salieron desplazados por otros más nuevos también vencen.
+  useEffect(() => {
+    for (const id of [...onExpireById.keys()]) {
+      if (!toasts.some(t => t.id === id)) expire(id)
+    }
+  }, [toasts])
 
   const remove = useCallback((id: number) => {
     setToasts(prev => prev.filter(t => t.id !== id))
