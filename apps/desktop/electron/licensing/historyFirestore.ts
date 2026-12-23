@@ -151,6 +151,8 @@ interface FsOrder {
   depositMethod?: string | null
   depositPayments?: unknown
   depositShiftId?: string | null
+  depositRefundedAt?: string | null
+  depositRefundedByName?: string | null
   createdAt?: string
   status?: string
   deleted?: boolean
@@ -410,12 +412,13 @@ export function mergeHistoryShiftDetails(
   const totalCashInjects = expenses
     .filter(e => e.kind === 'inject' && !isSobreAparte(e.injectReason) && !e.voidedAt)
     .reduce((a, e) => a + e.amount, 0)
-  const cashDeposits = deposits.reduce((a, d) => a + cashAmountFromDeposit({
+  const liveDeposits = deposits.filter(d => !d.refundedAt)
+  const cashDeposits = liveDeposits.reduce((a, d) => a + cashAmountFromDeposit({
     depositAmount: d.depositAmount,
     depositMethod: d.depositMethod,
     depositPayments: depositPaymentsToJson(d.depositPayments),
   }), 0)
-  const digitalDeposits = deposits.reduce((a, d) => a + digitalAmountFromDeposit({
+  const digitalDeposits = liveDeposits.reduce((a, d) => a + digitalAmountFromDeposit({
     depositAmount: d.depositAmount,
     depositMethod: d.depositMethod,
     depositPayments: depositPaymentsToJson(d.depositPayments),
@@ -504,10 +507,11 @@ export async function fetchHistoryShiftDetailFromFirestore(
     const valesCol = collection(firestore, 'licenses', tenant, 'employeeVales')
 
     // Queries por shiftId: no bajan la colección entera (a diferencia de la lista).
-    const [salesSnap, expensesSnap, ordersSnap, debtsSnap, valesSnap] = await Promise.all([
+    const [salesSnap, expensesSnap, ordersSnap, refundedSnap, debtsSnap, valesSnap] = await Promise.all([
       getDocs(query(salesCol, where('shiftId', '==', shiftId))),
       getDocs(query(expensesCol, where('shiftId', '==', shiftId))),
       getDocs(query(ordersCol, where('depositShiftId', '==', shiftId))),
+      getDocs(query(ordersCol, where('depositRefundedShiftId', '==', shiftId))),
       getDocs(query(debtsCol, where('shiftId', '==', shiftId))),
       getDocs(query(valesCol, where('shiftId', '==', shiftId))),
     ])
@@ -613,7 +617,7 @@ export async function fetchHistoryShiftDetailFromFirestore(
     }
 
     const historyDeposits: HistoryOrderRow[] = []
-    for (const d of ordersSnap.docs) {
+    for (const d of [...ordersSnap.docs, ...refundedSnap.docs]) {
       const o = d.data() as FsOrder
       if (o.deleted === true) continue
       const depositAmount = o.depositAmount ?? 0
@@ -638,6 +642,8 @@ export async function fetchHistoryShiftDetailFromFirestore(
         status: status === 'pending' || status === 'ready' || status === 'delivered' || status === 'cancelled'
           ? status
           : undefined,
+        refundedAt: o.depositRefundedAt ?? null,
+        refundedByName: o.depositRefundedByName ?? null,
       })
     }
     historyDeposits.sort((a, b) => a.createdAt.localeCompare(b.createdAt))
@@ -717,12 +723,13 @@ export async function fetchHistoryShiftDetailFromFirestore(
     const totalCashInjects = historyExpenses
       .filter(e => e.kind === 'inject' && !isSobreAparte(e.injectReason) && !e.voidedAt)
       .reduce((a, e) => a + e.amount, 0)
-    const cashDeposits = historyDeposits.reduce((a, d) => a + cashAmountFromDeposit({
+    const liveDeposits = historyDeposits.filter(d => !d.refundedAt)
+    const cashDeposits = liveDeposits.reduce((a, d) => a + cashAmountFromDeposit({
       depositAmount: d.depositAmount,
       depositMethod: d.depositMethod,
       depositPayments: depositPaymentsToJson(d.depositPayments),
     }), 0)
-    const digitalDeposits = historyDeposits.reduce((a, d) => a + digitalAmountFromDeposit({
+    const digitalDeposits = liveDeposits.reduce((a, d) => a + digitalAmountFromDeposit({
       depositAmount: d.depositAmount,
       depositMethod: d.depositMethod,
       depositPayments: depositPaymentsToJson(d.depositPayments),

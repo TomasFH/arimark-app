@@ -65,7 +65,8 @@ export interface ProviderDebtHistoryModalProps {
   headerExtra?: ReactNode
   /**
    * Se abrió desde la caja, con turno: la cajera salda con la plata de la caja
-   * y al jefe se le pregunta de dónde sale.
+   * y al jefe se le pregunta de dónde sale. Desde su panel, al jefe solo se le
+   * pregunta si tiene una caja abierta.
    */
   payFromShift?: boolean
   /** El local lo elige la pantalla (null = todos): la cuenta no muestra sus pestañas. */
@@ -132,6 +133,8 @@ export default function ProviderDebtHistoryModal({ provider, initialStoreId, onC
   const [ownStoreFilter, setStoreFilter] = useState<string | null>(initialStoreId ?? null)
   const storeFilter = lockedStoreId !== undefined ? lockedStoreId : ownStoreFilter
   const [stores, setStores] = useState<StoreRow[]>([])
+  const [ownShift, setOwnShift] = useState<{ id: string; storeName: string } | null>(null)
+  const [askingShift, setAskingShift] = useState(false)
   const [overlay, setOverlay] = useState<'none' | 'source' | 'settle' | 'settle-shift' | 'debt' | 'adjust'>('none')
   const [page, setPage] = useState(0)
   useEffect(() => { setPage(0) }, [lockedStoreId])
@@ -553,8 +556,8 @@ export default function ProviderDebtHistoryModal({ provider, initialStoreId, onC
                 <div className="flex gap-2">
                   <button
                     type="button"
-                    disabled={!canSettle && !unconfirmed}
-                    onClick={() => setOverlay(payFromShift ? 'source' : 'settle')}
+                    disabled={askingShift || (!canSettle && !unconfirmed)}
+                    onClick={() => void startSettle()}
                     className="flex-1 py-2 rounded-xl bg-accent hover:bg-accent text-sm font-medium disabled:opacity-40 disabled:hover:bg-accent"
                   >
                     Saldar deuda
@@ -582,10 +585,28 @@ export default function ProviderDebtHistoryModal({ provider, initialStoreId, onC
       </div>
   )
 
+  /** Jefe: con una caja abierta, primero elige de dónde sale la plata. */
+  async function startSettle() {
+    if (payFromShift) { setOverlay('source'); return }
+    setAskingShift(true)
+    try {
+      const open = await window.hw.getUserOpenShift()
+      const shift = open.ok ? open.data : null
+      if (!shift) { setOwnShift(null); setOverlay('settle'); return }
+      const list = await window.hw.getStores()
+      const name = list.ok ? list.data.find(s => s.id === shift.storeId)?.name : undefined
+      setOwnShift({ id: shift.shiftId, storeName: name ?? 'tu local' })
+      setOverlay('source')
+    } finally {
+      setAskingShift(false)
+    }
+  }
+
   const overlays = (
     <>
       {overlay === 'source' && (
         <PaySourceModal
+          storeName={ownShift?.storeName}
           onShiftCash={() => setOverlay('settle-shift')}
           onOutside={() => setOverlay('settle')}
           onClose={() => setOverlay('none')}
@@ -594,6 +615,7 @@ export default function ProviderDebtHistoryModal({ provider, initialStoreId, onC
       {overlay === 'settle-shift' && (
         <SettleProviderDebtModal
           initialProvider={{ id: provider.id, name: provider.name }}
+          fromShift={ownShift ?? undefined}
           onClose={() => setOverlay('none')}
           // El comprobante queda abierto: solo se actualiza la cuenta de atrás.
           onSaved={() => void refreshAfterChange(true)}

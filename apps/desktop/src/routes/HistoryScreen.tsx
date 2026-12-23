@@ -687,7 +687,7 @@ function ShiftDetail({
             ? [{ key: 'sobres' as const, label: `Efectivo por digital (${expenses.filter(row => isSobreAparte(row.injectReason) && !row.voidedAt).length})` }]
             : []),
           { key: 'debts' as const, label: `Fiados (${debtBlocksCount(buildDebtBlocks(debts, sales))})` },
-          { key: 'deposits' as const, label: `Señas (${deposits.length})` },
+          { key: 'deposits' as const, label: `Señas (${deposits.filter(dep => !dep.refundedAt).length})` },
           { key: 'vales' as const, label: `Vales (${vales.filter(vale => !vale.cancelledAt).length})` },
         ]).map(tab => (
           <button

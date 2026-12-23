@@ -16,7 +16,7 @@ import {
 } from 'firebase/firestore'
 import log from 'electron-log'
 import { budgetItemsForFirestore, budgetItemsForSqlite, isStaleOpenOrder } from '@carniceria/shared'
-import { eq, isNull } from 'drizzle-orm'
+import { and, eq, isNull } from 'drizzle-orm'
 import { getDb } from '../db/client'
 import { orders, shifts, users } from '../db/schema'
 import { getFirebaseApp, isFirebaseAvailable } from './firebase'
@@ -41,6 +41,9 @@ interface RemoteOrderDoc {
   depositMethod?: string | null
   depositPayments?: string | null
   depositShiftId?: string | null
+  depositRefundedAt?: string | null
+  depositRefundedByName?: string | null
+  depositRefundedShiftId?: string | null
   createdAt: string
   /** Pedidos viejos de móvil podían omitirlo; SQLite exige NOT NULL + FK. */
   createdBy?: string | null
@@ -90,6 +93,10 @@ function upsertOrderFromRemote(data: RemoteOrderDoc, docId: string): void {
     return
   }
 
+  // Devuelta acá y todavía sin subir: la copia de la nube es más vieja y la haría contar de nuevo.
+  const local = db.select({ refundedAt: orders.depositRefundedAt }).from(orders).where(eq(orders.id, id)).get()
+  if (local?.refundedAt && !data.depositRefundedAt) return
+
   const createdBy = resolveRemoteCreatedBy(data.createdBy, data.storeId)
   if (data.updatedBy) ensureUserStub(data.updatedBy, data.storeId)
   const readyAt = resolveOptionalText(data.readyAt)
@@ -101,6 +108,12 @@ function upsertOrderFromRemote(data: RemoteOrderDoc, docId: string): void {
   if (depositShiftId) {
     const shift = db.select({ id: shifts.id }).from(shifts).where(eq(shifts.id, depositShiftId)).all()[0]
     if (!shift) depositShiftId = null
+  }
+
+  const refund = {
+    depositRefundedAt: resolveOptionalText(data.depositRefundedAt),
+    depositRefundedByName: resolveOptionalText(data.depositRefundedByName),
+    depositRefundedShiftId: resolveOptionalText(data.depositRefundedShiftId),
   }
 
   db.insert(orders)
@@ -120,6 +133,7 @@ function upsertOrderFromRemote(data: RemoteOrderDoc, docId: string): void {
       depositMethod: (data.depositMethod as 'cash' | 'debit' | 'wallet' | 'credit' | null) ?? null,
       depositPayments: resolveRemoteDepositPayments(data.depositPayments),
       depositShiftId,
+      ...refund,
       createdAt: data.createdAt,
       createdBy,
       updatedAt: data.updatedAt ?? null,
@@ -147,6 +161,7 @@ function upsertOrderFromRemote(data: RemoteOrderDoc, docId: string): void {
         depositMethod: (data.depositMethod as 'cash' | 'debit' | 'wallet' | 'credit' | null) ?? null,
         depositPayments: resolveRemoteDepositPayments(data.depositPayments),
         depositShiftId,
+        ...refund,
         updatedAt: data.updatedAt ?? null,
         updatedBy: data.updatedBy ?? null,
         readyAt,
@@ -189,6 +204,9 @@ export async function pushUnsyncedOrders(tenantId: string): Promise<void> {
         depositMethod: row.depositMethod ?? null,
         depositPayments: row.depositPayments ?? null,
         depositShiftId: row.depositShiftId ?? null,
+        depositRefundedAt: row.depositRefundedAt ?? null,
+        depositRefundedByName: row.depositRefundedByName ?? null,
+        depositRefundedShiftId: row.depositRefundedShiftId ?? null,
         createdAt: row.createdAt,
         createdBy: row.createdBy,
         updatedAt: row.updatedAt ?? null,
@@ -204,7 +222,11 @@ export async function pushUnsyncedOrders(tenantId: string): Promise<void> {
         deleted: false,
       }, { merge: true })
 
-      db.update(orders).set({ syncedAt: now }).where(eq(orders.id, row.id)).run()
+      // Si cambió mientras subía (se canceló y enseguida se devolvió la seña), queda pendiente.
+      db.update(orders).set({ syncedAt: now }).where(and(
+        eq(orders.id, row.id),
+        row.updatedAt == null ? isNull(orders.updatedAt) : eq(orders.updatedAt, row.updatedAt),
+      )).run()
     } catch (err) {
       log.error('[orderSync] Error al pushear order', { id: row.id, err })
     }

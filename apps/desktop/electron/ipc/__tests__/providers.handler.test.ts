@@ -1147,6 +1147,30 @@ describe('providers.handler', () => {
       expect(result.code).toBe('NO_SHIFT')
     })
 
+    it('un jefe desde su panel paga con la caja que tiene abierta; ajena o cerrada, no', async () => {
+      const now = new Date().toISOString()
+      const base = { storeId: 'store-002', userId: 'user-001', shiftType: 'morning' as const, startedAt: now, openingCash: 0, source: 'desktop' as const }
+      db.insert(shifts).values([
+        { ...base, id: 'propia' },
+        { ...base, id: 'cerrada', closedAt: now },
+      ]).run()
+      const pid = providerIdFromName('panel')
+      db.insert(providers).values({ id: pid, name: 'Panel', nameKey: 'panel', createdAt: now }).run()
+      const handler = getHandler('ipc:pay-provider-from-shift')
+      const pay = (shiftId: string) => handler(null, { providerId: pid, shiftId, allocations: [{ storeId: 'store-001', amount: 1000 }] }) as Promise<{ ok: boolean; code?: string }>
+      const admin = { ...CASHIER_SESSION, role: 'admin', shiftId: null } as ReturnType<typeof getActiveSession>
+
+      vi.mocked(getActiveSession).mockReturnValue(admin)
+      expect((await pay('cerrada')).code).toBe('NO_SHIFT')
+      vi.mocked(getActiveSession).mockReturnValue({ ...admin!, userId: 'otra' })
+      expect((await pay('propia')).code).toBe('NO_SHIFT')
+      expect(db.select().from(expenses).all()).toHaveLength(0)
+
+      vi.mocked(getActiveSession).mockReturnValue(admin)
+      expect((await pay('propia')).ok).toBe(true)
+      expect(db.select().from(expenses).all()[0]).toMatchObject({ storeId: 'store-002', shiftId: 'propia', amount: 1000 })
+    })
+
     it('rechaza payload sin allocations', async () => {
       vi.mocked(getActiveSession).mockReturnValue({
         ...CASHIER_SESSION,

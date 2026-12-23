@@ -32,6 +32,7 @@ describe('Proveedores desde la caja', () => {
       getProviderDebt: vi.fn(async ({ storeId }: { storeId: string }) => ({ ok: true, data: { balance: storeId === 'l2' ? 50000 : 0, lastEventNotes: null, confirmed: true } })),
       payProviderFromShift: vi.fn().mockResolvedValue({ ok: true, data: { expenseId: 'e1' } }),
       settleProviderDebt: vi.fn().mockResolvedValue({ ok: true, data: { eventId: 'v1' } }),
+      getUserOpenShift: vi.fn().mockResolvedValue({ ok: true, data: null }),
       getUiSettings: vi.fn().mockResolvedValue({ ok: false }),
       onUiSettingsChanged: vi.fn(() => () => {}),
     } as unknown as typeof window.hw
@@ -124,11 +125,24 @@ describe('Proveedores desde la caja', () => {
     expect(window.hw.payProviderFromShift).not.toHaveBeenCalled()
   })
 
-  it('desde el panel de los jefes no se pregunta y nunca toca la caja', async () => {
+  it('desde el panel, con una caja abierta, pregunta y paga con esa caja', async () => {
+    window.hw.getUserOpenShift = vi.fn().mockResolvedValue({ ok: true, data: { shiftId: 'turno-l1', storeId: 'l1', shiftType: 'morning', openingCash: 0 } })
     const { user, account } = await openAccount({ canManageDebt: true })
     await user.click(within(account).getByRole('button', { name: 'Saldar deuda' }))
-    expect(screen.queryByText('¿De dónde sale la plata?')).toBeNull()
+    await user.click(await screen.findByRole('button', { name: /De la caja de Local 1/ }))
+    await user.click(await screen.findByRole('button', { name: 'Todo' }))
+    expect(screen.getByText('Sale de la caja de Local 1')).toBeInTheDocument()
+    expect(screen.getByText('Queda debiendo').parentElement).toHaveTextContent(/\$\s?0$/)
     await user.click(screen.getByRole('button', { name: 'Registrar pago' }))
+    expect(window.hw.payProviderFromShift).toHaveBeenCalledWith(expect.objectContaining({ shiftId: 'turno-l1' }))
+    expect(window.hw.settleProviderDebt).not.toHaveBeenCalled()
+  })
+
+  it('desde el panel, sin caja abierta, no se pregunta y no toca ninguna caja', async () => {
+    const { user, account } = await openAccount({ canManageDebt: true })
+    await user.click(within(account).getByRole('button', { name: 'Saldar deuda' }))
+    await user.click(await screen.findByRole('button', { name: 'Registrar pago' }))
+    expect(screen.queryByText('¿De dónde sale la plata?')).toBeNull()
     expect(window.hw.settleProviderDebt).toHaveBeenCalledTimes(1)
     expect(window.hw.payProviderFromShift).not.toHaveBeenCalled()
   })

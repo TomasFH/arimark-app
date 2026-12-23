@@ -1048,6 +1048,8 @@ export interface OrderRow {
   depositPayments: DepositPayment[] | null
   /** Legado: medio único (puede existir en pedidos pre-migración) */
   depositMethod: DepositMethod | null
+  /** Turno en el que entró la seña. */
+  depositShiftId?: string | null
   createdAt: string
   createdBy: string
   updatedAt: string | null
@@ -1814,6 +1816,9 @@ export interface HistoryOrderRow {
   createdAt: string
   /** Estado del pedido; los cancelados siguen visibles para auditoría. */
   status?: 'pending' | 'ready' | 'delivered' | 'cancelled'
+  /** Seña devuelta en el mismo turno: se ve tachada, no cuenta ni suma. */
+  refundedAt?: string | null
+  refundedByName?: string | null
 }
 
 export interface HistoryShiftDetail {
@@ -2639,6 +2644,8 @@ export interface HwApi {
     providerId: string
     allocations: Array<{ storeId: string; amount: number }>
     notes?: string
+    /** Un jefe desde su panel: la caja que tiene abierta. */
+    shiftId?: string
   }) => Promise<IpcResult<{ expenseId: string }>>
 
   // ---- Empleados / carniceros (Bloque D) ----
@@ -2725,6 +2732,8 @@ export interface HwApi {
   updateOrder: (payload: UpdateOrderPayload) => Promise<IpcResult<OrderRow>>
   deleteOrder: (payload: { id: string }) => Promise<IpcResult>
   hardDeleteOrder: (payload: { id: string }) => Promise<IpcResult>
+  /** Devuelve en efectivo una seña que entró en efectivo en este mismo turno: queda anulada. */
+  refundOrderDeposit: (payload: { id: string }) => Promise<IpcResult>
   /** Cobra el resto del pedido (seña ya descontada) y lo marca entregado. */
   chargeOrder: (payload: ChargeOrderPayload) => Promise<IpcResult<OrderRow>>
 

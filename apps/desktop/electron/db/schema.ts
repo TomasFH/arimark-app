@@ -721,6 +721,13 @@ export const orders = sqliteTable(
     /** JSON: Array<{method: 'cash'|'debit'|'wallet'|'credit', amount: number}> */
     depositPayments: text('deposit_payments'),
     depositShiftId: text('deposit_shift_id').references(() => shifts.id),
+    /**
+     * Seña devuelta en el mismo turno en que entró: queda anulada. `depositShiftId`
+     * pasa a null (así no la suma ningún total, tampoco el celu) y el turno queda acá.
+     */
+    depositRefundedAt: text('deposit_refunded_at'),
+    depositRefundedByName: text('deposit_refunded_by_name'),
+    depositRefundedShiftId: text('deposit_refunded_shift_id'),
     createdAt: text('created_at').notNull(),
     createdBy: text('created_by')
       .notNull()

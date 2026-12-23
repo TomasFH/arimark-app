@@ -31,7 +31,7 @@ describe('listas del turno', () => {
       depositPayments: [{ method: 'debit', amount: 5000 }, { method: 'cash', amount: 2000 }],
     }]} />)
     expect(screen.getByText('Débito')).toBeInTheDocument()
-    expect(screen.getByText('pedido anulado')).toBeInTheDocument()
+    expect(screen.getByText('pedido cancelado')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /Marta/ }))
     expect(screen.getByText('Seña en débito').parentElement).toHaveTextContent(/5\.000/)
     expect(screen.getByText('Seña en efectivo').parentElement).toHaveTextContent(/2\.000/)
@@ -46,5 +46,17 @@ describe('listas del turno', () => {
     expect(screen.getByText('Total').parentElement).toHaveTextContent(/30\.000/)
     await user.click(screen.getByRole('button', { name: /10\.000/ }))
     expect(screen.getByText(/^Anulada por Jaz .*: Monto equivocado$/)).toBeInTheDocument()
+  })
+
+  it('una seña devuelta se ve tachada y no suma', () => {
+    const dep = { phone: null, items: 'Asado', depositPayments: null, depositMethod: 'cash' as const, createdAt: '2026-12-05T14:00:00.000Z', status: 'cancelled' as const }
+    render(<DepositList deposits={[
+      { ...dep, id: 'a', customerName: 'Marta', depositAmount: 5000, refundedAt: '2026-12-05T15:00:00.000Z', refundedByName: 'Jaz' },
+      { ...dep, id: 'b', customerName: 'Club', depositAmount: 7000 },
+    ]} />)
+    expect(screen.getByText('Marta')).toHaveClass('line-through')
+    expect(screen.getByText('devuelta')).toBeInTheDocument()
+    expect(screen.getByText('Club')).not.toHaveClass('line-through')
+    expect(screen.getByText('Total').parentElement).toHaveTextContent(/7\.000/)
   })
 })

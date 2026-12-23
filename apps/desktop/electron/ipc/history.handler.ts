@@ -1,7 +1,7 @@
 import { ipcMain } from 'electron'
 import { z } from 'zod'
 import log from 'electron-log'
-import { eq, and, gte, lte, asc, desc, inArray } from 'drizzle-orm'
+import { eq, and, gte, lte, asc, desc, inArray, or } from 'drizzle-orm'
 import { IPC } from './channels'
 import { getDb } from '../db/client'
 import {
@@ -510,11 +510,12 @@ export function registerHistoryHandlers(): void {
           depositPayments: orders.depositPayments,
           createdAt: orders.createdAt,
           status: orders.status,
+          refundedAt: orders.depositRefundedAt,
+          refundedByName: orders.depositRefundedByName,
         })
         .from(orders)
-        .where(and(
-          eq(orders.depositShiftId, shiftId),
-        ))
+        // Las devueltas en el turno también se muestran, tachadas.
+        .where(or(eq(orders.depositShiftId, shiftId), eq(orders.depositRefundedShiftId, shiftId)))
         .orderBy(asc(orders.createdAt))
         .all()
 
@@ -535,6 +536,8 @@ export function registerHistoryHandlers(): void {
             depositMethod: r.depositMethod as HistoryShiftDetail['deposits'][number]['depositMethod'],
             createdAt: r.createdAt,
             status: r.status as HistoryShiftDetail['deposits'][number]['status'],
+            refundedAt: r.refundedAt,
+            refundedByName: r.refundedByName,
           }
         })
 
@@ -588,8 +591,9 @@ export function registerHistoryHandlers(): void {
       const totalCashInjects = historyExpenses
         .filter(e => e.kind === 'inject' && !isSobreAparte(e.injectReason) && !e.voidedAt)
         .reduce((a, e) => a + e.amount, 0)
-      const cashDeposits = depositRowsWithAmount.reduce((a, r) => a + cashAmountFromDeposit(r), 0)
-      const digitalDeposits = depositRowsWithAmount.reduce((a, r) => a + digitalAmountFromDeposit(r), 0)
+      const liveDeposits = depositRowsWithAmount.filter(r => !r.refundedAt)
+      const cashDeposits = liveDeposits.reduce((a, r) => a + cashAmountFromDeposit(r), 0)
+      const digitalDeposits = liveDeposits.reduce((a, r) => a + digitalAmountFromDeposit(r), 0)
       const cashDebtRows = db
         .select({ amount: debtEvents.amount, eventType: debtEvents.eventType, paymentMethod: debtEvents.paymentMethod })
         .from(debtEvents)

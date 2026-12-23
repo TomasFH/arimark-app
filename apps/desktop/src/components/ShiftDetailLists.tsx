@@ -266,8 +266,8 @@ export function DepositList({ deposits }: { deposits: readonly HistoryOrderRow[]
   if (deposits.length === 0) return <Empty>Sin señas en este turno.</Empty>
   return (
     <div>
-      {/* La seña de un pedido anulado entró igual: la devolución figura en Gastos. */}
-      <MovementHeader hint="Tocá una seña para ver el detalle." total={deposits.reduce((sum, d) => sum + d.depositAmount, 0)} />
+      {/* La seña de un pedido cancelado entró igual, salvo que se haya devuelto en este turno. */}
+      <MovementHeader hint="Tocá una seña para ver el detalle." total={deposits.reduce((sum, d) => (d.refundedAt ? sum : sum + d.depositAmount), 0)} />
       <ul className="divide-y divide-line">
         {deposits.map(dep => {
           const methods = depositMethods(dep)
@@ -278,11 +278,14 @@ export function DepositList({ deposits }: { deposits: readonly HistoryOrderRow[]
               title={dep.customerName}
               subtitle={dep.items}
               amount={dep.depositAmount}
+              struck={Boolean(dep.refundedAt)}
               open={row.isOpen(dep.id)}
               onToggle={() => row.toggle(dep.id)}
               badge={(
                 <>
-                  {dep.status === 'cancelled' && <MovementBadge tone="danger">pedido anulado</MovementBadge>}
+                  {dep.refundedAt
+                    ? <MovementBadge>devuelta</MovementBadge>
+                    : dep.status === 'cancelled' && <MovementBadge tone="danger">pedido cancelado</MovementBadge>}
                   {methods.map(({ method }) => (
                     <MovementBadge key={method} className={`border-transparent ${METHOD_CHIP[method] ?? 'bg-hover text-muted'}`}>
                       {METHOD_LABEL[method] ?? method}
@@ -292,6 +295,7 @@ export function DepositList({ deposits }: { deposits: readonly HistoryOrderRow[]
               )}
             >
               {dep.phone && <DetailRow label="Teléfono" value={dep.phone} />}
+              {dep.refundedAt && <VoidedNote word="Devuelta" by={dep.refundedByName} at={dep.refundedAt} />}
               {/* Con un solo medio, el renglón ya dice cuál y cuánto. */}
               {methods.length > 1 && (
                 <div className="space-y-1">

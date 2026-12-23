@@ -178,6 +178,7 @@ export const IPC = {
   UPDATE_ORDER: 'ipc:update-order',
   DELETE_ORDER: 'ipc:delete-order',
   HARD_DELETE_ORDER: 'ipc:hard-delete-order',
+  REFUND_ORDER_DEPOSIT: 'ipc:refund-order-deposit',
   CHARGE_ORDER: 'ipc:charge-order',
 
   // Gastos del turno — deuda a proveedores

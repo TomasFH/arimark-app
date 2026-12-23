@@ -81,7 +81,7 @@ export default function ShiftConsultModal({ shiftId, onClose, onChanged }: Props
     { key: 'injects', label: 'Aportes', count: injectCount.caja },
     { key: 'sobre', label: 'Efectivo por digital', count: injectCount.sobre },
     { key: 'debts', label: 'Fiados', count: detail ? debtCount : null },
-    { key: 'deposits', label: 'Señas', count: detail ? deposits.length : null },
+    { key: 'deposits', label: 'Señas', count: detail ? deposits.filter(d => !d.refundedAt).length : null },
     { key: 'vales', label: 'Vales', count: detail ? vales.filter(v => !v.cancelledAt).length : null },
     { key: 'partials', label: 'Entregas parciales', count: detail ? partials.filter(d => !d.voidedAt).length : null },
   ]

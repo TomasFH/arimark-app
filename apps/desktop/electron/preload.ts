@@ -339,6 +339,7 @@ const hw: HwApi = {
   updateOrder: payload => ipcRenderer.invoke(IPC.UPDATE_ORDER, payload),
   deleteOrder: payload => ipcRenderer.invoke(IPC.DELETE_ORDER, payload),
   hardDeleteOrder: payload => ipcRenderer.invoke(IPC.HARD_DELETE_ORDER, payload),
+  refundOrderDeposit: payload => ipcRenderer.invoke(IPC.REFUND_ORDER_DEPOSIT, payload),
   chargeOrder: payload => ipcRenderer.invoke(IPC.CHARGE_ORDER, payload),
 
   // Historial completo (Fase 7 — solo admin)

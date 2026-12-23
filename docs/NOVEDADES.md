@@ -42,7 +42,9 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 ### Proveedores
 
 - **La cajera puede consultar a cualquier proveedor.** Antes, para saber si se le debía algo había que entrar a «Saldar deuda» o buscar una visita. Ahora está en Menú → Consultas → Proveedores, con todos los proveedores, también los que están al día. Abre en el local donde se trabaja y arriba se puede elegir otro. Si ese local le debe, aparece «Saldar deuda», que paga con la plata de la caja, igual que desde el Menú. Corregir una deuda sigue siendo de los jefes.
-- **Si un jefe salda una deuda estando en la caja, la app pregunta de dónde sale la plata.** Antes nunca se descontaba de la caja. Ahora elige «De esta caja», que la descuenta del turno, o «De afuera», que no la toca. Desde el panel de los jefes no pregunta y no se descuenta de ninguna caja.
+- **Si un jefe salda una deuda estando en la caja, la app pregunta de dónde sale la plata.** Antes nunca se descontaba de la caja. Ahora elige «De esta caja», que la descuenta del turno, o «De afuera», que no la toca. Desde el panel de los jefes pregunta solo si ese jefe tiene una caja abierta, y dice de qué local es. Si no tiene ninguna, no pregunta y no toca ninguna caja.
+- **«Saldar deuda» muestra cuánto queda debiendo.** Antes decía «Resta pagar» y no bajaba al escribir el pago. Ahora se descuenta mientras se escribe.
+- **«Registrar pago» ya no se pone verde al pasar el mouse.** Queda en un rojo más oscuro, como los demás botones. También en Sueldos, Conteo de stock y Productos.
 - **La pantalla Proveedores aprovecha todo el ancho.** Antes, cada proveedor se abría como una fila que se estiraba hacia abajo y el resto de la pantalla quedaba vacío; para ver la cuenta había que abrir una ventana. Ahora la lista está a la izquierda y, al tocar un proveedor, su cuenta aparece a la derecha, con los movimientos, el saldo por local y los botones de saldar, registrar y ajustar. Editar, compensar entre locales y eliminar están en el menú de arriba de la cuenta.
 - **Buscador de proveedores.** Arriba de la lista se busca por nombre o por teléfono. Mercadería recibida sigue abriendo la cuenta en una ventana, como antes.
 
@@ -127,6 +129,7 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 - **El Historial de turnos usa los mismos renglones.**
 - **Al abrir una fila ya no se repite lo mismo.** Antes, la nota o el concepto aparecían dos veces. Ahora la nota está debajo del nombre, también en Gastos; si es larga, al abrir la fila se lee entera ahí mismo. Abajo solo aparece lo que falta saber.
 - **Un gasto anulado queda tachado.** Antes desaparecía de la lista. Ahora se ve tachado, con quién lo anuló y a qué hora, igual que los aportes. La plata vuelve a la caja como siempre.
+- **Una seña devuelta en el mismo turno queda anulada.** Antes, al cancelar el pedido y devolver la seña, la seña seguía contando y la devolución aparecía como un gasto. Ahora, si entró en efectivo en ese turno, se ve tachada con «devuelta», no cuenta y no suma, y no aparece ningún gasto. La plata en caja da lo mismo. Si no se devuelve, la seña sigue contando. Si entró en otro turno, o con tarjeta o billetera, la devolución se anota como gasto, igual que antes.
 - **Lo anulado no se cuenta.** Antes, «Aportes (12)» incluía los anulados. Ahora el número de cada pestaña cuenta solo lo que vale, igual que el total. También en el Historial.
 - **La cajera ve siempre todo su turno abierto.** Antes, si el turno llevaba más de una semana abierto, Fiados, Señas, Vales y Entregas parciales quedaban en «…».
 - **Las ventas ya no se ven por detrás del encabezado.** Antes, al bajar en la lista, las filas asomaban arriba de «Hora, Ítems, Medio…». Ahora quedan tapadas.

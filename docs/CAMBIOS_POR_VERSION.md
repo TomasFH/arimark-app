@@ -19,7 +19,7 @@ Empezó con la 0.7.12. Para versiones anteriores, ver Novedades.
 - Control de talones: ahora se puede explicar un talón sin venta.
 - Proveedores: ahora hay un buscador.
 - Proveedores: ahora la cajera puede consultarlos desde el Menú y saldar una deuda ahí mismo.
-- Proveedores: si un jefe salda una deuda desde la caja, ahora elige si la plata sale de la caja o de afuera.
+- Proveedores: si un jefe con una caja abierta salda una deuda, ahora elige si la plata sale de la caja o de afuera.
 - Consultar turno: ahora se puede tocar una seña, un vale o una entrega parcial para ver el detalle.
 - Empleados: ahora hay un buscador y se puede filtrar por local.
 - Cobro dividido: ahora dice desde cuánto efectivo hay descuento.
@@ -34,6 +34,8 @@ Empezó con la 0.7.12. Para versiones anteriores, ver Novedades.
 - Contador de billetes: escribís la cantidad o el monto y el otro se completa solo.
 - Consultar turno e Historial de turnos: Gastos, Aportes, Señas y Vales ahora se ven todos igual.
 - Consultar turno: un gasto anulado ahora queda tachado en la lista.
+- Pedidos: si se devuelve en efectivo una seña del mismo turno, ahora queda tachada y no se cuenta.
+- Los botones rojos ya no se ponen verdes al pasar el mouse.
 - Consultar turno e Historial de turnos: lo anulado ya no se cuenta en el número de cada pestaña.
 - Abrir turno: contar los billetes ahora es opcional.
 - Mercadería recibida: cada visita muestra cuánto se debía, cuánto entró, cuánto se pagó y cuánto queda.
@@ -64,6 +66,7 @@ Empezó con la 0.7.12. Para versiones anteriores, ver Novedades.
 - La venta cargada ya no se borra al ir a otra pantalla.
 - Un pago a un proveedor ya no aparece partido en dos.
 - Consultar turno: las ventas ya no se ven por detrás del encabezado.
+- Saldar deuda: ahora se ve cuánto queda debiendo mientras se escribe el pago.
 - Consultar turno: la nota y el concepto ya no aparecen dos veces.
 - Consultar turno: si el turno lleva muchos días abierto, ahora se ven todas las pestañas.
 - Resumen: un gasto anulado ya no aparece en la lista de Gastos.

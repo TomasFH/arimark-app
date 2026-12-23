@@ -15,6 +15,8 @@ import {
   storeHoursSourceFromRecord,
 } from '@carniceria/shared'
 import { getActiveSession } from '../activeSession'
+import { sessionAuthorName } from '../lib/sessionAuthor'
+import { depositRefundVoids } from '../../src/lib/depositRefund'
 import { getBusinessConfig } from '../businessConfig'
 import { pushUnsyncedOrders, markOrderDeletedInFirestore } from '../licensing/orderSync'
 import { parseDepositPayments } from '../lib/depositPayments'
@@ -161,6 +163,7 @@ function buildOrderRow(row: typeof orders.$inferSelect, creatorName: string, upd
     depositAmount: row.depositAmount,
     depositPayments: parsedPayments,
     depositMethod: row.depositMethod as OrderRow['depositMethod'],
+    depositShiftId: row.depositShiftId,
     createdAt: row.createdAt,
     createdBy: creatorName,
     updatedAt: row.updatedAt,
@@ -424,6 +427,9 @@ export function registerOrderHandlers(): void {
       if (existing.status === 'delivered') {
         return { ok: false, error: 'Un pedido cobrado no se puede modificar.', code: 'INVALID_STATUS' }
       }
+      if (existing.depositRefundedAt) {
+        return { ok: false, error: 'La seña ya se devolvió. Cargá un pedido nuevo.', code: 'INVALID_STATUS' }
+      }
 
       const setData: Partial<typeof orders.$inferInsert> = {
         status,
@@ -488,6 +494,9 @@ export function registerOrderHandlers(): void {
       if (!existing) return { ok: false, error: 'Pedido no encontrado.', code: 'NOT_FOUND' }
       if (existing.status === 'delivered') {
         return { ok: false, error: 'Un pedido cobrado no se puede editar.', code: 'INVALID_STATUS' }
+      }
+      if (existing.depositRefundedAt) {
+        return { ok: false, error: 'La seña ya se devolvió. Cargá un pedido nuevo.', code: 'INVALID_STATUS' }
       }
       const newDepositAmount = 'depositPayments' in updates && updates.depositPayments
         ? updates.depositPayments.reduce((s, p) => s + p.amount, 0)
@@ -578,6 +587,57 @@ export function registerOrderHandlers(): void {
     } catch (err) {
       log.error('[ipc:delete-order] Error inesperado', err)
       return { ok: false, error: 'Error al cancelar el pedido.' }
+    }
+  })
+
+  // --------------------------------------------------------------------------
+  // REFUND_ORDER_DEPOSIT — anula la seña de un pedido cancelado, si entró en
+  //   efectivo en este mismo turno. Las demás se devuelven como un gasto.
+  // --------------------------------------------------------------------------
+  ipcMain.handle(IPC.REFUND_ORDER_DEPOSIT, (_event, payload: unknown): IpcResult => {
+    const parsed = deleteOrderSchema.safeParse(payload)
+    if (!parsed.success) {
+      log.error('[ipc:refund-order-deposit] Payload inválido', parsed.error)
+      return { ok: false, error: 'Payload inválido.', code: 'INVALID_PAYLOAD' }
+    }
+
+    const session = getActiveSession()
+    if (!session) return { ok: false, error: 'No hay sesión activa.', code: 'NO_SESSION' }
+    if (!session.shiftId) return { ok: false, error: 'No hay turno activo.', code: 'NO_SHIFT' }
+
+    const { id } = parsed.data
+
+    try {
+      const db = getDb()
+      const existing = db.select().from(orders)
+        .where(and(eq(orders.id, id), eq(orders.storeId, session.storeId))).get()
+      if (!existing) return { ok: false, error: 'Pedido no encontrado.', code: 'NOT_FOUND' }
+      if (existing.depositRefundedAt) return { ok: false, error: 'Esa seña ya se devolvió.', code: 'ALREADY_REFUNDED' }
+      if (existing.status !== 'cancelled') {
+        return { ok: false, error: 'Primero hay que cancelar el pedido.', code: 'INVALID_STATUS' }
+      }
+      if (!depositRefundVoids(buildOrderRow(existing, ''), session.shiftId)) {
+        return { ok: false, error: 'Esta seña no entró en efectivo en este turno. Se devuelve como gasto.', code: 'NOT_THIS_SHIFT' }
+      }
+
+      const now = new Date().toISOString()
+      db.update(orders).set({
+        depositShiftId: null,
+        depositRefundedAt: now,
+        depositRefundedByName: sessionAuthorName(db, session),
+        depositRefundedShiftId: session.shiftId,
+        updatedAt: now,
+        updatedBy: session.userId,
+        syncedAt: null,
+      }).where(eq(orders.id, id)).run()
+
+      scheduleOrderPush()
+
+      log.info('[ipc:refund-order-deposit] Seña devuelta', { id, by: session.userId })
+      return { ok: true, data: undefined }
+    } catch (err) {
+      log.error('[ipc:refund-order-deposit] Error inesperado', err)
+      return { ok: false, error: 'No se pudo devolver la seña.' }
     }
   })
 

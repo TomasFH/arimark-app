@@ -25,6 +25,8 @@ interface Props {
   onSaved?: () => void
   /** Proveedor ya elegido, si se abre desde su cuenta. */
   initialProvider?: PickedProvider
+  /** Un jefe paga desde su panel con la caja que tiene abierta en un local. */
+  fromShift?: { id: string; storeName: string }
 }
 
 interface StoreBalance {
@@ -59,7 +61,8 @@ interface SettleReceipt {
 const successNoticeClass =
   'border-line-strong bg-[color-mix(in_srgb,var(--success)_12%,transparent)]'
 
-export default function SettleProviderDebtModal({ onClose, onSaved, initialProvider }: Props) {
+export default function SettleProviderDebtModal({ onClose, onSaved, initialProvider, fromShift }: Props) {
+  const cashFrom = fromShift ? `la caja de ${fromShift.storeName}` : 'esta caja'
   const [providers, setProviders] = useState<OwedProviderRow[]>([])
   const [providersLoaded, setProvidersLoaded] = useState(false)
   const [stores, setStores] = useState<StoreRow[]>([])
@@ -269,6 +272,7 @@ export default function SettleProviderDebtModal({ onClose, onSaved, initialProvi
         providerId: selected.id,
         allocations: allocations.map(a => ({ storeId: a.storeId, amount: a.amount })),
         notes: applyCredit ? 'Saldar deuda (con compensación)' : 'Saldar deuda',
+        ...(fromShift ? { shiftId: fromShift.id } : {}),
       })
       if (!r.ok) {
         setSaving(false)
@@ -349,7 +353,7 @@ export default function SettleProviderDebtModal({ onClose, onSaved, initialProvi
       >
         <div className="space-y-2 text-sm">
           <div className="flex justify-between">
-            <span className="text-muted">Sale de esta caja</span>
+            <span className="text-muted">Sale de {cashFrom}</span>
             <span className="font-bold text-ink">{formatARS(receipt.cashOut)}</span>
           </div>
           {receipt.usedCredit && (
@@ -406,7 +410,7 @@ export default function SettleProviderDebtModal({ onClose, onSaved, initialProvi
         <div className="flex items-center gap-3 px-4 py-4 border-b border-line shrink-0">
           <div className="flex-1 min-w-0">
             <h2 className="text-base font-semibold">Saldar deuda</h2>
-            <p className="text-xs text-muted">El efectivo sale de esta caja. No hace falta una visita.</p>
+            <p className="text-xs text-muted">El efectivo sale de {cashFrom}. No hace falta una visita.</p>
           </div>
           <ModalCloseButton onClick={onClose} />
         </div>
@@ -598,14 +602,14 @@ export default function SettleProviderDebtModal({ onClose, onSaved, initialProvi
           {!loading && selected && remainingTotal >= 0 && (anyDebt || applyCredit || (unconfirmed && total > 0)) && (
             <div className="space-y-1 border-t border-line pt-3 text-sm">
               {!unconfirmed && <div className="flex items-center justify-between">
-                <span className="text-muted">Resta pagar</span>
-                <span className={`font-bold ${remainingTotal > 0 ? 'text-warning' : 'text-success-ink'}`}>
-                  {formatARS(remainingTotal)}
+                <span className="text-muted">Queda debiendo</span>
+                <span className={`font-bold ${remainingTotal > total ? 'text-warning' : 'text-success-ink'}`}>
+                  {formatARS(Math.max(0, remainingTotal - total))}
                 </span>
               </div>}
               {total > 0 && (
                 <div className="flex items-center justify-between">
-                  <span className="text-muted">Sale de esta caja</span>
+                  <span className="text-muted">Sale de {cashFrom}</span>
                   <span className="font-bold text-ink">{formatARS(total)}</span>
                 </div>
               )}
@@ -630,7 +634,7 @@ export default function SettleProviderDebtModal({ onClose, onSaved, initialProvi
             type="button"
             onClick={() => void handleSubmit()}
             disabled={!canSubmit}
-            className="flex-1 py-2.5 rounded-xl bg-accent hover:bg-success/100 font-semibold text-sm disabled:opacity-40"
+            className="flex-1 py-2.5 rounded-xl bg-accent text-accent-fg hover:bg-[color-mix(in_srgb,var(--accent)_86%,black)] font-semibold text-sm disabled:opacity-40"
           >
             {saving ? 'Registrando…' : total > 0 ? 'Registrar pago' : 'Confirmar'}
           </button>

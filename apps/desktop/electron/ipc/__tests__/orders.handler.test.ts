@@ -40,6 +40,7 @@ import { ipcMain } from 'electron'
 import { getDb } from '../../db/client'
 import { getActiveSession } from '../../activeSession'
 import { registerOrderHandlers } from '../orders.handler'
+import { computeShiftMoney } from '../../db/shiftMoney'
 import { markOrderDeletedInFirestore } from '../../licensing/orderSync'
 import { addDaysYmd, todayLocalYmd } from '../../../src/lib/datetime'
 
@@ -603,6 +604,40 @@ describe('orders.handler', () => {
   // --------------------------------------------------------------------------
   // DELETE_ORDER — cajera y admin (soft delete = cancelar)
   // --------------------------------------------------------------------------
+  describe('REFUND_ORDER_DEPOSIT', () => {
+    const refund = (id: string) => getHandler('ipc:refund-order-deposit')(null, { id }) as { ok: boolean; code?: string }
+    function seed(id: string, extra: Partial<typeof orders.$inferInsert> = {}) {
+      db.insert(orders).values({
+        id, storeId: STORE_ID, customerName: 'Marta', items: 'Asado', pickupDate: todayLocalYmd(), status: 'cancelled',
+        depositAmount: 5000, depositPayments: JSON.stringify([{ method: 'cash', amount: 5000 }]), depositShiftId: SHIFT_ID,
+        createdAt: new Date().toISOString(), createdBy: USER_ID, ...extra,
+      }).run()
+    }
+    const A = '00000000-0000-4000-8000-0000000000a1'
+
+    it('anula la seña que entró en efectivo en este turno: sale de la caja y queda registrada', () => {
+      seed(A)
+      expect(computeShiftMoney(db as never, SHIFT_ID).cashTotal).toBe(5000)
+      expect(refund(A).ok).toBe(true)
+      expect(computeShiftMoney(db as never, SHIFT_ID).cashTotal).toBe(0)
+      const row = db.select().from(orders).where(eq(orders.id, A)).get()
+      expect(row).toMatchObject({ depositAmount: 5000, depositShiftId: null, depositRefundedShiftId: SHIFT_ID, syncedAt: null })
+      expect(row?.depositRefundedAt).toBeTruthy()
+      expect(refund(A).code).toBe('ALREADY_REFUNDED')
+      const reopen = getHandler('ipc:update-order-status')(null, { id: A, status: 'pending' }) as { ok: boolean }
+      expect(reopen.ok).toBe(false)
+    })
+
+    it('no anula una seña digital, de otro turno ni de un pedido sin cancelar', () => {
+      seed(A, { depositPayments: JSON.stringify([{ method: 'cash', amount: 2000 }, { method: 'wallet', amount: 3000 }]) })
+      seed('00000000-0000-4000-8000-0000000000a2', { depositShiftId: null })
+      seed('00000000-0000-4000-8000-0000000000a3', { status: 'pending' })
+      expect(refund(A).code).toBe('NOT_THIS_SHIFT')
+      expect(refund('00000000-0000-4000-8000-0000000000a2').code).toBe('NOT_THIS_SHIFT')
+      expect(refund('00000000-0000-4000-8000-0000000000a3').code).toBe('INVALID_STATUS')
+    })
+  })
+
   describe('DELETE_ORDER', () => {
     it('cajera puede cancelar el pedido', () => {
       vi.mocked(getActiveSession).mockReturnValue(CASHIER_SESSION as unknown as ReturnType<typeof getActiveSession>)
