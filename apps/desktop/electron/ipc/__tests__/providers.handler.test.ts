@@ -32,7 +32,6 @@ vi.mock('../../licensing/providerSync', () => ({
 
 vi.mock('../../licensing/expenseSync', () => ({
   pushUnsyncedExpenses: vi.fn().mockResolvedValue(undefined),
-  markExpensesDeletedInFirestore: vi.fn().mockResolvedValue(undefined),
 }))
 
 vi.mock('../../licensing/debtBalanceLive', () => ({
@@ -365,12 +364,16 @@ describe('providers.handler', () => {
 
   // -------------------------------------------------------------------------
   describe('GET_PROVIDERS_WITH_DEBT (ipc:get-providers-with-debt)', () => {
-    it('rechaza si no es admin', async () => {
+    it('la cajera consulta la lista, pero no los eliminados', async () => {
       vi.mocked(getActiveSession).mockReturnValue(CASHIER_SESSION as ReturnType<typeof getActiveSession>)
       const handler = getHandler('ipc:get-providers-with-debt')
-      const result = await (handler(null) as Promise<{ ok: boolean; code: string }>)
-      expect(result.ok).toBe(false)
-      expect(result.code).toBe('FORBIDDEN')
+      const result = await (handler(null) as Promise<{ ok: boolean; data: unknown[] }>)
+      expect(result.ok).toBe(true)
+      expect(result.data).toBeInstanceOf(Array)
+
+      const archived = await (handler(null, { includeArchived: true }) as Promise<{ ok: boolean; code: string }>)
+      expect(archived.ok).toBe(false)
+      expect(archived.code).toBe('FORBIDDEN')
     })
 
     it('admin recibe lista (vacía si no hay eventos)', async () => {
@@ -1142,6 +1145,30 @@ describe('providers.handler', () => {
       }) as Promise<{ ok: boolean; code: string }>)
       expect(result.ok).toBe(false)
       expect(result.code).toBe('NO_SHIFT')
+    })
+
+    it('un jefe desde su panel paga con la caja que tiene abierta; ajena o cerrada, no', async () => {
+      const now = new Date().toISOString()
+      const base = { storeId: 'store-002', userId: 'user-001', shiftType: 'morning' as const, startedAt: now, openingCash: 0, source: 'desktop' as const }
+      db.insert(shifts).values([
+        { ...base, id: 'propia' },
+        { ...base, id: 'cerrada', closedAt: now },
+      ]).run()
+      const pid = providerIdFromName('panel')
+      db.insert(providers).values({ id: pid, name: 'Panel', nameKey: 'panel', createdAt: now }).run()
+      const handler = getHandler('ipc:pay-provider-from-shift')
+      const pay = (shiftId: string) => handler(null, { providerId: pid, shiftId, allocations: [{ storeId: 'store-001', amount: 1000 }] }) as Promise<{ ok: boolean; code?: string }>
+      const admin = { ...CASHIER_SESSION, role: 'admin', shiftId: null } as ReturnType<typeof getActiveSession>
+
+      vi.mocked(getActiveSession).mockReturnValue(admin)
+      expect((await pay('cerrada')).code).toBe('NO_SHIFT')
+      vi.mocked(getActiveSession).mockReturnValue({ ...admin!, userId: 'otra' })
+      expect((await pay('propia')).code).toBe('NO_SHIFT')
+      expect(db.select().from(expenses).all()).toHaveLength(0)
+
+      vi.mocked(getActiveSession).mockReturnValue(admin)
+      expect((await pay('propia')).ok).toBe(true)
+      expect(db.select().from(expenses).all()[0]).toMatchObject({ storeId: 'store-002', shiftId: 'propia', amount: 1000 })
     })
 
     it('rechaza payload sin allocations', async () => {

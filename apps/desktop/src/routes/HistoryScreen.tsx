@@ -5,7 +5,7 @@
  * Panel derecho: detalle completo del turno seleccionado.
  */
 import { ItemPriceNote, SaleNotesLine, SalePriceChangedTag, SaleSurchargeLine, saleHasPriceFlag } from '../components/SalePriceInfo'
-import { useState, useEffect, useCallback, useRef, type ReactNode } from 'react'
+import { useState, useEffect, useCallback, useRef, useMemo, type ReactNode } from 'react'
 import HistoryShiftSummary from '../components/HistoryShiftSummary'
 import { Button } from '../components/ui'
 import HistoryStoreSelect from '../components/HistoryStoreSelect'
@@ -13,7 +13,9 @@ import { ShiftCorrectionModal, type ShiftCorrectionAction } from '../components/
 import MerchVisitCorrectionModal, { type MerchVisitCorrectionMode } from './MerchVisitCorrectionModal'
 import { AdminSectionHeader } from '../components/AdminSectionHeader'
 import { DebtBlocks, DepositList, ValeList } from '../components/ShiftDetailLists'
+import MovementRow, { MovementBadge, VoidedNote } from '../components/MovementRow'
 import { buildDebtBlocks, debtBlocksCount } from '../lib/shiftDebtBlocks'
+import { newestFirst } from '../lib/newestFirst'
 import { formatARS, formatKg, toLocalTime, toVisitDayLabel, todayLocalYmd, addDaysYmd, utcToLocalYmd } from '../lib/datetime'
 import { activePartialTotal } from '../lib/shiftCashAccount'
 import { getCachedHistoryDetail, rememberHistoryDetail } from '../lib/historyDetailCache'
@@ -585,7 +587,9 @@ function ShiftDetail({
   onCorrected: () => void
   onOpenVisit?: (visit: { id: string; createdAt: string }) => void
 }) {
-  const { shift, sales, expenses, debts, deposits, summary } = detail
+  const { shift, debts, deposits, summary } = detail
+  const sales = useMemo(() => newestFirst(detail.sales), [detail.sales])
+  const expenses = useMemo(() => newestFirst(detail.expenses), [detail.expenses])
   const amountSearch = useSaleAmountSearch(sales)
   const vales = detail.vales ?? []
 
@@ -679,15 +683,15 @@ function ShiftDetail({
       {/* Tabs */}
       <div className="flex gap-1 border-b border-line">
         {([
-          { key: 'sales' as const, label: `Ventas (${sales.length})` },
-          { key: 'expenses' as const, label: `Gastos (${expenses.filter(row => row.kind !== 'inject').length})` },
-          { key: 'injects' as const, label: `Ingresos (${expenses.filter(row => row.kind === 'inject' && !isSobreAparte(row.injectReason)).length})` },
+          { key: 'sales' as const, label: `Ventas (${sales.filter(sale => sale.status !== 'cancelled').length})` },
+          { key: 'expenses' as const, label: `Gastos (${expenses.filter(row => row.kind !== 'inject' && !row.voidedAt).length})` },
+          { key: 'injects' as const, label: `Ingresos (${expenses.filter(row => row.kind === 'inject' && !isSobreAparte(row.injectReason) && !row.voidedAt).length})` },
           ...(expenses.some(row => isSobreAparte(row.injectReason))
-            ? [{ key: 'sobres' as const, label: `Efectivo por digital (${expenses.filter(row => isSobreAparte(row.injectReason)).length})` }]
+            ? [{ key: 'sobres' as const, label: `Efectivo por digital (${expenses.filter(row => isSobreAparte(row.injectReason) && !row.voidedAt).length})` }]
             : []),
           { key: 'debts' as const, label: `Fiados (${debtBlocksCount(buildDebtBlocks(debts, sales))})` },
-          { key: 'deposits' as const, label: `Señas (${deposits.length})` },
-          { key: 'vales' as const, label: `Vales (${vales.length})` },
+          { key: 'deposits' as const, label: `Señas (${deposits.filter(dep => !dep.refundedAt).length})` },
+          { key: 'vales' as const, label: `Vales (${vales.filter(vale => !vale.cancelledAt).length})` },
         ]).map(tab => (
           <button
             key={tab.key}
@@ -856,7 +860,8 @@ function ShiftDetail({
                   : 'Sin gastos en este turno.'}
             </p>
           )}
-          <TabPanel>
+          <TabPanel padded>
+          {moneyRows.length > 0 && <ul className="divide-y divide-line">
           {moneyRows.map(exp => {
             const isInject = exp.kind === 'inject'
             const voided = Boolean(exp.voidedAt)
@@ -869,51 +874,23 @@ function ShiftDetail({
             const visitLines = exp.visitLines && exp.visitLines.length > 0
               ? exp.visitLines
               : (exp.lineNames ?? []).map(name => ({ name, quantityLabel: '', unitPrice: 0, subtotal: 0 }))
+            const canFix = canCorrect && !voided
+            const canOpenVisit = Boolean(exp.intakeId && exp.intakeCreatedAt && onOpenVisit)
             return (
-            <div key={exp.id} className="text-sm">
-              <button
-                type="button"
-                aria-expanded={open}
-                onClick={() => onOpenExpense(open ? null : exp.id)}
-                className={`flex w-full items-center justify-between gap-3 px-4 py-2 text-left hover:bg-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40 ${open ? 'bg-hover' : ''}`}
-              >
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2 min-w-0">
-                    {isInject && (
-                      <span className="shrink-0 text-2xs font-medium uppercase tracking-wide text-success-ink border border-line-accent rounded px-1.5 py-0.5 truncate max-w-[calc(11rem*var(--letter))]" title={injectLabel}>
-                        {injectLabel}
-                      </span>
-                    )}
-                    <p className={`truncate min-w-0 flex-1 ${voided ? 'text-muted line-through' : 'text-ink'}`} title={title}>
-                      {isInject ? (exp.notes?.trim() || injectLabel) : (exp.provider ?? exp.concept ?? '—')}
-                    </p>
-                    {voided && (
-                      <span className="shrink-0 rounded border border-line px-1.5 py-0.5 text-2xs text-muted">anulado</span>
-                    )}
-                  </div>
-                  <div className="flex gap-3 text-xs text-muted min-w-0">
-                    <span className="shrink-0">{toLocalTime(exp.createdAt)}</span>
-                    {credited && <span className="truncate tabular-nums" title={credited}>{credited}</span>}
-                    {!isInject && exp.provider && exp.concept && <span className="truncate" title={exp.concept}>{exp.concept}</span>}
-                    {!isInject && exp.notes && <span className="truncate" title={exp.notes}>{exp.notes}</span>}
-                  </div>
-                </div>
-                <span className={`shrink-0 font-medium tabular-nums ${voided ? 'text-muted line-through' : 'text-ink'}`}>
-                  {isInject ? formatARS(exp.amount) : `- ${formatARS(exp.amount)}`}
-                </span>
-              </button>
-              {open && (
-                <div className="space-y-1 px-4 pb-3 pt-1 text-xs">
-                  <p className="break-words text-ink">{title || '—'}</p>
-                  {voided && (
-                    <p className="break-words text-muted">
-                      Anulado por {exp.voidedByName ?? 'Usuario desconocido'}{exp.voidedReason ? ` · Motivo: ${exp.voidedReason}` : ''}
-                    </p>
-                  )}
-                  {!isInject && exp.provider && exp.concept && (
-                    <p className="break-words text-muted">{exp.concept}</p>
-                  )}
-                  {exp.notes && <p className="break-words text-muted">{exp.notes}</p>}
+            <MovementRow
+              key={exp.id}
+              time={toLocalTime(exp.createdAt)}
+              title={isInject ? injectLabel : (title || '—')}
+              subtitle={(isInject ? [exp.notes?.trim(), credited] : [exp.provider && !(open && visitLines.length > 0) ? exp.concept : null, exp.notes]).filter(Boolean).join(' · ')}
+              badge={voided && <MovementBadge>anulado</MovementBadge>}
+              amount={exp.amount}
+              struck={voided}
+              open={open}
+              onToggle={() => onOpenExpense(open ? null : exp.id)}
+              hasDetail={voided || visitLines.length > 0 || canOpenVisit || canFix}
+            >
+                {open && <div className="space-y-1 text-xs">
+                  {voided && <VoidedNote by={exp.voidedByName ?? 'Usuario desconocido'} at={exp.voidedAt} reason={exp.voidedReason} />}
                   {visitLines.length > 0 && (
                     <div className="grid w-full grid-cols-[minmax(0,1fr)_auto_auto_auto] gap-x-6 gap-y-1 pt-1">
                       <span className="text-muted">Producto</span>
@@ -943,7 +920,7 @@ function ShiftDetail({
                       Ver visita
                     </button>
                   )}
-                  {canCorrect && !voided && (
+                  {canFix && (
                     <div className="flex flex-wrap justify-end gap-2 pt-1">
                       {exp.intakeId ? (
                         <>
@@ -982,11 +959,11 @@ function ShiftDetail({
                       )}
                     </div>
                   )}
-                </div>
-              )}
-            </div>
+                </div>}
+            </MovementRow>
             )
           })}
+          </ul>}
           </TabPanel>
         </div>
       )}

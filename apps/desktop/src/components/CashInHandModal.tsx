@@ -57,6 +57,7 @@ export default function CashInHandModal({
           <Row label="Señas en efectivo" value={summary.totalCashDeposits} sign="+" />
         )}
         <ShiftInjectList
+          dense
           kind="caja"
           onChanged={onChanged}
           empty={injectsRow}

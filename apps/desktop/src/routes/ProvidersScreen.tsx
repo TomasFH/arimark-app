@@ -2,8 +2,8 @@
  * ProvidersScreen — cuenta de proveedores.
  *
  * El admin ve la deuda combinada y puede crear, editar, ocultar, saldar, registrar y ajustar.
- * La cajera mira la cuenta de un proveedor desde Mercadería recibida (sin entrar acá)
- * y le paga desde Gastos del turno.
+ * La cajera entra desde Menú → Consultas: mira y puede saldar con la plata de la caja.
+ * Desde la caja abre en el local del turno, con un selector para ver los demás.
  *
  * Diseño: lista con buscador a la izquierda y, al costado, la cuenta del proveedor elegido
  * (la misma que abre Mercadería recibida en una ventana).
@@ -11,10 +11,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import { formatARS } from '../lib/datetime'
 import UnconfirmedBalanceNotice from '../components/UnconfirmedBalanceNotice'
-import type { ProviderWithDebtRow, ProviderRow } from '../types/hw-api'
+import type { ProviderWithDebtRow, ProviderRow, StoreRow } from '../types/hw-api'
 import { formatPhoneInput, parsePhoneNumber, digitsOnly } from '../lib/phoneInput'
 import { ActionMenu, Button, ModalCloseButton, ModalLayer } from '../components/ui'
 import { AdminSectionHeader } from '../components/AdminSectionHeader'
+import HistoryStoreSelect from '../components/HistoryStoreSelect'
 import ProviderDebtHistoryModal, { FIELD } from '../components/ProviderDebtHistoryModal'
 
 interface Props {
@@ -22,10 +23,12 @@ interface Props {
   onLogout: () => void
   onOpenVisit?: (visit: { id: string; createdAt: string }) => void
   /**
-   * El admin salda, registra y ajusta. La cajera solo mira la cuenta;
-   * le paga al proveedor desde Gastos del turno.
+   * El admin salda, registra y ajusta. La cajera mira la cuenta y, con turno,
+   * salda con la plata de la caja.
    */
   canManageDebt?: boolean
+  /** Local del turno, si se entra desde la caja: la pantalla abre mostrando ese local. */
+  shiftStoreId?: string
 }
 
 type ModalMode =
@@ -35,13 +38,25 @@ type ModalMode =
   | { type: 'remove'; provider: ProviderWithDebtRow }
   | { type: 'compensate'; provider: ProviderWithDebtRow }
 
-function rowMoney(p: ProviderWithDebtRow): { label: string; className: string } {
+/** Lo que se le debe en los locales que se están mirando. */
+function balanceIn(p: ProviderWithDebtRow, storeId: string | null): number {
+  if (storeId == null) return p.total
+  return p.perStore.find(s => s.storeId === storeId)?.balance ?? 0
+}
+
+function rowMoney(p: ProviderWithDebtRow, storeId: string | null): { label: string; className: string } {
+  if (storeId != null) {
+    const balance = balanceIn(p, storeId)
+    if (balance > 0) return { label: formatARS(balance), className: 'text-danger-ink' }
+    if (balance < 0) return { label: `A favor ${formatARS(-balance)}`, className: 'text-success-ink' }
+    return { label: 'Al día', className: 'text-muted' }
+  }
   const owes = p.perStore.some(s => s.balance > 0)
   const credit = p.perStore.some(s => s.balance < 0)
-  if (p.total > 0) return { label: formatARS(p.total), className: 'text-danger' }
+  if (p.total > 0) return { label: formatARS(p.total), className: 'text-danger-ink' }
   if (p.total < 0) return { label: `A favor ${formatARS(-p.total)}`, className: 'text-success-ink' }
   if (owes && credit) return { label: 'Compensado', className: 'text-muted' }
-  if (owes) return { label: 'Debe', className: 'text-danger' }
+  if (owes) return { label: 'Debe', className: 'text-danger-ink' }
   return { label: 'Al día', className: 'text-muted' }
 }
 
@@ -49,7 +64,7 @@ function normalizeSearch(text: string): string {
   return text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim()
 }
 
-export default function ProvidersScreen({ onBack, onLogout, onOpenVisit, canManageDebt = true }: Props) {
+export default function ProvidersScreen({ onBack, onLogout, onOpenVisit, canManageDebt = true, shiftStoreId }: Props) {
   const [loading, setLoading] = useState(true)
   const [list, setList] = useState<ProviderWithDebtRow[]>([])
   const [error, setError] = useState<string | null>(null)
@@ -59,6 +74,16 @@ export default function ProvidersScreen({ onBack, onLogout, onOpenVisit, canMana
   const [showArchived, setShowArchived] = useState(false)
   const [restoringId, setRestoringId] = useState<string | null>(null)
   const [compensatingId, setCompensatingId] = useState<string | null>(null)
+  const [stores, setStores] = useState<StoreRow[]>([])
+  const [storeChoice, setStoreChoice] = useState<string>(shiftStoreId ?? 'all')
+  const storeId = storeChoice === 'all' ? null : storeChoice
+
+  useEffect(() => {
+    if (!shiftStoreId) return
+    void window.hw.getStores().then(r => {
+      if (r.ok) setStores(r.data.filter(s => !s.archivedAt))
+    })
+  }, [shiftStoreId])
 
   async function load(silent = false) {
     if (!silent) setLoading(true)
@@ -75,26 +100,24 @@ export default function ProvidersScreen({ onBack, onLogout, onOpenVisit, canMana
   }
 
   useEffect(() => {
-    if (!canManageDebt) {
-      setLoading(false)
-      setList([])
-      setError(null)
-      return
-    }
     void load()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [showArchived, canManageDebt])
+  }, [showArchived])
 
   // Saldos sin confirmar: se actualizan solos cuando vuelve internet.
   const listUnconfirmed = list.some(p => p.confirmed === false)
   useEffect(() => {
-    if (!canManageDebt || !listUnconfirmed) return
+    if (!listUnconfirmed) return
     return window.hw.onDebtSyncUpdated(() => { void load(true) })
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [canManageDebt, listUnconfirmed, showArchived])
+  }, [listUnconfirmed, showArchived])
 
   const sorted = useMemo(() => {
     function rank(p: ProviderWithDebtRow): number {
+      if (storeId != null) {
+        const balance = balanceIn(p, storeId)
+        return balance > 0 ? 0 : balance < 0 ? 1 : 2
+      }
       if (p.total > 0 || p.perStore.some(s => s.balance > 0)) return 0
       if (p.total < 0 || p.perStore.some(s => s.balance < 0)) return 1
       return 2
@@ -104,7 +127,7 @@ export default function ProvidersScreen({ onBack, onLogout, onOpenVisit, canMana
       if (byMoney !== 0) return byMoney
       return a.name.localeCompare(b.name, 'es')
     })
-  }, [list])
+  }, [list, storeId])
 
   const visible = useMemo(() => {
     const q = normalizeSearch(search)
@@ -115,8 +138,9 @@ export default function ProvidersScreen({ onBack, onLogout, onOpenVisit, canMana
     )
   }, [sorted, search])
 
-  // Siempre hay un proveedor abierto en el panel: el elegido o, si no está, el primero de la lista.
-  const selected = visible.find(p => p.id === selectedId) ?? visible[0] ?? null
+  // Los jefes tienen siempre una cuenta abierta: la elegida o la primera de la lista.
+  // Desde la caja se abre recién al elegirla: cada cuenta que se abre lee la nube.
+  const selected = visible.find(p => p.id === selectedId) ?? (shiftStoreId ? null : visible[0]) ?? null
 
   async function handleRestore(provider: ProviderWithDebtRow) {
     setRestoringId(provider.id)
@@ -181,13 +205,21 @@ export default function ProvidersScreen({ onBack, onLogout, onOpenVisit, canMana
     <div className="flex flex-col h-screen bg-app text-ink">
       <AdminSectionHeader
         title="Proveedores"
-        subtitle={showArchived ? 'Eliminados — restaurar para volver a usarlos' : 'Deuda combinada entre todos los locales'}
+        subtitle={showArchived ? 'Eliminados — restaurar para volver a usarlos' : shiftStoreId ? undefined : 'Deuda combinada entre todos los locales'}
         onBack={onBack}
         onLogout={onLogout}
         actions={
-          canManageDebt && !showArchived ? (
-            <Button size="sm" onClick={() => setModal({ type: 'create' })}>+ Nuevo</Button>
-          ) : undefined
+          <>
+            {shiftStoreId && stores.length > 1 && (
+              <div className="w-[calc(13rem*var(--letter))]">
+                <label className="sr-only" htmlFor="providers-store">Local</label>
+                <HistoryStoreSelect id="providers-store" stores={stores} value={storeChoice} onChange={setStoreChoice} />
+              </div>
+            )}
+            {canManageDebt && !showArchived && (
+              <Button size="sm" onClick={() => setModal({ type: 'create' })}>+ Nuevo</Button>
+            )}
+          </>
         }
       />
 
@@ -207,7 +239,7 @@ export default function ProvidersScreen({ onBack, onLogout, onOpenVisit, canMana
           </div>
         )}
 
-        {canManageDebt && !loading && !error && (
+        {!loading && !error && (
           <div className="mx-auto flex min-h-0 w-full max-w-[1600px] flex-1 flex-col px-4 py-4">
             {listUnconfirmed && <UnconfirmedBalanceNotice className="mb-3" />}
             <div className="flex min-h-0 flex-1 gap-4">
@@ -223,6 +255,7 @@ export default function ProvidersScreen({ onBack, onLogout, onOpenVisit, canMana
                     maxLength={100}
                     className={FIELD}
                   />
+                  {canManageDebt && (
                   <div className="grid grid-cols-2 rounded-xl bg-raised p-1" role="tablist" aria-label="Estado de los proveedores">
                     <button type="button" role="tab" aria-selected={!showArchived} onClick={() => setShowArchived(false)} className={tabClass(!showArchived)}>
                       Activos
@@ -231,6 +264,7 @@ export default function ProvidersScreen({ onBack, onLogout, onOpenVisit, canMana
                       Eliminados
                     </button>
                   </div>
+                  )}
                 </div>
 
                 <div className="min-h-0 flex-1 overflow-y-auto">
@@ -239,7 +273,7 @@ export default function ProvidersScreen({ onBack, onLogout, onOpenVisit, canMana
                       <p className="text-muted text-sm">
                         {showArchived ? 'No hay proveedores eliminados.' : 'No hay proveedores registrados.'}
                       </p>
-                      {!showArchived && (
+                      {!showArchived && canManageDebt && (
                         <p className="text-subtle text-xs mt-1">Los proveedores se crean al registrar gastos o desde el botón "+ Nuevo".</p>
                       )}
                     </div>
@@ -249,7 +283,7 @@ export default function ProvidersScreen({ onBack, onLogout, onOpenVisit, canMana
                   )}
                   <ul className="divide-y divide-line">
                     {visible.map(p => {
-                      const money = rowMoney(p)
+                      const money = rowMoney(p, storeId)
                       const active = selected?.id === p.id
                       return (
                         <li key={p.id}>
@@ -306,8 +340,10 @@ export default function ProvidersScreen({ onBack, onLogout, onOpenVisit, canMana
                     embedded
                     provider={selected}
                     subtitle={[selected.phone ? formatPhoneInput(selected.phone) : '', selected.notes ?? ''].filter(Boolean).join(' · ') || undefined}
-                    headerExtra={panelMenu(selected)}
+                    headerExtra={canManageDebt ? panelMenu(selected) : undefined}
+                    lockedStoreId={shiftStoreId ? storeId : undefined}
                     canManageDebt={canManageDebt}
+                    payFromShift={shiftStoreId != null}
                     onClose={() => undefined}
                     onSettled={() => void load(true)}
                     onOpenVisit={onOpenVisit}

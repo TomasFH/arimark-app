@@ -586,6 +586,20 @@ describe('OrdersScreen — cancelar pedido con seña', () => {
     expect(await within(screen.getByRole('listbox')).findByText(DEPOSIT_CUSTOMER)).toBeInTheDocument()
   })
 
+  it('la seña en efectivo de este mismo turno se anula, sin anotar un gasto', async () => {
+    vi.mocked(window.hw.listOrders).mockResolvedValue({
+      ok: true,
+      data: [depositOrder({ depositShiftId: 'shift-1', depositPayments: [{ method: 'cash', amount: 18500 }] })],
+    })
+    window.hw.refundOrderDeposit = vi.fn().mockResolvedValue({ ok: true, data: undefined })
+    const user = userEvent.setup()
+    const refund = await cancelAndOpenRefund(user)
+    expect(within(refund).getByText(/queda anulada/)).toBeInTheDocument()
+    await user.click(within(refund).getByRole('button', { name: 'Devolver la seña' }))
+    expect(window.hw.refundOrderDeposit).toHaveBeenCalledWith({ id: 'dep-1' })
+    expect(window.hw.registerExpense).not.toHaveBeenCalled()
+  })
+
   it('Enter no devuelve la seña si el botón no está enfocado', async () => {
     const user = userEvent.setup()
     const refund = await cancelAndOpenRefund(user)

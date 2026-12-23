@@ -36,6 +36,7 @@ La 1.0 es la PC. El celu queda para después de la 1.0, y quizás para más adel
 - **Estado de la caja con margen (2026-12-13).** En la PC cada turno cerrado dice «Dio bien / Faltó / Sobró» con el margen de los jefes (`cashMargin` en la ficha de cada local, igual en todos; cada turno guarda el suyo al cerrar en `cashMargin`). La cuenta está en `packages/shared` (`shiftCashStatus`). El celu no la usa y sigue con `shiftCloseBox`.
 - **Subida única de movimientos de deuda (2026-12-12).** Esto sí se hizo también en el código del celu (otra sesión), pero el celu no está publicado. Antes de publicarlo, revisarlo junto con el resto: una versión vieja del celu sube los movimientos dos veces.
 
+- **Ingresos anulados (2026-12-23).** En la PC, un aporte o un efectivo por digital anulado o corregido queda con `voidedAt`. El celu no mira ese dato (`fetchExpensesForShift`, `adminSummary.ts`) y lo sigue sumando. Los gastos anulados no tienen ese problema: suben también con `deleted`.
 - **Corregir un turno cerrado.** En la PC el historial del turno muestra «Correcciones (N)»: corregir el cierre, anular ventas, agregar una venta olvidada, gastos y visitas. El celu no las muestra. Como mínimo, que las lea.
 - **Fiados con quién y por qué.** En la PC cada movimiento dice quién lo hizo, y cancelar una deuda pide motivo. Revisar que el celu muestre las dos cosas y que también pida el motivo.
 - **Saldar deuda.** En la PC se ve de entrada a quién le debe el local, y al escribir se busca en todos los locales.

@@ -1,7 +1,7 @@
 import { ipcMain } from 'electron'
 import { z } from 'zod'
 import log from 'electron-log'
-import { eq, and, gte, lte, asc, desc, inArray } from 'drizzle-orm'
+import { eq, and, gte, lte, asc, desc, inArray, or } from 'drizzle-orm'
 import { IPC } from './channels'
 import { getDb } from '../db/client'
 import {
@@ -220,7 +220,9 @@ export function registerHistoryHandlers(): void {
         }
         return { ok: false, error: 'Turno no encontrado.', code: 'NOT_FOUND' }
       }
-      if (cashierShiftOutsideWindow(session.role, shift.startedAt)) return CASHIER_WINDOW_DENIED
+      // Su propio turno abierto lo ve siempre («Consultar turno»), aunque lo haya abierto hace semanas.
+      const ownOpenShift = shift.closedAt == null && shift.id === session.shiftId
+      if (!ownOpenShift && cashierShiftOutsideWindow(session.role, shift.startedAt)) return CASHIER_WINDOW_DENIED
 
       const cashierRow = db.select({ name: users.name }).from(users).where(eq(users.id, shift.userId)).all()[0]
       const cashierName = cashierRow?.name ?? shift.userId
@@ -508,11 +510,12 @@ export function registerHistoryHandlers(): void {
           depositPayments: orders.depositPayments,
           createdAt: orders.createdAt,
           status: orders.status,
+          refundedAt: orders.depositRefundedAt,
+          refundedByName: orders.depositRefundedByName,
         })
         .from(orders)
-        .where(and(
-          eq(orders.depositShiftId, shiftId),
-        ))
+        // Las devueltas en el turno también se muestran, tachadas.
+        .where(or(eq(orders.depositShiftId, shiftId), eq(orders.depositRefundedShiftId, shiftId)))
         .orderBy(asc(orders.createdAt))
         .all()
 
@@ -533,6 +536,8 @@ export function registerHistoryHandlers(): void {
             depositMethod: r.depositMethod as HistoryShiftDetail['deposits'][number]['depositMethod'],
             createdAt: r.createdAt,
             status: r.status as HistoryShiftDetail['deposits'][number]['status'],
+            refundedAt: r.refundedAt,
+            refundedByName: r.refundedByName,
           }
         })
 
@@ -550,6 +555,10 @@ export function registerHistoryHandlers(): void {
           if (employeeIds.includes(e.id)) employeeNameById.set(e.id, e.name)
         }
       }
+      const valeAuthorIds = [...new Set(valeRows.map(v => v.recordedBy))]
+      const valeAuthorById = new Map(valeAuthorIds.length > 0
+        ? db.select({ id: users.id, name: users.name }).from(users).where(inArray(users.id, valeAuthorIds)).all().map(u => [u.id, u.name] as const)
+        : [])
       const historyVales: HistoryValeRow[] = valeRows
         .map(r => {
           let parsedItems: ValeItem[] | null = null
@@ -564,6 +573,7 @@ export function registerHistoryHandlers(): void {
             items: parsedItems,
             cancelledAt: r.cancelledAt ?? null,
             createdAt: r.createdAt,
+            recordedByName: valeAuthorById.get(r.recordedBy) ?? null,
           }
         })
         .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
@@ -581,8 +591,9 @@ export function registerHistoryHandlers(): void {
       const totalCashInjects = historyExpenses
         .filter(e => e.kind === 'inject' && !isSobreAparte(e.injectReason) && !e.voidedAt)
         .reduce((a, e) => a + e.amount, 0)
-      const cashDeposits = depositRowsWithAmount.reduce((a, r) => a + cashAmountFromDeposit(r), 0)
-      const digitalDeposits = depositRowsWithAmount.reduce((a, r) => a + digitalAmountFromDeposit(r), 0)
+      const liveDeposits = depositRowsWithAmount.filter(r => !r.refundedAt)
+      const cashDeposits = liveDeposits.reduce((a, r) => a + cashAmountFromDeposit(r), 0)
+      const digitalDeposits = liveDeposits.reduce((a, r) => a + digitalAmountFromDeposit(r), 0)
       const cashDebtRows = db
         .select({ amount: debtEvents.amount, eventType: debtEvents.eventType, paymentMethod: debtEvents.paymentMethod })
         .from(debtEvents)

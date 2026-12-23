@@ -9,9 +9,10 @@ import type { ExpenseRow, ProviderDebtRow } from '../types/hw-api'
 import { formatARS } from '../lib/datetime'
 import ExpenseModal from './ExpenseModal'
 import MerchVisitCorrectionModal, { type MerchVisitCorrectionMode } from './MerchVisitCorrectionModal'
-import { Button, CollapseReveal } from '../components/ui'
+import { Button } from '../components/ui'
+import MovementRow, { MovementBadge, MovementFooter, MovementHeader, VoidedNote } from '../components/MovementRow'
 import { ACTION_BUTTON, DANGER_ACTION_BUTTON, SUCCESS_SOFT_BG } from '../components/actionButtonClasses'
-import { Chevron, CrossIcon, PencilIcon, TrashIcon } from '../components/ActionIcons'
+import { CrossIcon, PencilIcon, TrashIcon } from '../components/ActionIcons'
 import ConfirmActionModal from '../components/ConfirmActionModal'
 import { showAppToast } from '../components/ui/AppToast'
 
@@ -26,8 +27,9 @@ function formatTime(iso: string): string {
   return new Date(iso).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })
 }
 
-function formatDate(iso: string): string {
-  return new Date(iso).toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: '2-digit' })
+/** Un gasto anulado se ve tachado, pero no cuenta. Una visita anulada sí, si quedó un pago de deuda. */
+export function isLiveExpense(e: ExpenseRow): boolean {
+  return !e.voidedAt && !(e.visit?.voided && e.amount === 0)
 }
 
 export default function ExpenseListPanel({ initialExpenses = null, onChanged }: Props) {
@@ -60,7 +62,7 @@ export default function ExpenseListPanel({ initialExpenses = null, onChanged }: 
 
   useEffect(() => { void loadExpenses() }, [])
 
-  const total = (expenses ?? []).reduce((acc, e) => acc + e.amount, 0)
+  const total = (expenses ?? []).reduce((acc, e) => (e.voidedAt ? acc : acc + e.amount), 0)
 
   function toggleExpand(id: string) {
     setExpandedId(prev => prev === id ? null : id)
@@ -88,18 +90,13 @@ export default function ExpenseListPanel({ initialExpenses = null, onChanged }: 
             <p className="py-6 text-center text-sm text-muted">No hay gastos registrados en este turno.</p>
           ) : (
             <>
-            <div className="mb-2 flex items-center justify-between gap-3">
-              <p className="text-xs text-muted">Tocá un gasto para ver el detalle.</p>
-              <p className="shrink-0 text-sm text-ink">
-                <span className="text-muted">Total </span>
-                <span className="font-bold tabular-nums">{formatARS(total)}</span>
-              </p>
-            </div>
+            <MovementHeader hint="Tocá un gasto para ver el detalle." total={total} />
             <ul className="divide-y divide-line">
               {expenses.map(e => {
                 const isExpanded = expandedId === e.id
                 const label = e.provider ?? e.concept ?? '—'
-                const voided = e.visit?.voided === true
+                const expenseVoided = Boolean(e.voidedAt)
+                const voided = expenseVoided || e.visit?.voided === true
                 const hasDebtDetail = !voided && (e.newDebtAmount || e.paysOldDebt)
                 // amount ya incluye paysOldDebt. La visita es lo que no fue deuda vieja.
                 // Lo entregado de más al corregir sale de la caja pero no es mercadería.
@@ -110,8 +107,6 @@ export default function ExpenseListPanel({ initialExpenses = null, onChanged }: 
                   : e.newDebtAmount
                     ? paidThisVisit + e.newDebtAmount
                     : (e.paysOldDebt && paidThisVisit > 0 ? paidThisVisit : null)
-                const rowText = voided ? 'text-muted line-through' : 'text-ink'
-
                 // Estado actual de la deuda (puede haber sido saldada después de este turno)
                 const debtStatus = e.providerId ? providerStatuses[e.providerId] : undefined
                 const currentBalance = debtStatus?.balance
@@ -125,77 +120,41 @@ export default function ExpenseListPanel({ initialExpenses = null, onChanged }: 
                   : null
 
                 return (
-                  <li key={e.id}>
-                    {/* Tarjeta: la fila y su detalle forman un solo bloque gris al abrirse (igual que Aportes). */}
-                    <div className={`-mx-2 my-0.5 rounded-lg px-2 transition-colors ${isExpanded ? "bg-hover" : "hover:bg-hover"}`}>
-                    {/* Fila principal — siempre visible */}
-                    <button
-                      onClick={() => toggleExpand(e.id)}
-                      className="flex w-full items-center gap-3 py-2.5 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
-                    >
-                      {/* Hora */}
-                      <span className="w-16 shrink-0 whitespace-nowrap text-xs text-muted">{formatTime(e.createdAt)}</span>
+                  <MovementRow
+                    key={e.id}
+                    time={formatTime(e.createdAt)}
+                    title={label}
+                    subtitle={[e.provider ? e.concept : null, e.notes].filter(Boolean).join(' · ')}
+                    amount={e.amount}
+                    struck={voided}
+                    open={isExpanded}
+                    onToggle={() => toggleExpand(e.id)}
+                    badge={(
+                      <>
+                        {/* Verde si la deuda ya se saldó, ámbar si sigue pendiente */}
+                        {hasDebtDetail && (debtWasPaid
+                          ? <MovementBadge tone="success">pagada</MovementBadge>
+                          : <MovementBadge tone="warning">deuda</MovementBadge>)}
+                        {voided && <MovementBadge>{expenseVoided ? 'anulado' : 'anulada'}</MovementBadge>}
+                      </>
+                    )}
+                  >
+                        {expenseVoided && <VoidedNote by={e.voidedByName} at={e.voidedAt} />}
 
-                      {/* Proveedor / concepto */}
-                      <div className="flex-1 min-w-0">
-                        <p className={`truncate text-sm font-medium ${rowText}`} title={label}>{label}</p>
-                        {e.provider && e.concept && (
-                          <p className={`truncate text-xs text-muted ${voided ? 'line-through' : ''}`} title={e.concept}>{e.concept}</p>
-                        )}
-                      </div>
-
-                      {/* Indicador deuda — verde si ya fue saldada, ámbar si sigue pendiente */}
-                      {hasDebtDetail && (
-                        debtWasPaid ? (
-                          <span className="shrink-0 text-2xs text-success-ink bg-success/10 border border-success/30 rounded px-1.5 py-0.5">
-                            pagada
-                          </span>
-                        ) : (
-                          <span className="shrink-0 text-2xs text-warning bg-warning-soft border border-warning/30 rounded px-1.5 py-0.5">
-                            deuda
-                          </span>
-                        )
-                      )}
-
-                      {voided && (
-                        <span className="shrink-0 text-2xs text-muted bg-hover border border-line rounded px-1.5 py-0.5">
-                          anulada
-                        </span>
-                      )}
-
-                      {/* Monto */}
-                      <span className={`shrink-0 text-sm font-semibold tabular-nums ${rowText}`}>{formatARS(e.amount)}</span>
-                      <Chevron open={isExpanded} />
-                    </button>
-
-                    {/* Panel de detalle — se expande al hacer clic */}
-                    <CollapseReveal open={isExpanded}>
-                      <div className="space-y-3 pb-3 pt-1 text-sm">
-
-                        {/* Proveedor y concepto */}
-                        {e.provider && (
-                          <DetailRow label="Proveedor" value={e.provider} />
-                        )}
-                        {e.concept && (
-                          <DetailRow label="Concepto" value={e.concept} />
-                        )}
-
-                        {/* Montos */}
-                        <div className="space-y-1.5">
+                        {/* Montos: solo si el importe del renglón se reparte en algo */}
+                        <div className="space-y-1.5 empty:hidden">
                           {totalVisit !== null && (
                             <div className="flex items-baseline justify-between gap-3">
                               <span className="text-muted text-xs">Total de la visita</span>
                               <span className="text-ink font-semibold">{formatARS(totalVisit)}</span>
                             </div>
                           )}
-                          <div className="flex items-baseline justify-between gap-3">
-                            <span className="text-muted text-xs">
-                              {totalVisit !== null ? 'Pagado en esta visita' : 'Monto pagado'}
-                            </span>
-                            <span className="text-ink font-semibold">
-                              {formatARS(totalVisit !== null ? paidThisVisit : e.amount)}
-                            </span>
-                          </div>
+                          {totalVisit !== null && (
+                            <div className="flex items-baseline justify-between gap-3">
+                              <span className="text-muted text-xs">Pagado en esta visita</span>
+                              <span className="text-ink font-semibold">{formatARS(paidThisVisit)}</span>
+                            </div>
+                          )}
                           {overpaid > 0 && (
                             <div className="flex items-baseline justify-between gap-3">
                               <span className="text-muted text-xs">Entregado de más (queda a favor)</span>
@@ -229,14 +188,18 @@ export default function ExpenseListPanel({ initialExpenses = null, onChanged }: 
                           )}
                         </div>
 
-                        {/* Notas */}
-                        {e.notes && (
-                          <DetailRow label="Notas" value={e.notes} />
+                        {e.visit && (
+                          <p className="text-xs text-muted">
+                            {e.visit.voided
+                              ? 'Visita anulada. Queda el pago de deuda anterior, si lo hubo.'
+                              : 'No se puede anular suelto. Este gasto es de una visita: para sacarla, anulá la visita.'}
+                          </p>
                         )}
 
                         {/* Botones de acción. Una visita se corrige o anula desde «Corregir visita». */}
-                        {!e.visit && (
-                        <div className="flex justify-end gap-2 border-t border-line-strong pt-3">
+                        <MovementFooter by={e.createdBy}>
+                        {!e.visit && !expenseVoided && (
+                        <>
                           <Button variant="secondary" size="sm" className={ACTION_BUTTON} onClick={() => setEditingExpense(e)}>
                             <PencilIcon />
                             Corregir
@@ -245,10 +208,10 @@ export default function ExpenseListPanel({ initialExpenses = null, onChanged }: 
                             <TrashIcon />
                             Anular
                           </Button>
-                        </div>
+                        </>
                         )}
                         {e.visit && !e.visit.voided && (
-                          <div className="flex justify-end gap-2 border-t border-line-strong pt-3">
+                          <>
                             <Button
                               variant="secondary"
                               size="sm"
@@ -267,25 +230,10 @@ export default function ExpenseListPanel({ initialExpenses = null, onChanged }: 
                               <CrossIcon />
                               Anular visita
                             </Button>
-                          </div>
+                          </>
                         )}
-                        {e.visit && (
-                          <p className="text-xs text-muted">
-                            {e.visit.voided
-                              ? 'Visita anulada. Queda el pago de deuda anterior, si lo hubo.'
-                              : 'No se puede anular suelto. Este gasto es de una visita: para sacarla, anulá la visita.'}
-                          </p>
-                        )}
-
-                        {/* Metadatos */}
-                        <div className="flex items-center justify-between text-xs text-muted pt-1">
-                          <span>Registrado por <span className="text-muted">{e.createdBy}</span></span>
-                          <span>{formatDate(e.createdAt)} {formatTime(e.createdAt)}</span>
-                        </div>
-                      </div>
-                    </CollapseReveal>
-                    </div>
-                  </li>
+                        </MovementFooter>
+                  </MovementRow>
                 )
               })}
             </ul>
@@ -305,7 +253,7 @@ export default function ExpenseListPanel({ initialExpenses = null, onChanged }: 
             {' · '}
             <span className="tabular-nums text-ink">{formatARS(confirmVoid.amount)}</span>
           </p>
-          <p>Se saca de los gastos del turno y la plata vuelve a la caja. No se puede deshacer.</p>
+          <p>Queda tachado en la lista y la plata vuelve a la caja. No se puede deshacer.</p>
         </ConfirmActionModal>
       )}
       {editingExpense && (
@@ -323,15 +271,6 @@ export default function ExpenseListPanel({ initialExpenses = null, onChanged }: 
           onDone={() => { setCorrecting(null); void loadExpenses(); onChanged?.() }}
         />
       )}
-    </div>
-  )
-}
-
-function DetailRow({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex gap-2 min-w-0">
-      <span className="shrink-0 text-xs text-muted w-24">{label}</span>
-      <span className="flex-1 min-w-0 text-xs text-ink break-words">{value}</span>
     </div>
   )
 }

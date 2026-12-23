@@ -55,6 +55,22 @@ describe('Consultar turno', () => {
     expect(screen.queryByText(/…/)).toBeNull()
   })
 
+  it('el número de cada pestaña no cuenta lo anulado', async () => {
+    installHw()
+    const at = '2026-12-05T14:00:00.000Z'
+    const inject = { concept: 'Aporte', amount: 100, notes: null, injectReason: 'aporte', createdAt: at, voidedAt: null, voidedByName: null, voidedReason: null }
+    window.hw.listShiftInjects = vi.fn().mockResolvedValue({ ok: true, data: [
+      { ...inject, id: 'a1' }, { ...inject, id: 'a2', voidedAt: at, voidedReason: 'Repetido' },
+    ] })
+    window.hw.getShiftExpenses = vi.fn().mockResolvedValue({ ok: true, data: [
+      { id: 'g1', concept: 'Hielo', amount: 100, createdAt: at, createdBy: 'Ana' },
+      { id: 'g2', concept: 'Hielo', amount: 100, createdAt: at, createdBy: 'Ana', voidedAt: at },
+    ] })
+    renderConsult()
+    expect(await screen.findByRole('tab', { name: 'Aportes (1)' })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Gastos (1)' })).toBeInTheDocument()
+  })
+
   it('muestra las 8 pestañas en el orden del historial, vacías incluidas, y arranca en Ventas', async () => {
     installHw()
     renderConsult()
@@ -153,7 +169,7 @@ describe('Consultar turno', () => {
     const user = userEvent.setup()
     renderConsult()
 
-    await user.click(await screen.findByRole('tab', { name: 'Fiados (1)' }))
+    await user.click(await screen.findByRole('tab', { name: 'Fiados (0)' }))
     const payments = screen.getByRole('region', { name: 'Cobros de fiado' })
     expect(within(payments).getByText('Anulado')).toBeInTheDocument()
     expect(within(payments).getByText(/Anulado por Ana .*: Lo cargué dos veces/)).toBeInTheDocument()

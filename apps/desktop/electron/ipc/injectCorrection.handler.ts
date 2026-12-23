@@ -26,7 +26,7 @@ import {
 import { IPC } from './channels'
 import { getDb } from '../db/client'
 import { shiftMoneyFigures } from '../db/shiftMoney'
-import { expenses } from '../db/schema'
+import { expenses, users } from '../db/schema'
 import { getActiveSession, type ActiveSession } from '../activeSession'
 import { getBusinessConfig } from '../businessConfig'
 import { sessionAuthorName } from '../lib/sessionAuthor'
@@ -65,7 +65,7 @@ function invalid(error: z.ZodError): IpcResult<never> {
   return { ok: false, error: 'Datos inválidos.', code: 'INVALID_PAYLOAD' }
 }
 
-function toRow(row: ExpenseRowDb): ShiftInjectRow {
+function toRow(row: ExpenseRowDb, createdByName: string | null): ShiftInjectRow {
   return {
     id: row.id,
     amount: Number(row.amount),
@@ -74,6 +74,7 @@ function toRow(row: ExpenseRowDb): ShiftInjectRow {
     surchargeAmount: row.surchargeAmount ?? null,
     notes: row.notes,
     createdAt: row.createdAt,
+    createdByName,
     voidedAt: row.voidedAt,
     voidedByName: row.voidedByName,
     voidedReason: row.voidedReason,
@@ -86,11 +87,12 @@ function injectLabel(row: Pick<ExpenseRowDb, 'injectReason' | 'concept' | 'amoun
 
 /** Ingresos del turno, anulados incluidos, del más viejo al más nuevo. */
 export function listShiftInjects(db: Db, shiftId: string): ShiftInjectRow[] {
-  return db.select().from(expenses)
+  return db.select({ row: expenses, createdByName: users.name }).from(expenses)
+    .leftJoin(users, eq(expenses.createdBy, users.id))
     .where(and(eq(expenses.shiftId, shiftId), eq(expenses.kind, 'inject')))
     .orderBy(asc(expenses.createdAt))
     .all()
-    .map(toRow)
+    .map(r => toRow(r.row, r.createdByName))
 }
 
 /**

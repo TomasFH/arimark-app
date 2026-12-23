@@ -35,7 +35,7 @@ vi.mock('../../db/client', () => ({
 
 import { getDb } from '../../db/client'
 import { isFirebaseAvailable } from '../firebase'
-import { pushUnsyncedExpenses, markExpensesDeletedInFirestore } from '../expenseSync'
+import { pushUnsyncedExpenses } from '../expenseSync'
 
 const TENANT = 'test-tenant'
 
@@ -195,19 +195,16 @@ describe('expenseSync', () => {
     })
   })
 
-  describe('markExpensesDeletedInFirestore', () => {
-    it('marca deleted:true en cada id', async () => {
-      await markExpensesDeletedInFirestore(TENANT, ['exp-a', 'exp-b'])
-      expect(mockUpdateDoc).toHaveBeenCalledTimes(2)
-      expect(mockUpdateDoc).toHaveBeenCalledWith(
-        expect.anything(),
-        expect.objectContaining({ deleted: true, deletedAt: expect.any(String) }),
-      )
-    })
-
-    it('no-op con lista vacía', async () => {
-      await markExpensesDeletedInFirestore(TENANT, [])
-      expect(mockUpdateDoc).not.toHaveBeenCalled()
-    })
+  it('un gasto anulado viaja con quién y con deleted (el celu no lo suma); un ingreso anulado, sin deleted', async () => {
+    const now = new Date().toISOString()
+    const base = { storeId: 'store-001', shiftId: 'shift-001', amount: 100, createdAt: now, createdBy: 'user-001', voidedAt: now, voidedByName: 'Ana', syncedAt: null }
+    db.insert(expenses).values([
+      { ...base, id: 'gasto', concept: 'Hielo' },
+      { ...base, id: 'aporte', concept: 'Aporte', kind: 'inject', injectReason: 'aporte' },
+    ]).run()
+    await pushUnsyncedExpenses(TENANT)
+    const payloads = mockSetDoc.mock.calls.map(call => call[1] as Record<string, unknown>)
+    expect(payloads.find(x => x.id === 'gasto')).toMatchObject({ deleted: true, voidedAt: now, voidedByName: 'Ana' })
+    expect(payloads.find(x => x.id === 'aporte')).toMatchObject({ deleted: false, voidedAt: now })
   })
 })

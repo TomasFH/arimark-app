@@ -60,6 +60,7 @@ interface Props {
   onViewOrders?: () => void
   onViewTransfers?: () => void
   onViewMerch?: () => void
+  onViewProviders?: () => void
   onViewHistory?: () => void
   /** Pantalla completa del Catálogo (precios en tanda, mapa de números); vuelve a la caja. */
   onViewCatalog?: () => void
@@ -203,6 +204,14 @@ const IconHistory = () => (
   </svg>
 )
 
+const IconProviders = () => (
+  <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8} aria-hidden>
+    <path strokeLinecap="round" strokeLinejoin="round" d="M5 17H3V6h11v11H9m5-8h4l3 4v4h-2m-4 0h-1" />
+    <circle cx="7" cy="17.5" r="2" />
+    <circle cx="17" cy="17.5" r="2" />
+  </svg>
+)
+
 const IconMerch = () => (
   <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8} aria-hidden>
     <path strokeLinecap="round" strokeLinejoin="round" d="M20 7.5 12 3 4 7.5m16 0L12 12m8-4.5V16.5L12 21m0-9L4 7.5m8 4.5v9M4 7.5V16.5L12 21" />
@@ -313,6 +322,12 @@ const SHORTCUT_GROUPS: { title: string; rows: [string, string][] }[] = [
       ['Alt+4', 'Registrar gasto'],
       ['Alt+5', 'Consultar turno'],
       ['Alt+I', 'Ingreso'],
+    ],
+  },
+  {
+    title: 'Otras pantallas',
+    rows: [
+      ['Escape', 'Volver'],
     ],
   },
   {
@@ -526,6 +541,7 @@ export default function CashierScreen({
   onViewOrders,
   onViewTransfers,
   onViewMerch,
+  onViewProviders,
   onViewHistory,
   onViewCatalog,
   isActive = true,
@@ -1273,12 +1289,14 @@ export default function CashierScreen({
     function onKey(event: KeyboardEvent) {
       if (event.key === 'Escape') {
         event.stopPropagation()
-        setShowMenuPanel(false)
+        // En Ajustes, Escape vuelve al menú, como su flecha.
+        if (menuPage === 'settings') setMenuPage('root')
+        else setShowMenuPanel(false)
       }
     }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
-  }, [showMenuPanel])
+  }, [showMenuPanel, menuPage])
 
   const onSaleKeyRef = useRef<(event: KeyboardEvent) => void>(() => {})
   onSaleKeyRef.current = (event: KeyboardEvent) => {
@@ -1858,6 +1876,14 @@ export default function CashierScreen({
                           title="Mercadería recibida"
                           leading={menuLeading(<IconMerch />)}
                           onClick={() => { onViewMerch(); closeMenu() }}
+                        />
+                      )}
+                      {onViewProviders && (
+                        <ListRow
+                          dense
+                          title="Proveedores"
+                          leading={menuLeading(<IconProviders />)}
+                          onClick={() => { onViewProviders(); closeMenu() }}
                         />
                       )}
                       {onViewHistory && (

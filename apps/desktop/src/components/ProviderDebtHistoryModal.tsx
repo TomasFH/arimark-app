@@ -10,8 +10,10 @@ import { isAdminAdjustNote, formatAdminAdjustNote, adminAdjustNoteText, provider
 import { joinSplitPayments, normalizeProviderAccount } from '../lib/providerAccount'
 import UnconfirmedBalanceNotice from './UnconfirmedBalanceNotice'
 import type { ProviderWithDebtRow, ProviderAccountHistory, ProviderDebtEventRow, StoreRow } from '../types/hw-api'
-import { ModalCloseButton, ModalLayer } from './ui'
+import { Button, ModalCloseButton, ModalLayer } from './ui'
 import VisitRevisionNote from './VisitRevisionNote'
+import PaySourceModal from './PaySourceModal'
+import SettleProviderDebtModal from '../routes/SettleProviderDebtModal'
 
 const HISTORY_PAGE = 20
 
@@ -61,6 +63,14 @@ export interface ProviderDebtHistoryModalProps {
   embedded?: boolean
   /** Botones del encabezado (editar, eliminar…), solo en el panel. */
   headerExtra?: ReactNode
+  /**
+   * Se abrió desde la caja, con turno: la cajera salda con la plata de la caja
+   * y al jefe se le pregunta de dónde sale. Desde su panel, al jefe solo se le
+   * pregunta si tiene una caja abierta.
+   */
+  payFromShift?: boolean
+  /** El local lo elige la pantalla (null = todos): la cuenta no muestra sus pestañas. */
+  lockedStoreId?: string | null
   /** Línea chica bajo el nombre (teléfono, notas). */
   subtitle?: string
 }
@@ -116,14 +126,18 @@ function openingLines(
     }))
 }
 
-export default function ProviderDebtHistoryModal({ provider, initialStoreId, onClose, onSettled, onOpenVisit, canManageDebt = true, embedded = false, headerExtra, subtitle }: ProviderDebtHistoryModalProps & { canManageDebt?: boolean }) {
+export default function ProviderDebtHistoryModal({ provider, initialStoreId, onClose, onSettled, onOpenVisit, canManageDebt = true, embedded = false, headerExtra, subtitle, lockedStoreId, payFromShift = false }: ProviderDebtHistoryModalProps & { canManageDebt?: boolean }) {
   const [loading, setLoading] = useState(true)
   const [account, setAccount] = useState<ProviderAccountHistory>({ openings: [], events: [], confirmed: true })
   const [error, setError] = useState<string | null>(null)
-  const [storeFilter, setStoreFilter] = useState<string | null>(initialStoreId ?? null)
+  const [ownStoreFilter, setStoreFilter] = useState<string | null>(initialStoreId ?? null)
+  const storeFilter = lockedStoreId !== undefined ? lockedStoreId : ownStoreFilter
   const [stores, setStores] = useState<StoreRow[]>([])
-  const [overlay, setOverlay] = useState<'none' | 'settle' | 'debt' | 'adjust'>('none')
+  const [ownShift, setOwnShift] = useState<{ id: string; storeName: string } | null>(null)
+  const [askingShift, setAskingShift] = useState(false)
+  const [overlay, setOverlay] = useState<'none' | 'source' | 'settle' | 'settle-shift' | 'debt' | 'adjust'>('none')
   const [page, setPage] = useState(0)
+  useEffect(() => { setPage(0) }, [lockedStoreId])
   const historyListRef = useRef<HTMLDivElement>(null)
 
   async function fetchHistory() {
@@ -259,13 +273,13 @@ export default function ProviderDebtHistoryModal({ provider, initialStoreId, onC
     historyListRef.current?.scrollTo?.({ top: 0 })
   }, [historyPage, storeFilter])
 
-  async function refreshAfterChange() {
-    setOverlay('none')
+  async function refreshAfterChange(keepOpen = false) {
+    if (!keepOpen) setOverlay('none')
     await fetchHistory()
     onSettled?.()
   }
 
-  const showTabs = storeList.length > 1
+  const showTabs = lockedStoreId === undefined && storeList.length > 1
 
   const card = (
       <div className={embedded
@@ -534,13 +548,16 @@ export default function ProviderDebtHistoryModal({ provider, initialStoreId, onC
               </span>
             </div>
             {unconfirmed && <UnconfirmedBalanceNotice blocksActions={canManageDebt} />}
+            {!canManageDebt && payFromShift && (canSettle || unconfirmed) && (
+              <Button className="w-full" onClick={() => setOverlay('settle-shift')}>Saldar deuda</Button>
+            )}
             {canManageDebt && (
               <>
                 <div className="flex gap-2">
                   <button
                     type="button"
-                    disabled={!canSettle && !unconfirmed}
-                    onClick={() => setOverlay('settle')}
+                    disabled={askingShift || (!canSettle && !unconfirmed)}
+                    onClick={() => void startSettle()}
                     className="flex-1 py-2 rounded-xl bg-accent hover:bg-accent text-sm font-medium disabled:opacity-40 disabled:hover:bg-accent"
                   >
                     Saldar deuda
@@ -568,8 +585,42 @@ export default function ProviderDebtHistoryModal({ provider, initialStoreId, onC
       </div>
   )
 
+  /** Jefe: con una caja abierta, primero elige de dónde sale la plata. */
+  async function startSettle() {
+    if (payFromShift) { setOverlay('source'); return }
+    setAskingShift(true)
+    try {
+      const open = await window.hw.getUserOpenShift()
+      const shift = open.ok ? open.data : null
+      if (!shift) { setOwnShift(null); setOverlay('settle'); return }
+      const list = await window.hw.getStores()
+      const name = list.ok ? list.data.find(s => s.id === shift.storeId)?.name : undefined
+      setOwnShift({ id: shift.shiftId, storeName: name ?? 'tu local' })
+      setOverlay('source')
+    } finally {
+      setAskingShift(false)
+    }
+  }
+
   const overlays = (
     <>
+      {overlay === 'source' && (
+        <PaySourceModal
+          storeName={ownShift?.storeName}
+          onShiftCash={() => setOverlay('settle-shift')}
+          onOutside={() => setOverlay('settle')}
+          onClose={() => setOverlay('none')}
+        />
+      )}
+      {overlay === 'settle-shift' && (
+        <SettleProviderDebtModal
+          initialProvider={{ id: provider.id, name: provider.name }}
+          fromShift={ownShift ?? undefined}
+          onClose={() => setOverlay('none')}
+          // El comprobante queda abierto: solo se actualiza la cuenta de atrás.
+          onSaved={() => void refreshAfterChange(true)}
+        />
+      )}
       {overlay === 'settle' && (
         <AdminSettleDebtOverlay
           providerId={provider.id}

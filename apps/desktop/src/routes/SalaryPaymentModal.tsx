@@ -553,7 +553,7 @@ export default function SalaryPaymentModal({ onClose, onPaid, isBoss = false }: 
                           setPayError(null)
                           setPayingId(employee.id)
                         }}
-                        className="w-full rounded-lg bg-accent px-3 py-2.5 text-base font-semibold text-accent-fg hover:bg-success/100 transition-colors"
+                        className="w-full rounded-lg bg-accent px-3 py-2.5 text-base font-semibold text-accent-fg hover:bg-[color-mix(in_srgb,var(--accent)_86%,black)] transition-colors"
                       >
                         {summary.netToPay > 0
                           ? `Pagar ${formatARS(summary.netToPay)}`
@@ -655,7 +655,7 @@ export default function SalaryPaymentModal({ onClose, onPaid, isBoss = false }: 
                 type="button"
                 onClick={() => void confirmPay()}
                 disabled={saving}
-                className="shrink-0 rounded-lg bg-accent px-3 py-2 text-sm font-medium text-accent-fg hover:bg-success/100 disabled:opacity-40"
+                className="shrink-0 rounded-lg bg-accent px-3 py-2 text-sm font-medium text-accent-fg hover:bg-[color-mix(in_srgb,var(--accent)_86%,black)] disabled:opacity-40"
               >
                 {saving ? 'Pagando…' : 'Confirmar'}
               </button>

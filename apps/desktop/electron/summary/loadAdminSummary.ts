@@ -770,7 +770,8 @@ export async function loadAdminSummary(input: {
 
 export function readExpenseLines(db: AppDb, shiftIds: string[]): SummaryExpenseInput[] {
   if (shiftIds.length === 0) return []
-  const rows = db.select().from(expenses).where(inArray(expenses.shiftId, shiftIds)).all()
+  const rows = db.select().from(expenses)
+    .where(and(inArray(expenses.shiftId, shiftIds), isNull(expenses.voidedAt))).all()
   const providerIds = [...new Set(rows.map(row => row.providerId).filter((id): id is string => Boolean(id)))]
   const names = new Map<string, string>()
   if (providerIds.length > 0) {

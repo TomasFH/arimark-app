@@ -5,13 +5,12 @@
  *   licenses/{tenantId}/expenses/{expenseId}
  *
  * Responsabilidades:
- *   1. pushUnsyncedExpenses — envía filas con syncedAt=null y marca syncedAt
- *   2. markExpensesDeletedInFirestore — soft-delete (deleted:true) al borrar/editar
+ *   pushUnsyncedExpenses — envía filas con syncedAt=null y marca syncedAt
  *
  * No-op completo cuando isFirebaseAvailable() === false (entorno dev).
  */
 
-import { getFirestore, doc, setDoc, updateDoc } from 'firebase/firestore'
+import { getFirestore, doc, setDoc } from 'firebase/firestore'
 import log from 'electron-log'
 import { eq, isNull } from 'drizzle-orm'
 import { getDb } from '../db/client'
@@ -57,7 +56,8 @@ export async function pushUnsyncedExpenses(tenantId: string): Promise<void> {
         notes: e.notes ?? null,
         createdAt: e.createdAt,
         createdBy: e.createdBy,
-        deleted: false,
+        // El celu no conoce los gastos anulados: con `deleted` no los suma. El historial de otra PC mira `voidedAt`.
+        deleted: e.kind !== 'inject' && Boolean(e.voidedAt),
         kind: e.kind ?? 'expense',
         injectReason: e.kind === 'inject' ? (e.injectReason ?? 'aporte') : null,
         // Solo Efectivo por digital con recargo. Sin recargo no se agrega nada al documento.
@@ -77,29 +77,4 @@ export async function pushUnsyncedExpenses(tenantId: string): Promise<void> {
   }
 
   log.info('[expenseSync] Expenses pusheados', { count: pending.length })
-}
-
-/**
- * Soft-delete de gastos ya sincronizados en Firestore.
- * Se usa al eliminar un gasto local (SQLite hard-delete + flag remoto).
- */
-export async function markExpensesDeletedInFirestore(
-  tenantId: string,
-  expenseIds: string[],
-): Promise<void> {
-  if (!isFirebaseAvailable() || expenseIds.length === 0) return
-
-  const app = getFirebaseApp()
-  const firestore = getFirestore(app)
-  const now = new Date().toISOString()
-
-  for (const id of expenseIds) {
-    try {
-      const ref = doc(firestore, 'licenses', tenantId, 'expenses', id)
-      await updateDoc(ref, { deleted: true, deletedAt: now })
-      log.info('[expenseSync] Gasto marcado como eliminado en Firestore', { id })
-    } catch (err) {
-      log.error('[expenseSync] No se pudo marcar gasto como eliminado', { id, err })
-    }
-  }
 }

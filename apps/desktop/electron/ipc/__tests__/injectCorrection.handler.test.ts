@@ -31,7 +31,6 @@ const { mockPushExpenses } = vi.hoisted(() => ({ mockPushExpenses: vi.fn().mockR
 
 vi.mock('../../licensing/expenseSync', () => ({
   pushUnsyncedExpenses: mockPushExpenses,
-  markExpensesDeletedInFirestore: vi.fn().mockResolvedValue(undefined),
 }))
 vi.mock('../../licensing/shiftSync', () => ({
   pushUnsyncedShifts: vi.fn().mockResolvedValue(undefined),

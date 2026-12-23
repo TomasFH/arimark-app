@@ -634,6 +634,7 @@ export default function IngresosScreen({ onBack, onLogout, canPriceMediaRes, foc
           provider={{ id: account.providerId, name: account.providerName, total: 0, perStore: [], confirmed: true }}
           initialStoreId={account.storeId}
           canManageDebt={canManageDebt}
+          payFromShift={canManageDebt && initialStoreId != null}
           onClose={() => setAccount(null)}
           onSettled={() => setRevision(value => value + 1)}
           onOpenVisit={onFocusVisit ? visit => {

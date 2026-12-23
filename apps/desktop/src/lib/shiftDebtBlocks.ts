@@ -130,9 +130,14 @@ export function buildDebtBlocks(
   return { created, payments, others }
 }
 
-/** Renglones que muestra la pestaña (para el número entre paréntesis). */
+/** Cuántos valen: lo anulado se ve tachado, pero no cuenta. */
+export function activeCount(rows: readonly DebtBlockRow[]): number {
+  return rows.filter(r => !r.voided).length
+}
+
+/** El número entre paréntesis de la pestaña. */
 export function debtBlocksCount(model: DebtBlocksModel): number {
-  return model.created.length + model.payments.length + model.others.length
+  return activeCount(model.created) + activeCount(model.payments) + activeCount(model.others)
 }
 
 /** Lo que vale: lo anulado no suma. */

@@ -10,6 +10,7 @@ import { Button, Modal, ModalCloseButton, ModalLayer } from '../components/ui'
 import OrderDetailPanel from '../components/OrderDetailPanel'
 import { OrdersLaterCalendar, type LaterDay } from '../components/OrdersLaterCalendar'
 import OrderListRow, { ORDER_ROW_GRID } from '../components/OrderListRow'
+import { depositRefundVoids } from '../lib/depositRefund'
 import { ORDER_READY_STATE_ENABLED, type OrderDayGroup, groupOrdersByDay, isOrderOverdue, neighborOrderId } from '../lib/orderDayGroups'
 import { AdminSectionHeader } from '../components/AdminSectionHeader'
 import DecimalInput from '../components/DecimalInput'
@@ -562,11 +563,13 @@ export default function OrdersScreen({ isAdmin, onBack, currentShiftId, sessionS
     setRefundBusy(true)
     setRefundError(null)
     try {
-      const result = await window.hw.registerExpense({
-        concept: 'Devolución de seña',
-        amount: order.depositAmount,
-        notes: `Seña devuelta al cliente: ${order.customerName}`,
-      })
+      const result = depositRefundVoids(order, currentShiftId)
+        ? await window.hw.refundOrderDeposit({ id: order.id })
+        : await window.hw.registerExpense({
+          concept: 'Devolución de seña',
+          amount: order.depositAmount,
+          notes: `Seña devuelta al cliente: ${order.customerName}`,
+        })
       if (!result.ok) {
         console.error('[cancel-order] No se pudo registrar la devolución como gasto', result.error)
         setRefundError(result.error)
@@ -1174,7 +1177,9 @@ export default function OrdersScreen({ isAdmin, onBack, currentShiftId, sessionS
             <p className="shrink-0 text-sm font-semibold tabular-nums text-ink">{formatARS(refundOrder.depositAmount)}</p>
           </div>
           <p className="mt-3 text-sm text-muted">
-            Se anota como gasto de este turno, por el total de la seña.
+            {depositRefundVoids(refundOrder, currentShiftId)
+              ? 'Entró en este turno: queda anulada y sale de la caja.'
+              : 'Se anota como gasto de este turno, por el total de la seña.'}
           </p>
           {refundError && (
             <div className="mt-3 space-y-1" role="alert">

@@ -14,8 +14,9 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { digitalCashCreditedText, isSobreAparte } from '@carniceria/shared'
 import { formatARS, toLocalTime } from '../lib/datetime'
 import { buildInjectChains, isCorrection, voidReasonText, type InjectChain } from '../lib/injectChains'
-import { Button, CollapseReveal } from './ui'
-import { Chevron, CrossIcon, PencilIcon } from './ActionIcons'
+import { Button } from './ui'
+import MovementRow, { MovementBadge, MovementFooter, VoidedNote } from './MovementRow'
+import { CrossIcon, PencilIcon } from './ActionIcons'
 import { ACTION_BUTTON, DANGER_ACTION_BUTTON } from './actionButtonClasses'
 import InjectFixModal, { type InjectFixMode } from './InjectFixModal'
 import type { ShiftInjectRow } from '../types/hw-api'
@@ -40,6 +41,8 @@ interface Props {
    * lista no los pide: tras corregir, `onChanged` se encarga de refrescarlos.
    */
   rows?: ShiftInjectRow[] | null
+  /** Renglones chicos, para las ventanas angostas. */
+  dense?: boolean
 }
 
 function ofKind(kind: ShiftInjectKind) {
@@ -52,9 +55,9 @@ const KIND_LABEL: Record<ShiftInjectKind, string> = {
   sobre: 'Efectivo por digital',
 }
 
-function statusOf(chain: InjectChain): 'Anulado' | 'Corregido' | null {
-  if (chain.current.voidedAt) return 'Anulado'
-  return chain.entries.length > 1 ? 'Corregido' : null
+function statusOf(chain: InjectChain): 'anulado' | 'corregido' | null {
+  if (chain.current.voidedAt) return 'anulado'
+  return chain.entries.length > 1 ? 'corregido' : null
 }
 
 /** Un paso del mini historial. */
@@ -79,7 +82,7 @@ function HistoryEntry({ row, isCurrent }: { row: ShiftInjectRow; isCurrent: bool
   )
 }
 
-export default function ShiftInjectList({ kind, onChanged, renderHeader, listClassName, empty = null, rows: givenRows }: Props) {
+export default function ShiftInjectList({ kind, onChanged, renderHeader, listClassName, empty = null, rows: givenRows, dense = false }: Props) {
   const controlled = givenRows !== undefined
   const [ownRows, setOwnRows] = useState<ShiftInjectRow[] | null>(null)
   const [openKey, setOpenKey] = useState<string | null>(null)
@@ -97,7 +100,8 @@ export default function ShiftInjectList({ kind, onChanged, renderHeader, listCla
     return all ? all.filter(ofKind(kind)) : null
   }, [controlled, givenRows, ownRows, kind])
 
-  const chains = useMemo(() => buildInjectChains(rows ?? []), [rows])
+  // Lo último arriba; adentro, el mini historial sigue en el orden en que pasó.
+  const chains = useMemo(() => buildInjectChains(rows ?? []).reverse(), [rows])
 
   if (rows === null || rows.length === 0) return <>{empty}</>
 
@@ -113,48 +117,33 @@ export default function ShiftInjectList({ kind, onChanged, renderHeader, listCla
           const voided = Boolean(current.voidedAt)
           const status = statusOf(chain)
           const note = current.notes ?? chain.entries[0].notes
-          const detailId = `inject-detail-${chain.key}`
           const credited = voided ? null : digitalCashCreditedText(current.amount, current.surchargeAmount, current.surchargePercent, formatARS)
           return (
-            <li key={chain.key} className="text-xs">
-              {/* Tarjeta: el movimiento y su detalle (historial y botones) forman un solo bloque gris al abrirse. */}
-              <div className={`-mx-2 my-0.5 rounded-lg px-2 transition-colors ${open ? 'bg-hover' : 'hover:bg-hover'}`}>
-              <button
-                type="button"
-                onClick={() => setOpenKey(open ? null : chain.key)}
-                aria-expanded={open}
-                aria-controls={detailId}
-                className="flex w-full items-center gap-2 rounded-lg py-2 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
-              >
-                <span className="shrink-0 tabular-nums text-muted">{toLocalTime(chain.entries[0].createdAt)}</span>
-                <span className="min-w-0 flex-1 truncate text-muted" title={note ?? undefined}>
-                  <span className={`font-medium ${voided ? 'text-subtle' : 'text-ink'}`}>{KIND_LABEL[kind]}</span>
-                  {note && <> · <span>{note}</span></>}
-                </span>
-                {status && (
-                  <span className={`shrink-0 rounded-full px-1.5 py-px text-2xs font-medium ${voided ? 'bg-hover text-subtle' : 'bg-accent-soft text-accent'}`}>
-                    {status}
-                  </span>
-                )}
-                <span className={`shrink-0 tabular-nums ${voided ? 'text-subtle line-through' : 'text-ink'}`}>
-                  {formatARS(current.amount)}
-                </span>
-                <Chevron open={open} />
-              </button>
-              {credited && (
-                <p className="-mt-1 pb-2 text-right tabular-nums text-muted">{credited}</p>
-              )}
-              <CollapseReveal open={open}>
-                <div id={detailId} className="space-y-3 pb-3 pt-1">
-                  {chain.entries.length > 1 || voided ? (
-                    <ol className="space-y-2">
+            <MovementRow
+              key={chain.key}
+              time={toLocalTime(chain.entries[0].createdAt)}
+              title={KIND_LABEL[kind]}
+              subtitle={[note, credited].filter(Boolean).join(' · ')}
+              badge={status && <MovementBadge tone={voided ? 'neutral' : 'warning'}>{status}</MovementBadge>}
+              amount={current.amount}
+              struck={voided}
+              open={open}
+              onToggle={() => setOpenKey(open ? null : chain.key)}
+              dense={dense}
+            >
+                  {chain.entries.length === 1 && voided && (
+                    <VoidedNote by={current.voidedByName} at={current.voidedAt} reason={voidReasonText(current)} />
+                  )}
+                  {chain.entries.length > 1 ? (
+                    <ol className="space-y-2 text-xs">
                       {chain.entries.map((row, i) => (
                         <HistoryEntry key={row.id} row={row} isCurrent={i === chain.entries.length - 1} />
                       ))}
                     </ol>
                   ) : null}
+                  <MovementFooter by={current.createdByName}>
                   {!voided && (
-                    <div className="flex justify-end gap-2 border-t border-line-strong pt-3">
+                    <>
                       <Button variant="secondary" size="sm" className={ACTION_BUTTON} onClick={() => setFixing({ row: current, mode: 'correct' })}>
                         <PencilIcon />
                         Corregir
@@ -163,12 +152,10 @@ export default function ShiftInjectList({ kind, onChanged, renderHeader, listCla
                         <CrossIcon />
                         Anular
                       </Button>
-                    </div>
+                    </>
                   )}
-                </div>
-              </CollapseReveal>
-              </div>
-            </li>
+                  </MovementFooter>
+            </MovementRow>
           )
         })}
       </ul>

@@ -7,7 +7,7 @@ function ev(o: Partial<HistoryDebtRow> & Pick<HistoryDebtRow, 'id' | 'eventType'
 }
 
 describe('buildDebtBlocks', () => {
-  it('un cobro anulado queda en su renglón, tachado con motivo y quién, y no suma', () => {
+  it('un cobro anulado queda en su renglón, tachado con motivo y quién, y no suma ni cuenta', () => {
     const model = buildDebtBlocks([
       ev({ id: 'c1', eventType: 'partial_payment', amount: -20000, paymentMethod: 'cash' }),
       ev({ id: 'r1', eventType: 'reopened', amount: 20000, voidsEventId: 'c1', notes: 'Lo cargué dos veces', createdByName: 'Ana', createdAt: '2026-12-05T13:10:00.000Z' }),
@@ -17,7 +17,7 @@ describe('buildDebtBlocks', () => {
     expect(model.payments[0]!.voided).toEqual({ at: '2026-12-05T13:10:00.000Z', by: 'Ana', reason: 'Lo cargué dos veces' })
     expect(model.others).toHaveLength(0)
     expect(activeTotal(model.payments)).toBe(5000)
-    expect(debtBlocksCount(model)).toBe(2)
+    expect(debtBlocksCount(model)).toBe(1)
   })
 
   it('un cobro repartido entre dos locales es un solo renglón', () => {

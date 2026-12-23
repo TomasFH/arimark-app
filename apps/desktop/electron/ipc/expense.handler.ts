@@ -2,17 +2,18 @@ import { ipcMain } from 'electron'
 import { z } from 'zod'
 import { v4 as uuidv4 } from 'uuid'
 import log from 'electron-log'
-import { eq, desc, sql, and, isNotNull, ne } from 'drizzle-orm'
+import { eq, desc, sql, and, isNotNull, isNull, ne } from 'drizzle-orm'
 import { IPC } from './channels'
 import { getDb } from '../db/client'
 import { expenses, merchandiseIntakes, providerDebtEvents, providers, stores, users } from '../db/schema'
 import { getActiveSession } from '../activeSession'
+import { sessionAuthorName } from '../lib/sessionAuthor'
 import { getBusinessConfig } from '../businessConfig'
 import { coerceInjectReason, digitalCashSurcharge, injectConceptForReason, isMerchIntakeExpenseConcept, isSobreAparte, visitOldDebtTotal } from '@carniceria/shared'
 import { providerIdFromName, providerNameKey } from './providerUtils'
 import { crossStorePaymentFits, expenseCashAmount, splitOldDebtPayments } from './expenseCash'
 import { pushUnsyncedProviders, pushUnsyncedDebtEvents, queueProviderDebtEventRemoteDeletes } from '../licensing/providerSync'
-import { pushUnsyncedExpenses, markExpensesDeletedInFirestore } from '../licensing/expenseSync'
+import { pushUnsyncedExpenses } from '../licensing/expenseSync'
 import { readDebtBalanceSnapshots } from '../licensing/debtBalanceSnapshots'
 import { providerStoreBalanceWithoutRead, readProviderStoreBalance } from '../licensing/providerBalanceRead'
 import type { IpcResult, ExpenseRow, OwedProviderRow, ProviderDebtRow } from '../../src/types/hw-api'
@@ -332,12 +333,13 @@ export function registerExpenseHandlers(): void {
       const db = getDb()
 
       // Verificar que el gasto pertenece al turno activo
-      const existing = db.select({ shiftId: expenses.shiftId })
+      const existing = db.select({ shiftId: expenses.shiftId, voidedAt: expenses.voidedAt })
         .from(expenses).where(eq(expenses.id, id)).get()
       if (!existing) return { ok: false, error: 'Gasto no encontrado.' }
       if (existing.shiftId !== session.shiftId) {
         return { ok: false, error: 'Solo se pueden editar gastos del turno activo.' }
       }
+      if (existing.voidedAt) return { ok: false, error: 'Ese gasto ya está anulado.', code: 'ALREADY_VOIDED' }
 
       // Validar debtStoreId si se proveyó
       if (debtStoreId) {
@@ -517,7 +519,8 @@ export function registerExpenseHandlers(): void {
     }
   })
 
-  // DELETE_EXPENSE — elimina un gasto y sus eventos de deuda en una transacción atómica
+  // DELETE_EXPENSE — anula un gasto del turno abierto: la fila queda, tachada y sin sumar.
+  //   Si pagaba a un proveedor, sus movimientos de deuda sí se borran: ese pago no existió.
   ipcMain.handle(IPC.DELETE_EXPENSE, async (_event, payload: unknown): Promise<IpcResult<undefined>> => {
     const parsed = z.object({ id: z.string().uuid() }).safeParse(payload)
     if (!parsed.success) {
@@ -533,12 +536,13 @@ export function registerExpenseHandlers(): void {
     try {
       const db = getDb()
 
-      const existing = db.select({ shiftId: expenses.shiftId })
+      const existing = db.select({ shiftId: expenses.shiftId, voidedAt: expenses.voidedAt })
         .from(expenses).where(eq(expenses.id, id)).get()
       if (!existing) return { ok: false, error: 'Gasto no encontrado.' }
       if (existing.shiftId !== session.shiftId) {
-        return { ok: false, error: 'Solo se pueden eliminar gastos del turno activo.' }
+        return { ok: false, error: 'Solo se pueden anular gastos del turno activo.' }
       }
+      if (existing.voidedAt) return { ok: false, error: 'Ese gasto ya está anulado.', code: 'ALREADY_VOIDED' }
 
       const visit = db.select({ id: merchandiseIntakes.id })
         .from(merchandiseIntakes)
@@ -555,12 +559,7 @@ export function registerExpenseHandlers(): void {
         }
       }
 
-      // Antes de borrar, capturar IDs ya sincronizados (gasto + eventos de deuda)
-      const expenseSyncedAt = db
-        .select({ syncedAt: expenses.syncedAt })
-        .from(expenses)
-        .where(eq(expenses.id, id))
-        .get()?.syncedAt
+      // Antes de borrar los movimientos de deuda, anotar los que ya estaban en la nube
       const syncedEventIds = db
         .select({ id: providerDebtEvents.id, syncedAt: providerDebtEvents.syncedAt })
         .from(providerDebtEvents)
@@ -572,16 +571,18 @@ export function registerExpenseHandlers(): void {
       db.transaction(tx => {
         tx.delete(providerDebtEvents).where(eq(providerDebtEvents.expenseId, id)).run()
         queueProviderDebtEventRemoteDeletes(tx, syncedEventIds)
-        tx.delete(expenses).where(eq(expenses.id, id)).run()
+        tx.update(expenses).set({
+          voidedAt: new Date().toISOString(),
+          voidedBy: session.userId,
+          voidedByName: sessionAuthorName(db, session),
+          syncedAt: null,
+        }).where(eq(expenses.id, id)).run()
       })
 
       const config = getBusinessConfig()
-      // Soft-delete del gasto en Firestore si ya había sido sincronizado
-      if (expenseSyncedAt != null) {
-        markExpensesDeletedInFirestore(config.tenant_id, [id]).catch(err =>
-          log.error('[ipc:delete-expense] markExpensesDeletedInFirestore falló', err)
-        )
-      }
+      pushUnsyncedExpenses(config.tenant_id).catch(err =>
+        log.warn('[ipc:delete-expense] pushUnsyncedExpenses falló (no bloqueante)', err)
+      )
       // Los eventos que ya estaban en la nube se borran allá; se reintenta hasta que sale.
       if (syncedEventIds.length > 0) {
         pushUnsyncedDebtEvents(config.tenant_id).catch(err =>
@@ -589,11 +590,11 @@ export function registerExpenseHandlers(): void {
         )
       }
 
-      log.info('[ipc:delete-expense] Gasto eliminado', { id })
+      log.info('[ipc:delete-expense] Gasto anulado', { id })
       return { ok: true, data: undefined }
     } catch (err) {
       log.error('[ipc:delete-expense] Error inesperado', err)
-      return { ok: false, error: 'Error al eliminar el gasto.' }
+      return { ok: false, error: 'No se pudo anular el gasto.' }
     }
   })
 
@@ -613,6 +614,8 @@ export function registerExpenseHandlers(): void {
           notes: expenses.notes,
           createdAt: expenses.createdAt,
           createdBy: expenses.createdBy,
+          voidedAt: expenses.voidedAt,
+          voidedByName: expenses.voidedByName,
         })
         .from(expenses)
         .where(and(eq(expenses.shiftId, session.shiftId), ne(expenses.kind, 'inject')))
@@ -712,6 +715,8 @@ export function registerExpenseHandlers(): void {
             notes: r.notes ?? undefined,
             createdAt: r.createdAt,
             createdBy: userMap.get(r.createdBy) ?? r.createdBy,
+            voidedAt: r.voidedAt ?? undefined,
+            voidedByName: r.voidedByName ?? undefined,
             visit,
           }
         }),
@@ -736,6 +741,7 @@ export function registerExpenseHandlers(): void {
           eq(expenses.storeId, session.storeId),
           isNotNull(expenses.concept),
           ne(expenses.kind, 'inject'),
+          isNull(expenses.voidedAt),
         ))
         .all()
         .map(r => r.concept)

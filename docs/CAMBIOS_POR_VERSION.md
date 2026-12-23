@@ -18,16 +18,26 @@ Empezó con la 0.7.12. Para versiones anteriores, ver Novedades.
 - Mercadería entre locales: ahora se mandan varios productos juntos.
 - Control de talones: ahora se puede explicar un talón sin venta.
 - Proveedores: ahora hay un buscador.
+- Proveedores: ahora la cajera puede consultarlos desde el Menú y saldar una deuda ahí mismo.
+- Proveedores: si un jefe con una caja abierta salda una deuda, ahora elige si la plata sale de la caja o de afuera.
+- Consultar turno: ahora se puede tocar una seña, un vale o una entrega parcial para ver el detalle.
 - Empleados: ahora hay un buscador y se puede filtrar por local.
 - Cobro dividido: ahora dice desde cuánto efectivo hay descuento.
 - Cobro dividido: ahora se entiende mejor el descuento por efectivo, y con «?» se ve la cuenta.
 - Cobro dividido: ahora avisa cuánta plata de menos se cobra al poner un descuento a mano, y con «?» explica por qué.
+- Ahora se puede volver a la pantalla anterior con la tecla Escape.
 - Ahora se puede elegir el tamaño de la app: Chico, Normal, Grande o Muy grande.
 
 **Cambió**
 - Diseño nuevo, más ancho y ordenado: Proveedores, Resumen, Cerrar caja, Caja cerrada, Historial de turnos, Pagar sueldos, Registrar pedido, Empleados, Gestión de locales, Vales, Sebo y Mercadería entre locales.
 - Los avisos se ven igual en toda la app y se van solos.
 - Contador de billetes: escribís la cantidad o el monto y el otro se completa solo.
+- Consultar turno e Historial de turnos: Gastos, Aportes, Señas y Vales ahora se ven todos igual.
+- Consultar turno e Historial de turnos: lo último ahora aparece arriba en todas las pestañas.
+- Consultar turno: un gasto anulado ahora queda tachado en la lista.
+- Pedidos: si se devuelve en efectivo una seña del mismo turno, ahora queda tachada y no se cuenta.
+- Los botones rojos ya no se ponen verdes al pasar el mouse.
+- Consultar turno e Historial de turnos: lo anulado ya no se cuenta en el número de cada pestaña.
 - Abrir turno: contar los billetes ahora es opcional.
 - Mercadería recibida: cada visita muestra cuánto se debía, cuánto entró, cuánto se pagó y cuánto queda.
 - Mercadería recibida: la cuenta del proveedor se abre ahí mismo.
@@ -57,6 +67,11 @@ Empezó con la 0.7.12. Para versiones anteriores, ver Novedades.
 - La venta cargada ya no se borra al ir a otra pantalla.
 - Un pago a un proveedor ya no aparece partido en dos.
 - Consultar turno: las ventas ya no se ven por detrás del encabezado.
+- Saldar deuda: ahora se ve cuánto queda debiendo mientras se escribe el pago.
+- Consultar turno: las filas sin nada más para mostrar ya no se abren vacías.
+- Consultar turno: la nota y el concepto ya no aparecen dos veces.
+- Consultar turno: si el turno lleva muchos días abierto, ahora se ven todas las pestañas.
+- Resumen: un gasto anulado ya no aparece en la lista de Gastos.
 - Control de talones: la venta dudosa ahora se ve entera.
 
 ---

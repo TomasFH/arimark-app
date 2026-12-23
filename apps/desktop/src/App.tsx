@@ -586,6 +586,7 @@ export default function App() {
             onViewOrders={() => setState({ screen: 'orders', session: bgCashierState.session, initStatus: bgCashierState.initStatus, fromCashier: bgCashierState.shift })}
             onViewTransfers={() => setState({ screen: 'transfers', session: bgCashierState.session, initStatus: bgCashierState.initStatus, fromCashier: bgCashierState.shift })}
             onViewMerch={() => setState({ screen: 'ingresos', session: bgCashierState.session, initStatus: bgCashierState.initStatus, fromCashier: bgCashierState.shift })}
+            onViewProviders={() => setState({ screen: 'providers', session: bgCashierState.session, initStatus: bgCashierState.initStatus, fromCashier: bgCashierState.shift })}
             onViewHistory={() => setState({ screen: 'history', session: bgCashierState.session, initStatus: bgCashierState.initStatus, fromCashier: bgCashierState.shift })}
             onViewCatalog={() => setState({ screen: 'admin', session: bgCashierState.session, initStatus: bgCashierState.initStatus, fromCashier: bgCashierState.shift, startInBulk: true })}
             pendingOrderCart={pendingOrderCart}
@@ -788,7 +789,7 @@ export default function App() {
                   resumeAfterVisit: true,
                 })
               } else if (target === 'providers') {
-                setState({ screen: 'providers', session: state.session, initStatus: state.initStatus })
+                setState({ screen: 'providers', session: state.session, initStatus: state.initStatus, fromCashier: state.fromCashier })
               } else if (target === 'cashier' && state.fromCashier) {
                 setState({ screen: 'cashier', session: state.session, shift: state.fromCashier, initStatus: state.initStatus })
               } else {
@@ -804,7 +805,14 @@ export default function App() {
           <Page>
             <ProvidersScreen
               canManageDebt={state.session.role === 'admin'}
-              onBack={handleReturnToAdminHub}
+              shiftStoreId={state.fromCashier?.storeId}
+              onBack={() => {
+                if (state.fromCashier) {
+                  setState({ screen: 'cashier', session: state.session, shift: state.fromCashier, initStatus: state.initStatus })
+                } else {
+                  handleReturnToAdminHub()
+                }
+              }}
               onLogout={handleLogout}
               onOpenVisit={visit => {
                 if (state.screen !== 'providers' && state.screen !== 'ingresos') return

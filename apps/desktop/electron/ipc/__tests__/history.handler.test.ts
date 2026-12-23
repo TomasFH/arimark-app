@@ -172,6 +172,16 @@ describe('history.handler', () => {
       expect(allowed.ok).toBe(true)
     })
 
+    it('la cajera ve su propio turno abierto aunque sea más viejo que la ventana', async () => {
+      const id = '22222222-2222-4222-8222-222222222222'
+      db.insert(shifts).values({ id, storeId: STORE_ID, userId: USER_ID, shiftType: 'morning', startedAt: '2026-07-01T15:00:00.000Z', openingCash: 0, source: 'desktop' }).run()
+      const detail = getHandler('ipc:get-history-shift-detail')
+      vi.mocked(getActiveSession).mockReturnValue(CASHIER_SESSION as unknown as ReturnType<typeof getActiveSession>)
+      expect((await detail(null, { shiftId: id, localOnly: true }) as { code: string }).code).toBe('FORBIDDEN')
+      vi.mocked(getActiveSession).mockReturnValue({ ...CASHIER_SESSION, shiftId: id } as unknown as ReturnType<typeof getActiveSession>)
+      expect((await detail(null, { shiftId: id, localOnly: true }) as { ok: boolean }).ok).toBe(true)
+    })
+
     it('rechaza si no hay sesión', async () => {
       vi.mocked(getActiveSession).mockReturnValue(null)
       const handler = getHandler('ipc:get-history-shifts')

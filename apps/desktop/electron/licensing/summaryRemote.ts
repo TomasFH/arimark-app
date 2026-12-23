@@ -338,6 +338,7 @@ export async function fetchRemoteExpenseLines(shiftIds: string[]): Promise<Remot
     for (const docSnap of snap.docs) {
       const data = docSnap.data() as Record<string, unknown>
       if (data['deleted'] === true) continue
+      if (typeof data['voidedAt'] === 'string' && data['voidedAt']) continue
       if (data['kind'] === 'inject') continue
       const shiftId = text(data['shiftId'])
       if (!shiftId || !wanted.has(shiftId)) continue

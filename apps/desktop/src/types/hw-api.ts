@@ -284,6 +284,8 @@ export interface ShiftInjectRow {
   surchargeAmount?: number | null
   notes: string | null
   createdAt: string
+  /** Quién lo cargó. */
+  createdByName?: string | null
   voidedAt: string | null
   voidedByName: string | null
   voidedReason: string | null
@@ -376,6 +378,9 @@ export interface ExpenseRow {
   notes?: string
   createdAt: string
   createdBy: string
+  /** Anulado: se ve tachado, pero no cuenta ni suma. */
+  voidedAt?: string
+  voidedByName?: string
   /**
    * Visita confirmada vinculada a este gasto.
    * Al editar, su deuda y lo ya pagado de la mercadería no se renegocian:
@@ -1043,6 +1048,8 @@ export interface OrderRow {
   depositPayments: DepositPayment[] | null
   /** Legado: medio único (puede existir en pedidos pre-migración) */
   depositMethod: DepositMethod | null
+  /** Turno en el que entró la seña. */
+  depositShiftId?: string | null
   createdAt: string
   createdBy: string
   updatedAt: string | null
@@ -1208,7 +1215,7 @@ export interface ProviderWithDebtRow {
   name: string
   /** Deuda total combinada entre todos los locales. */
   total: number
-  /** Desglose por local (solo visible para admin). */
+  /** Desglose por local. */
   perStore: Array<{ storeId: string; storeName: string; balance: number }>
   /** Todos los saldos de la fila están confirmados por la nube. */
   confirmed: boolean
@@ -1794,6 +1801,8 @@ export interface HistoryValeRow {
   items: ValeItem[] | null
   cancelledAt: string | null
   createdAt: string
+  /** Quién lo cargó. Falta si el detalle vino de la nube. */
+  recordedByName?: string | null
 }
 
 export interface HistoryOrderRow {
@@ -1807,6 +1816,9 @@ export interface HistoryOrderRow {
   createdAt: string
   /** Estado del pedido; los cancelados siguen visibles para auditoría. */
   status?: 'pending' | 'ready' | 'delivered' | 'cancelled'
+  /** Seña devuelta en el mismo turno: se ve tachada, no cuenta ni suma. */
+  refundedAt?: string | null
+  refundedByName?: string | null
 }
 
 export interface HistoryShiftDetail {
@@ -2632,6 +2644,8 @@ export interface HwApi {
     providerId: string
     allocations: Array<{ storeId: string; amount: number }>
     notes?: string
+    /** Un jefe desde su panel: la caja que tiene abierta. */
+    shiftId?: string
   }) => Promise<IpcResult<{ expenseId: string }>>
 
   // ---- Empleados / carniceros (Bloque D) ----
@@ -2718,6 +2732,8 @@ export interface HwApi {
   updateOrder: (payload: UpdateOrderPayload) => Promise<IpcResult<OrderRow>>
   deleteOrder: (payload: { id: string }) => Promise<IpcResult>
   hardDeleteOrder: (payload: { id: string }) => Promise<IpcResult>
+  /** Devuelve en efectivo una seña que entró en efectivo en este mismo turno: queda anulada. */
+  refundOrderDeposit: (payload: { id: string }) => Promise<IpcResult>
   /** Cobra el resto del pedido (seña ya descontada) y lo marca entregado. */
   chargeOrder: (payload: ChargeOrderPayload) => Promise<IpcResult<OrderRow>>
 

@@ -6,8 +6,8 @@
  *   CREATE_PROVIDER         admin (+ implícito desde gasto): crea en cache + push
  *   UPDATE_PROVIDER         admin: edita name/phone/notes + push
  *   ARCHIVE_PROVIDER        admin: soft-delete + push
- *   GET_PROVIDERS_WITH_DEBT admin: agrega deuda por (provider, local) desde Firestore
- *                           fallback a SQLite local si Firebase no disponible
+ *   GET_PROVIDERS_WITH_DEBT cajera + admin: saldo por (provider, local), sin leer la nube.
+ *                           La cajera solo consulta y no ve los eliminados
  */
 
 import { ipcMain } from 'electron'
@@ -17,7 +17,7 @@ import { and, desc, eq, inArray, isNotNull, isNull } from 'drizzle-orm'
 import { v4 as uuidv4 } from 'uuid'
 import { IPC } from './channels'
 import { getDb } from '../db/client'
-import { providers, providerDebtEvents, stores, users, expenses, merchandiseIntakes, merchandiseIntakeLines } from '../db/schema'
+import { providers, providerDebtEvents, shifts, stores, users, expenses, merchandiseIntakes, merchandiseIntakeLines } from '../db/schema'
 import { getActiveSession } from '../activeSession'
 import type { ActiveSession } from '../activeSession'
 import { getBusinessConfig } from '../businessConfig'
@@ -119,6 +119,8 @@ const compensateProviderStoresSchema = z.object({
 
 const payProviderFromShiftSchema = z.object({
   providerId: z.string().min(1),
+  /** Un jefe desde su panel: la caja que tiene abierta. Sin esto, la del turno de la sesión. */
+  shiftId: z.string().min(1).optional(),
   notes: z.string().max(300).optional(),
   allocations: z.array(z.object({
     storeId: z.string().min(1),
@@ -136,7 +138,7 @@ function lastInsumosConcepts(
     providerId: expenses.providerId,
     concept: expenses.concept,
   }).from(expenses)
-    .where(and(inArray(expenses.providerId, providerIds), isNotNull(expenses.concept)))
+    .where(and(inArray(expenses.providerId, providerIds), isNotNull(expenses.concept), isNull(expenses.voidedAt)))
     .orderBy(desc(expenses.createdAt))
     .all()
   for (const row of rows) {
@@ -904,15 +906,23 @@ export function registerProvidersHandlers(): void {
 
     const session = getActiveSession()
     if (!session) return { ok: false, error: 'No hay sesión activa.', code: 'NO_SESSION' }
-    if (!session.shiftId) return { ok: false, error: 'No hay turno abierto.', code: 'NO_SHIFT' }
-
-    const { providerId, allocations, notes } = parsed.data
+    const { providerId, allocations, notes, shiftId: ownShiftId } = parsed.data
     const total = allocations.reduce((s, a) => s + a.amount, 0)
     const now = new Date().toISOString()
     const expenseId = uuidv4()
 
     try {
       const db = getDb()
+      // Un jefe desde su panel dice con cuál caja paga: tiene que ser suya y estar abierta.
+      const ownShift = ownShiftId && session.role === 'admin'
+        ? db.select({ id: shifts.id, storeId: shifts.storeId }).from(shifts)
+          .where(and(eq(shifts.id, ownShiftId), eq(shifts.userId, session.userId), isNull(shifts.closedAt))).get()
+        : undefined
+      const cash = ownShiftId
+        ? ownShift
+        : session.shiftId ? { id: session.shiftId, storeId: session.storeId } : undefined
+      if (!cash) return { ok: false, error: 'No hay turno abierto.', code: 'NO_SHIFT' }
+
       const providerRow = db.select({ name: providers.name }).from(providers).where(eq(providers.id, providerId)).get()
       if (!providerRow) return { ok: false, error: 'Proveedor no encontrado.', code: 'NOT_FOUND' }
 
@@ -927,8 +937,8 @@ export function registerProvidersHandlers(): void {
       db.transaction(tx => {
         tx.insert(expenses).values({
           id: expenseId,
-          storeId: session.storeId,
-          shiftId: session.shiftId!,
+          storeId: cash.storeId,
+          shiftId: cash.id,
           concept: null,
           providerId,
           amount: total,
@@ -947,7 +957,7 @@ export function registerProvidersHandlers(): void {
             type: 'payment',
             amount: a.amount,
             expenseId,
-            shiftId: session.shiftId!,
+            shiftId: cash.id,
             createdAt: now,
             createdBy: session.userId,
             syncedAt: null,
@@ -972,8 +982,8 @@ export function registerProvidersHandlers(): void {
   })
 
   // -----------------------------------------------------------------------
-  // GET_PROVIDERS_WITH_DEBT — admin: agrega deuda cross-local desde Firestore
-  //   Fallback a SQLite local si Firebase no disponible (dev / sin conexión).
+  // GET_PROVIDERS_WITH_DEBT — saldo de cada proveedor por local. Solo lectura:
+  //   la cajera también consulta. Los eliminados, solo para los jefes.
   // -----------------------------------------------------------------------
   ipcMain.handle(IPC.GET_PROVIDERS_WITH_DEBT, async (_event, payload: unknown): Promise<IpcResult<ProviderWithDebtRow[]>> => {
     const parsed = z.object({ includeArchived: z.boolean().optional() }).safeParse(payload ?? {})
@@ -983,9 +993,11 @@ export function registerProvidersHandlers(): void {
 
     const session = getActiveSession()
     if (!session) return { ok: false, error: 'No hay sesión activa.', code: 'NO_SESSION' }
-    if (session.role !== 'admin') return { ok: false, error: 'Solo disponible para los jefes.', code: 'FORBIDDEN' }
 
     const includeArchived = parsed.data.includeArchived === true
+    if (includeArchived && session.role !== 'admin') {
+      return { ok: false, error: 'Solo disponible para los jefes.', code: 'FORBIDDEN' }
+    }
 
     try {
       return getProvidersWithDebt(includeArchived)

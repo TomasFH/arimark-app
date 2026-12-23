@@ -183,7 +183,7 @@ export default function ProductsListModal({ storeId, storeName, onClose, onOpenF
             <button
               type="button"
               onClick={() => setShowCreate(true)}
-              className="rounded-md bg-accent px-2.5 py-1.5 text-xs font-medium text-ink hover:bg-success/100"
+              className="rounded-md bg-accent px-2.5 py-1.5 text-xs font-medium text-ink hover:bg-[color-mix(in_srgb,var(--accent)_86%,black)]"
             >
               + Nuevo producto
             </button>
