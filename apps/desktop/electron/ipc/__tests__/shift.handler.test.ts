@@ -354,7 +354,7 @@ describe('shift.handler', () => {
         select: vi.fn().mockReturnValue({
           from: vi.fn().mockReturnValue({
             where: vi.fn().mockReturnValue(shiftQueryChain(
-              [{ id: 'shift-abc', userId: 'user-002' }],
+              [{ id: 'shift-abc', userId: 'user-002', shiftType: 'evening', startedAt: '2026-12-15T20:00:00.000Z' }],
               { name: 'Cajera 2' },
             )),
           }),
@@ -366,6 +366,7 @@ describe('shift.handler', () => {
       expect(result.data.userId).toBe('user-002')
       expect(result.data.shiftId).toBe('shift-abc')
       expect(result.data.userName).toBe('Cajera 2')
+      expect(result.data).toMatchObject({ shiftType: 'evening', startedAt: '2026-12-15T20:00:00.000Z' })
     })
   })
 

@@ -66,6 +66,9 @@ export default function HistoryShiftSummary({
             {shift.source === 'mobile' && <Tag>Móvil</Tag>}
           </div>
           <p className="truncate text-sm text-muted" title={who}>{who}</p>
+          {shift.closedByOther && (
+            <p className="break-words text-sm text-warning">Quedó abierto: lo cerró {shift.closedByOther}</p>
+          )}
         </div>
         {closed && (
           <Button variant="secondary" className="shrink-0" onClick={onOpenTalons}>

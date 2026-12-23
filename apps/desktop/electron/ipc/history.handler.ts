@@ -34,7 +34,7 @@ import { cashAmountFromDeposit, digitalAmountFromDeposit } from '../lib/depositP
 import { argentinaEndOfDayIso, argentinaMidnightIso, buildCashHandoverAudit, cashierHistoryWindow, civilYmd, coerceInjectReason, isSobreAparte, parseSaleTickets, sobreAparteShown } from '@carniceria/shared'
 import { merchDbLineToSnapshot } from '../licensing/merchIntakeDb'
 import { listPartialDeliveries } from '../db/partialDeliveries'
-import { historyListRowFromFicha } from '../licensing/historyListRow'
+import { closedByOther, historyListRowFromFicha } from '../licensing/historyListRow'
 import { withCashStatuses } from '../licensing/historyCashStatus'
 import { talonSummariesByShift } from './talonControl.handler'
 import { historyVisitLinesFromSnapshots, unpaidArrivalFromIntake, type HistoryUnpaidArrival } from '../licensing/historyVisitLines'
@@ -136,6 +136,7 @@ export function registerHistoryHandlers(): void {
         startedAt: s.startedAt,
         closedAt: s.closedAt ?? null,
         cashierName: userMap.get(s.userId) ?? s.userId,
+        closedByOther: closedByOther(s),
         storeId: s.storeId,
         openingCash: s.openingCash,
         source: s.source,
@@ -613,6 +614,7 @@ export function registerHistoryHandlers(): void {
           startedAt: shift.startedAt,
           closedAt: shift.closedAt ?? null,
           cashierName,
+          closedByOther: closedByOther(shift),
           openingCash: shift.openingCash,
           closingCash: shift.closingCash,
           cashLeft: shift.cashLeft,

@@ -3,7 +3,9 @@ import NumericInput from '../components/NumericInput'
 import BillCountGrid from '../components/BillCountGrid'
 import SumHint from '../components/SumHint'
 import ShiftCloseAmountsForm from '../components/ShiftCloseAmountsForm'
-import { Button } from '../components/ui'
+import { Button, Modal } from '../components/ui'
+import { showAppToast } from '../components/ui/AppToast'
+import { toLocalTime, toVisitDayLabel } from '../lib/datetime'
 import { detectShiftType } from '../lib/detectShiftType'
 import { civilYmd, hoursForDate, storeHoursSourceFromRecord, billLinesTotal, formatBillDenomination } from '@carniceria/shared'
 import { parseSumInput } from '../lib/numericInput'
@@ -18,7 +20,7 @@ import {
   type BillField,
   type BillRowState,
 } from '../lib/billCountUi'
-import type { BillLine, CashHandoverSnapshot, ShiftInfo, ShiftType } from '../types/hw-api'
+import type { BillLine, CashHandoverSnapshot, ShiftInfo, ShiftType, StoreOpenShift } from '../types/hw-api'
 
 interface Props {
   onShiftOpened: (shift: ShiftInfo) => void
@@ -47,7 +49,9 @@ export default function OpenShiftScreen({ onShiftOpened, onCancel, storeId, user
   const [openingCash, setOpeningCash] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
-  const [blockingShift, setBlockingShift] = useState<{ shiftId: string; userName: string } | null>(null)
+  const [blockingShift, setBlockingShift] = useState<StoreOpenShift | null>(null)
+  /** La ventana que avisa del turno ajeno: sale sola al llegar. */
+  const [closingOther, setClosingOther] = useState(false)
   const [checking, setChecking] = useState(true)
   const submittingRef = useRef(false)
   const openingCashTouched = useRef(false)
@@ -66,7 +70,8 @@ export default function OpenShiftScreen({ onShiftOpened, onCancel, storeId, user
     // Si ya empezó a contar o a escribir, no se le pisa.
     if (!amountFromCount.current) setBillRows(billRowsFromLines(snapshot.bills))
     const left = handoverAmount(snapshot)
-    if (!openingCashTouched.current && left !== undefined) setOpeningCash(cashAmountToInput(left))
+    // Sin anotar queda vacío: lo de un turno más viejo ya no vale.
+    if (!openingCashTouched.current) setOpeningCash(left === undefined ? '' : cashAmountToInput(left))
   }
 
   async function checkExistingShift(): Promise<boolean> {
@@ -79,8 +84,8 @@ export default function OpenShiftScreen({ onShiftOpened, onCancel, storeId, user
     }
     const storeShift = await window.hw.getStoreOpenShift()
     if (storeShift.ok && storeShift.data && storeShift.data.userId !== userId) {
-      const ownerName = storeShift.data.userName
-      setBlockingShift({ shiftId: storeShift.data.shiftId, userName: ownerName })
+      setBlockingShift(storeShift.data)
+      setClosingOther(true)
     }
     return false
   }
@@ -144,6 +149,10 @@ export default function OpenShiftScreen({ onShiftOpened, onCancel, storeId, user
 
   async function submitOpen() {
     if (submittingRef.current) return
+    if (blockingShift) {
+      setClosingOther(true)
+      return
+    }
     const cash = parseSumInput(openingCash)
     if (cash === null || cash < 0) {
       setError('Ingresá un monto de cambio inicial válido.')
@@ -175,7 +184,9 @@ export default function OpenShiftScreen({ onShiftOpened, onCancel, storeId, user
         if (result.code === 'SHIFT_ALREADY_OPEN') {
           const storeShift = await window.hw.getStoreOpenShift()
           if (storeShift.ok && storeShift.data) {
-            setBlockingShift({ shiftId: storeShift.data.shiftId, userName: storeShift.data.userName })
+            setError('')
+            setBlockingShift(storeShift.data)
+            setClosingOther(true)
           }
         }
         return
@@ -187,6 +198,18 @@ export default function OpenShiftScreen({ onShiftOpened, onCancel, storeId, user
       submittingRef.current = false
       setLoading(false)
     }
+  }
+
+  async function closeBlockingShift(shift: StoreOpenShift, patch: { cashLeft?: number; withdrawn?: number }): Promise<void> {
+    const r = await window.hw.closeOtherShift({ shiftId: shift.shiftId, ...patch })
+    // Si justo lo cerró otra persona, ya se puede abrir igual.
+    if (!r.ok && r.code !== 'ALREADY_CLOSED') throw new Error(r.error ?? 'No se pudo cerrar el turno.')
+    setBlockingShift(null)
+    setClosingOther(false)
+    setError('')
+    showAppToast(r.ok ? `Turno de ${shift.userName} cerrado` : 'Ese turno ya estaba cerrado')
+    const handoverRes = await window.hw.getCashHandover()
+    if (handoverRes.ok && handoverRes.data) applyHandover(handoverRes.data)
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -209,7 +232,7 @@ export default function OpenShiftScreen({ onShiftOpened, onCancel, storeId, user
       <div className="shrink-0 text-center space-y-1 px-6 pt-5 pb-3 border-b border-line bg-panel">
         <h1 className="text-2xl font-bold">Abrir turno</h1>
         <p className="truncate text-sm text-muted">
-          {handover
+          {handover && previousLeft !== undefined
             ? `Ya está cargado lo que dejó ${handover.fromCashierName}. Si no coincide, corregilo.`
             : 'Escribí con cuánto efectivo arranca la caja.'}
         </p>
@@ -287,21 +310,12 @@ export default function OpenShiftScreen({ onShiftOpened, onCancel, storeId, user
             </div>
 
             {blockingShift && (
-              <ShiftCloseAmountsForm
-                mode="close"
-                submitLabel={`Cerrar el turno de ${blockingShift.userName}`}
-                disabled={checking}
-                onSubmit={async patch => {
-                  const r = await window.hw.closeOtherShift({ shiftId: blockingShift.shiftId, ...patch })
-                  if (!r.ok) throw new Error(r.error ?? 'No se pudo cerrar el turno.')
-                  setBlockingShift(null)
-                  setError('')
-                  const handoverRes = await window.hw.getCashHandover()
-                  if (handoverRes.ok && handoverRes.data) {
-                    applyHandover(handoverRes.data)
-                  }
-                }}
-              />
+              <div className="flex items-center justify-between gap-3 rounded-lg border border-warning/30 bg-warning-soft px-3 py-2.5">
+                <p className="min-w-0 break-words text-sm text-ink">El turno de {blockingShift.userName} sigue abierto.</p>
+                <Button type="button" variant="secondary" size="sm" className="shrink-0" onClick={() => setClosingOther(true)}>
+                  Cerrarlo
+                </Button>
+              </div>
             )}
 
             {error && (
@@ -327,7 +341,6 @@ export default function OpenShiftScreen({ onShiftOpened, onCancel, storeId, user
                 fullWidth
                 size="lg"
                 loading={loading}
-                disabled={!!blockingShift}
               >
                 {loading ? 'Abriendo turno…' : 'Abrir turno'}
               </Button>
@@ -360,6 +373,24 @@ export default function OpenShiftScreen({ onShiftOpened, onCancel, storeId, user
         </form>
       </div>
 
+      {blockingShift && closingOther && (
+        <Modal open onClose={() => setClosingOther(false)} title={`El turno de ${blockingShift.userName} quedó abierto`} size="md">
+          <div className="space-y-4">
+            <div className="space-y-1">
+              <p className="text-sm font-medium text-ink">
+                {`${toVisitDayLabel(blockingShift.startedAt)} · ${blockingShift.shiftType === 'morning' ? 'Mañana' : 'Tarde'} · desde las ${toLocalTime(blockingShift.startedAt)}`}
+              </p>
+              <p className="text-sm text-muted">Cerralo para abrir el tuyo. Lo que no sepas, dejalo vacío.</p>
+            </div>
+            <ShiftCloseAmountsForm
+              mode="close"
+              submitLabel="Cerrar ese turno"
+              onSubmit={patch => closeBlockingShift(blockingShift, patch)}
+              onCancel={() => setClosingOther(false)}
+            />
+          </div>
+        </Modal>
+      )}
     </div>
   )
 }

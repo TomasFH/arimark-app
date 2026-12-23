@@ -1586,6 +1586,15 @@ export interface CashMarginView {
   updatedBy: string | null
 }
 
+/** Turno abierto del local, de quien sea. */
+export interface StoreOpenShift {
+  userId: string
+  shiftId: string
+  userName: string
+  shiftType: ShiftType
+  startedAt: string
+}
+
 export interface HistoryShiftRow {
   id: string
   shiftType: ShiftType
@@ -1593,6 +1602,8 @@ export interface HistoryShiftRow {
   /** Null si el turno sigue abierto. */
   closedAt: string | null
   cashierName: string
+  /** Quién lo cerró, si no fue la cajera del turno. */
+  closedByOther?: string | null
   /** Local del turno. La lista lo muestra cuando el filtro es todos. */
   storeId?: string | null
   /** Null: la ficha no guarda la cantidad. Se cuenta al abrir el turno. */
@@ -1828,6 +1839,8 @@ export interface HistoryShiftDetail {
     startedAt: string
     closedAt: string | null
     cashierName: string
+    /** Quién lo cerró, si no fue la cajera del turno. */
+    closedByOther?: string | null
     openingCash: number
     closingCash: number | null
     /** Null si «quedó» no se escribió. 0 es un dato. Ausente en detalles viejos en caché. */
@@ -2105,7 +2118,7 @@ export interface HwApi {
    * Retorna el turno abierto del local actual (cualquier usuario), o null si no hay ninguno.
    * Solo consulta turnos de fuente 'desktop'. Usado para pre-verificación en OpenShiftScreen.
    */
-  getStoreOpenShift: () => Promise<IpcResult<{ userId: string; shiftId: string; userName: string } | null>>
+  getStoreOpenShift: () => Promise<IpcResult<StoreOpenShift | null>>
 
   /**
    * Retorna el turno abierto del usuario en sesión (cualquier local), o null si no hay ninguno.

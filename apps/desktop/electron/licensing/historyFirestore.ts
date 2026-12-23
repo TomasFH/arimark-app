@@ -24,7 +24,7 @@ import {
   depositPaymentsToJson,
 } from '../lib/depositPayments'
 import { argentinaCivilDay, argentinaEndOfDayIso, argentinaMidnightIso, buildCashHandoverAudit, coerceInjectReason, isSobreAparte, normalizeSurchargePercent, parseBillLines, parseMerchLinesFromUnknown, parseSaleTickets, parseTalonSummary, sobreAparteShown, type SaleLineSource, type SalePriceFlag, type SalePriceOrigin } from '@carniceria/shared'
-import { historyListRowFromFicha } from './historyListRow'
+import { closedByOther, historyListRowFromFicha } from './historyListRow'
 import { parsePartialDeliveries } from '../db/partialDeliveries'
 import { historyVisitLinesFromSnapshots, unpaidArrivalFromIntake } from './historyVisitLines'
 import type {
@@ -44,6 +44,8 @@ interface FsShift {
   storeId: string
   userId: string
   cashierName?: string | null
+  closedByUserId?: string | null
+  closedByName?: string | null
   shiftType: ShiftType
   startedAt: string
   closedAt: string | null
@@ -291,6 +293,7 @@ export async function fetchHistoryShiftsFromFirestore(
       startedAt: s.startedAt,
       closedAt: s.closedAt ?? null,
       cashierName: s.cashierName ?? s.userId,
+      closedByOther: closedByOther(s),
       storeId: s.storeId,
       openingCash: Number(s.openingCash ?? 0),
       source: s.source,
@@ -745,6 +748,7 @@ export async function fetchHistoryShiftDetailFromFirestore(
         startedAt: shift.startedAt,
         closedAt: shift.closedAt ?? null,
         cashierName: shift.cashierName ?? shift.userId,
+        closedByOther: closedByOther(shift),
         openingCash: shift.openingCash,
         closingCash: shift.closingCash,
         cashLeft: shift.cashLeft ?? null,

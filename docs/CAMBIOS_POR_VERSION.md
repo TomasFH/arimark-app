@@ -11,6 +11,8 @@ Empezó con la 0.7.12. Para versiones anteriores, ver Novedades.
 **Nuevo**
 - Caja: ahora se puede dejar una venta en espera y seguir con otra.
 - Caja: si falta asignar un producto, al cobrar te lleva a ese producto.
+- Abrir turno: si quedó abierto el turno de otra cajera, ahora avisa y se cierra ahí.
+- Historial de turnos: ahora dice quién cerró un turno que quedó abierto.
 - Cerrar caja y Abrir turno: ahora se pueden escribir sumas, como 45000+12000.
 - Caja cerrada: la imagen se copia sola para pegarla en WhatsApp.
 - Caja cerrada: ahora dice quién cerró.
@@ -72,6 +74,7 @@ Empezó con la 0.7.12. Para versiones anteriores, ver Novedades.
 - La venta cargada ya no se borra al ir a otra pantalla.
 - Un pago a un proveedor ya no aparece partido en dos.
 - Consultar turno: las ventas ya no se ven por detrás del encabezado.
+- Abrir turno: si no se anotó cuánto quedó, ya no aparece el monto de un turno más viejo.
 - Saldar deuda: ahora se ve cuánto queda debiendo mientras se escribe el pago.
 - Consultar turno: las filas sin nada más para mostrar ya no se abren vacías.
 - Consultar turno: la nota y el concepto ya no aparecen dos veces.

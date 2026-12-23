@@ -137,6 +137,13 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 - **Las ventas ya no se ven por detrás del encabezado.** Antes, al bajar en la lista, las filas asomaban arriba de «Hora, Ítems, Medio…». Ahora quedan tapadas.
 - **En Gastos ya no está la flechita para actualizar.** Se lee al abrir la ventana.
 
+### Turno que quedó abierto
+
+- **Avisa apenas se llega.** Antes, si otra cajera no había cerrado su turno, «Abrir turno» quedaba apagado sin decir por qué. Ahora sale una ventana: «El turno de Amelie quedó abierto», con el día y desde qué hora, y se cierra ahí mismo. Lo que no se sabe se deja vacío.
+- **Se puede dejar para después.** Al tocar «Volver», queda un aviso amarillo. No se puede abrir otro turno encima.
+- **Queda anotado quién lo cerró.** En el Historial de turnos se lee «Quedó abierto: lo cerró Jaz», para entender por qué la caja puede haber dado mal.
+- **Sin monto anotado, el cambio inicial queda vacío.** Antes podía quedar cargado el de un turno más viejo.
+
 ### Registrar gasto
 
 - **Se carga en el orden en que pasa la visita.** Antes iba todo de arriba para abajo y había que desplazarse a medida que se agregaban productos. Ahora, arriba va quién vino; a la izquierda, lo que dejó; a la derecha, cuánto se le entrega.
