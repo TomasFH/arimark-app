@@ -270,7 +270,7 @@ export default function ProviderDebtHistoryModal({ provider, initialStoreId, onC
   const card = (
       <div className={embedded
         ? 'flex h-full min-h-0 flex-col bg-panel'
-        : 'bg-panel rounded-t-2xl sm:rounded-2xl w-full max-w-[960px] shadow-xl flex flex-col max-h-[85vh] border border-line'}>
+        : 'bg-panel rounded-t-2xl sm:rounded-2xl w-full max-w-[calc(60rem*var(--letter))] shadow-xl flex flex-col max-h-[85vh] border border-line'}>
         {/* Header del modal */}
         <div className="flex items-center gap-3 px-4 py-4 border-b border-line shrink-0">
           <div className="w-8 h-8 rounded-full bg-raised flex items-center justify-center text-xs font-bold text-ink shrink-0">
@@ -308,7 +308,7 @@ export default function ProviderDebtHistoryModal({ provider, initialStoreId, onC
                 role="tab"
                 aria-selected={storeFilter === s.storeId}
                 onClick={() => { setStoreFilter(s.storeId); setPage(0) }}
-                className={`shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors truncate max-w-[140px] ${
+                className={`shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors truncate max-w-[calc(8.75rem*var(--letter))] ${
                   storeFilter === s.storeId
                     ? 'bg-accent text-ink'
                     : 'bg-panel text-muted hover:bg-hover hover:text-ink'

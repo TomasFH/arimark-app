@@ -35,7 +35,7 @@ export function ShiftSalesTotals({ sales }: { sales: readonly ShiftSaleRow[] }) 
               {formatARS(tally.cashAmount)}
             </p>
             {tally.cashSales > 0 && (
-              <p className="text-[10px] text-muted">{ventaCountLabel(tally.cashSales)}</p>
+              <p className="text-2xs text-muted">{ventaCountLabel(tally.cashSales)}</p>
             )}
           </div>
           <div className="min-w-0">
@@ -55,7 +55,7 @@ export function ShiftSalesTotals({ sales }: { sales: readonly ShiftSaleRow[] }) 
                 <span className="block truncate text-base font-semibold text-ink" title={formatARS(tally.digitalAmount)}>
                   {formatARS(tally.digitalAmount)}
                 </span>
-                <span className="block text-[10px] text-muted">{ventaCountLabel(tally.digitalSales)}</span>
+                <span className="block text-2xs text-muted">{ventaCountLabel(tally.digitalSales)}</span>
               </button>
             ) : (
               <>
@@ -69,7 +69,7 @@ export function ShiftSalesTotals({ sales }: { sales: readonly ShiftSaleRow[] }) 
             <p className="truncate text-lg font-bold text-ink" title={formatARS(tally.total)}>
               {formatARS(tally.total)}
             </p>
-            <p className="text-[10px] text-muted">{ventaCountLabel(tally.saleCount)}</p>
+            <p className="text-2xs text-muted">{ventaCountLabel(tally.saleCount)}</p>
           </div>
         </div>
         <CollapseReveal open={digitalOpen && tally.digitalAmount > 0}>
@@ -196,7 +196,7 @@ export default function ShiftSalesTable({ sales, error, onReload, onCancelled }:
                     ) : (
                       <>
                         {s.isDebt && (
-                          <span className="mr-1.5 inline-flex rounded-md border border-line bg-app px-1.5 py-0.5 text-[10px] font-medium text-ink">
+                          <span className="mr-1.5 inline-flex rounded-md border border-line bg-app px-1.5 py-0.5 text-2xs font-medium text-ink">
                             Fiado
                           </span>
                         )}
@@ -204,14 +204,14 @@ export default function ShiftSalesTable({ sales, error, onReload, onCancelled }:
                           <span className="text-ink">{summarizePaymentMethods(s.paymentMethods)}</span>
                         )}
                         {s.manualEntry && (
-                          <span className="ml-2 text-[10px] rounded bg-amber-900/50 px-1.5 py-0.5 text-amber-300">manual</span>
+                          <span className="ml-2 text-2xs rounded bg-amber-900/50 px-1.5 py-0.5 text-amber-300">manual</span>
                         )}
                         {saleHasPriceFlag(s) && <SalePriceChangedTag className="ml-2" />}
                       </>
                     )}
                     {apartLabel && (
                       <span
-                        className="ml-2 inline-block max-w-[9.5rem] truncate align-middle text-[10px] text-muted"
+                        className="ml-2 inline-block max-w-[calc(9.5rem*var(--letter))] truncate align-middle text-2xs text-muted"
                         title={apartLabel}
                       >
                         {apartLabel}

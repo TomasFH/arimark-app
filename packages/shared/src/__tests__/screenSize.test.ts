@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { SCREEN_SIZE_IDS, SCREEN_SIZES, stepScreenSize } from '../screenSize'
+import { SCREEN_SIZE_IDS, SCREEN_SIZES, screenSizeFromZoom, stepScreenSize } from '../screenSize'
 
 describe('tamaños de pantalla', () => {
   it('se leen como el zoom que reemplazan (120 / 140 / 165 / 190 %)', () => {
@@ -12,5 +12,14 @@ describe('tamaños de pantalla', () => {
     expect(stepScreenSize('normal', -1)).toBe('small')
     expect(stepScreenSize('xlarge', 1)).toBe('xlarge')
     expect(stepScreenSize('small', -1)).toBe('small')
+  })
+
+  it.each([
+    [0.8, 'small'], [1.2, 'small'], [1.3, 'normal'], [1.4, 'normal'], [1.5, 'normal'],
+    [1.6, 'large'], [1.7, 'large'], [1.8, 'xlarge'], [2, 'xlarge'],
+    // Quedaba anotado al cambiar el tema, sin tocar el zoom.
+    [1, 'normal'],
+  ])('un zoom de %s pasa a %s', (zoom, size) => {
+    expect(screenSizeFromZoom(zoom)).toBe(size)
   })
 })

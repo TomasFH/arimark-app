@@ -104,9 +104,9 @@ export function DebtsTable({
     <table className="w-full table-fixed border-separate border-spacing-0 text-sm">
       <colgroup>
         <col />
-        {showStore && <col className="w-[9.5rem]" />}
-        <col className="w-[8.5rem]" />
-        <col className="w-[10.5rem]" />
+        {showStore && <col className="w-32" />}
+        <col className="w-[calc(8.5rem*var(--letter))]" />
+        <col className="w-[calc(10.5rem*var(--letter))]" />
       </colgroup>
       <thead>
         <tr className="text-left">
@@ -148,7 +148,7 @@ export function DebtsTable({
                     {row.customerName}
                   </button>
                   {overdue && (
-                    <span className="shrink-0 rounded border border-line-strong px-1.5 py-px text-[11px] text-danger">
+                    <span className="shrink-0 rounded border border-line-strong px-1.5 py-px text-2xs text-danger">
                       Vencida
                     </span>
                   )}

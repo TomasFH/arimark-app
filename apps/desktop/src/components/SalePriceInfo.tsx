@@ -22,7 +22,7 @@ const ORIGIN_LABEL: Record<SalePriceOrigin, string> = {
   ticket: 'ticket de balanza',
 }
 
-const TAG_CLASS = 'rounded border border-[color-mix(in_srgb,var(--warning)_35%,transparent)] bg-warning-soft text-warning px-1.5 py-0.5 text-[10px] font-medium'
+const TAG_CLASS = 'rounded border border-[color-mix(in_srgb,var(--warning)_35%,transparent)] bg-warning-soft text-warning px-1.5 py-0.5 text-2xs font-medium'
 
 export function saleHasPriceFlag(sale: { items: readonly { priceFlag?: SalePriceFlag | null }[] }): boolean {
   return sale.items.some(item => item.priceFlag != null)
@@ -45,7 +45,7 @@ export function ItemPriceNote({ item }: { item: PricedItem }) {
   const text = item.priceFlag === 'no_list' || item.listPrice == null
     ? `Sin precio de lista · cobrado ${formatARS(charged)}/${per}${origin}`
     : `Lista ${formatARS(item.listPrice)}/${per} → cobrado ${formatARS(charged)}/${per}${origin}`
-  return <p className="text-[11px] text-warning">{text}</p>
+  return <p className="text-2xs text-warning">{text}</p>
 }
 
 export function SaleNotesLine({ notes }: { notes?: string | null }) {

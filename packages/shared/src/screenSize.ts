@@ -16,6 +16,18 @@ export const SCREEN_SIZES: Record<ScreenSize, { label: string; zoom: number; let
   xlarge: { label: 'Muy grande', zoom: 1.4, letter: 1.36 },
 }
 
+/**
+ * El tamaño más parecido al zoom en porcentaje que usaba la usuaria (1.4 = 140 %).
+ * 100 % es Normal: quedaba anotado al cambiar el tema, sin haber tocado el zoom.
+ */
+export function screenSizeFromZoom(zoom: number): ScreenSize {
+  if (zoom === 1) return DEFAULT_SCREEN_SIZE
+  if (zoom < 1.3) return 'small'
+  if (zoom < 1.55) return 'normal'
+  if (zoom < 1.75) return 'large'
+  return 'xlarge'
+}
+
 /** El tamaño siguiente (+1) o anterior (−1). En las puntas se queda donde está. */
 export function stepScreenSize(size: ScreenSize, step: 1 | -1): ScreenSize {
   return SCREEN_SIZE_IDS[SCREEN_SIZE_IDS.indexOf(size) + step] ?? size

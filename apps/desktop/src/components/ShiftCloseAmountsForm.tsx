@@ -125,7 +125,7 @@ export default function ShiftCloseAmountsForm({
               reasonMissing ? 'border-danger focus:border-danger' : 'border-line focus:border-line-accent'
             }`}
           />
-          <p className={`text-[11px] ${reasonMissing ? 'text-danger' : 'text-subtle'}`}>
+          <p className={`text-2xs ${reasonMissing ? 'text-danger' : 'text-subtle'}`}>
             Contá por qué se corrige el cierre.
           </p>
         </div>

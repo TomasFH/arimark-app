@@ -32,7 +32,7 @@ export function CashStatusWithHistory({
   corrected?: boolean
   size?: 'sm' | 'md'
 }) {
-  const text = size === 'md' ? 'text-sm' : 'text-[11px]'
+  const text = size === 'md' ? 'text-sm' : 'text-2xs'
   if (original && !sameStatus(original, status)) {
     return (
       <span className="inline-flex min-w-0 max-w-full flex-wrap items-center gap-x-1.5 gap-y-1" data-testid="cash-status-history">
@@ -61,7 +61,7 @@ export default function CashStatusBadge({
   size?: 'sm' | 'md'
 }) {
   const text = shiftCashStatusText(status, formatARS)
-  const sizing = size === 'md' ? 'px-2.5 py-1 text-sm' : 'px-1.5 py-0.5 text-[11px]'
+  const sizing = size === 'md' ? 'px-2.5 py-1 text-sm' : 'px-1.5 py-0.5 text-2xs'
   return (
     <span
       className={`inline-flex max-w-full items-center gap-1 whitespace-nowrap rounded-full border font-medium tabular-nums ${sizing} ${TONE[status.kind]}`}

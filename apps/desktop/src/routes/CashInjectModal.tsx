@@ -158,7 +158,7 @@ export default function CashInjectModal({ onCancel, onSaved }: Props) {
         </label>
       </fieldset>
 
-      <div className={`mb-4 grid gap-3 ${isSobre ? 'grid-cols-[minmax(0,1fr)_6rem]' : ''}`}>
+      <div className={`mb-4 grid gap-3 ${isSobre ? 'grid-cols-[minmax(0,1fr)_calc(6rem*var(--letter))]' : ''}`}>
         <div className="min-w-0 space-y-1">
           <label htmlFor="inject-amount" className="block truncate text-sm text-muted">
             {isSobre ? 'Efectivo que deja ($)' : 'Monto ($)'}

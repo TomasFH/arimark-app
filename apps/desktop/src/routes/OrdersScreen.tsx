@@ -830,8 +830,8 @@ export default function OrdersScreen({ isAdmin, onBack, currentShiftId, sessionS
                 section.key === activeDayKey ? 'border-accent bg-accent-soft' : 'border-line bg-panel hover:bg-hover'
               }`}
             >
-              <b className={`text-[13px] font-[650] ${section.late ? 'text-danger-ink' : 'text-ink'}`}>{section.title}</b>
-              <span className="text-[11px] tabular-nums text-muted">
+              <b className={`text-sm font-[650] ${section.late ? 'text-danger-ink' : 'text-ink'}`}>{section.title}</b>
+              <span className="text-2xs tabular-nums text-muted">
                 {section.items.length} pedido{section.items.length === 1 ? '' : 's'}
               </span>
             </button>
@@ -847,7 +847,7 @@ export default function OrdersScreen({ isAdmin, onBack, currentShiftId, sessionS
         </div>
       )}
 
-      <div className="mt-3.5 grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_360px] grid-rows-[minmax(0,1fr)] border-t border-line">
+      <div className="mt-3.5 grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_calc(22.5rem*var(--letter))] grid-rows-[minmax(0,1fr)] border-t border-line">
         <div
           ref={listScrollRef}
           className="relative min-h-0 overflow-y-auto"
@@ -866,7 +866,7 @@ export default function OrdersScreen({ isAdmin, onBack, currentShiftId, sessionS
             <>
               <div
                 data-list-head
-                className={`${ORDER_ROW_GRID} sticky top-0 z-[3] h-[34px] border-b border-line bg-app pl-[25px] pr-5 text-[11px] font-semibold uppercase tracking-[0.04em] text-muted`}
+                className={`${ORDER_ROW_GRID} sticky top-0 z-[3] h-[34px] border-b border-line bg-app pl-[25px] pr-5 text-2xs font-semibold uppercase tracking-[0.04em] text-muted`}
               >
                 <span>Retiro</span><span>Cliente</span><span>Productos</span><span className="text-right">Total</span>
               </div>
@@ -970,15 +970,15 @@ export default function OrdersScreen({ isAdmin, onBack, currentShiftId, sessionS
                               <div className="flex items-center gap-2 min-w-0">
                                 <p className="min-w-0 flex-1 truncate text-xs text-ink" title={line.name}>{line.name}</p>
                                 {line.extra && (
-                                  <span className="shrink-0 text-[10px] font-semibold text-amber-400">Extra</span>
+                                  <span className="shrink-0 text-2xs font-semibold text-amber-400">Extra</span>
                                 )}
                               </div>
                               {line.orderedName ? (
-                                <p className="truncate text-[10px] text-muted" title={`Pedido: ${line.orderedName}`}>
+                                <p className="truncate text-2xs text-muted" title={`Pedido: ${line.orderedName}`}>
                                   Pedido: {line.orderedName}
                                 </p>
                               ) : null}
-                              <p className="truncate text-[10px] text-muted" title={priceLabel}>
+                              <p className="truncate text-2xs text-muted" title={priceLabel}>
                                 {priceLabel}
                                 {line.requestedUnits != null && line.requestedUnits > 0 && (
                                   <> · {line.requestedUnits} u</>
@@ -1014,10 +1014,10 @@ export default function OrdersScreen({ isAdmin, onBack, currentShiftId, sessionS
                                 />
                               )}
                             </div>
-                            <span className="text-[10px] text-muted shrink-0">{line.unit === 'kg' ? 'kg' : 'u'}</span>
+                            <span className="text-2xs text-muted shrink-0">{line.unit === 'kg' ? 'kg' : 'u'}</span>
                           </div>
                           {listPrice != null && (
-                            <p className="text-[10px] text-amber-400">
+                            <p className="text-2xs text-amber-400">
                               La lista de hoy es {formatARS(listPrice)}. El precio de la línea no cambió.
                             </p>
                           )}
@@ -1041,7 +1041,7 @@ export default function OrdersScreen({ isAdmin, onBack, currentShiftId, sessionS
                             <button
                               type="button"
                               onClick={() => beginPriceEdit(idx)}
-                              className="text-[10px] font-semibold text-muted hover:text-ink"
+                              className="text-2xs font-semibold text-muted hover:text-ink"
                             >
                               Cambiar precio
                             </button>

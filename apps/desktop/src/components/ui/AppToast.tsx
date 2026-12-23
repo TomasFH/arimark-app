@@ -161,7 +161,7 @@ export function AppToastHost() {
       onMouseEnter={() => setPaused(true)}
       onMouseMove={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
-      className="pointer-events-none fixed left-1/2 top-3 z-[80] flex w-[min(24rem,calc(100vw-2rem))] -translate-x-1/2 flex-col gap-1.5"
+      className="pointer-events-none fixed left-1/2 top-3 z-[80] flex w-[min(24rem*var(--letter),calc(100vw-2rem))] -translate-x-1/2 flex-col gap-1.5"
     >
       {toasts.map(toast => (
         <ToastCard key={toast.id} toast={toast} paused={paused} onRemove={remove} />

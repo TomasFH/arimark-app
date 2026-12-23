@@ -424,7 +424,7 @@ export default function ValesModal({ onClose, onSaved, storeId, viewerRole, view
         <>
         <div className="min-w-0 flex-1">
           <h2 className="truncate text-base font-semibold tracking-tight text-ink" title="Vales / adelantos">Vales / adelantos</h2>
-          <p className="mt-0.5 truncate text-[10px] text-muted" title={weekLabel}>
+          <p className="mt-0.5 truncate text-2xs text-muted" title={weekLabel}>
             Semana {weekLabel}
           </p>
         </div>
@@ -465,13 +465,13 @@ export default function ValesModal({ onClose, onSaved, storeId, viewerRole, view
                 >
                   <span className="block text-xs font-medium truncate" title={emp.name}>{emp.name}</span>
                   {emp.kind === 'cashier' && (
-                    <span className="block text-[10px] text-subtle">Cajera</span>
+                    <span className="block text-2xs text-subtle">Cajera</span>
                   )}
                   {!emp.active && !valeViewerNames.some(n => namesMatch(emp.name, n)) && (
-                    <span className="block text-[10px] text-subtle">Ficha inactiva</span>
+                    <span className="block text-2xs text-subtle">Ficha inactiva</span>
                   )}
                   {visitorIds.has(emp.id) && (
-                    <span className="block text-[10px] text-subtle">Visitante</span>
+                    <span className="block text-2xs text-subtle">Visitante</span>
                   )}
                 </button>
               )
@@ -488,7 +488,7 @@ export default function ValesModal({ onClose, onSaved, storeId, viewerRole, view
                 <button
                   type="button"
                   onClick={() => setShowVisitors(v => !v)}
-                  className="w-full text-left text-[11px] text-accent hover:text-ink"
+                  className="w-full text-left text-2xs text-accent hover:text-ink"
                 >
                   {showVisitors ? 'Ocultar' : 'Agregar visitante'}
                 </button>
@@ -511,7 +511,7 @@ export default function ValesModal({ onClose, onSaved, storeId, viewerRole, view
                       void loadEmployees(next)
                       setSelectedId(c.id)
                     }}
-                    className="mt-1 w-full truncate rounded-md px-2 py-1 text-left text-[11px] text-ink hover:bg-hover"
+                    className="mt-1 w-full truncate rounded-md px-2 py-1 text-left text-2xs text-ink hover:bg-hover"
                     title={c.name}
                   >
                     {c.name}
@@ -539,7 +539,7 @@ export default function ValesModal({ onClose, onSaved, storeId, viewerRole, view
                   {loadingDetail ? (
                     <p className="text-xs text-muted">Cargando semana…</p>
                   ) : summary ? (
-                    <div className="grid w-[27rem] shrink-0 grid-cols-3 gap-2 text-center">
+                    <div className="grid w-[calc(27rem*var(--letter))] shrink-0 grid-cols-3 gap-2 text-center">
                       <div className="rounded-lg border border-line bg-app px-2 py-1.5">
                         <p className="text-xs text-muted">Sueldo</p>
                         <p className="text-lg font-semibold leading-tight text-ink tabular-nums">{formatARS(summary.weeklyWage)}</p>
@@ -568,7 +568,7 @@ export default function ValesModal({ onClose, onSaved, storeId, viewerRole, view
                           aria-selected={mode === m}
                           onClick={() => { setMode(m); resetForm() }}
                           disabled={saving}
-                          className={`rounded-md py-1.5 text-[11px] font-semibold transition-colors ${
+                          className={`rounded-md py-1.5 text-2xs font-semibold transition-colors ${
                             mode === m ? 'bg-accent text-accent-fg' : 'text-muted hover:bg-hover hover:text-ink'
                           }`}
                         >
@@ -590,7 +590,7 @@ export default function ValesModal({ onClose, onSaved, storeId, viewerRole, view
                             onSubmit={e => { e.preventDefault(); handleAddItem() }}
                           >
                             <div className="relative min-w-0">
-                              <label className="block text-[10px] text-muted mb-1">Producto (nombre o PLU)</label>
+                              <label className="block text-2xs text-muted mb-1">Producto (nombre o PLU)</label>
                               <input
                                 ref={productInputRef}
                                 type="text"
@@ -616,8 +616,8 @@ export default function ValesModal({ onClose, onSaved, storeId, viewerRole, view
                                         onMouseDown={() => handleProductChange(p.id)}
                                         className="w-full px-2 py-1.5 text-left hover:bg-hover transition-colors min-w-0"
                                       >
-                                        <span className="text-[10px] font-bold text-muted mr-1">{p.pluNumber}</span>
-                                        <span className="text-[10px] text-ink truncate" title={p.name}>{p.name}</span>
+                                        <span className="text-2xs font-bold text-muted mr-1">{p.pluNumber}</span>
+                                        <span className="text-2xs text-ink truncate" title={p.name}>{p.name}</span>
                                       </button>
                                     </li>
                                   ))}
@@ -626,7 +626,7 @@ export default function ValesModal({ onClose, onSaved, storeId, viewerRole, view
                             </div>
                             <div className="grid grid-cols-2 gap-2">
                               <div className="min-w-0">
-                                <label className="block text-[10px] text-muted mb-1">
+                                <label className="block text-2xs text-muted mb-1">
                                   {selectedProduct?.unit === 'kg' ? 'Peso (kg)' : 'Cantidad'}
                                 </label>
                                 {selectedProduct?.unit === 'kg' ? (
@@ -650,7 +650,7 @@ export default function ValesModal({ onClose, onSaved, storeId, viewerRole, view
                                 )}
                               </div>
                               <div className="min-w-0">
-                                <label className="block text-[10px] text-muted mb-1">
+                                <label className="block text-2xs text-muted mb-1">
                                   Precio {selectedProduct?.unit === 'kg' ? '$/kg' : '$/u'}
                                 </label>
                                 <NumericInput
@@ -683,7 +683,7 @@ export default function ValesModal({ onClose, onSaved, storeId, viewerRole, view
                                   <div key={d.id} className="flex items-center gap-2 min-w-0">
                                     <div className="min-w-0 flex-1">
                                       <p className="text-xs text-ink truncate" title={d.product.name}>{d.product.name}</p>
-                                      <p className="text-[10px] text-muted">
+                                      <p className="text-2xs text-muted">
                                         {d.product.unit === 'kg'
                                           ? `${d.quantityText} kg × $${d.priceText}/kg`
                                           : `${d.quantityText} u × $${d.priceText}`}
@@ -707,7 +707,7 @@ export default function ValesModal({ onClose, onSaved, storeId, viewerRole, view
                             </div>
                             <div className="mt-1.5 shrink-0 space-y-1 border-t border-line pt-1.5">
                               <div className="flex items-center justify-between">
-                                <p className="text-[10px] text-muted">{draftItems.length} ítem{draftItems.length !== 1 ? 's' : ''}</p>
+                                <p className="text-2xs text-muted">{draftItems.length} ítem{draftItems.length !== 1 ? 's' : ''}</p>
                                 <p className={`tabular-nums ${draftDiscount && draftDiscount.discountAmount > 0 ? 'text-xs text-muted' : 'text-sm font-semibold text-ink'}`}>
                                   Total: {formatARS(draftTotal)}
                                 </p>
@@ -715,11 +715,11 @@ export default function ValesModal({ onClose, onSaved, storeId, viewerRole, view
                               {draftDiscount && draftDiscount.discountAmount > 0 && (
                                 <>
                                   <div className="flex items-center justify-between">
-                                    <p className="text-[10px] text-muted">Descuento de empleado {draftDiscount.percent}%</p>
+                                    <p className="text-2xs text-muted">Descuento de empleado {draftDiscount.percent}%</p>
                                     <p className="text-xs text-muted tabular-nums">−{formatARS(draftDiscount.discountAmount)}</p>
                                   </div>
                                   <div className="flex items-center justify-between">
-                                    <p className="text-[10px] text-muted">Se descuenta del sueldo</p>
+                                    <p className="text-2xs text-muted">Se descuenta del sueldo</p>
                                     <p className="text-sm font-semibold text-ink tabular-nums">{formatARS(draftDiscount.total)}</p>
                                   </div>
                                 </>
@@ -734,7 +734,7 @@ export default function ValesModal({ onClose, onSaved, storeId, viewerRole, view
                     {mode === 'advance' && (
                       <div className="mt-3 min-h-0 flex-1 space-y-2.5">
                         <div>
-                          <label className="block text-[10px] text-muted mb-1">Monto ($)</label>
+                          <label className="block text-2xs text-muted mb-1">Monto ($)</label>
                           <NumericInput
                             value={advanceAmountText}
                             onChange={setAdvanceAmountText}
@@ -744,7 +744,7 @@ export default function ValesModal({ onClose, onSaved, storeId, viewerRole, view
                           />
                         </div>
                         <div>
-                          <label className="block text-[10px] text-muted mb-1">Descripción (opcional)</label>
+                          <label className="block text-2xs text-muted mb-1">Descripción (opcional)</label>
                           <input
                             type="text"
                             value={advanceDescription}
@@ -760,7 +760,7 @@ export default function ValesModal({ onClose, onSaved, storeId, viewerRole, view
 
                     <div className="mt-2 shrink-0 space-y-1">
                       {formError && <p className="text-xs text-danger">{formError}</p>}
-                      <p className="text-[10px] text-subtle">
+                      <p className="text-2xs text-subtle">
                         {mode === 'advance'
                           ? 'Sale efectivo de la caja del turno.'
                           : 'No sale efectivo. Se descuenta del sueldo de la semana.'}
@@ -791,7 +791,7 @@ export default function ValesModal({ onClose, onSaved, storeId, viewerRole, view
                             >
                               <div className="flex items-start gap-3 min-w-0">
                                 <div className="min-w-0 flex-1">
-                                  <p className="flex items-center gap-2 text-[10px] text-muted">
+                                  <p className="flex items-center gap-2 text-2xs text-muted">
                                     <span className={`rounded px-1.5 py-0.5 font-medium ${
                                       v.items && v.items.length > 0 ? 'bg-pay-debit-soft text-pay-debit' : 'bg-pay-credit-soft text-pay-credit'
                                     }`}
@@ -805,7 +805,7 @@ export default function ValesModal({ onClose, onSaved, storeId, viewerRole, view
                                       {v.items.map((item, idx) => (
                                         <li key={idx} className="flex min-w-0 items-baseline gap-2 text-xs text-ink">
                                           <span className="min-w-0 truncate" title={item.productName}>{item.productName}</span>
-                                          <span className="shrink-0 text-[11px] text-muted tabular-nums">
+                                          <span className="shrink-0 text-2xs text-muted tabular-nums">
                                             {item.unit === 'kg' ? `${formatKg3(item.quantity)} × ${formatARS(item.unitPrice)}` : `${item.quantity} u × ${formatARS(item.unitPrice)}`}
                                             {v.items!.length > 1 && ` = ${formatARS(item.subtotal)}`}
                                           </span>
@@ -818,12 +818,12 @@ export default function ValesModal({ onClose, onSaved, storeId, viewerRole, view
                                     </p>
                                   )}
                                   {v.discountPercent != null && v.discountAmount != null && (
-                                    <p className="text-[10px] text-muted">
+                                    <p className="text-2xs text-muted">
                                       Descuento de empleado {v.discountPercent}%: −{formatARS(v.discountAmount)}
                                     </p>
                                   )}
                                   {v.cancelledAt && (
-                                    <p className="text-[10px] text-danger">Anulado</p>
+                                    <p className="text-2xs text-danger">Anulado</p>
                                   )}
                                 </div>
                                 <div className="shrink-0 flex flex-col items-end gap-1">
@@ -833,7 +833,7 @@ export default function ValesModal({ onClose, onSaved, storeId, viewerRole, view
                                       type="button"
                                       onClick={() => void handleCancelVale(v.id)}
                                       disabled={cancellingId === v.id || saving}
-                                      className="text-[10px] text-muted hover:text-danger disabled:opacity-50"
+                                      className="text-2xs text-muted hover:text-danger disabled:opacity-50"
                                     >
                                       {cancellingId === v.id ? 'Anulando…' : 'Anular'}
                                     </button>

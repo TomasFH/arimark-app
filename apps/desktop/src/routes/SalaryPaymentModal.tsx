@@ -682,7 +682,7 @@ export default function SalaryPaymentModal({ onClose, onPaid, isBoss = false }: 
                 : 'La semana queda pendiente.'}
             </p>
             <div className="space-y-1">
-              <label htmlFor="salary-void-reason" className="text-[11px] text-muted">Motivo</label>
+              <label htmlFor="salary-void-reason" className="text-2xs text-muted">Motivo</label>
               <input
                 id="salary-void-reason"
                 ref={voidReasonRef}

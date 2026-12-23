@@ -150,20 +150,20 @@ function HardwareTab({ onLog }: { onLog: (entry: Omit<LogEntry, 'id'>) => void }
     <div className="space-y-3">
       {/* Estado en tiempo real */}
       <div className="rounded-lg bg-raised p-3 space-y-2">
-        <p className="text-[10px] font-bold uppercase tracking-wide text-muted">Estado en vivo</p>
+        <p className="text-2xs font-bold uppercase tracking-wide text-muted">Estado en vivo</p>
         <div className="grid gap-2">
           <div className="rounded bg-panel/60 p-2 space-y-1">
-            <p className="text-[10px] font-semibold text-muted">Balanza KRETZ</p>
+            <p className="text-2xs font-semibold text-muted">Balanza KRETZ</p>
             <StatusDot status={hwStatus.scale} />
-            <p className="text-[10px] text-subtle">Puerto: {config.kretzPort || 'mock'}</p>
+            <p className="text-2xs text-subtle">Puerto: {config.kretzPort || 'mock'}</p>
           </div>
         </div>
       </div>
 
       {/* Detección automática de la balanza */}
       <div className="rounded-lg bg-raised p-3 space-y-2">
-        <p className="text-[10px] font-bold uppercase tracking-wide text-muted">Detectar balanza</p>
-        <p className="text-[10px] text-subtle leading-relaxed">
+        <p className="text-2xs font-bold uppercase tracking-wide text-muted">Detectar balanza</p>
+        <p className="text-2xs text-subtle leading-relaxed">
           Sondea todos los puertos COM y se conecta al que responda. Cerrá iTegra antes de detectar.
         </p>
         <button
@@ -174,7 +174,7 @@ function HardwareTab({ onLog }: { onLog: (entry: Omit<LogEntry, 'id'>) => void }
           {detecting ? 'Detectando…' : 'Detectar balanza automáticamente'}
         </button>
         {detectMsg && (
-          <p className={`text-[10px] ${detectMsg.startsWith('Error') || detectMsg.startsWith('No se detectó') ? 'text-red-400' : 'text-green-400'}`}>
+          <p className={`text-2xs ${detectMsg.startsWith('Error') || detectMsg.startsWith('No se detectó') ? 'text-red-400' : 'text-green-400'}`}>
             {detectMsg}
           </p>
         )}
@@ -182,10 +182,10 @@ function HardwareTab({ onLog }: { onLog: (entry: Omit<LogEntry, 'id'>) => void }
 
       {/* Configuración de hardware */}
       <div className="rounded-lg bg-raised p-3 space-y-2">
-        <p className="text-[10px] font-bold uppercase tracking-wide text-muted">Configurar hardware</p>
+        <p className="text-2xs font-bold uppercase tracking-wide text-muted">Configurar hardware</p>
 
         <div>
-          <label className="text-[10px] text-muted">Puerto KRETZ (ej. COM11; vacío en pnpm dev = mock)</label>
+          <label className="text-2xs text-muted">Puerto KRETZ (ej. COM11; vacío en pnpm dev = mock)</label>
           <input
             type="text"
             value={editPort}
@@ -195,7 +195,7 @@ function HardwareTab({ onLog }: { onLog: (entry: Omit<LogEntry, 'id'>) => void }
           />
         </div>
         {saveMsg && (
-          <p className={`text-[10px] ${saveMsg.startsWith('Error') ? 'text-red-400' : 'text-green-400'}`}>
+          <p className={`text-2xs ${saveMsg.startsWith('Error') ? 'text-red-400' : 'text-green-400'}`}>
             {saveMsg}
           </p>
         )}
@@ -231,15 +231,15 @@ function EventLog({ entries }: { entries: LogEntry[] }) {
 
   return (
     <div className="rounded-lg bg-raised p-2 space-y-1">
-      <p className="text-[10px] font-bold uppercase tracking-wide text-muted mb-1">
+      <p className="text-2xs font-bold uppercase tracking-wide text-muted mb-1">
         Log de eventos ({entries.length})
       </p>
       <div className="h-28 overflow-y-auto space-y-0.5 font-mono">
         {entries.length === 0 && (
-          <p className="text-[10px] text-subtle italic">Sin eventos aún…</p>
+          <p className="text-2xs text-subtle italic">Sin eventos aún…</p>
         )}
         {entries.map(e => (
-          <div key={e.id} className="flex gap-1.5 text-[10px]">
+          <div key={e.id} className="flex gap-1.5 text-2xs">
             <span className="shrink-0 text-subtle">{e.time}</span>
             <span className={`${levelColors[e.level]}`}>{e.message}</span>
           </div>
@@ -282,8 +282,8 @@ function SalesTab({ onLog, onDataChanged, storeId }: { onLog: (entry: Omit<LogEn
   return (
     <div className="space-y-3">
       <div className="rounded-lg bg-raised p-3 space-y-2">
-        <p className="text-[10px] font-bold uppercase tracking-wide text-muted">Ventas ficticias</p>
-        <p className="text-[10px] text-muted leading-relaxed">
+        <p className="text-2xs font-bold uppercase tracking-wide text-muted">Ventas ficticias</p>
+        <p className="text-2xs text-muted leading-relaxed">
           Genera ventas confirmadas en el turno actual usando el catálogo real. Sirve para probar
           la lista de ventas, el balance en efectivo y el cierre de caja. Solo en modo dev.
         </p>
@@ -314,7 +314,7 @@ function SalesTab({ onLog, onDataChanged, storeId }: { onLog: (entry: Omit<LogEn
         </div>
 
         {msg && (
-          <p className={`text-[10px] ${msg.startsWith('Error') ? 'text-red-400' : 'text-green-400'}`}>{msg}</p>
+          <p className={`text-2xs ${msg.startsWith('Error') ? 'text-red-400' : 'text-green-400'}`}>{msg}</p>
         )}
       </div>
       {storeId && <ScreensSampleBlock onLog={onLog} onDataChanged={onDataChanged} storeId={storeId} />}
@@ -350,8 +350,8 @@ function WeekOrdersBlock({ onLog, onDataChanged }: { onLog: (entry: Omit<LogEntr
 
   return (
     <div className="rounded-lg bg-raised p-3 space-y-2">
-      <p className="text-[10px] font-bold uppercase tracking-wide text-muted">Pedidos de la semana</p>
-      <p className="text-[10px] text-muted leading-relaxed">
+      <p className="text-2xs font-bold uppercase tracking-wide text-muted">Pedidos de la semana</p>
+      <p className="text-2xs text-muted leading-relaxed">
         19 pedidos: hoy, mañana, pasado, uno más de esta semana y la que viene, de 3 a 5 por día. Cada clic suma más.
       </p>
       <button
@@ -362,7 +362,7 @@ function WeekOrdersBlock({ onLog, onDataChanged }: { onLog: (entry: Omit<LogEntr
         {busy ? 'Cargando…' : 'Cargar pedidos de la semana'}
       </button>
       {msg && (
-        <p className={`text-[10px] ${msg.startsWith('Error') ? 'text-red-400' : 'text-green-400'}`}>{msg}</p>
+        <p className={`text-2xs ${msg.startsWith('Error') ? 'text-red-400' : 'text-green-400'}`}>{msg}</p>
       )}
     </div>
   )
@@ -398,8 +398,8 @@ function ShiftSampleBlock({ onLog, onDataChanged }: { onLog: (entry: Omit<LogEnt
 
   return (
     <div className="rounded-lg bg-raised p-3 space-y-2">
-      <p className="text-[10px] font-bold uppercase tracking-wide text-muted">Turno de ejemplo</p>
-      <p className="text-[10px] text-muted leading-relaxed">
+      <p className="text-2xs font-bold uppercase tracking-wide text-muted">Turno de ejemplo</p>
+      <p className="text-2xs text-muted leading-relaxed">
         Carga en el turno abierto varios movimientos de cada pestaña de «Consultar turno» (ventas,
         gastos, aportes, efectivo por digital, fiados, señas, vales y entregas parciales), con
         anulados y corregidos. Cada clic suma más. Solo en modo dev.
@@ -412,7 +412,7 @@ function ShiftSampleBlock({ onLog, onDataChanged }: { onLog: (entry: Omit<LogEnt
         {busy ? 'Cargando…' : 'Cargar turno de ejemplo'}
       </button>
       {msg && (
-        <p className={`text-[10px] ${msg.startsWith('Error') ? 'text-red-400' : 'text-green-400'}`}>{msg}</p>
+        <p className={`text-2xs ${msg.startsWith('Error') ? 'text-red-400' : 'text-green-400'}`}>{msg}</p>
       )}
     </div>
   )
@@ -440,8 +440,8 @@ function ScreensSampleBlock({ onLog, onDataChanged, storeId }: { onLog: (entry: 
 
   return (
     <div className="rounded-lg bg-raised p-3 space-y-2">
-      <p className="text-[10px] font-bold uppercase tracking-wide text-muted">Datos para probar pantallas</p>
-      <p className="text-[10px] text-muted leading-relaxed">
+      <p className="text-2xs font-bold uppercase tracking-wide text-muted">Datos para probar pantallas</p>
+      <p className="text-2xs text-muted leading-relaxed">
         Visitas de mercadería con deuda (Mercadería recibida y Proveedores), 18 entregas de sebo,
         12 envíos entre locales (de 1 a 8 productos) y vales de dos empleados. Se cargan como los cargaría una cajera,
         en el turno abierto. Mejor con un jefe (crea local y empleados si faltan). Cada clic suma más.
@@ -454,7 +454,7 @@ function ScreensSampleBlock({ onLog, onDataChanged, storeId }: { onLog: (entry: 
         {busy ? 'Cargando…' : 'Cargar datos para pantallas'}
       </button>
       {report && (
-        <div className="space-y-1 text-[10px]">
+        <div className="space-y-1 text-2xs">
           {report.done.map(line => <p key={line} className="text-green-400">✓ {line}</p>)}
           {report.skipped.map(line => <p key={line} className="text-red-400">✗ {line}</p>)}
         </div>
@@ -488,8 +488,8 @@ function CashStatusSampleBlock({ onLog, onDataChanged }: { onLog: (entry: Omit<L
 
   return (
     <div className="rounded-lg bg-raised p-3 space-y-2">
-      <p className="text-[10px] font-bold uppercase tracking-wide text-muted">Estado de la caja</p>
-      <p className="text-[10px] text-muted leading-relaxed">
+      <p className="text-2xs font-bold uppercase tracking-wide text-muted">Estado de la caja</p>
+      <p className="text-2xs text-muted leading-relaxed">
         7 turnos cerrados de días anteriores: exacto, dentro del margen (faltó y sobró), faltó,
         sobró, sin margen guardado y sin anotar. La nota de cada turno dice qué probar.
       </p>
@@ -501,7 +501,7 @@ function CashStatusSampleBlock({ onLog, onDataChanged }: { onLog: (entry: Omit<L
         {busy ? 'Cargando…' : 'Cargar turnos cerrados'}
       </button>
       {msg && (
-        <p className={`text-[10px] ${msg.startsWith('Error') ? 'text-red-400' : 'text-green-400'}`}>{msg}</p>
+        <p className={`text-2xs ${msg.startsWith('Error') ? 'text-red-400' : 'text-green-400'}`}>{msg}</p>
       )}
     </div>
   )
@@ -537,20 +537,20 @@ export default function DevToolsPanel({ onDataChanged, storeId }: { onDataChange
         onClick={() => setOpen(o => !o)}
         className="flex w-full items-center justify-between px-3 py-2"
       >
-        <span className={`text-[10px] font-bold uppercase tracking-wide ${isSandbox ? 'text-yellow-500' : 'text-orange-400'}`}>
+        <span className={`text-2xs font-bold uppercase tracking-wide ${isSandbox ? 'text-yellow-500' : 'text-orange-400'}`}>
           {envLabel}
         </span>
-        <span className={`text-[10px] ${isSandbox ? 'text-yellow-600' : 'text-orange-600'}`}>
+        <span className={`text-2xs ${isSandbox ? 'text-yellow-600' : 'text-orange-600'}`}>
           {open ? '▲' : '▼'}
         </span>
       </button>
 
       {/* Flota sobre la caja con scroll propio: abrirlo no estira ni corre la pantalla. */}
       {open && createPortal(
-        <div className="fixed bottom-3 right-3 z-30 flex max-h-[80vh] w-[min(27rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-xl border border-line bg-panel shadow-lg">
+        <div className="fixed bottom-3 right-3 z-30 flex max-h-[80vh] w-[min(27rem*var(--letter),calc(100vw-1.5rem))] flex-col overflow-hidden rounded-xl border border-line bg-panel shadow-lg">
           <button
             onClick={() => setOpen(false)}
-            className="flex w-full shrink-0 items-center justify-between border-b border-line px-3 py-2 text-[10px] font-bold uppercase tracking-wide text-ink hover:bg-hover"
+            className="flex w-full shrink-0 items-center justify-between border-b border-line px-3 py-2 text-2xs font-bold uppercase tracking-wide text-ink hover:bg-hover"
           >
             <span>{envLabel}</span>
             <span>Contraer ▼</span>
@@ -560,7 +560,7 @@ export default function DevToolsPanel({ onDataChanged, storeId }: { onDataChange
           <div className="flex gap-1">
             <button
               onClick={() => setTab('hardware')}
-              className={`flex-1 rounded py-1 text-[10px] font-semibold transition-colors ${
+              className={`flex-1 rounded py-1 text-2xs font-semibold transition-colors ${
                 tab === 'hardware'
                   ? 'bg-input text-ink'
                   : 'bg-raised text-muted hover:bg-hover'
@@ -570,7 +570,7 @@ export default function DevToolsPanel({ onDataChanged, storeId }: { onDataChange
             </button>
             <button
               onClick={() => setTab('plus')}
-              className={`flex-1 rounded py-1 text-[10px] font-semibold transition-colors ${
+              className={`flex-1 rounded py-1 text-2xs font-semibold transition-colors ${
                 tab === 'plus'
                   ? 'bg-input text-ink'
                   : 'bg-raised text-muted hover:bg-hover'
@@ -580,7 +580,7 @@ export default function DevToolsPanel({ onDataChanged, storeId }: { onDataChange
             </button>
             <button
               onClick={() => setTab('sales')}
-              className={`flex-1 rounded py-1 text-[10px] font-semibold transition-colors ${
+              className={`flex-1 rounded py-1 text-2xs font-semibold transition-colors ${
                 tab === 'sales'
                   ? 'bg-input text-ink'
                   : 'bg-raised text-muted hover:bg-hover'
@@ -591,7 +591,7 @@ export default function DevToolsPanel({ onDataChanged, storeId }: { onDataChange
             {isSandbox && (
               <button
                 onClick={() => setTab('systel')}
-                className={`flex-1 rounded py-1 text-[10px] font-semibold transition-colors ${
+                className={`flex-1 rounded py-1 text-2xs font-semibold transition-colors ${
                   tab === 'systel'
                     ? 'bg-input text-ink'
                     : 'bg-raised text-muted hover:bg-hover'

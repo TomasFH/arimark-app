@@ -90,7 +90,7 @@ function CorrectionReceiptModal({
             {after == null ? 'Sin dato' : providerBalanceLabel(after)}
           </p>
           {receipt.balanceBefore != null && receipt.balanceBefore !== after && (
-            <p className="mt-1 text-[11px] text-muted">Antes: {providerBalanceLabel(receipt.balanceBefore)}</p>
+            <p className="mt-1 text-2xs text-muted">Antes: {providerBalanceLabel(receipt.balanceBefore)}</p>
           )}
         </>
       }
@@ -357,7 +357,7 @@ export default function MerchVisitCorrectionModal({ intakeId, mode, onClose, onD
                   onChange={setPaidRaw}
                   className="w-full rounded-lg border border-line bg-input px-3 py-2 text-sm text-ink focus:border-line-accent focus:outline-none"
                 />
-                <p className="mt-1 text-[11px] text-subtle">
+                <p className="mt-1 text-2xs text-subtle">
                   {visit.paymentChannel === 'digital'
                     ? 'Se pagó por digital: no mueve la caja.'
                     : 'Si es más que el total, lo de más queda a favor con el proveedor.'}
@@ -375,7 +375,7 @@ export default function MerchVisitCorrectionModal({ intakeId, mode, onClose, onD
                   placeholder="0"
                   className="w-full rounded-lg border border-line bg-input px-3 py-2 text-sm text-ink placeholder:text-muted focus:border-line-accent focus:outline-none disabled:opacity-60"
                 />
-                <p className="mt-1 text-[11px] text-subtle">
+                <p className="mt-1 text-2xs text-subtle">
                   {visit.oldDebtSplit
                     ? 'Se repartió entre los dos locales: para cambiarlo, anulá la visita y cargala de nuevo.'
                     : 'Lo que se le pagó de deuda de visitas anteriores, en este mismo gasto.'}
@@ -430,7 +430,7 @@ export default function MerchVisitCorrectionModal({ intakeId, mode, onClose, onD
               </div>
             )}
             {voiding && visit.oldDebtPaid > 0 && (
-              <p className="text-[11px] text-subtle">El pago de deuda anterior de esta visita queda como está.</p>
+              <p className="text-2xs text-subtle">El pago de deuda anterior de esta visita queda como está.</p>
             )}
           </div>
 
@@ -455,7 +455,7 @@ export default function MerchVisitCorrectionModal({ intakeId, mode, onClose, onD
                 reasonMissing ? 'border-danger focus:border-danger' : 'border-line focus:border-line-accent'
               }`}
             />
-            <p className={`mt-1 text-[11px] ${reasonMissing ? 'text-danger' : 'text-subtle'}`}>
+            <p className={`mt-1 text-2xs ${reasonMissing ? 'text-danger' : 'text-subtle'}`}>
               {voiding ? 'Contá por qué se anula la visita.' : 'Contá por qué se corrige la visita.'}
             </p>
           </div>

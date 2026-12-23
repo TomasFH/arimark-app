@@ -238,7 +238,7 @@ export function ShiftCorrectionModal({
               className={fieldClass(missing === 'amount')}
             />
             {missing === 'amount' && (
-              <p className="mt-1 text-[11px] text-danger">
+              <p className="mt-1 text-2xs text-danger">
                 {action === 'add_sale' ? 'Escribí el total del ticket.' : correcting ? 'Escribí el importe que entró de verdad. Si no entró nada, usá «Anular ingreso».' : 'Escribí cuánto se pagó.'}
               </p>
             )}
@@ -271,7 +271,7 @@ export function ShiftCorrectionModal({
                 </button>
               ))}
             </div>
-            <p className="mt-1 text-[11px] text-subtle">{METHOD_HINT}</p>
+            <p className="mt-1 text-2xs text-subtle">{METHOD_HINT}</p>
           </fieldset>
         )}
 
@@ -292,7 +292,7 @@ export function ShiftCorrectionModal({
             className={fieldClass(missing === 'reason')}
           />
           {missing === 'reason' && (
-            <p className="mt-1 text-[11px] text-danger">Contá por qué se corrige.</p>
+            <p className="mt-1 text-2xs text-danger">Contá por qué se corrige.</p>
           )}
         </div>
 

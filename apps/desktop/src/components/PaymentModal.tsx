@@ -776,7 +776,7 @@ export default function PaymentModal({
       onClose={onClose}
       closeOnEscape={false}
       size="md"
-      className="letter-scale !max-w-[calc(42rem*var(--letter))]"
+      className="!max-w-[calc(42rem*var(--letter))]"
       footer={footer}
       header={(
         <div className="flex min-w-0 flex-1 items-center gap-2">

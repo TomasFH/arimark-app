@@ -467,7 +467,7 @@ function VisitLineEditor({
           {line.name || 'Sin nombre'}
         </p>
         {line.notForSale && (
-          <span className="shrink-0 text-[10px] text-subtle" title="No se vende: suma al total y no crea producto">No se vende</span>
+          <span className="shrink-0 text-2xs text-subtle" title="No se vende: suma al total y no crea producto">No se vende</span>
         )}
         <button type="button" className="shrink-0 text-xs text-muted hover:text-danger" onClick={onRemove}>
           Quitar
@@ -475,7 +475,7 @@ function VisitLineEditor({
       </div>
 
       {duplicate && (
-        <p className="text-[11px] text-muted">Este producto está dos veces. Se recuerda una sola forma.</p>
+        <p className="text-2xs text-muted">Este producto está dos veces. Se recuerda una sola forma.</p>
       )}
 
       <div className="flex flex-wrap gap-1">

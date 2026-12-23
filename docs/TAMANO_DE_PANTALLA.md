@@ -52,7 +52,9 @@ Con «Muy grande», las cajeras leerían como hoy al 190 % y tendrían el lugar 
 1. **Prueba en dos pantallas:** la caja y «Cobrar venta», en los cuatro tamaños, en claro y en oscuro. El desarrollador la aprueba antes de seguir. Si la idea no convence, se cambia acá, no después de tocar todo.
    - **Estado (2026-12-22):** hecho y unido a `pre-1.0`, **idea aprobada por el desarrollador el mismo día**. No se cambió ningún número de la tabla. La letra propia crece solo en la caja y en Cobrar venta (clase `letter-scale`); el resto de la app usa solo el zoom del tamaño. Quien no eligió tamaño sigue con su porcentaje: pasarlo solo a un tamaño, y Normal por defecto, quedan para el paso 3.
 2. **La base:** los tamaños de letra de `tailwind.config.ts` pasan a depender del Tamaño elegido, y los 260 en píxeles fijos pasan a esa escala. Nada de menos de 12 px.
+   - **Estado (2026-12-23):** hecho en la rama `claude/tamano-de-pantalla-d14ee2`, sin unir. La letra crece en toda la app (`--letter`). También crecen los anchos que encierran texto (ventanas, columnas, campos); los márgenes y los íconos no. Un ancho nuevo escrito a mano va `w-[calc(9rem*var(--letter))]`. Los cortes `sm`/`md`/`lg`/`xl` son más altos que los de Tailwind, para que las dos columnas aparezcan solo cuando entran.
 3. **El selector:** Chico / Normal / Grande / Muy grande en Ajustes de la caja y en la tuerca de los jefes, por usuaria. Ctrl + y Ctrl − cambian de tamaño; Ctrl 0 vuelve a Normal. Quien ya tenía zoom arranca en el tamaño más parecido (menos de 130 %, Chico; de 130 % a 150 %, Normal; 160 % y 170 %, Grande; 180 % o más, Muy grande). Quien nunca lo cambió arranca en Normal. El desarrollador también acepta que se reinicien.
+   - **Estado (2026-12-23):** hecho en la misma rama. El porcentaje ya no existe. Quien tenía guardado justo 100 % pasa a Normal, no a Chico: se guardaba solo al cambiar el tema, sin haber tocado el zoom. La pantalla de ingreso sigue en 120 % fijo.
 4. **Pantalla por pantalla,** por grupos, corrigiendo lo que se corte y emparejando letra chica con letra grande:
    - a. Caja, carga manual, Cobrar venta, Fiado.
    - b. Abrir turno, Cerrar caja, Caja cerrada, Consultar turno.
@@ -65,6 +67,8 @@ Con «Muy grande», las cajeras leerían como hoy al 190 % y tendrían el lugar 
 5. **Red de seguridad:** en un monitor chico, si «Muy grande» no entra, baja solo a «Grande».
 
 De los bocetos ya aprobados salen también, en 4a: formas de pago arriba y con color, nota cerrada, y carga manual en una fila.
+
+**Anotado al medir 475 vistas en los cuatro tamaños (2026-12-23), para el paso 4.** En 1920 × 1080 no se corta ningún importe; quedan con puntos suspensivos textos del Resumen en «Muy grande» (tarjeta Medias reses, referencias del círculo de Efectivo y tarjeta). En 1366 × 768, en «Grande» y «Muy grande»: Historial (detalle de la caja), Abrir turno (contador), Catálogo (nombres), Mercadería recibida, Fiados y Empleados. En Proveedores, el texto «Ajuste» casi no se lee en claro: es de antes.
 
 **Cómo se revisa cada pantalla:** los cuatro tamaños, en claro y en oscuro, simulando 1920 × 1080 y 1366 × 768, con listas largas y nombres largos. No se toca ninguna cuenta ni nada que guarde plata.
 

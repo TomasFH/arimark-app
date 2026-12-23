@@ -110,7 +110,7 @@ export function SummarySalesPanel({
   moneyReady: boolean
 }) {
   return (
-    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.7fr)_minmax(17rem,1fr)]">
+    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.7fr)_minmax(calc(17rem*var(--letter)),1fr)]">
       <section className="min-w-0 space-y-3 rounded-xl border border-line bg-panel p-4">
         <h2 className="text-sm font-semibold text-ink">{showHours ? 'Ventas por hora' : 'Ventas por día'}</h2>
         {showHours ? (

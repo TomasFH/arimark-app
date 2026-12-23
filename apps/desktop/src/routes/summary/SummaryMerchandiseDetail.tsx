@@ -47,7 +47,7 @@ function mediaResPriceText(cost: number | null | undefined): string {
 function PieceWeights({ visit }: { visit: MediaResVisit }) {
   if (visit.pieces.length === 0) return <span className="text-sm text-muted">—</span>
   return (
-    <span className="grid grid-cols-[repeat(auto-fill,minmax(2.75rem,1fr))] gap-x-2 rounded-md bg-app px-2 py-1 text-sm leading-6 tabular-nums text-muted">
+    <span className="grid grid-cols-[repeat(auto-fill,minmax(calc(2.75rem*var(--letter)),1fr))] gap-x-2 rounded-md bg-app px-2 py-1 text-sm leading-6 tabular-nums text-muted">
       {visit.pieces.map((piece, index) => (
         <span key={index}>{formatKg3(piece.kg).replace(' kg', '')}</span>
       ))}
@@ -108,8 +108,8 @@ export function PiecesTable({
       className={cx(
         'grid gap-x-4 xl:gap-x-7',
         showPrice
-          ? 'grid-cols-[auto_minmax(6rem,1.3fr)_minmax(6rem,1fr)_auto_minmax(9rem,17rem)_auto_auto]'
-          : 'grid-cols-[auto_minmax(6rem,1.3fr)_minmax(6rem,1fr)_auto_minmax(9rem,17rem)_auto]',
+          ? 'grid-cols-[auto_minmax(calc(6rem*var(--letter)),1.3fr)_minmax(calc(6rem*var(--letter)),1fr)_auto_minmax(calc(9rem*var(--letter)),calc(17rem*var(--letter)))_auto_auto]'
+          : 'grid-cols-[auto_minmax(calc(6rem*var(--letter)),1.3fr)_minmax(calc(6rem*var(--letter)),1fr)_auto_minmax(calc(9rem*var(--letter)),calc(17rem*var(--letter)))_auto]',
       )}
     >
       <div className={HEAD}>

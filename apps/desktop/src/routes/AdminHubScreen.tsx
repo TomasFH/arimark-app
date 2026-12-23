@@ -207,7 +207,7 @@ function GroupTile({ icon, label, description, options, expanded, onToggle }: Gr
               <span className="shrink-0 text-accent">{opt.icon}</span>
               <div className="min-w-0 flex-1">
                 <p className="truncate text-xs font-semibold text-ink" title={opt.label}>{opt.label}</p>
-                <p className="truncate text-[10px] text-muted" title={opt.description}>{opt.description}</p>
+                <p className="truncate text-2xs text-muted" title={opt.description}>{opt.description}</p>
               </div>
               <svg
                 className="ml-auto h-3 w-3 shrink-0 text-subtle transition-colors group-hover:text-muted"

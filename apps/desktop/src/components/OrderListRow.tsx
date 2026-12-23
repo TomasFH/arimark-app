@@ -11,7 +11,7 @@ import {
 import type { OrderRow, OrderStatus } from '../types/hw-api'
 
 /** Rejilla compartida por el encabezado y los renglones de la lista. */
-export const ORDER_ROW_GRID = 'grid grid-cols-[104px_minmax(140px,1fr)_minmax(220px,1.4fr)_104px] items-center gap-3'
+export const ORDER_ROW_GRID = 'grid grid-cols-[calc(6.5rem*var(--letter))_minmax(calc(8.75rem*var(--letter)),1fr)_minmax(calc(13.75rem*var(--letter)),1.4fr)_calc(6.5rem*var(--letter))] items-center gap-3'
 
 const STATUS_LABELS: Record<OrderStatus, string> = {
   pending: 'Pendiente',
@@ -57,9 +57,9 @@ export default function OrderListRow({ order, selected, late, isNew, showReadySt
         selected ? 'border-l-accent bg-accent-soft' : 'border-l-transparent hover:bg-hover'
       } ${order.status === 'cancelled' ? 'opacity-60' : ''} ${isNew ? 'ring-2 ring-inset ring-accent' : ''}`}
     >
-      <div className="text-[13px] tabular-nums text-ink">
+      <div className="text-sm tabular-nums text-ink">
         {when.main}
-        <small className="block text-[11px] leading-tight text-muted">
+        <small className="block text-2xs leading-tight text-muted">
           {late || closed ? shortDateLabel(order.pickupDate) : when.sub}
         </small>
       </div>
@@ -72,7 +72,7 @@ export default function OrderListRow({ order, selected, late, isNew, showReadySt
           </span>
         )}
       </div>
-      <div className="flex min-w-0 items-center gap-2 text-[13px] text-muted" title={allProductsText(order)}>
+      <div className="flex min-w-0 items-center gap-2 text-sm text-muted" title={allProductsText(order)}>
         <span className="min-w-0 break-words">{first}</span>
         {more > 0 && (
           <span className="inline-flex h-5 shrink-0 items-center rounded-full border border-line bg-app px-[7px] text-xs font-medium text-muted">

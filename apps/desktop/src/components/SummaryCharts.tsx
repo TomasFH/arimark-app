@@ -83,7 +83,7 @@ export function SoldDayBars({ bars, caption = 'Vendido por día' }: { bars: Sold
                   }}
                 />
               </div>
-              <span className="w-full truncate text-center text-[10px] font-medium text-muted">{bar.label}</span>
+              <span className="w-full truncate text-center text-2xs font-medium text-muted">{bar.label}</span>
             </div>
           )
         })}

@@ -19,7 +19,7 @@ const ORIGIN_ORDER: ExpenseOrigin[] = ['Mercadería', 'Salario', 'Vale', 'Gasto'
 const PANEL = 'flex max-h-full min-w-0 flex-col rounded-xl border border-line bg-panel p-4'
 const PANEL_SCROLL = 'xl:-mr-2 xl:min-h-0 xl:overflow-y-auto xl:overscroll-contain xl:pr-2 xl:[scrollbar-gutter:stable]'
 
-const EXPENSE_COLS = 'grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_auto_minmax(0,0.9fr)_fit-content(9rem)]'
+const EXPENSE_COLS = 'grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_auto_minmax(0,0.9fr)_fit-content(calc(9rem*var(--letter)))]'
 const EXPENSE_COLS_ONE_STORE = 'grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_auto_minmax(0,1.2fr)]'
 
 function dayLabel(ymd: string): string {
@@ -107,7 +107,7 @@ function FigureButton({
       aria-pressed={selected}
       onClick={onSelect}
       className={cx(
-        'flex h-24 min-w-0 flex-col justify-center rounded-xl border px-4 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
+        'flex h-[calc(6rem*var(--letter))] min-w-0 flex-col justify-center rounded-xl border px-4 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
         selected ? 'border-line-accent bg-accent-soft' : 'border-line bg-panel hover:bg-hover',
       )}
     >
@@ -265,7 +265,7 @@ export function SummaryExpensesPanel({
         </p>
       )}
 
-      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 xl:min-h-[18rem] xl:flex-1 xl:grid-cols-[minmax(0,1fr)_20rem] xl:grid-rows-[minmax(0,1fr)]">
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 xl:min-h-[18rem] xl:flex-1 xl:grid-cols-[minmax(0,1fr)_calc(20rem*var(--letter))] xl:grid-rows-[minmax(0,1fr)]">
         <section aria-labelledby="summary-expense-list" className={PANEL}>
           <div className="mb-3 flex min-w-0 shrink-0 items-baseline gap-2">
             <h2 id="summary-expense-list" className="min-w-0 flex-1 truncate text-base font-semibold text-ink">

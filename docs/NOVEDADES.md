@@ -8,9 +8,10 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 
 ## En preparación
 
-### Tamaño de pantalla (prueba: solo la caja y Cobrar venta)
+### Tamaño de pantalla
 
-- **Se elige un tamaño en lugar de un porcentaje.** Antes, el zoom agrandaba todo, también los espacios, y las pantallas se cortaban. Ahora, en Menú → Ajustes, se elige Chico, Normal, Grande o Muy grande: crece sobre todo la letra. Cada usuaria tiene el suyo en cada PC. Con un tamaño elegido, Ctrl + y Ctrl − pasan al siguiente o al anterior, y Ctrl 0 vuelve a Normal. Quien no elija ninguno sigue con el zoom que tenía.
+- **Se elige un tamaño en lugar de un porcentaje, en toda la app.** Antes, el zoom agrandaba todo, también los espacios, y las pantallas se cortaban. Ahora se elige Chico, Normal, Grande o Muy grande y crece sobre todo la letra. Las cajeras lo cambian en Menú → Ajustes; los jefes, en la tuerca. Cada usuaria tiene el suyo en cada PC. Ctrl + y Ctrl − pasan al siguiente o al anterior, y Ctrl 0 vuelve a Normal.
+- **El zoom que tenía cada una pasa solo al tamaño más parecido.** Por ejemplo, 190 % pasa a Muy grande y 140 %, a Normal. Quien nunca lo cambió arranca en Normal, que se lee como antes al 140 %. La pantalla de ingreso queda igual.
 
 ### Caja
 

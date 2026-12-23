@@ -622,7 +622,7 @@ export default function SummaryScreen({ onBack, onLogout, onOpenDebts }: Props) 
       <div className="mx-auto flex min-h-0 w-full max-w-[1600px] flex-1 flex-col self-center px-6 pb-3 pt-5">
         {/* Un solo renglón: el alto queda para las secciones de abajo. */}
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-              <div className="flex min-w-[16rem] flex-1 items-center gap-2 [&>div]:min-w-0 [&>div]:flex-1">
+              <div className="flex min-w-[calc(16rem*var(--letter))] flex-1 items-center gap-2 [&>div]:min-w-0 [&>div]:flex-1">
                 <label className="shrink-0 text-xs text-muted" htmlFor="summary-store">Local</label>
                 <HistoryStoreSelect
                   id="summary-store"
@@ -631,7 +631,7 @@ export default function SummaryScreen({ onBack, onLogout, onOpenDebts }: Props) 
                   onChange={setStoreId}
                 />
               </div>
-              <div className="flex min-w-[20rem] flex-1 items-center gap-2 [&>div]:min-w-0 [&>div]:flex-1">
+              <div className="flex min-w-[calc(20rem*var(--letter))] flex-1 items-center gap-2 [&>div]:min-w-0 [&>div]:flex-1">
                 <p className="shrink-0 text-xs text-muted">Período</p>
                 <SummaryPeriodPicker pick={pick} onChange={setPick} />
               </div>

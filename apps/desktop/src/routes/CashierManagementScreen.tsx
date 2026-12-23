@@ -75,7 +75,7 @@ export default function CashierManagementScreen({ onBack, embedded = false, onCa
           <h1 className="text-sm font-semibold text-ink truncate">
             {embedded ? 'Cuentas' : 'Gestión de cajeras'}
           </h1>
-          <p className="text-[10px] text-muted mt-0.5">
+          <p className="text-2xs text-muted mt-0.5">
             {embedded ? 'Activar, desactivar y alta de login' : 'Cuentas, locales autorizados y estado'}
           </p>
         </div>

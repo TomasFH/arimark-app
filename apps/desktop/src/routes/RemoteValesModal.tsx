@@ -60,7 +60,7 @@ export default function RemoteValesModal({ onClose }: Props) {
         <div className="flex items-center justify-between gap-2 min-w-0 border-b border-line px-5 py-3">
           <div className="min-w-0 flex-1">
             <h2 className="text-sm font-bold text-ink truncate">Vales (remoto)</h2>
-            <p className="text-[10px] text-muted mt-0.5">Desde Firestore · solo lectura</p>
+            <p className="text-2xs text-muted mt-0.5">Desde Firestore · solo lectura</p>
           </div>
           <ModalCloseButton onClick={onClose} />
         </div>
@@ -140,7 +140,7 @@ export default function RemoteValesModal({ onClose }: Props) {
                     </span>
                   </div>
                   <p className="text-xs text-muted truncate" title={subtitle}>{subtitle}</p>
-                  <p className="text-[10px] text-subtle">{toLocalDateTime(v.paidAt)}</p>
+                  <p className="text-2xs text-subtle">{toLocalDateTime(v.paidAt)}</p>
                 </div>
               )
             })}

@@ -293,7 +293,7 @@ export default function CloseShiftScreen({ onConfirmed, onCancel, storeId, cashi
         {/* Con poco ancho, mientras se cuentan billetes el contador ocupa el lugar del resumen. */}
         <section
           aria-label="Resumen del turno"
-          className={`min-h-0 min-w-0 flex-1 overflow-y-auto p-4 ${showBills ? 'hidden min-[1200px]:block' : ''}`}
+          className={`min-h-0 min-w-0 flex-1 overflow-y-auto p-4 ${showBills ? 'hidden xl:block' : ''}`}
         >
           {loadError ? (
             <p className="text-sm text-danger">{loadError}</p>
@@ -322,7 +322,7 @@ export default function CloseShiftScreen({ onConfirmed, onCancel, storeId, cashi
           <section
             id="close-bill-count"
             aria-label="Contador de billetes"
-            className="min-h-0 min-w-0 flex-1 overflow-y-auto border-l border-line p-4 min-[1200px]:w-[24rem] min-[1200px]:flex-none"
+            className="min-h-0 min-w-0 flex-1 overflow-y-auto border-l border-line p-4 xl:w-[calc(24rem*var(--letter))] xl:flex-none"
           >
             <BillCountGrid
               rows={billRows}
@@ -334,7 +334,7 @@ export default function CloseShiftScreen({ onConfirmed, onCancel, storeId, cashi
           </section>
         )}
 
-        <aside className="flex min-h-0 w-[24rem] shrink-0 flex-col border-l border-line bg-panel xl:w-[26rem]">
+        <aside className="flex min-h-0 w-[calc(24rem*var(--letter))] shrink-0 flex-col border-l border-line bg-panel xl:w-[calc(26rem*var(--letter))]">
           <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-5">
             <div className="space-y-3">
               <h2 className="text-base font-semibold">Entrega o depósito</h2>
@@ -590,7 +590,7 @@ function ClosedRecap({ recap, cashierName, onFinish }: { recap: CloseShiftRecap;
           </div>
         </div>
 
-        <aside className="flex min-h-0 w-80 shrink-0 flex-col border-l border-line bg-panel xl:w-[26rem]">
+        <aside className="flex min-h-0 w-80 shrink-0 flex-col border-l border-line bg-panel xl:w-[calc(26rem*var(--letter))]">
           <div data-capture-fit className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
             <div role="status" className={`rounded-xl px-5 py-4 ${RESULT_TONE[result.kind]}`}>
               {result.kind === 'ok' ? (

@@ -20,7 +20,7 @@ export default function CashDiscountExplanation({ breakdown, onClose }: { breakd
       open
       onClose={onClose}
       title={CASH_DISCOUNT_HELP}
-      className="letter-scale !max-w-[calc(33rem*var(--letter))]"
+      className="!max-w-[calc(33rem*var(--letter))]"
       footer={<Button variant="secondary" onClick={onClose}>Volver</Button>}
     >
       <p className="text-sm text-ink">

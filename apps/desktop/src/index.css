@@ -64,9 +64,7 @@
   --pay-credit-soft: #f7f0e6;
   --overlay: rgba(28, 28, 30, 0.45);
 
-  /* Letra del tamaño de pantalla: la elegida la pone `applyLetterScale`.
-   * `--letter` queda en 1 salvo dentro de `.letter-scale`. */
-  --letter-chosen: 1;
+  /* Letra del tamaño de pantalla: la pone `applyLetterScale`. En el ingreso vale 1. */
   --letter: 1;
 
   /* Estirar alto de modal/sección (no usar para autocomplete). */
@@ -126,11 +124,6 @@
   --pay-credit: #e2b888;
   --pay-credit-soft: rgba(154, 91, 18, 0.32);
   --overlay: rgba(0, 0, 0, 0.6);
-}
-
-/* Zona ya acomodada a los tamaños de pantalla: su letra crece con el tamaño elegido. */
-.letter-scale {
-  --letter: var(--letter-chosen);
 }
 
 /* ---------------------------------------------------------------------------

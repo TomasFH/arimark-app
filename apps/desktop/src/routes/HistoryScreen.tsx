@@ -500,7 +500,7 @@ function ShiftListItem({
         <div className="shrink-0 text-right">
           <div className="flex items-center justify-end gap-1">
             <span
-              className={`whitespace-nowrap rounded-full px-1.5 py-0.5 text-[10px] font-medium ${
+              className={`whitespace-nowrap rounded-full px-1.5 py-0.5 text-2xs font-medium ${
                 isOpen
                   ? 'border border-line-accent bg-accent-soft text-success'
                   : 'border border-line bg-raised text-muted'
@@ -510,7 +510,7 @@ function ShiftListItem({
             </span>
             {shift.source === 'mobile' && (
               <span
-                className="whitespace-nowrap rounded-full border border-line bg-accent-soft px-1.5 py-0.5 text-[10px] font-medium text-accent"
+                className="whitespace-nowrap rounded-full border border-line bg-accent-soft px-1.5 py-0.5 text-2xs font-medium text-accent"
                 title="Cierre hecho en el celular"
               >
                 Móvil
@@ -543,10 +543,10 @@ function TalonListMark({ summary }: { summary: TalonControlSummary | null }) {
   if (!summary) return null
   if (summary.noSale === 0 && summary.doubtful === 0) {
     if (!summary.inProgress) return null
-    return <p className="mt-1 text-[11px] font-medium text-muted" data-testid="talon-list-mark">Talones: en curso</p>
+    return <p className="mt-1 text-2xs font-medium text-muted" data-testid="talon-list-mark">Talones: en curso</p>
   }
   return (
-    <p className="mt-1 text-[11px] font-medium" data-testid="talon-list-mark">
+    <p className="mt-1 text-2xs font-medium" data-testid="talon-list-mark">
       <span className="text-muted">{summary.inProgress ? 'Talones (en curso): ' : 'Talones: '}</span>
       {summary.noSale > 0 && <span className="text-danger">{summary.noSale} sin venta</span>}
       {summary.noSale > 0 && summary.doubtful > 0 && <span className="text-muted"> · </span>}
@@ -759,13 +759,13 @@ function ShiftDetail({
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="text-xs text-muted">{toLocalTime(sale.createdAt)}</span>
                     {sale.status === 'cancelled' && (
-                      <span className="text-[10px] text-muted font-medium line-through">Anulada</span>
+                      <span className="text-2xs text-muted font-medium line-through">Anulada</span>
                     )}
-                    {sale.isDebt && <span className="text-[10px] text-muted font-medium">Fiado</span>}
-                    {sale.manualEntry && <span className="text-[10px] text-muted font-medium">Manual</span>}
+                    {sale.isDebt && <span className="text-2xs text-muted font-medium">Fiado</span>}
+                    {sale.manualEntry && <span className="text-2xs text-muted font-medium">Manual</span>}
                     {sale.status !== 'cancelled' && saleHasPriceFlag(sale) && <SalePriceChangedTag />}
                     {apartLabel && (
-                      <span className="max-w-[11rem] truncate text-[10px] font-medium text-muted" title={apartLabel}>
+                      <span className="max-w-[calc(11rem*var(--letter))] truncate text-2xs font-medium text-muted" title={apartLabel}>
                         {apartLabel}
                       </span>
                     )}
@@ -778,7 +778,7 @@ function ShiftDetail({
                       return (
                         <span
                           key={method}
-                          className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${PAYMENT_CHIP[method] ?? 'bg-raised text-muted'}`}
+                          className={`rounded px-1.5 py-0.5 text-2xs font-medium ${PAYMENT_CHIP[method] ?? 'bg-raised text-muted'}`}
                           title={text}
                         >
                           {text}
@@ -880,7 +880,7 @@ function ShiftDetail({
                 <div className="min-w-0">
                   <div className="flex items-center gap-2 min-w-0">
                     {isInject && (
-                      <span className="shrink-0 text-[10px] font-medium uppercase tracking-wide text-success border border-line-accent rounded px-1.5 py-0.5 truncate max-w-[11rem]" title={injectLabel}>
+                      <span className="shrink-0 text-2xs font-medium uppercase tracking-wide text-success border border-line-accent rounded px-1.5 py-0.5 truncate max-w-[calc(11rem*var(--letter))]" title={injectLabel}>
                         {injectLabel}
                       </span>
                     )}
@@ -888,7 +888,7 @@ function ShiftDetail({
                       {isInject ? (exp.notes?.trim() || injectLabel) : (exp.provider ?? exp.concept ?? '—')}
                     </p>
                     {voided && (
-                      <span className="shrink-0 rounded border border-line px-1.5 py-0.5 text-[10px] text-muted">anulado</span>
+                      <span className="shrink-0 rounded border border-line px-1.5 py-0.5 text-2xs text-muted">anulado</span>
                     )}
                   </div>
                   <div className="flex gap-3 text-xs text-muted min-w-0">

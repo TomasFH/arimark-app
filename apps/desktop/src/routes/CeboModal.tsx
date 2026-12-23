@@ -384,7 +384,7 @@ export default function CeboModal({ onClose }: Props) {
                     {row.notes && (
                       <p className="truncate text-xs text-muted" title={row.notes}>{row.notes}</p>
                     )}
-                    <p className="truncate text-[11px] text-subtle" title={meta}>{meta}</p>
+                    <p className="truncate text-2xs text-subtle" title={meta}>{meta}</p>
                   </div>
                   <div className="w-16 shrink-0">
                     {row.canEdit && (
