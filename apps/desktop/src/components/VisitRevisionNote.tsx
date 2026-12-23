@@ -13,7 +13,7 @@ function whenLabel(iso: string): string {
 export function VisitRevisionBadge({ revision }: { revision: VisitRevisionInfo }) {
   return (
     <span
-      className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${
+      className={`shrink-0 rounded px-1.5 py-0.5 text-2xs font-semibold uppercase tracking-wide ${
         revision.voided ? 'bg-danger/15 text-danger' : 'bg-amber-500/15 text-amber-600'
       }`}
     >

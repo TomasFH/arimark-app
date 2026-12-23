@@ -117,14 +117,14 @@ export function OrdersLaterCalendar({
           highlighted ? 'border-accent bg-accent-soft' : 'border-line bg-panel hover:bg-hover',
         )}
       >
-        <b className="flex items-center gap-1.5 text-[13px] font-[650] text-ink">
+        <b className="flex items-center gap-1.5 text-sm font-[650] text-ink">
           <svg className="h-3.5 w-3.5 text-muted" viewBox="0 0 20 20" fill="none" aria-hidden>
             <rect x="3.25" y="4.25" width="13.5" height="12.5" rx="2.25" stroke="currentColor" strokeWidth="1.5" />
             <path d="M3.5 8.25h13M7 2.75v3M13 2.75v3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
           </svg>
           Más adelante
         </b>
-        <span className="text-[11px] tabular-nums text-muted">
+        <span className="text-2xs tabular-nums text-muted">
           {activeYmd && activeCount != null
             ? `${dayLabel(activeYmd)} · ${activeCount} pedido${activeCount === 1 ? '' : 's'}`
             : `${total} pedido${total === 1 ? '' : 's'}`}
@@ -135,7 +135,7 @@ export function OrdersLaterCalendar({
         <div
           role="dialog"
           aria-label="Días con pedidos más adelante"
-          className="absolute right-0 top-[calc(100%+6px)] z-30 w-[18rem] rounded-xl border border-line bg-panel p-3 shadow-[0_12px_32px_rgba(28,28,30,0.18)]"
+          className="absolute right-0 top-[calc(100%+6px)] z-30 w-[calc(18rem*var(--letter))] rounded-xl border border-line bg-panel p-3 shadow-[0_12px_32px_rgba(28,28,30,0.18)]"
         >
           <div className="flex items-center justify-between">
             <button type="button" aria-label="Mes anterior" disabled={shownIdx <= firstIdx} onClick={() => setViewIdx(shownIdx - 1)} className={navClass}>
@@ -148,7 +148,7 @@ export function OrdersLaterCalendar({
           </div>
           <div className="mt-1 grid grid-cols-7 text-center">
             {WEEKDAYS.map((label, i) => (
-              <span key={i} aria-hidden className="py-1 text-[11px] font-medium text-muted">{label}</span>
+              <span key={i} aria-hidden className="py-1 text-2xs font-medium text-muted">{label}</span>
             ))}
             {grid.map(ymd => {
               const inMonth = ymd.startsWith(prefix)
@@ -179,7 +179,7 @@ export function OrdersLaterCalendar({
                   )}
                 >
                   <span className="text-sm font-semibold tabular-nums">{day}</span>
-                  <span className={cx('text-[10px] tabular-nums', ymd === activeYmd ? 'text-accent-fg' : 'text-muted')}>{count} ped.</span>
+                  <span className={cx('text-2xs tabular-nums', ymd === activeYmd ? 'text-accent-fg' : 'text-muted')}>{count} ped.</span>
                 </button>
               )
             })}

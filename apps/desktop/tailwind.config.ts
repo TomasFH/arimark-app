@@ -2,13 +2,27 @@ import plugin from 'tailwindcss/plugin'
 import type { Config } from 'tailwindcss'
 
 /**
- * Letra que acompaña al tamaño de pantalla. `--letter` vale 1 en toda la app,
- * salvo en las zonas con la clase `letter-scale` (ver index.css).
+ * Letra que acompaña al tamaño de pantalla: `--letter` la pone `applyLetterScale`.
  */
 function letter(rem: number, lineHeight: number | string): [string, { lineHeight: string }] {
   const scaled = (value: number) => `calc(${value}rem * var(--letter, 1))`
   return [scaled(rem), { lineHeight: typeof lineHeight === 'string' ? lineHeight : scaled(lineHeight) }]
 }
+
+/**
+ * Anchos que encierran texto (ventanas, columnas, campos): crecen con la letra,
+ * así entra lo mismo que antes. Los márgenes y los íconos no crecen.
+ * Un ancho escrito a mano va igual: `w-[calc(9rem*var(--letter))]`.
+ */
+function widths(rems: Record<string, number>): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(rems).map(([name, rem]) => [name, `calc(${rem}rem * var(--letter, 1))`]),
+  )
+}
+
+const FIELD_WIDTHS = widths(
+  Object.fromEntries([14, 16, 20, 24, 28, 32, 36, 40, 44, 48, 52, 56, 60, 64, 72, 80, 96].map(step => [step, step / 4])),
+)
 
 const config: Config = {
   content: [
@@ -17,6 +31,9 @@ const config: Config = {
   ],
   theme: {
     extend: {
+      // Más altos que los de Tailwind: la letra ocupa hasta 1,36 veces más y el
+      // ancho de la ventana no lo sabe. Con estos, dos columnas aparecen cuando entran.
+      screens: { sm: '800px', md: '1000px', lg: '1230px', xl: '1500px', '2xl': '1800px' },
       // Los mismos tamaños de Tailwind, por la escala de letra. `2xs` es el mínimo.
       fontSize: {
         '2xs': letter(0.6875, 0.875),
@@ -30,6 +47,12 @@ const config: Config = {
         '4xl': letter(2.25, 2.5),
         '5xl': letter(3, '1'),
       },
+      width: FIELD_WIDTHS,
+      minWidth: FIELD_WIDTHS,
+      maxWidth: widths({
+        xs: 20, sm: 24, md: 28, lg: 32, xl: 36,
+        '2xl': 42, '3xl': 48, '4xl': 56, '5xl': 64, '6xl': 72, '7xl': 80,
+      }),
       colors: {
         // Fallback para pantallas aún no migradas a tokens (theme-pass).
         zinc: {

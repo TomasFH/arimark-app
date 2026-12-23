@@ -49,7 +49,7 @@ function normalize(s: string): string {
 }
 
 const TILE_BASE =
-  'flex h-16 min-w-0 flex-col justify-center rounded-lg border px-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-line-accent'
+  'flex h-[calc(4rem*var(--letter))] min-w-0 flex-col justify-center rounded-lg border px-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-line-accent'
 
 function Chevron({ open }: { open: boolean }) {
   return (
@@ -314,7 +314,7 @@ export default function PluMap({
                   onClick={() => onProductClick?.(p.id)}
                   aria-pressed={targetMode === 'none' ? isSelected : undefined}
                   title={p.name}
-                  className={`h-10 max-w-[16rem] truncate rounded-lg border px-3 text-sm font-medium text-ink transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-line-accent disabled:cursor-default ${
+                  className={`h-10 max-w-[calc(16rem*var(--letter))] truncate rounded-lg border px-3 text-sm font-medium text-ink transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-line-accent disabled:cursor-default ${
                     isSelected ? 'border-line-accent bg-accent-soft' : 'border-line bg-raised hover:bg-hover'
                   } ${dimmed ? 'opacity-40' : ''}`}
                 >
@@ -339,7 +339,7 @@ export default function PluMap({
                   onClick={() => toggleBlock(block.id)}
                   aria-expanded={open}
                   aria-controls={panelId}
-                  className="flex h-14 w-full items-center gap-3 px-4 text-left transition-colors hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-line-accent"
+                  className="flex h-[calc(3.5rem*var(--letter))] w-full items-center gap-3 px-4 text-left transition-colors hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-line-accent"
                 >
                   <Chevron open={open} />
                   <span className="min-w-0 truncate text-sm font-semibold text-ink">{block.label}</span>
@@ -352,7 +352,7 @@ export default function PluMap({
               {open && (
                 <div
                   id={panelId}
-                  className="grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-2 border-t border-line p-3"
+                  className="grid grid-cols-[repeat(auto-fill,minmax(calc(9.5rem*var(--letter)),1fr))] gap-2 border-t border-line p-3"
                 >
                   {buildBlockLayout(block, occupied, { expandedRuns, focus: focusNumber }).map(renderItem)}
                 </div>

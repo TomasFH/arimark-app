@@ -147,18 +147,18 @@ export default function ExpenseListPanel({ initialExpenses = null, onChanged }: 
                       {/* Indicador deuda — verde si ya fue saldada, ámbar si sigue pendiente */}
                       {hasDebtDetail && (
                         debtWasPaid ? (
-                          <span className="shrink-0 text-[10px] text-success bg-success/10 border border-success/30 rounded px-1.5 py-0.5">
+                          <span className="shrink-0 text-2xs text-success bg-success/10 border border-success/30 rounded px-1.5 py-0.5">
                             pagada
                           </span>
                         ) : (
-                          <span className="shrink-0 text-[10px] text-amber-400 bg-amber-950/50 border border-amber-800/40 rounded px-1.5 py-0.5">
+                          <span className="shrink-0 text-2xs text-amber-400 bg-amber-950/50 border border-amber-800/40 rounded px-1.5 py-0.5">
                             deuda
                           </span>
                         )
                       )}
 
                       {voided && (
-                        <span className="shrink-0 text-[10px] text-muted bg-hover border border-line rounded px-1.5 py-0.5">
+                        <span className="shrink-0 text-2xs text-muted bg-hover border border-line rounded px-1.5 py-0.5">
                           anulada
                         </span>
                       )}
@@ -211,7 +211,7 @@ export default function ExpenseListPanel({ initialExpenses = null, onChanged }: 
                                   <span className="text-success font-semibold">{formatARS(e.newDebtAmount)}</span>
                                 </div>
                                 {paidByLabel && (
-                                  <p className="text-[11px] text-success">Pagada por {paidByLabel}</p>
+                                  <p className="text-2xs text-success">Pagada por {paidByLabel}</p>
                                 )}
                               </div>
                             ) : (

@@ -39,7 +39,7 @@ export default function SplitDiscountWarning({ onApply, onClose, ...sale }: Prop
           <ModalCloseButton onClick={onClose} />
         </>
       )}
-      className="letter-scale !max-w-[calc(28rem*var(--letter))]"
+      className="!max-w-[calc(28rem*var(--letter))]"
     >
       <div className="grid grid-cols-2 gap-3">
         <button type="button" onClick={onClose} className={cx(choiceClass, 'border-line bg-raised text-ink hover:bg-hover')}>

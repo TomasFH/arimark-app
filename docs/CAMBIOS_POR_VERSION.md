@@ -22,7 +22,7 @@ Empezó con la 0.7.12. Para versiones anteriores, ver Novedades.
 - Cobro dividido: ahora dice desde cuánto efectivo hay descuento.
 - Cobro dividido: ahora se entiende mejor el descuento por efectivo, y con «?» se ve la cuenta.
 - Cobro dividido: ahora avisa cuánta plata de menos se cobra al poner un descuento a mano, y con «?» explica por qué.
-- Caja: ahora se puede elegir el tamaño (Chico, Normal, Grande o Muy grande). Por ahora, solo en la caja y Cobrar venta.
+- Ahora se puede elegir el tamaño de la app: Chico, Normal, Grande o Muy grande.
 
 **Cambió**
 - Diseño nuevo, más ancho y ordenado: Proveedores, Resumen, Cerrar caja, Caja cerrada, Historial de turnos, Pagar sueldos, Registrar pedido, Empleados, Gestión de locales, Vales, Sebo y Mercadería entre locales.
@@ -34,6 +34,7 @@ Empezó con la 0.7.12. Para versiones anteriores, ver Novedades.
 - Caja: con un ticket sin número de producto, ahora se pone el precio por kilo.
 - Catálogo: «Editar precios y números» va directo a los precios.
 - Control de talones: al volver, sigue donde quedó.
+- El zoom de cada una pasa solo al tamaño más parecido.
 - Caja: los botones van en un renglón y la carga manual, en una fila.
 - Caja: los nombres largos de los productos se leen mejor.
 - Cobrar venta: las formas de pago van arriba, con color, y la nota se abre al tocarla.

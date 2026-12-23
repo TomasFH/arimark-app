@@ -1067,7 +1067,7 @@ export default function AdminScreen({ session, onLogout, onReturnToHub, startInB
                           >
                             {col.label}
                             {sortKey === col.key && (
-                              <span className="text-[10px] text-muted">{sortDir === 'asc' ? '↑' : '↓'}</span>
+                              <span className="text-2xs text-muted">{sortDir === 'asc' ? '↑' : '↓'}</span>
                             )}
                           </button>
                         </th>
@@ -1111,12 +1111,12 @@ export default function AdminScreen({ session, onLogout, onReturnToHub, startInB
                         <span className="flex min-w-0 items-center gap-2">
                           <span className="min-w-0 flex-1 truncate" title={p.name}>{p.name}</span>
                           {bulkMode && p.baseProductId && (
-                            <span className="shrink-0 rounded border border-[color-mix(in_srgb,var(--warning)_35%,transparent)] bg-warning-soft px-1 py-0.5 text-[10px] font-medium text-warning">
+                            <span className="shrink-0 rounded border border-[color-mix(in_srgb,var(--warning)_35%,transparent)] bg-warning-soft px-1 py-0.5 text-2xs font-medium text-warning">
                               oferta
                             </span>
                           )}
                           {catalogPendingLabel(catalogPendingGap(p)) && (
-                            <span className="shrink-0 text-[10px] font-normal text-subtle" title={catalogPendingLabel(catalogPendingGap(p)) ?? undefined}>
+                            <span className="shrink-0 text-2xs font-normal text-subtle" title={catalogPendingLabel(catalogPendingGap(p)) ?? undefined}>
                               {catalogPendingLabel(catalogPendingGap(p))}
                             </span>
                           )}
@@ -1317,14 +1317,14 @@ function CatalogAuditBlock({ productId, storeId, rowBg = 'bg-raised' }: { produc
       {rows.map(row => (
         <div key={row.id} className={`rounded-lg border border-line px-3 py-1.5 ${rowBg}`}>
           <div className="flex items-center gap-2 min-w-0">
-            <span className="shrink-0 text-[10px] font-medium uppercase tracking-wide text-muted">
+            <span className="shrink-0 text-2xs font-medium uppercase tracking-wide text-muted">
               {AUDIT_ACTION_LABELS[row.action] ?? row.action}
             </span>
             <p className="min-w-0 flex-1 truncate text-xs text-ink" title={row.summary}>
               {row.summary}
             </p>
           </div>
-          <p className="text-[10px] text-subtle mt-0.5 truncate" title={`${fmtDate(row.createdAt)} · ${row.actorName}`}>
+          <p className="text-2xs text-subtle mt-0.5 truncate" title={`${fmtDate(row.createdAt)} · ${row.actorName}`}>
             {fmtDate(row.createdAt)} · {row.actorName}
           </p>
         </div>

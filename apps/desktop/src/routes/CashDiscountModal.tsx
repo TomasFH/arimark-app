@@ -227,7 +227,7 @@ export default function CashDiscountModal({ onClose }: Props) {
         <div className="grid gap-6 md:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
           <section aria-labelledby="discount-cash" className="min-w-0">
             <h3 id="discount-cash" className="mb-2 text-sm font-semibold text-ink">Pago en efectivo</h3>
-            <div className="grid grid-cols-[minmax(0,1fr)_7rem] gap-3">
+            <div className="grid grid-cols-[minmax(0,1fr)_calc(7rem*var(--letter))] gap-3">
               <div className="min-w-0 space-y-1">
                 <label htmlFor="cash-min" className="block truncate text-xs text-muted">Ticket desde ($)</label>
                 <NumericInput
@@ -258,7 +258,7 @@ export default function CashDiscountModal({ onClose }: Props) {
           <div className="min-w-0 space-y-5 border-t border-line pt-5 md:border-l md:border-t-0 md:pl-6 md:pt-0">
             <section aria-labelledby="discount-butcher">
               <h3 id="discount-butcher" className="mb-2 text-sm font-semibold text-ink">Vales de empleados</h3>
-              <div className="grid grid-cols-[minmax(0,1fr)_5rem_5rem] gap-3">
+              <div className="grid grid-cols-[minmax(0,1fr)_calc(5rem*var(--letter))_calc(5rem*var(--letter))] gap-3">
                 <div className="min-w-0 space-y-1">
                   <label htmlFor="butcher-vale-min" className="block truncate text-xs text-muted">Vale desde ($)</label>
                   <NumericInput

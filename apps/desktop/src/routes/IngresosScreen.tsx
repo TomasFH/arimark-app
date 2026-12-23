@@ -177,7 +177,7 @@ function DayChevron({ open }: { open: boolean }) {
   )
 }
 
-const VISIT_GRID = 'grid w-full min-w-0 grid-cols-[4.5rem_minmax(0,1.4fr)_minmax(0,0.8fr)_minmax(8.5rem,0.9fr)_minmax(9.5rem,1fr)_minmax(7.5rem,0.8fr)_minmax(8.5rem,0.9fr)] gap-x-4'
+const VISIT_GRID = 'grid w-full min-w-0 grid-cols-[calc(4.5rem*var(--letter))_minmax(0,1.4fr)_minmax(0,0.8fr)_minmax(calc(8.5rem*var(--letter)),0.9fr)_minmax(calc(9.5rem*var(--letter)),1fr)_minmax(calc(7.5rem*var(--letter)),0.8fr)_minmax(calc(8.5rem*var(--letter)),0.9fr)] gap-x-4'
 
 /** Un pago de cero es un dato: se muestra $0. */
 function PaidCell({ paid }: { paid: number }) {
@@ -207,7 +207,7 @@ function DebtCell({ balance, confirmed, strong = false }: { balance: number | nu
     <span className="flex min-w-0 flex-col items-end text-right text-sm tabular-nums">
       <span className={`max-w-full truncate ${tone}`} title={text}>{text}</span>
       {!confirmed && (
-        <span className="max-w-full truncate text-[11px] text-warning" title="Se cargó sin internet: el saldo no estaba confirmado">
+        <span className="max-w-full truncate text-2xs text-warning" title="Se cargó sin internet: el saldo no estaba confirmado">
           sin confirmar
         </span>
       )}
@@ -557,7 +557,7 @@ export default function IngresosScreen({ onBack, onLogout, canPriceMediaRes, foc
                         <DebtCell balance={delivery.debtBefore} confirmed={delivery.debtConfirmed} />
                         <span className="flex min-w-0 flex-col items-end text-right text-sm tabular-nums">
                           {beforeTotal != null && (
-                            <span className="max-w-full truncate text-[11px] text-subtle line-through" title={`Antes: ${formatARS(beforeTotal)}`}>
+                            <span className="max-w-full truncate text-2xs text-subtle line-through" title={`Antes: ${formatARS(beforeTotal)}`}>
                               {formatARS(beforeTotal)}
                             </span>
                           )}

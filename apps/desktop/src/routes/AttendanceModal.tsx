@@ -210,7 +210,7 @@ export default function AttendanceModal({ onClose, storeId }: Props) {
         <div className="flex items-center justify-between gap-2 min-w-0 border-b border-line px-5 py-3">
           <div className="min-w-0 flex-1">
             <h2 className="text-sm font-bold text-ink truncate">Asistencia</h2>
-            <p className="text-[10px] text-muted mt-0.5 truncate" title={dateLabel}>
+            <p className="text-2xs text-muted mt-0.5 truncate" title={dateLabel}>
               {dateLabel}
               {storeName ? ` · ${storeName}` : ' · carniceros del local'}
             </p>
@@ -263,7 +263,7 @@ export default function AttendanceModal({ onClose, storeId }: Props) {
                     {row.name}
                   </p>
                   {row.visitor && (
-                    <span className="shrink-0 rounded-md bg-raised px-1.5 py-0.5 text-[10px] text-muted">
+                    <span className="shrink-0 rounded-md bg-raised px-1.5 py-0.5 text-2xs text-muted">
                       Visitante
                     </span>
                   )}
@@ -282,7 +282,7 @@ export default function AttendanceModal({ onClose, storeId }: Props) {
                             note: selected ? row.note : needsNote(opt.value) ? row.note : '',
                           })
                         }
-                        className={`shrink-0 rounded-lg px-2.5 py-1 text-[11px] font-medium transition-colors border ${
+                        className={`shrink-0 rounded-lg px-2.5 py-1 text-2xs font-medium transition-colors border ${
                           selected
                             ? opt.value === 'absent'
                               ? 'bg-red-700/40 border-red-600 text-danger'
@@ -299,7 +299,7 @@ export default function AttendanceModal({ onClose, storeId }: Props) {
                 </div>
                 {needsNote(row.status) && (
                   <div>
-                    <label className="block text-[10px] text-muted mb-1">
+                    <label className="block text-2xs text-muted mb-1">
                       Nota (opcional)
                     </label>
                     <input

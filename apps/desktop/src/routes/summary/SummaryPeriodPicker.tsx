@@ -294,7 +294,7 @@ function PeriodCalendar({
       id={id}
       role="dialog"
       aria-label="Elegir período"
-      className="absolute left-1/2 top-[calc(100%+6px)] w-[20rem] -translate-x-1/2 rounded-xl border border-line bg-panel p-3 shadow-[0_12px_32px_rgba(28,28,30,0.18)]"
+      className="absolute left-1/2 top-[calc(100%+6px)] w-[calc(20rem*var(--letter))] -translate-x-1/2 rounded-xl border border-line bg-panel p-3 shadow-[0_12px_32px_rgba(28,28,30,0.18)]"
     >
       <div role="radiogroup" aria-label="Ver por" className="grid h-9 grid-cols-3 rounded-lg border border-line bg-app p-0.5">
         {KINDS.map(option => {
@@ -353,7 +353,7 @@ function PeriodCalendar({
       >
         <div role="row" className="grid grid-cols-7">
           {WEEKDAY_HEADERS.map(([short, full]) => (
-            <span key={full} role="columnheader" aria-label={full} className="py-1 text-center text-[11px] font-medium text-muted">
+            <span key={full} role="columnheader" aria-label={full} className="py-1 text-center text-2xs font-medium text-muted">
               {short}
             </span>
           ))}

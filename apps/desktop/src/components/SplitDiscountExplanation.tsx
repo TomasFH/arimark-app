@@ -66,7 +66,7 @@ export default function SplitDiscountExplanation({ onClose, ...sale }: SplitDisc
       open
       onClose={onClose}
       title="¿Por qué cambia el precio?"
-      className="letter-scale !max-w-[calc(38rem*var(--letter))]"
+      className="!max-w-[calc(38rem*var(--letter))]"
       footer={<Button variant="secondary" onClick={onClose}>Volver</Button>}
     >
       <div className="space-y-1.5 text-sm text-muted short:space-y-0">

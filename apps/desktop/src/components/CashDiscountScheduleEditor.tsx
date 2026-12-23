@@ -141,7 +141,7 @@ export default function CashDiscountScheduleEditor({ schedule, onChange }: Props
             })}
           </div>
 
-          <div className="grid grid-cols-[4.5rem_minmax(0,1fr)_5.5rem] items-center gap-x-2 gap-y-1.5">
+          <div className="grid grid-cols-[calc(4.5rem*var(--letter))_minmax(0,1fr)_calc(5.5rem*var(--letter))] items-center gap-x-2 gap-y-1.5">
             <span />
             <span className="text-xs text-muted">Ticket desde ($)</span>
             <span className="text-xs text-muted">%</span>

@@ -75,8 +75,8 @@ function PluResultCard({ plu }: { plu: PluRow }) {
         <span className="font-semibold text-ink">{formattedPrice}</span>
       </div>
       <div className="flex justify-between">
-        <span className="text-muted text-[10px]">Precio raw (diagnóstico)</span>
-        <span className="font-mono text-[10px] text-muted">{plu.price}</span>
+        <span className="text-muted text-2xs">Precio raw (diagnóstico)</span>
+        <span className="font-mono text-2xs text-muted">{plu.price}</span>
       </div>
       <div className="flex justify-between">
         <span className="text-muted">Tipo</span>
@@ -430,7 +430,7 @@ export default function PluManagerPanel() {
               placeholder="ej. ASADO"
               className="mt-1 w-full rounded-lg bg-raised px-3 py-2 text-sm text-ink placeholder:text-subtle focus:outline-none focus:ring-1 focus:ring-accent"
             />
-            <p className="mt-0.5 text-right text-[10px] text-subtle">{pluName.length}/26</p>
+            <p className="mt-0.5 text-right text-2xs text-subtle">{pluName.length}/26</p>
           </div>
 
           {/* Precio */}
@@ -445,7 +445,7 @@ export default function PluManagerPanel() {
               className="mt-1 w-full rounded-lg bg-raised px-3 py-2 text-sm text-ink placeholder:text-subtle focus:outline-none focus:ring-1 focus:ring-accent"
             />
             {pluPrice && parseNumericInput(pluPrice) !== null && (
-              <p className="mt-0.5 text-[10px] text-muted">
+              <p className="mt-0.5 text-2xs text-muted">
                 {formatPesoPreview(pluPrice)}
               </p>
             )}
@@ -464,7 +464,7 @@ export default function PluManagerPanel() {
               <option value={6}>iTegra compatible: 135 bytes — recomendado</option>
               <option value={7}>138 bytes — diagnóstico</option>
             </select>
-            <p className="mt-0.5 text-[10px] text-subtle">
+            <p className="mt-0.5 text-2xs text-subtle">
               La lectura de iTegra mostró campo de 6 dígitos con 1 decimal: $21.000 {'->'} 210000.
             </p>
           </div>

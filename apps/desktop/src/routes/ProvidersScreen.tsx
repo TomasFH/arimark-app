@@ -212,7 +212,7 @@ export default function ProvidersScreen({ onBack, onLogout, onOpenVisit, canMana
             {listUnconfirmed && <UnconfirmedBalanceNotice className="mb-3" />}
             <div className="flex min-h-0 flex-1 gap-4">
               {/* Lista */}
-              <aside className="flex min-h-0 w-[380px] shrink-0 flex-col overflow-hidden rounded-xl border border-line bg-panel">
+              <aside className="flex min-h-0 w-[calc(23.75rem*var(--letter))] shrink-0 flex-col overflow-hidden rounded-xl border border-line bg-panel">
                 <div className="shrink-0 space-y-2 border-b border-line p-3">
                   <input
                     type="search"

@@ -121,7 +121,7 @@ export default function ProviderAccountModal({ total, loading = false, error = n
             }`}
           />
           {providerMissing && (
-            <p className="mt-1 text-[11px] text-danger">Elegí a qué proveedor se le descuenta.</p>
+            <p className="mt-1 text-2xs text-danger">Elegí a qué proveedor se le descuenta.</p>
           )}
           {!selected && matches.length > 0 && (
             <ul className="mt-1 max-h-48 overflow-y-auto rounded-lg border border-line bg-panel">

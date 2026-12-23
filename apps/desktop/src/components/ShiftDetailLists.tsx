@@ -117,13 +117,13 @@ function Chevron({ open }: { open: boolean }) {
 }
 
 function VoidedPill() {
-  return <span className="shrink-0 rounded-full bg-hover px-1.5 py-px text-[10px] font-medium text-subtle">Anulado</span>
+  return <span className="shrink-0 rounded-full bg-hover px-1.5 py-px text-2xs font-medium text-subtle">Anulado</span>
 }
 
 function MethodChip({ method }: { method: DebtPaymentMethod | null }) {
   if (!method) return null
   return (
-    <span className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${METHOD_CHIP[method]}`}>
+    <span className={`rounded px-1.5 py-0.5 text-2xs font-medium ${METHOD_CHIP[method]}`}>
       {METHOD_LABEL[method]}
     </span>
   )
@@ -249,7 +249,7 @@ export function DebtBlocks({ debts, sales, actions }: {
               title={row.customerName}
               time={toLocalTime(row.createdAt)}
               detail={<Truncated text={row.notes} />}
-              aside={<span className="rounded bg-hover px-1.5 py-0.5 text-[10px] font-medium text-muted">
+              aside={<span className="rounded bg-hover px-1.5 py-0.5 text-2xs font-medium text-muted">
                 {row.eventType === 'cancelled' ? 'Cancelado' : 'Reabierto'}
               </span>}
               amount={row.amount}
@@ -275,11 +275,11 @@ export function DepositList({ deposits }: { deposits: readonly HistoryOrderRow[]
                 <span className="shrink-0 tabular-nums">{toLocalTime(dep.createdAt)}</span>
                 <Truncated text={dep.items} />
               </div>
-              {breakdown && <p className="truncate text-[10px] text-muted" title={breakdown}>{breakdown}</p>}
+              {breakdown && <p className="truncate text-2xs text-muted" title={breakdown}>{breakdown}</p>}
             </div>
             <div className="shrink-0 text-right">
               <p className="font-medium tabular-nums text-ink">{formatARS(dep.depositAmount)}</p>
-              {dep.status === 'cancelled' && <p className="text-[10px] text-danger">Pedido anulado</p>}
+              {dep.status === 'cancelled' && <p className="text-2xs text-danger">Pedido anulado</p>}
             </div>
           </li>
         )
@@ -302,7 +302,7 @@ export function ValeList({ vales }: { vales: readonly HistoryValeRow[] }) {
             title={vale.employeeName}
             time={toLocalTime(vale.createdAt)}
             detail={<Truncated text={what} />}
-            aside={vale.cancelledAt ? <span className="text-[10px] text-danger">Anulado</span> : null}
+            aside={vale.cancelledAt ? <span className="text-2xs text-danger">Anulado</span> : null}
             amount={vale.amount}
             struck={Boolean(vale.cancelledAt)}
           />

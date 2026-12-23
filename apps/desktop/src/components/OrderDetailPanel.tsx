@@ -39,7 +39,7 @@ function lineSubtotal(line: BudgetCartLine): number | null {
 }
 
 function SectionTitle({ children }: { children: string }) {
-  return <h4 className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.04em] text-muted">{children}</h4>
+  return <h4 className="mb-1.5 text-2xs font-semibold uppercase tracking-[0.04em] text-muted">{children}</h4>
 }
 
 export default function OrderDetailPanel({
@@ -84,7 +84,7 @@ export default function OrderDetailPanel({
             {order.customerName}
           </h3>
         </div>
-        <p className={`mt-1 text-[13px] ${late ? 'text-danger-ink' : 'text-muted'}`}>
+        <p className={`mt-1 text-sm ${late ? 'text-danger-ink' : 'text-muted'}`}>
           {late ? `Vencido · ${whenParts}` : whenParts.charAt(0).toUpperCase() + whenParts.slice(1)}
         </p>
         {(dueSoon || outsideHours) && (
@@ -149,7 +149,7 @@ export default function OrderDetailPanel({
                 </div>
               )}
               {total > 0 && (
-                <div className="mt-0.5 flex justify-between border-t border-line pt-1.5 text-[17px] font-[650]">
+                <div className="mt-0.5 flex justify-between border-t border-line pt-1.5 text-lg font-[650]">
                   <span>Resta cobrar</span><span>{formatARS(Math.max(0, total - order.depositAmount))}</span>
                 </div>
               )}

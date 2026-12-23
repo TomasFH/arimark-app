@@ -29,7 +29,7 @@ function saleUnitLabel(unit: AdminProductRow['unit']): string {
 
 /** Mismo orden que el catálogo: PLU, nombre, y precio con la unidad en un solo track. */
 const RESULT_ROW =
-  'grid grid-cols-[3.25rem_minmax(0,1fr)_13rem] items-center gap-x-2 min-w-0 rounded-lg px-2.5 py-2'
+  'grid grid-cols-[calc(3.25rem*var(--letter))_minmax(0,1fr)_calc(13rem*var(--letter))] items-center gap-x-2 min-w-0 rounded-lg px-2.5 py-2'
 
 export default function CatalogQuickSearch({ storeId }: Props) {
   const titleId = useId()
@@ -200,7 +200,7 @@ export default function CatalogQuickSearch({ storeId }: Props) {
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="absolute left-1/2 top-[12vh] z-10 flex w-[min(40rem,calc(100%-2rem))] min-w-0 -translate-x-1/2 flex-col overflow-hidden rounded-2xl border border-line bg-panel shadow-[0_12px_40px_rgba(28,28,30,0.16)]"
+        className="absolute left-1/2 top-[12vh] z-10 flex w-[min(40rem*var(--letter),calc(100%-2rem))] min-w-0 -translate-x-1/2 flex-col overflow-hidden rounded-2xl border border-line bg-panel shadow-[0_12px_40px_rgba(28,28,30,0.16)]"
       >
         <div className="flex shrink-0 items-center gap-2 border-b border-line px-4 py-3">
           <h2 id={titleId} className="min-w-0 flex-1 truncate text-base font-semibold tracking-tight text-ink">

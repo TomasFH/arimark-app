@@ -466,7 +466,7 @@ export default function DebtsScreen({ onBack, onLogout, isAdmin = false, initial
         </div>
       )}
 
-      <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(24rem,34rem)]">
+      <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(calc(24rem*var(--letter)),min(34rem*var(--letter),40vw))]">
         {/* Lista */}
         <div className="flex min-h-0 flex-col border-line bg-panel lg:border-r">
           <div className="shrink-0 space-y-3 border-b border-line px-6 py-4">
@@ -662,7 +662,7 @@ export default function DebtsScreen({ onBack, onLogout, isAdmin = false, initial
                   cancelReasonMissing ? 'border-danger focus:border-danger' : 'border-line focus:border-line-accent'
                 }`}
               />
-              <p className={`mt-1 text-[11px] ${cancelReasonMissing ? 'text-danger' : 'text-subtle'}`}>
+              <p className={`mt-1 text-2xs ${cancelReasonMissing ? 'text-danger' : 'text-subtle'}`}>
                 Contá por qué se cancela la deuda.
               </p>
             </div>

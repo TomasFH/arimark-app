@@ -693,7 +693,7 @@ export default function TalonControlModal({
                     <Button size="sm" variant="secondary" onClick={addManual}>Agregar</Button>
                   </div>
                 </div>
-                {manualMissing && <p className="text-right text-[11px] text-danger">Escribí el monto del talón.</p>}
+                {manualMissing && <p className="text-right text-2xs text-danger">Escribí el monto del talón.</p>}
 
                 <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 text-xs" data-testid="talon-counts">
                   <Tally dot="bg-success" value={counts.green} label={counts.green === 1 ? 'verde' : 'verdes'} />
@@ -774,15 +774,15 @@ export default function TalonControlModal({
                           aria-expanded={open}
                           className="flex w-full min-w-0 items-center gap-3 rounded-lg px-3 py-2 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
                         >
-                          <span className="w-[4.5rem] shrink-0 whitespace-nowrap text-xs tabular-nums text-muted">{toLocalTime(sale.createdAt)}</span>
+                          <span className="w-[calc(4.5rem*var(--letter))] shrink-0 whitespace-nowrap text-xs tabular-nums text-muted">{toLocalTime(sale.createdAt)}</span>
                           <span className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
                             <PaymentChips sale={sale} />
-                            {sale.manualEntry && <span className="text-[11px] text-muted">cargada a mano</span>}
-                            {cancelled && <span className="text-[11px] font-medium text-muted">Anulada</span>}
+                            {sale.manualEntry && <span className="text-2xs text-muted">cargada a mano</span>}
+                            {cancelled && <span className="text-2xs font-medium text-muted">Anulada</span>}
                             {!cancelled && saleViews.length > 1 && saleViews.map(view => (
                               <span
                                 key={view.key}
-                                className={`rounded-full px-1.5 py-0.5 text-[10px] font-medium tabular-nums ${TICKET_PILL[viewStates.get(view.key) ?? 'none']}`}
+                                className={`rounded-full px-1.5 py-0.5 text-2xs font-medium tabular-nums ${TICKET_PILL[viewStates.get(view.key) ?? 'none']}`}
                                 title={view.ticketNo != null ? `Ticket ${view.ticketNo}` : 'Sin total escaneado'}
                               >
                                 {formatARS(view.amount)}
@@ -793,7 +793,7 @@ export default function TalonControlModal({
                           {!cancelled && <StateMark state={state} />}
                           <span className="shrink-0 text-right">
                             {(sale.discountAmount ?? 0) > 0 && (
-                              <span className="mr-1.5 text-[11px] tabular-nums text-muted line-through">{formatARS(sale.total + (sale.discountAmount ?? 0))}</span>
+                              <span className="mr-1.5 text-2xs tabular-nums text-muted line-through">{formatARS(sale.total + (sale.discountAmount ?? 0))}</span>
                             )}
                             <span className={`font-mono text-sm font-semibold tabular-nums ${cancelled ? 'text-muted line-through' : 'text-ink'}`}>{formatARS(sale.total)}</span>
                           </span>
@@ -938,7 +938,7 @@ export default function TalonControlModal({
                         <span className="w-24 shrink-0 font-mono tabular-nums text-ink">{formatARS(item.amount)}</span>
                         <span className="min-w-0 flex-1 text-xs text-muted">Venta de las {toLocalTime(item.view.createdAt)}</span>
                         {item.view.manual && (
-                          <span className="shrink-0 rounded-full border border-[color:color-mix(in_srgb,var(--warning)_40%,transparent)] bg-warning-soft px-1.5 py-0.5 text-[10px] font-medium text-warning">
+                          <span className="shrink-0 rounded-full border border-[color:color-mix(in_srgb,var(--warning)_40%,transparent)] bg-warning-soft px-1.5 py-0.5 text-2xs font-medium text-warning">
                             Cargada a mano
                           </span>
                         )}
@@ -1090,16 +1090,16 @@ function Tally({ dot, value, label }: { dot: string; value: number; label: strin
 function LastTag({ tone }: { tone: 'success' | 'warning' | 'danger' }) {
   const cls = tone === 'success' ? 'bg-success text-white' : tone === 'warning' ? 'bg-warning text-panel' : 'bg-danger text-white'
   return (
-    <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${cls}`}>Último talón</span>
+    <span className={`shrink-0 rounded-full px-2 py-0.5 text-2xs font-semibold ${cls}`}>Último talón</span>
   )
 }
 
 function StateMark({ state }: { state: SaleState }) {
   if (state === 'none') return null
-  if (state === 'partial') return <span className="shrink-0 text-[11px] font-medium text-pay-cash">Falta un talón</span>
-  if (state === 'yellow') return <span className="shrink-0 text-[11px] font-medium text-warning">Dudoso</span>
+  if (state === 'partial') return <span className="shrink-0 text-2xs font-medium text-pay-cash">Falta un talón</span>
+  if (state === 'yellow') return <span className="shrink-0 text-2xs font-medium text-warning">Dudoso</span>
   return (
-    <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-medium text-pay-cash">
+    <span className="inline-flex shrink-0 items-center gap-1 text-2xs font-medium text-pay-cash">
       <svg className="h-3.5 w-3.5" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden>
         <path d="M4.5 10.5l3.5 3.5 7.5-8" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
@@ -1114,11 +1114,11 @@ function PaymentChips({ sale }: { sale: HistorySaleRow }) {
   return (
     <>
       {list.map(method => (
-        <span key={method} className={`rounded-full px-1.5 py-0.5 text-[10px] font-medium ${PAYMENT_CHIP[method] ?? 'border border-line bg-raised text-muted'}`}>
+        <span key={method} className={`rounded-full px-1.5 py-0.5 text-2xs font-medium ${PAYMENT_CHIP[method] ?? 'border border-line bg-raised text-muted'}`}>
           {PAYMENT_LABELS[method as SaleMethod] ?? method}
         </span>
       ))}
-      {sale.isDebt && <span className="rounded-full border border-line bg-raised px-1.5 py-0.5 text-[10px] font-medium text-muted">Fiado</span>}
+      {sale.isDebt && <span className="rounded-full border border-line bg-raised px-1.5 py-0.5 text-2xs font-medium text-muted">Fiado</span>}
     </>
   )
 }
@@ -1126,7 +1126,7 @@ function PaymentChips({ sale }: { sale: HistorySaleRow }) {
 function Counter({ label, value, tone }: { label: string; value: number; tone: string }) {
   return (
     <div className="rounded-lg border border-line bg-raised px-2 py-2">
-      <dt className="text-[11px] text-muted">{label}</dt>
+      <dt className="text-2xs text-muted">{label}</dt>
       <dd className={`text-xl font-semibold tabular-nums ${tone}`}>{value}</dd>
     </div>
   )

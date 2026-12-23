@@ -89,7 +89,7 @@ export default function PaymentReceipt({
                   </span>
                   <span className="shrink-0 text-right">
                     {item.aside && (
-                      <span className="block text-[10px] text-subtle" title={item.aside}>{item.aside}</span>
+                      <span className="block text-2xs text-subtle" title={item.aside}>{item.aside}</span>
                     )}
                     {item.qty ? (
                       <span className="block tabular-nums text-sm text-muted" title={item.qty}>
@@ -112,7 +112,7 @@ export default function PaymentReceipt({
           {result}
         </div>
 
-        <p className="border-t border-dashed border-line pt-4 text-center text-[11px] leading-relaxed text-muted">
+        <p className="border-t border-dashed border-line pt-4 text-center text-2xs leading-relaxed text-muted">
           Registrado digitalmente · Guardado en el sistema
         </p>
       </div>

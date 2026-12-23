@@ -157,7 +157,7 @@ export default function ProductsListModal({ storeId, storeName, onClose, onOpenF
         <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-3">
           <div className="min-w-0 flex-1">
             <h2 className="text-sm font-bold text-ink">Catálogo de productos</h2>
-            <p className="text-[10px] text-muted mt-0.5 truncate" title={storeName ?? undefined}>
+            <p className="text-2xs text-muted mt-0.5 truncate" title={storeName ?? undefined}>
               {sorted.length} producto{sorted.length !== 1 ? 's' : ''}
               {storeName ? ` · ${storeName}` : ''}
             </p>
@@ -280,7 +280,7 @@ export default function ProductsListModal({ storeId, storeName, onClose, onOpenF
                               <span className="min-w-0 flex-1 truncate" title={p.name}>{p.name}</span>
                               {catalogPendingLabel(catalogPendingGap(p)) && (
                                 <span
-                                  className="shrink-0 text-[10px] text-subtle"
+                                  className="shrink-0 text-2xs text-subtle"
                                   title={catalogPendingLabel(catalogPendingGap(p)) ?? undefined}
                                 >
                                   {catalogPendingLabel(catalogPendingGap(p))}
@@ -321,7 +321,7 @@ export default function ProductsListModal({ storeId, storeName, onClose, onOpenF
                             <button
                               type="button"
                               onClick={() => setEditProduct(p)}
-                              className="rounded px-1.5 py-0.5 text-[11px] text-ink hover:bg-hover hover:text-ink"
+                              className="rounded px-1.5 py-0.5 text-2xs text-ink hover:bg-hover hover:text-ink"
                             >
                               Editar
                             </button>
@@ -337,7 +337,7 @@ export default function ProductsListModal({ storeId, storeName, onClose, onOpenF
         </div>
 
         <div className="border-t border-line px-5 py-2">
-          <p className="text-[10px] text-subtle">
+          <p className="text-2xs text-subtle">
             Los cambios de precio aplican al próximo ítem del ticket, no a lo que ya está cargado.
             Tras actualizar precios, usá «Cargar en balanza» en esta misma pantalla.
           </p>

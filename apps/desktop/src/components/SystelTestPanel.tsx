@@ -27,9 +27,9 @@ function loadSaved(): Saved {
   return { port: '', address: '20', sector: '2' }
 }
 
-const input = 'w-full rounded border border-line bg-input px-2 py-1 text-[11px] text-ink focus:border-line-accent focus:outline-none'
-const button = 'w-full rounded bg-raised px-2 py-1.5 text-left text-[11px] font-semibold text-ink hover:bg-hover disabled:opacity-50'
-const label = 'block text-[10px] text-muted'
+const input = 'w-full rounded border border-line bg-input px-2 py-1 text-2xs text-ink focus:border-line-accent focus:outline-none'
+const button = 'w-full rounded bg-raised px-2 py-1.5 text-left text-2xs font-semibold text-ink hover:bg-hover disabled:opacity-50'
+const label = 'block text-2xs text-muted'
 
 function money(value: number): string {
   return `$${value.toLocaleString('es-AR')}`
@@ -150,8 +150,8 @@ export default function SystelTestPanel() {
   }
 
   return (
-    <div className="space-y-3 text-[11px]">
-      <p className="text-[10px] text-muted">
+    <div className="space-y-3 text-2xs">
+      <p className="text-2xs text-muted">
         Cerrá la app instalada y el programa de Systel antes de probar: si alguno tiene el COM abierto, acá no anda.
       </p>
 
@@ -172,7 +172,7 @@ export default function SystelTestPanel() {
               ))}
             </select>
           </div>
-          <button type="button" className="rounded bg-raised px-2 py-1 text-[10px] text-ink hover:bg-hover" onClick={() => { void refreshPorts() }}>
+          <button type="button" className="rounded bg-raised px-2 py-1 text-2xs text-ink hover:bg-hover" onClick={() => { void refreshPorts() }}>
             Actualizar
           </button>
         </div>
@@ -194,7 +194,7 @@ export default function SystelTestPanel() {
       </div>
 
       <fieldset className="space-y-1.5 rounded border border-line p-2">
-        <legend className="px-1 text-[10px] text-muted">3. PLU de prueba</legend>
+        <legend className="px-1 text-2xs text-muted">3. PLU de prueba</legend>
         <div className="flex gap-1.5">
           <div className="w-16">
             <label className={label} htmlFor="systel-plu">PLU</label>
@@ -215,7 +215,7 @@ export default function SystelTestPanel() {
             <input id="systel-code" className={input} inputMode="numeric" value={plu.pluCode} onChange={e => setPlu(prev => ({ ...prev, pluCode: e.target.value }))} />
           </div>
         </div>
-        <div className="flex gap-3 text-[11px] text-ink">
+        <div className="flex gap-3 text-2xs text-ink">
           <label className="flex items-center gap-1">
             <input type="radio" name="systel-sale" checked={plu.saleType === 'weighed'} onChange={() => setPlu(prev => ({ ...prev, saleType: 'weighed' }))} />
             Pesable
@@ -236,25 +236,25 @@ export default function SystelTestPanel() {
         <button type="button" className={`${button} flex-1`} disabled={busy} onClick={readPlu}>Leer PLU (sin escribir)</button>
       </div>
 
-      {busy && <p className="text-[11px] text-muted">Hablando con la balanza…</p>}
+      {busy && <p className="text-2xs text-muted">Hablando con la balanza…</p>}
       {summary && (
-        <p role="status" className={`rounded px-2 py-1.5 text-[11px] ${summary.ok ? 'bg-raised text-ink' : 'bg-raised text-danger'}`}>
+        <p role="status" className={`rounded px-2 py-1.5 text-2xs ${summary.ok ? 'bg-raised text-ink' : 'bg-raised text-danger'}`}>
           {summary.text}
         </p>
       )}
 
       <div className="space-y-1">
         <div className="flex items-center justify-between">
-          <span className="text-[10px] text-muted">Registro</span>
+          <span className="text-2xs text-muted">Registro</span>
           <span className="flex gap-2">
-            <button type="button" className="text-[10px] text-muted hover:text-ink" onClick={() => { void copyLog() }}>Copiar</button>
-            <button type="button" className="text-[10px] text-muted hover:text-ink" onClick={() => setLines([])}>Limpiar</button>
+            <button type="button" className="text-2xs text-muted hover:text-ink" onClick={() => { void copyLog() }}>Copiar</button>
+            <button type="button" className="text-2xs text-muted hover:text-ink" onClick={() => setLines([])}>Limpiar</button>
           </span>
         </div>
-        <pre className="max-h-64 overflow-auto whitespace-pre-wrap break-all rounded bg-app p-2 font-mono text-[10px] leading-snug text-ink">
+        <pre className="max-h-64 overflow-auto whitespace-pre-wrap break-all rounded bg-app p-2 font-mono text-2xs leading-snug text-ink">
           {lines.length > 0 ? lines.join('\n') : 'Todavía no se habló con la balanza.'}
         </pre>
-        {logFile && <p className="break-all text-[10px] text-muted">También queda en {logFile}</p>}
+        {logFile && <p className="break-all text-2xs text-muted">También queda en {logFile}</p>}
       </div>
     </div>
   )

@@ -69,7 +69,7 @@ function KindButton({
       aria-pressed={selected}
       onClick={onSelect}
       className={cx(
-        'flex h-24 w-full min-w-0 flex-col justify-center rounded-xl border px-4 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
+        'flex h-[calc(6rem*var(--letter))] w-full min-w-0 flex-col justify-center rounded-xl border px-4 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
         selected ? 'border-line-accent bg-accent-soft' : 'border-line bg-panel hover:bg-hover',
       )}
     >
@@ -192,7 +192,7 @@ export function SummaryMerchandisePanel({
   return (
     <div className="space-y-4">
       <div className="space-y-4">
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] gap-3" aria-label="Tipo de mercadería">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(calc(8.5rem*var(--letter)),1fr))] gap-3" aria-label="Tipo de mercadería">
           {cards.map(card => (
             <KindButton
               key={card.kind}

@@ -132,7 +132,7 @@ export default function ShiftInjectList({ kind, onChanged, renderHeader, listCla
                   {note && <> · <span>{note}</span></>}
                 </span>
                 {status && (
-                  <span className={`shrink-0 rounded-full px-1.5 py-px text-[10px] font-medium ${voided ? 'bg-hover text-subtle' : 'bg-accent-soft text-accent'}`}>
+                  <span className={`shrink-0 rounded-full px-1.5 py-px text-2xs font-medium ${voided ? 'bg-hover text-subtle' : 'bg-accent-soft text-accent'}`}>
                     {status}
                   </span>
                 )}

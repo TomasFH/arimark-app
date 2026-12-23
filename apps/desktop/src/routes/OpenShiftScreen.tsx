@@ -218,7 +218,7 @@ export default function OpenShiftScreen({ onShiftOpened, onCancel, storeId, user
       <div className="flex-1 min-h-0 overflow-y-auto [scrollbar-gutter:stable]">
         <form
           onSubmit={handleSubmit}
-          className="mx-auto grid w-full max-w-5xl grid-cols-1 items-stretch gap-4 p-4 md:grid-cols-[minmax(16rem,22rem)_minmax(0,1fr)] md:gap-x-6 md:p-5"
+          className="mx-auto grid w-full max-w-5xl grid-cols-1 items-stretch gap-4 p-4 md:grid-cols-[minmax(calc(16rem*var(--letter)),calc(22rem*var(--letter)))_minmax(0,1fr)] md:gap-x-6 md:p-5"
         >
           <div className="flex h-full min-w-0 flex-col gap-4 rounded-xl border border-line bg-raised p-5">
             <div className="space-y-2">

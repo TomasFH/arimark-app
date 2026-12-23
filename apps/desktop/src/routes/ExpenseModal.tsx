@@ -674,7 +674,7 @@ export default function ExpenseModal({ onRegistered, onSaved, onCancel, onDraftC
               <p className="text-xs font-semibold text-success uppercase tracking-wide">{storeLabel}</p>
               <p className="text-2xl font-bold text-success mt-1">Sin deuda</p>
               {receipt.creditApplied > 0 && (
-                <p className="text-[11px] text-success mt-1 leading-relaxed">
+                <p className="text-2xs text-success mt-1 leading-relaxed">
                   La visita de {formatARS(receipt.visitTotal)} no quedó en deuda porque se aplicó
                   saldo a favor de {formatARS(receipt.creditApplied)}
                   {receipt.totalDelivered > 0
@@ -689,12 +689,12 @@ export default function ExpenseModal({ onRegistered, onSaved, onCancel, onDraftC
               <p className="text-xs font-semibold text-amber-700 uppercase tracking-wide">{storeLabel}</p>
               <p className="text-2xl font-bold text-amber-600 mt-1">{formatARS(receipt.finalBalance)}</p>
               {receipt.newDebt > 0 && receipt.previousBalance > 0 && receipt.newDebt !== receipt.finalBalance && (
-                <p className="text-[11px] text-amber-600/80 mt-0.5">
+                <p className="text-2xs text-amber-600/80 mt-0.5">
                   De esta visita: {formatARS(receipt.newDebt)}
                 </p>
               )}
               {receipt.creditApplied > 0 && (
-                <p className="text-[11px] text-success mt-1">
+                <p className="text-2xs text-success mt-1">
                   Ya se descontó saldo a favor de {formatARS(receipt.creditApplied)}
                 </p>
               )}
@@ -935,7 +935,7 @@ export default function ExpenseModal({ onRegistered, onSaved, onCancel, onDraftC
             </ul>
           </SuggestPopover>
           {showVisitFields && (
-            <p className="min-h-[1rem] text-[11px] text-muted" aria-live="polite">
+            <p className="min-h-[1rem] text-2xs text-muted" aria-live="polite">
               {loadingDebt ? 'Consultando deuda…' : null}
             </p>
           )}
@@ -948,7 +948,7 @@ export default function ExpenseModal({ onRegistered, onSaved, onCancel, onDraftC
               <span className="shrink-0 text-sm font-bold tabular-nums text-danger">{formatARS(previousDebt)}</span>
             </div>
             {isAdminAdjustNote(providerDebt?.lastEventNotes) && (
-              <p className="mt-1 text-[11px] text-ink/80" title={providerDebt?.lastEventNotes ?? undefined}>
+              <p className="mt-1 text-2xs text-ink/80" title={providerDebt?.lastEventNotes ?? undefined}>
                 {providerDebt?.lastEventNotes}
               </p>
             )}
@@ -964,7 +964,7 @@ export default function ExpenseModal({ onRegistered, onSaved, onCancel, onDraftC
               <span className="shrink-0 text-sm font-bold tabular-nums text-success">{formatARS(previousCredit)}</span>
             </div>
             {isAdminAdjustNote(providerDebt?.lastEventNotes) && (
-              <p className="mt-1 text-[11px] text-ink/80" title={providerDebt?.lastEventNotes ?? undefined}>
+              <p className="mt-1 text-2xs text-ink/80" title={providerDebt?.lastEventNotes ?? undefined}>
                 {providerDebt?.lastEventNotes}
               </p>
             )}
@@ -1254,11 +1254,11 @@ export default function ExpenseModal({ onRegistered, onSaved, onCancel, onDraftC
                         </div>
                       ) : null
                     ) : crossStoreDebt && crossStoreDebt.balance < 0 ? (
-                      <p className="text-[11px] text-success mt-1">
+                      <p className="text-2xs text-success mt-1">
                         Ese local tiene saldo a favor {formatARS(-crossStoreDebt.balance)}.
                       </p>
                     ) : crossStoreDebt && crossStoreDebt.balance <= 0 ? (
-                      <p className="text-[11px] text-success/70 mt-1">Sin deuda pendiente en ese local.</p>
+                      <p className="text-2xs text-success/70 mt-1">Sin deuda pendiente en ese local.</p>
                     ) : null}
                   </div>
                 )}

@@ -125,7 +125,7 @@ export default function StockCountHistoryScreen({ onBack, onLogout }: Props) {
 
       <div className="px-4 py-3 border-b border-line bg-raised flex flex-wrap gap-2 items-end">
         <div className="min-w-0">
-          <label className="block text-[10px] text-muted mb-0.5">Local</label>
+          <label className="block text-2xs text-muted mb-0.5">Local</label>
           <select
             value={storeFilter}
             onChange={e => setStoreFilter(e.target.value)}
@@ -140,7 +140,7 @@ export default function StockCountHistoryScreen({ onBack, onLogout }: Props) {
           </select>
         </div>
         <div>
-          <label className="block text-[10px] text-muted mb-0.5">Desde</label>
+          <label className="block text-2xs text-muted mb-0.5">Desde</label>
           <input
             type="date"
             value={startDate}
@@ -149,7 +149,7 @@ export default function StockCountHistoryScreen({ onBack, onLogout }: Props) {
           />
         </div>
         <div>
-          <label className="block text-[10px] text-muted mb-0.5">Hasta</label>
+          <label className="block text-2xs text-muted mb-0.5">Hasta</label>
           <input
             type="date"
             value={endDate}
@@ -203,13 +203,13 @@ export default function StockCountHistoryScreen({ onBack, onLogout }: Props) {
                     {toLocalDate(`${row.countDate}T12:00:00.000Z`)} · {row.storeName}
                   </p>
                   {row.status === 'draft' && (
-                    <span className="shrink-0 rounded-md bg-amber-950/60 border border-amber-800/50 px-1.5 py-0.5 text-[10px] font-medium text-amber-300">
+                    <span className="shrink-0 rounded-md bg-amber-950/60 border border-amber-800/50 px-1.5 py-0.5 text-2xs font-medium text-amber-300">
                       Borrador
                     </span>
                   )}
                   {row.lastEditedBy && row.lastEditedBy !== row.recordedBy && (
                     <span
-                      className="shrink-0 rounded-md bg-input border border-line-strong px-1.5 py-0.5 text-[10px] font-medium text-ink truncate max-w-[10rem]"
+                      className="shrink-0 rounded-md bg-input border border-line-strong px-1.5 py-0.5 text-2xs font-medium text-ink truncate max-w-[calc(10rem*var(--letter))]"
                       title={row.lastEditedByName ?? undefined}
                     >
                       Editado por {row.lastEditedByName ?? 'un jefe'}
@@ -239,14 +239,14 @@ export default function StockCountHistoryScreen({ onBack, onLogout }: Props) {
                       }
                       void loadList()
                     }}
-                    className="rounded-md px-2 py-1 text-[10px] font-medium bg-red-800 hover:bg-red-700 text-ink"
+                    className="rounded-md px-2 py-1 text-2xs font-medium bg-red-800 hover:bg-red-700 text-ink"
                   >
                     Sí, descartar
                   </button>
                   <button
                     type="button"
                     onClick={() => setDiscardId(null)}
-                    className="rounded-md px-2 py-1 text-[10px] text-muted hover:text-ink"
+                    className="rounded-md px-2 py-1 text-2xs text-muted hover:text-ink"
                   >
                     No
                   </button>
@@ -255,7 +255,7 @@ export default function StockCountHistoryScreen({ onBack, onLogout }: Props) {
                 <button
                   type="button"
                   onClick={() => setDiscardId(row.id)}
-                  className="shrink-0 rounded-md px-2 py-1 text-[10px] text-muted hover:text-red-300"
+                  className="shrink-0 rounded-md px-2 py-1 text-2xs text-muted hover:text-red-300"
                 >
                   Descartar
                 </button>
@@ -275,7 +275,7 @@ export default function StockCountHistoryScreen({ onBack, onLogout }: Props) {
               <div className="min-w-0 flex-1">
                 <h2 className="text-sm font-bold truncate">Detalle del conteo</h2>
                 {detail && (
-                  <p className="text-[10px] text-muted truncate" title={detail.storeName}>
+                  <p className="text-2xs text-muted truncate" title={detail.storeName}>
                     {toLocalDate(`${detail.countDate}T12:00:00.000Z`)} · {detail.storeName}
                     {detail.lastEditedBy && detail.lastEditedBy !== detail.recordedBy
                       ? ` · Anotó ${detail.recordedByName} · Editó ${detail.lastEditedByName ?? 'un jefe'}`
@@ -317,7 +317,7 @@ export default function StockCountHistoryScreen({ onBack, onLogout }: Props) {
                       {item.productName}
                     </p>
                     {item.notes && (
-                      <p className="text-[11px] text-muted truncate" title={item.notes}>
+                      <p className="text-2xs text-muted truncate" title={item.notes}>
                         {item.notes}
                       </p>
                     )}
@@ -326,7 +326,7 @@ export default function StockCountHistoryScreen({ onBack, onLogout }: Props) {
                     {item.quantityKg != null && <p>{gramsToKgLabel(item.quantityKg)}</p>}
                     {item.quantityUnits != null && <p>{item.quantityUnits} u.</p>}
                     {origLabel && (
-                      <p className="text-[10px] text-muted" title={`Original: ${origLabel}`}>
+                      <p className="text-2xs text-muted" title={`Original: ${origLabel}`}>
                         <span className="line-through">{origLabel}</span> original
                       </p>
                     )}

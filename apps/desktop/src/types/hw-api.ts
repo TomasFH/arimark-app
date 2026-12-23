@@ -102,10 +102,13 @@ export type ColorScheme = 'light' | 'dark'
 
 export interface UiSettings {
   zoomFactor: number
-  /** Tamaño elegido (Chico, Normal…). Sin él manda el zoom en porcentaje. */
+  /** Tamaño de la usuaria (Chico, Normal…). En la pantalla de ingreso no hay. */
   screenSize?: ScreenSize
   colorScheme: ColorScheme
 }
+
+/** Lo que se puede cambiar. El zoom no: sale del tamaño. */
+export type UiSettingsPatch = Partial<Pick<UiSettings, 'screenSize' | 'colorScheme'>>
 
 // ---------------------------------------------------------------------------
 // Init status — resultado del arranque del proceso main
@@ -2747,7 +2750,7 @@ export interface HwApi {
 
   // ---- Preferencias de UI ----
   getUiSettings: () => Promise<IpcResult<UiSettings>>
-  setUiSettings: (payload: Partial<UiSettings>) => Promise<IpcResult<UiSettings>>
+  setUiSettings: (payload: UiSettingsPatch) => Promise<IpcResult<UiSettings>>
   /** Pone el zoom de la usuaria que entró. La pantalla lo pide al salir del ingreso. */
   applyUserZoom: () => Promise<IpcResult<UiSettings>>
 }

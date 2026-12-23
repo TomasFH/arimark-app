@@ -330,7 +330,7 @@ export default function SettleProviderDebtModal({ onClose, onSaved }: Props) {
             <>
               <p className="text-xs font-semibold text-amber-700 uppercase tracking-wide">Deuda restante</p>
               <p className="text-2xl font-bold text-amber-600 mt-1">{formatARS(leftover)}</p>
-              <p className="text-[11px] text-amber-600/80 mt-0.5">suma de los locales que aún deben</p>
+              <p className="text-2xs text-amber-600/80 mt-0.5">suma de los locales que aún deben</p>
             </>
           ) : leftoverCredit > 0 ? (
             <>
@@ -384,7 +384,7 @@ export default function SettleProviderDebtModal({ onClose, onSaved }: Props) {
             </div>
           ))}
           {isSettled && receipt.usedCredit && (
-            <p className="text-[11px] text-success pt-1">
+            <p className="text-2xs text-success pt-1">
               Se usó saldo a favor de otro local. No hace falta anotarlo de nuevo.
             </p>
           )}
@@ -440,11 +440,11 @@ export default function SettleProviderDebtModal({ onClose, onSaved }: Props) {
             className="mt-1 w-full rounded-lg border border-line bg-input px-3 py-2 text-ink placeholder:text-subtle focus:outline-none focus:border-line-accent"
           />
           {providersLoaded && providers.length === 0 && (
-            <p className="mt-1 text-[11px] text-muted">No se le debe nada a ningún proveedor.</p>
+            <p className="mt-1 text-2xs text-muted">No se le debe nada a ningún proveedor.</p>
           )}
           {!selected && listUnconfirmed && <UnconfirmedBalanceNotice className="mt-2" />}
           {providersLoaded && providers.length > 0 && !selected && providerInput.trim() && filtered.length === 0 && (
-            <p className="mt-1 text-[11px] text-muted">A ese proveedor no se le debe nada.</p>
+            <p className="mt-1 text-2xs text-muted">A ese proveedor no se le debe nada.</p>
           )}
         </div>
 
@@ -473,7 +473,7 @@ export default function SettleProviderDebtModal({ onClose, onSaved }: Props) {
                       {searching && p.others.map(other => (
                         <span
                           key={other.storeId}
-                          className="block max-w-[14rem] truncate text-subtle"
+                          className="block max-w-[calc(14rem*var(--letter))] truncate text-subtle"
                           title={`${other.storeName} le debe ${formatARS(other.debt)}`}
                         >
                           {other.storeName} · {formatARS(other.debt)}
@@ -507,7 +507,7 @@ export default function SettleProviderDebtModal({ onClose, onSaved }: Props) {
                   />
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm text-success">Usar saldo a favor de otros locales</span>
-                    <span className="block text-[11px] text-muted mt-0.5">
+                    <span className="block text-2xs text-muted mt-0.5">
                       Opcional. Aplica {formatARS(creditTotal)} de {creditRows.map(r => r.storeName).join(', ')} contra la deuda. No sale efectivo. Podés desmarcarlo.
                     </span>
                   </span>
@@ -547,18 +547,18 @@ export default function SettleProviderDebtModal({ onClose, onSaved }: Props) {
                       </p>
                     </div>
                     {applyCredit && originalDebt > debt && (
-                      <p className="text-[11px] text-success">
+                      <p className="text-2xs text-success">
                         Resta pagar {formatARS(debt)}
                         {originalDebt > 0 ? ` (era ${formatARS(originalDebt)})` : ''}
                       </p>
                     )}
                     {applyCredit && originalCredit > 0 && credit === 0 && originalDebt === 0 && (
-                      <p className="text-[11px] text-success">
+                      <p className="text-2xs text-success">
                         Se usa el saldo a favor de {formatARS(originalCredit)}
                       </p>
                     )}
                     {isAdminAdjustNote(r.lastEventNotes) && (
-                      <p className="text-[11px] text-violet-300/90 min-w-0" title={r.lastEventNotes ?? undefined}>
+                      <p className="text-2xs text-violet-300/90 min-w-0" title={r.lastEventNotes ?? undefined}>
                         {r.lastEventNotes}
                       </p>
                     )}

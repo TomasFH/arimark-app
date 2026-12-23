@@ -195,9 +195,9 @@ export function DebtAccountPanel({
         ) : (
           <table className="w-full table-fixed border-separate border-spacing-0">
             <colgroup>
-              <col className="w-[6.5rem]" />
+              <col className="w-[calc(6.5rem*var(--letter))]" />
               <col />
-              <col className="w-[9rem]" />
+              <col className="w-[calc(9rem*var(--letter))]" />
             </colgroup>
             <thead>
               <tr className="text-left text-xs text-muted">

@@ -74,7 +74,7 @@ export function SummaryFiadoPanel({
   const change = newDebt != null && collections != null ? changeLabel(newDebt, collections) : null
   const topBalance = Math.max(0, ...(debtors ?? []).map(row => row.balance))
   return (
-    <div className={showDebtors ? 'grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_24rem]' : 'grid items-start gap-4'}>
+    <div className={showDebtors ? 'grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_calc(24rem*var(--letter))]' : 'grid items-start gap-4'}>
       <section aria-label="Fiados y cobranzas" className="min-w-0 rounded-xl border border-line bg-panel p-5">
         <h2 className="text-lg font-semibold text-ink">Fiados y cobranzas</h2>
         <div className="mt-4 min-w-0">

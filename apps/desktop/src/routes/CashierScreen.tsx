@@ -1381,7 +1381,7 @@ export default function CashierScreen({
     <div className="flex h-screen overflow-hidden bg-app text-ink font-sans">
 
       {/* ━━━ SIDEBAR ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */}
-      <nav className="letter-scale flex w-[calc(0.75rem_+_3.5rem*var(--letter))] flex-none flex-col items-center gap-0.5 border-r border-line bg-panel px-1.5 py-2 short:gap-0 short:py-1 z-10">
+      <nav className="flex w-[calc(0.75rem_+_3.5rem*var(--letter))] flex-none flex-col items-center gap-0.5 border-r border-line bg-panel px-1.5 py-2 short:gap-0 short:py-1 z-10">
         <SidebarBtn
           icon={<IconMenu />}
           label="Menú"
@@ -1447,7 +1447,7 @@ export default function CashierScreen({
       </nav>
 
       {/* ━━━ MAIN ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */}
-      <div className="letter-scale flex flex-1 flex-col min-w-0 overflow-hidden">
+      <div className="flex flex-1 flex-col min-w-0 overflow-hidden">
 
         <ScreenHeader
           title={storeName ?? 'Caja'}
@@ -1498,7 +1498,7 @@ export default function CashierScreen({
                   title={specialCustomerId
                     ? specialCustomers.find(c => c.id === specialCustomerId)?.name
                     : 'Precio de lista'}
-                  className="max-w-[11rem] truncate rounded-lg border border-line bg-input px-2 py-1 text-xs text-ink focus:outline-none"
+                  className="max-w-[calc(11rem*var(--letter))] truncate rounded-lg border border-line bg-input px-2 py-1 text-xs text-ink focus:outline-none"
                 >
                   <option value="">Precio de lista</option>
                   {specialCustomers.map(c => (
@@ -1720,7 +1720,7 @@ export default function CashierScreen({
           <div
             role="dialog"
             aria-label="Opciones"
-            className="letter-scale fixed left-[calc(1.25rem_+_3.5rem*var(--letter))] top-2 z-50 h-auto max-h-[calc(100vh-1rem)] w-[min(28rem*var(--letter),calc(100vw-8rem))] overflow-y-auto rounded-xl border border-line bg-raised shadow-[0_8px_28px_rgba(28,28,30,0.16)]"
+            className="fixed left-[calc(1.25rem_+_3.5rem*var(--letter))] top-2 z-50 h-auto max-h-[calc(100vh-1rem)] w-[min(28rem*var(--letter),calc(100vw-8rem))] overflow-y-auto rounded-xl border border-line bg-raised shadow-[0_8px_28px_rgba(28,28,30,0.16)]"
           >
             <div className="border-b border-line px-4 py-3 short:hidden">
               <p className="text-sm font-semibold text-ink">Opciones</p>

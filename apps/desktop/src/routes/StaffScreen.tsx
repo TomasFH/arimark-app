@@ -157,7 +157,7 @@ export default function StaffScreen({ onBack, isBoss = false }: Props) {
         )}
       />
 
-      <div className="mx-auto grid min-h-0 w-full max-w-[1600px] flex-1 grid-cols-[minmax(0,1fr)_minmax(18rem,30rem)] grid-rows-[minmax(0,1fr)]">
+      <div className="mx-auto grid min-h-0 w-full max-w-[1600px] flex-1 grid-cols-[minmax(0,1fr)_minmax(calc(18rem*var(--letter)),calc(30rem*var(--letter)))] grid-rows-[minmax(0,1fr)]">
         <div className="flex min-h-0 flex-col border-r border-line bg-panel">
           <div className="flex shrink-0 flex-wrap items-center gap-3 border-b border-line px-5 py-3">
             <input
@@ -166,7 +166,7 @@ export default function StaffScreen({ onBack, isBoss = false }: Props) {
               onChange={e => setSearch(e.target.value)}
               aria-label="Buscar empleado"
               placeholder="Buscar por nombre"
-              className="min-w-[12rem] flex-1 rounded-lg border border-line bg-input px-3 py-2 text-base text-ink placeholder:text-muted focus:border-line-accent focus:outline-none"
+              className="min-w-[calc(12rem*var(--letter))] flex-1 rounded-lg border border-line bg-input px-3 py-2 text-base text-ink placeholder:text-muted focus:border-line-accent focus:outline-none"
             />
             {stores.length > 1 && (
               <div className="w-44 shrink-0">
@@ -1002,7 +1002,7 @@ function CreateEmployeeModal({
                   <option key={s.id} value={s.id}>{s.name}</option>
                 ))}
               </select>
-              <p className="mt-1 text-[11px] text-muted">
+              <p className="mt-1 text-2xs text-muted">
                 Si no asignás, aparece en asistencia y vales de todos los locales.
               </p>
             </div>

@@ -42,7 +42,7 @@ function StoreButton({
           {store.name}
         </p>
         {highlighted && (
-          <span className="shrink-0 text-[10px] bg-accent-soft text-accent px-1.5 py-0.5 rounded-full border border-line-accent">
+          <span className="shrink-0 text-2xs bg-accent-soft text-accent px-1.5 py-0.5 rounded-full border border-line-accent">
             Último local
           </span>
         )}

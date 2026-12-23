@@ -127,7 +127,7 @@ export default function StoreTransfersScreen({ session, onBack, onLogout }: Prop
       />
       <SuggestLayer className="min-h-0 flex-1">
         <div className="flex h-full min-h-0 gap-4 px-6 py-4">
-          <aside className="flex min-h-0 w-[clamp(22rem,34%,34rem)] shrink-0 flex-col rounded-xl border border-line bg-panel">
+          <aside className="flex min-h-0 w-[clamp(22rem*var(--letter),34%,34rem*var(--letter))] shrink-0 flex-col rounded-xl border border-line bg-panel">
             <TransferForm
               stores={stores}
               defaultFromStoreId={session.storeId ?? ''}
@@ -486,7 +486,7 @@ function TransferForm({
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4 [scrollbar-gutter:stable]">
         <div className="grid grid-cols-2 gap-3">
           <label className="col-span-2 flex min-w-0 items-center gap-3">
-            <span className="w-12 shrink-0 text-xs text-muted">Sale de</span>
+            <span className="w-14 shrink-0 whitespace-nowrap text-xs text-muted">Sale de</span>
             <select
               aria-label="Sale de"
               data-field="from"
@@ -501,7 +501,7 @@ function TransferForm({
             </select>
           </label>
           <label className="col-span-2 flex min-w-0 items-center gap-3">
-            <span className="w-12 shrink-0 text-xs text-muted">Llega a</span>
+            <span className="w-14 shrink-0 whitespace-nowrap text-xs text-muted">Llega a</span>
             <select
               aria-label="Llega a"
               data-field="to"
@@ -667,7 +667,7 @@ function TransferForm({
 }
 
 /** Tres columnas fijas: así los números quedan alineados entre envíos. */
-const SHIPMENT_GRID = 'grid grid-cols-[minmax(0,1fr)_7rem_8rem_11rem] items-center gap-x-4'
+const SHIPMENT_GRID = 'grid grid-cols-[minmax(0,1fr)_calc(7rem*var(--letter))_calc(8rem*var(--letter))_calc(11rem*var(--letter))] items-center gap-x-4'
 
 function Shipment({
   rows,

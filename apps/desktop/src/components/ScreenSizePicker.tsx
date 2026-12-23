@@ -1,4 +1,4 @@
-/** Chico / Normal / Grande / Muy grande. Sin tamaño elegido (zoom viejo en porcentaje) no marca ninguno. */
+/** Chico / Normal / Grande / Muy grande. */
 import { SCREEN_SIZES, SCREEN_SIZE_IDS, type ScreenSize } from '@carniceria/shared'
 import { cx } from './ui'
 

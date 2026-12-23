@@ -108,7 +108,7 @@ export default function EmployeesScreen({
               ? (kind === 'cashier' ? 'Sueldo y vales' : 'Alta y sueldos')
               : 'Empleados'}
           </h1>
-          <p className="text-[10px] text-muted truncate">
+          <p className="text-2xs text-muted truncate">
             {showArchived ? 'Eliminados — restaurar para volver a usarlos' : 'Sueldo semanal y liquidación'}
           </p>
         </div>

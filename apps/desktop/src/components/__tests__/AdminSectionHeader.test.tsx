@@ -7,7 +7,8 @@ describe('AdminSectionHeader', () => {
   it('deja Volver a la izquierda y abre el engranaje de la cuenta', async () => {
     const user = userEvent.setup()
     window.hw = {
-      getUiSettings: vi.fn().mockResolvedValue({ ok: true, data: { zoomFactor: 1, colorScheme: 'dark' } }),
+      getUiSettings: vi.fn().mockResolvedValue({ ok: true, data: { zoomFactor: 1.2, screenSize: 'normal', colorScheme: 'dark' } }),
+      setUiSettings: vi.fn().mockResolvedValue({ ok: true, data: { zoomFactor: 1.3, screenSize: 'large', colorScheme: 'dark' } }),
       onUiSettingsChanged: vi.fn(() => () => {}),
     } as unknown as typeof window.hw
 
@@ -26,7 +27,11 @@ describe('AdminSectionHeader', () => {
 
     await user.click(gear)
     expect(await screen.findByRole('dialog', { name: 'Configuración' })).toBeInTheDocument()
-    expect(screen.getByText('Tamaño de pantalla')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Normal' })).toHaveAttribute('aria-pressed', 'true')
+    await user.click(screen.getByRole('button', { name: 'Grande' }))
+    // Va solo el tamaño: el tema no se toca.
+    expect(window.hw.setUiSettings).toHaveBeenCalledWith({ screenSize: 'large' })
+    expect(screen.getByRole('button', { name: 'Grande' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByRole('button', { name: 'Claro' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Oscuro' })).toBeInTheDocument()
     expect(screen.queryByRole('menuitem', { name: 'Ajustes' })).not.toBeInTheDocument()

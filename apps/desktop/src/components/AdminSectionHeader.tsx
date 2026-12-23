@@ -1,9 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import ChangePasswordModal from './ChangePasswordModal'
+import ScreenSizePicker from './ScreenSizePicker'
 import { BrandMark, Button, Modal } from './ui'
 import { applyColorScheme } from '../lib/theme'
-import type { ColorScheme, UiSettings } from '../types/hw-api'
+import type { ColorScheme, UiSettings, UiSettingsPatch } from '../types/hw-api'
 
 export function GearIcon({ className = 'h-4 w-4' }: { className?: string }) {
   return (
@@ -87,17 +88,12 @@ export function AdminAccountMenu({ onLogout }: { onLogout: () => void }) {
     }
   }, [open])
 
-  async function persistUi(patch: Partial<UiSettings>): Promise<void> {
-    const result = await window.hw.setUiSettings({ ...uiSettings, ...patch })
+  async function persistUi(patch: UiSettingsPatch): Promise<void> {
+    const result = await window.hw.setUiSettings(patch)
     if (result.ok) {
       setUiSettings(result.data)
       applyColorScheme(result.data.colorScheme)
     }
-  }
-
-  async function handleSetZoom(factor: number): Promise<void> {
-    const clamped = Math.max(0.6, Math.min(2.0, Math.round(factor * 100) / 100))
-    await persistUi({ zoomFactor: clamped })
   }
 
   async function handleSetScheme(scheme: ColorScheme): Promise<void> {
@@ -144,47 +140,13 @@ export function AdminAccountMenu({ onLogout }: { onLogout: () => void }) {
           ref={panelRef}
           role="dialog"
           aria-label="Configuración"
-          className="fixed z-50 w-80 overflow-hidden rounded-2xl bg-panel shadow-[0_12px_40px_rgba(28,28,30,0.16)] ring-1 ring-line"
+          className="fixed z-50 w-96 overflow-hidden rounded-2xl bg-panel shadow-[0_12px_40px_rgba(28,28,30,0.16)] ring-1 ring-line"
           style={{ top: panelPos.top, right: panelPos.right }}
         >
           <div className="space-y-3 px-3 py-3">
             <div>
-              <div className="mb-2 flex items-center justify-between gap-2">
-                <p className="text-xs font-medium text-ink">Tamaño de pantalla</p>
-                <span className="shrink-0 text-sm font-semibold tabular-nums text-ink">
-                  {Math.round(uiSettings.zoomFactor * 100)}%
-                </span>
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => void handleSetZoom(uiSettings.zoomFactor - 0.1)}
-                  disabled={uiSettings.zoomFactor <= 0.6}
-                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-line text-ink hover:bg-hover disabled:cursor-not-allowed disabled:opacity-30"
-                  title="Reducir tamaño"
-                >
-                  <svg className="h-3.5 w-3.5" viewBox="0 0 16 16" fill="none" aria-hidden>
-                    <path d="M3 8h10" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
-                  </svg>
-                </button>
-                <div className="relative h-1.5 flex-1 rounded-full bg-raised">
-                  <div
-                    className="absolute inset-y-0 left-0 rounded-full bg-accent"
-                    style={{ width: `${((uiSettings.zoomFactor - 0.6) / 1.4) * 100}%` }}
-                  />
-                </div>
-                <button
-                  type="button"
-                  onClick={() => void handleSetZoom(uiSettings.zoomFactor + 0.1)}
-                  disabled={uiSettings.zoomFactor >= 2.0}
-                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-line text-ink hover:bg-hover disabled:cursor-not-allowed disabled:opacity-30"
-                  title="Aumentar tamaño"
-                >
-                  <svg className="h-3.5 w-3.5" viewBox="0 0 16 16" fill="none" aria-hidden>
-                    <path d="M8 3v10M3 8h10" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
-                  </svg>
-                </button>
-              </div>
+              <p className="mb-2 text-xs font-medium text-ink">Tamaño</p>
+              <ScreenSizePicker value={uiSettings.screenSize} onPick={size => void persistUi({ screenSize: size })} />
             </div>
             <div>
               <p className="mb-2 text-xs font-medium text-ink">Apariencia</p>
@@ -289,7 +251,7 @@ export function AdminSectionHeader({
       <div className="flex min-w-0 justify-self-start">
         {onBack && <BackButton onClick={onBack} />}
       </div>
-      <div className="flex min-w-0 max-w-[28rem] items-center justify-center gap-3 justify-self-center">
+      <div className="flex min-w-0 max-w-[calc(28rem*var(--letter))] items-center justify-center gap-3 justify-self-center">
         <BrandMark size={40} />
         <div className="min-w-0">
           <h1 className="truncate text-lg font-semibold tracking-tight text-ink" title={title}>{title}</h1>

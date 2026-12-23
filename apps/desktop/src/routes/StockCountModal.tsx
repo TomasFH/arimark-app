@@ -490,7 +490,7 @@ export default function StockCountModal({ onClose, storeId, countDate, onSaved }
         <div className="flex items-center justify-between gap-2 min-w-0 border-b border-line px-5 py-3">
           <div className="min-w-0 flex-1">
             <h2 className="text-sm font-bold text-ink truncate">Conteo de stock</h2>
-            <p className="text-[10px] text-muted mt-0.5 truncate" title={storeName ? `${dateLabel} · ${storeName}` : dateLabel}>
+            <p className="text-2xs text-muted mt-0.5 truncate" title={storeName ? `${dateLabel} · ${storeName}` : dateLabel}>
               {dateLabel}
               {storeName ? ` · ${storeName}` : ''}
               {countStatus === 'draft' ? ' · Borrador' : countStatus === 'final' ? ' · Registrado' : ''}
@@ -530,7 +530,7 @@ export default function StockCountModal({ onClose, storeId, countDate, onSaved }
                       : ''
                   }`}
                 >
-                  <p className={`text-[10px] mb-1.5 ${storePrompt ? 'text-amber-300 font-medium' : 'text-muted'}`}>
+                  <p className={`text-2xs mb-1.5 ${storePrompt ? 'text-amber-300 font-medium' : 'text-muted'}`}>
                     {storePrompt
                       ? 'Elegí un local para guardar este conteo'
                       : 'Local de este conteo'}
@@ -568,16 +568,16 @@ export default function StockCountModal({ onClose, storeId, countDate, onSaved }
                 </div>
               )}
               {countStatus === 'draft' && draftId && (
-                <p className="text-[10px] text-amber-400/90">
+                <p className="text-2xs text-amber-400/90">
                   Borrador guardado. Cerrá con la X para seguir cobrando y reanudar después. Finalizalo antes del cierre de caja.
                 </p>
               )}
               {editedBySomeoneElse && (
-                <p className="text-[10px] text-amber-300/90" title={lastEditedByName ?? undefined}>
+                <p className="text-2xs text-amber-300/90" title={lastEditedByName ?? undefined}>
                   Anotó {recordedByName ?? 'la cajera'}. Editado después por {lastEditedByName ?? 'otra persona'}.
                 </p>
               )}
-              <p className="text-[10px] text-muted">
+              <p className="text-2xs text-muted">
                 Si lo dejás vacío, no entra en el conteo (packs, ofertas, o lo que no hay). + y − suman o restan un peso a lo ya anotado.
               </p>
               {!loading && rows.length > 0 && (
@@ -592,7 +592,7 @@ export default function StockCountModal({ onClose, storeId, countDate, onSaved }
                     className="w-full rounded-lg bg-hover border border-line px-3 py-2 text-sm text-ink placeholder:text-subtle focus:outline-none focus:border-line-accent"
                   />
                   {searchNorm && (
-                    <p className="text-[10px] text-muted">
+                    <p className="text-2xs text-muted">
                       {filteredRows.length} de {rows.length} productos
                     </p>
                   )}
@@ -622,13 +622,13 @@ export default function StockCountModal({ onClose, storeId, countDate, onSaved }
                       className="rounded-xl border border-line bg-hover px-3 py-2.5 space-y-2"
                     >
                       <div className="flex items-center gap-2 min-w-0">
-                        <span className="shrink-0 text-[10px] text-muted tabular-nums w-8">
+                        <span className="shrink-0 text-2xs text-muted tabular-nums w-8">
                           {row.product.pluNumber}
                         </span>
                         <p className="min-w-0 flex-1 text-sm text-ink truncate" title={row.product.name}>
                           {row.product.name}
                         </p>
-                        <span className="shrink-0 text-[10px] text-subtle uppercase">
+                        <span className="shrink-0 text-2xs text-subtle uppercase">
                           {row.product.unit === 'kg' ? 'kg' : 'unid.'}
                         </span>
                       </div>
@@ -637,7 +637,7 @@ export default function StockCountModal({ onClose, storeId, countDate, onSaved }
                           <>
                             {row.product.unit === 'kg' ? (
                               <div className="col-span-1">
-                                <label className="block text-[10px] text-muted mb-0.5">Kg anotados</label>
+                                <label className="block text-2xs text-muted mb-0.5">Kg anotados</label>
                                 <div className="flex items-center gap-1">
                                   <button
                                     type="button"
@@ -678,7 +678,7 @@ export default function StockCountModal({ onClose, storeId, countDate, onSaved }
                               </div>
                             ) : (
                               <div className="col-span-1">
-                                <label className="block text-[10px] text-muted mb-0.5">Unidades anotadas</label>
+                                <label className="block text-2xs text-muted mb-0.5">Unidades anotadas</label>
                                 <div className="flex items-center gap-1">
                                   <button
                                     type="button"
@@ -717,7 +717,7 @@ export default function StockCountModal({ onClose, storeId, countDate, onSaved }
                               </div>
                             )}
                             <div className="col-span-1 sm:col-span-2">
-                              <label className="block text-[10px] text-muted mb-0.5">Nota (opcional)</label>
+                              <label className="block text-2xs text-muted mb-0.5">Nota (opcional)</label>
                               <input
                                 type="text"
                                 value={row.notes}
@@ -733,7 +733,7 @@ export default function StockCountModal({ onClose, storeId, countDate, onSaved }
                       </div>
                       {isAdjusting && (
                         <div className="flex items-center gap-2 min-w-0 rounded-lg bg-raised border border-line px-2 py-1.5">
-                          <p className="shrink-0 text-[10px] text-muted">
+                          <p className="shrink-0 text-2xs text-muted">
                             {adjust.direction === 'add' ? 'Sumar' : 'Restar'}
                           </p>
                           {adjust.kind === 'kg' ? (

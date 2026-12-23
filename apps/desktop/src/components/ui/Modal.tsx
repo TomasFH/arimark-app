@@ -137,11 +137,11 @@ const WIDTH: Record<ModalSize, string> = {
 }
 
 /** Tope: el zoom de Electron agranda el CSS; 100dvh es la ventana visible. */
-const PANEL_CAP = 'max-h-[min(48rem,calc(100dvh-2rem))]'
+const PANEL_CAP = 'max-h-[min(48rem*var(--letter),calc(100dvh-2rem))]'
 
 const FRAME: Record<ModalFrame, string> = {
   hug: PANEL_CAP,
-  workspace: `h-[min(44rem,calc(100dvh-2rem))] ${PANEL_CAP}`,
+  workspace: `h-[min(44rem*var(--letter),calc(100dvh-2rem))] ${PANEL_CAP}`,
 }
 
 const BODY =

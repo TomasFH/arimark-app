@@ -210,7 +210,7 @@ export default function LoginScreen({ onLogin, businessName }: Props) {
               {option.label}
             </button>
           ))}
-          <p className="text-center text-[11px] text-subtle">Solo en modo pruebas</p>
+          <p className="text-center text-2xs text-subtle">Solo en modo pruebas</p>
         </div>
       )}
 
