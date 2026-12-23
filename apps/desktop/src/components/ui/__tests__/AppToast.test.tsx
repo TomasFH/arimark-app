@@ -71,6 +71,31 @@ describe('AppToast', () => {
     expect(screen.getAllByRole('status').map(el => el.textContent)).toEqual(['Dos', 'Tres', 'Cuatro'])
   })
 
+  it('con «Deshacer»: tocarlo no vence; el tiempo, la cruz o quedar desplazado vencen una vez', () => {
+    render(<AppToastHost />)
+    const undo = vi.fn()
+    const expired = vi.fn()
+    const withUndo = () => act(() => { showAppToast('Envío cancelado', 'warning', { action: { label: 'Deshacer', onClick: undo }, onExpire: expired }) })
+    withUndo()
+    fireEvent.click(screen.getByRole('button', { name: 'Deshacer' }))
+    advance(TOAST_DURATION_MS.warning + TOAST_EXIT_MS)
+    expect(undo).toHaveBeenCalledTimes(1)
+    expect(expired).not.toHaveBeenCalled()
+
+    withUndo()
+    advance(TOAST_DURATION_MS.warning)
+    expect(expired).toHaveBeenCalledTimes(1)
+    advance(TOAST_EXIT_MS)
+    expect(expired).toHaveBeenCalledTimes(1)
+
+    withUndo()
+    show('Uno')
+    show('Dos')
+    show('Tres')
+    expect(expired).toHaveBeenCalledTimes(2)
+    expect(undo).toHaveBeenCalledTimes(1)
+  })
+
   it('el rojo se anuncia como alerta', () => {
     render(<AppToastHost />)
     show('No se pudo', 'danger')

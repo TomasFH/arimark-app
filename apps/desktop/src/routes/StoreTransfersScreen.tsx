@@ -1,6 +1,10 @@
 /**
- * Mercadería entre locales: cargar un envío (uno o varios productos), ver los
- * de la semana y confirmar lo que llegó.
+ * Mercadería entre locales: a la izquierda, los envíos de la semana (los que faltan
+ * recibir primero); a la derecha, el envío nuevo o el que se tocó en la lista.
+ *
+ * Cancelar se puede deshacer mientras está el aviso: recién se cancela de verdad cuando
+ * el aviso se va o al salir de la pantalla. Si la app se cierra antes, queda pendiente.
+ *
  * Entrar lee de nuevo la semana en curso (una consulta). Las otras semanas ya
  * leídas en la sesión salen de la PC.
  */
@@ -22,13 +26,15 @@ import {
 import { AdminSectionHeader } from '../components/AdminSectionHeader'
 import DecimalInput from '../components/DecimalInput'
 import NumericInput from '../components/NumericInput'
+import MoneyField, { MONEY_FIELD_PADDING } from '../components/MoneyField'
 import TransferStatusTag from '../components/TransferStatusTag'
 import { Button, SuggestLayer, SuggestPopover } from '../components/ui'
-import { formatARS } from '../lib/datetime'
+import { formatARS, toLocalTime } from '../lib/datetime'
 import { formatIntegerWithDots, formatKgQuantity, parseDecimalInput, parseNumericInput } from '../lib/numericInput'
 import { transferQuantityText } from '../lib/transferText'
 import type { AdminProductRow, SessionInfo, StoreRow, StoreTransferRow } from '../types/hw-api'
-import { showAppToast } from '../components/ui/AppToast'
+import { dismissAppToast, showAppToast } from '../components/ui/AppToast'
+import ShipmentProducts from '../components/ShipmentProducts'
 
 const MIN_WEEK_OFFSET = -104
 
@@ -56,6 +62,20 @@ function shipmentsOf(rows: StoreTransferRow[]): StoreTransferRow[][] {
       b[0]!.occurredAt.localeCompare(a[0]!.occurredAt) || b[0]!.createdAt.localeCompare(a[0]!.createdAt))
 }
 
+function shortDay(iso: string): string {
+  const ymd = civilYmd(new Date(iso))
+  return `${ymd.slice(8, 10)}/${ymd.slice(5, 7)}`
+}
+
+/** La fecha del envío es un día sin hora; la hora es la de cuando se cargó. */
+function shipmentWhen(row: StoreTransferRow): string {
+  const day = shortDay(row.occurredAt)
+  const loaded = shortDay(row.createdAt)
+  // Sin cortes adentro de la hora («09:10 a. m.»).
+  const time = toLocalTime(row.createdAt).replace(/\s/g, '\u00a0')
+  return day === loaded ? `${day} · ${time}` : `${day} · cargado ${loaded}\u00a0${time}`
+}
+
 export default function StoreTransfersScreen({ session, onBack, onLogout }: Props) {
   const [weekOffset, setWeekOffset] = useState(0)
   const [reload, setReload] = useState(0)
@@ -66,6 +86,11 @@ export default function StoreTransfersScreen({ session, onBack, onLogout }: Prop
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [filter, setFilter] = useState<'all' | 'pending'>('all')
+  /** Id del primer producto del envío abierto. Null: envío nuevo. */
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [cancelledIds, setCancelledIds] = useState<ReadonlySet<string>>(new Set())
+  /** Cancelados que todavía se pueden deshacer, por envío. */
+  const undoableRef = useRef(new Map<string, { ids: string[]; toastId: number }>())
   const week = mondayWeekRange(weekOffset)
   const storeName = new Map(stores.map(store => [store.id, store.name]))
 
@@ -112,31 +137,112 @@ export default function StoreTransfersScreen({ session, onBack, onLogout }: Prop
     setReload(token => token + 1)
   }
 
+  function showAsPending(ids: string[]): void {
+    setCancelledIds(prev => new Set([...prev].filter(id => !ids.includes(id))))
+  }
+
+  function cancelShipment(key: string, ids: string[]): void {
+    setCancelledIds(prev => new Set([...prev, ...ids]))
+    const entry = { ids, toastId: 0 }
+    undoableRef.current.set(key, entry)
+    entry.toastId = showAppToast('Envío cancelado', 'warning', {
+      action: {
+        label: 'Deshacer',
+        onClick: () => {
+          undoableRef.current.delete(key)
+          showAsPending(ids)
+        },
+      },
+      onExpire: () => { void commitCancel(key) },
+    })
+  }
+
+  async function commitCancel(key: string): Promise<void> {
+    const entry = undoableRef.current.get(key)
+    if (!entry) return
+    undoableRef.current.delete(key)
+    const result = await window.hw.cancelStoreTransfer({ ids: entry.ids })
+      .catch(() => ({ ok: false as const, error: 'No se pudo cancelar.' }))
+    if (!result.ok) {
+      showAsPending(entry.ids)
+      showAppToast(`El envío no se canceló. ${result.error}`, 'danger')
+    }
+    reloadList()
+  }
+
+  /** Al salir ya no se puede deshacer: se cancela en el momento, con la sesión todavía abierta. */
+  function settleCancels(): void {
+    for (const [key, entry] of [...undoableRef.current]) {
+      dismissAppToast(entry.toastId)
+      void commitCancel(key)
+    }
+  }
+  const settleRef = useRef(settleCancels)
+  settleRef.current = settleCancels
+  useEffect(() => () => settleRef.current(), [])
+
+  function changeWeek(step: number): void {
+    setSelectedId(null)
+    setWeekOffset(value => value + step)
+  }
+
   const caption = formatWeekRangeLabel(week.startYmd, week.endInclusiveYmd)
-  const shipments = useMemo(() => shipmentsOf(rows), [rows])
+  const shipments = useMemo(() => shipmentsOf(rows.map(row => (
+    row.status === 'pending' && cancelledIds.has(row.id) ? { ...row, status: 'cancelled' as const } : row
+  ))), [rows, cancelledIds])
   const pendingShipments = shipments.filter(shipment => shipment.some(storeTransferIsPending))
-  const visible = filter === 'pending' ? pendingShipments : shipments
+  const settledShipments = shipments.filter(shipment => !shipment.some(storeTransferIsPending))
+  const selected = selectedId ? shipments.find(shipment => shipment.some(row => row.id === selectedId)) ?? null : null
+  const nameOf = (id: string) => storeName.get(id) ?? id
+
+  const shipmentRow = (shipment: StoreTransferRow[]) => {
+    const first = shipment[0]!
+    const active = shipment === selected
+    const label = storeTransferGroupLabel(shipment)
+    return (
+      <li key={first.id}>
+        <button
+          type="button"
+          aria-pressed={active}
+          onClick={() => setSelectedId(active ? null : first.id)}
+          className={`block w-full min-w-0 border-l-4 px-3 py-2.5 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40 ${
+            active ? 'border-l-accent bg-hover' : 'border-l-transparent hover:bg-hover'
+          }`}
+        >
+          <span className="flex min-w-0 items-start gap-3">
+            <ShipmentProducts
+              products={shipment.map(row => `${row.productName} ${transferQuantityText(row.quantity, row.unit)}`)}
+              struck={label === 'Cancelado'}
+            />
+            <TransferStatusTag label={label} />
+          </span>
+          <span className="mt-0.5 block break-words text-xs text-muted">
+            {`${nameOf(first.fromStoreId)} → ${nameOf(first.toStoreId)} · ${shipmentWhen(first)}`}
+          </span>
+        </button>
+      </li>
+    )
+  }
+
+  const section = (title: string, list: StoreTransferRow[][]) => list.length > 0 && (
+    <section aria-label={title}>
+      <h3 className="px-4 pb-1 pt-3 text-xs font-semibold text-muted">{title}</h3>
+      <ul className="divide-y divide-line">{list.map(shipmentRow)}</ul>
+    </section>
+  )
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-app text-ink">
       <AdminSectionHeader
         title="Mercadería entre locales"
         subtitle={caption}
-        onBack={onBack}
-        onLogout={onLogout}
+        onBack={() => { settleCancels(); onBack() }}
+        onLogout={() => { settleCancels(); onLogout() }}
       />
       <SuggestLayer className="min-h-0 flex-1">
         <div className="flex h-full min-h-0 gap-4 px-6 py-4">
-          <aside className="flex min-h-0 w-[clamp(22rem*var(--letter),34%,34rem*var(--letter))] shrink-0 flex-col rounded-xl border border-line bg-panel">
-            <TransferForm
-              stores={stores}
-              defaultFromStoreId={session.storeId ?? ''}
-              onCreated={reloadList}
-            />
-          </aside>
-
-          <section className="flex min-h-0 min-w-0 flex-1 flex-col rounded-xl border border-line bg-panel">
-            <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-line px-4 py-3">
+          <aside className="flex min-h-0 w-[clamp(22rem*var(--letter),36%,34rem*var(--letter))] shrink-0 flex-col overflow-hidden rounded-xl border border-line bg-panel">
+            <div className="flex shrink-0 items-center justify-between gap-2 border-b border-line px-3 py-2.5">
               <div className="flex gap-1 whitespace-nowrap" role="tablist" aria-label="Filtrar envíos">
                 <FilterTab active={filter === 'all'} onClick={() => setFilter('all')}>
                   {`Todos (${shipments.length})`}
@@ -145,44 +251,59 @@ export default function StoreTransfersScreen({ session, onBack, onLogout }: Prop
                   {`Pendientes (${pendingShipments.length})`}
                 </FilterTab>
               </div>
-              <div className="flex items-center gap-2 whitespace-nowrap">
-                <Button variant="secondary" size="sm" disabled={weekOffset <= MIN_WEEK_OFFSET} onClick={() => setWeekOffset(value => value - 1)}>
-                  Semana anterior
-                </Button>
-                <Button variant="secondary" size="sm" disabled={weekOffset === 0} onClick={() => setWeekOffset(value => value + 1)}>
-                  Semana siguiente
-                </Button>
+              <div className="flex shrink-0 items-center gap-1.5">
+                <WeekButton label="Semana anterior" disabled={weekOffset <= MIN_WEEK_OFFSET} onClick={() => changeWeek(-1)} />
+                <WeekButton label="Semana siguiente" next disabled={weekOffset === 0} onClick={() => changeWeek(1)} />
               </div>
             </div>
-            <div className="min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]">
-              {error && <p className="truncate px-4 py-3 text-sm text-danger" title={error}>{error}</p>}
-              {loading && <p className="px-4 py-3 text-sm text-muted">Cargando…</p>}
-              {!loading && visible.length === 0 && (
+            <div className="min-h-0 flex-1 overflow-y-auto pb-2 [scrollbar-gutter:stable]">
+              {error && <p className="truncate px-4 py-3 text-sm text-danger-ink" title={error}>{error}</p>}
+              {loading && rows.length === 0 && <p className="px-4 py-3 text-sm text-muted">Cargando…</p>}
+              {!loading && !error && (filter === 'pending' ? pendingShipments : shipments).length === 0 && (
                 <p className="px-4 py-3 text-sm text-muted">
                   {filter === 'pending' ? 'No hay envíos pendientes en esta semana.' : 'No hay mercadería en esta semana.'}
                 </p>
               )}
-              <ul className="divide-y divide-line">
-                {visible.map(shipment => {
-                  const first = shipment[0]!
-                  return (
-                    <li key={first.id} className="px-4 py-3">
-                      <Shipment
-                        rows={shipment}
-                        session={session}
-                        fromName={storeName.get(first.fromStoreId) ?? first.fromStoreId}
-                        toName={storeName.get(first.toStoreId) ?? first.toStoreId}
-                        onChanged={reloadList}
-                      />
-                    </li>
-                  )
-                })}
-              </ul>
+              {section('Por llegar', pendingShipments)}
+              {filter === 'all' && section(pendingShipments.length > 0 ? 'Resto de la semana' : 'Envíos de la semana', settledShipments)}
+            </div>
+          </aside>
+
+          <section className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-line bg-panel">
+            {selected && (
+              <Shipment
+                key={selected[0]!.id}
+                rows={selected}
+                session={session}
+                fromName={nameOf(selected[0]!.fromStoreId)}
+                toName={nameOf(selected[0]!.toStoreId)}
+                onNew={() => setSelectedId(null)}
+                onCancel={ids => cancelShipment(selected[0]!.id, ids)}
+                onChanged={reloadList}
+              />
+            )}
+            {/* Sigue armado aunque se consulte otro envío: lo que se estaba cargando no se pierde. */}
+            <div className="flex min-h-0 flex-1 flex-col" style={selected ? { display: 'none' } : undefined}>
+              <TransferForm
+                stores={stores}
+                defaultFromStoreId={session.storeId ?? ''}
+                onCreated={reloadList}
+              />
             </div>
           </section>
         </div>
       </SuggestLayer>
     </div>
+  )
+}
+
+function WeekButton({ label, next = false, disabled, onClick }: { label: string; next?: boolean; disabled: boolean; onClick: () => void }) {
+  return (
+    <Button variant="secondary" size="sm" className="!px-2" aria-label={label} title={label} disabled={disabled} onClick={onClick}>
+      <svg className="h-4 w-4" viewBox="0 0 20 20" fill="none" aria-hidden>
+        <path d={next ? 'M8 5l5 5-5 5' : 'M12 5l-5 5 5 5'} stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    </Button>
   )
 }
 
@@ -482,11 +603,11 @@ function TransferForm({
         void save()
       }}
     >
-      <h2 className="shrink-0 border-b border-line px-4 py-3 text-sm font-semibold text-ink">Nuevo envío</h2>
-      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4 [scrollbar-gutter:stable]">
-        <div className="grid grid-cols-2 gap-3">
-          <label className="col-span-2 flex min-w-0 items-center gap-3">
-            <span className="w-14 shrink-0 whitespace-nowrap text-xs text-muted">Sale de</span>
+      <h2 className="shrink-0 border-b border-line px-5 py-3 text-base font-semibold text-ink">Nuevo envío</h2>
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4 [scrollbar-gutter:stable]">
+        <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_calc(10rem*var(--letter))] gap-3">
+          <label className="block min-w-0 space-y-1">
+            <span className="block text-xs text-muted">Sale de</span>
             <select
               aria-label="Sale de"
               data-field="from"
@@ -500,8 +621,8 @@ function TransferForm({
               ))}
             </select>
           </label>
-          <label className="col-span-2 flex min-w-0 items-center gap-3">
-            <span className="w-14 shrink-0 whitespace-nowrap text-xs text-muted">Llega a</span>
+          <label className="block min-w-0 space-y-1">
+            <span className="block text-xs text-muted">Llega a</span>
             <select
               aria-label="Llega a"
               data-field="to"
@@ -526,19 +647,10 @@ function TransferForm({
               className={fieldClass('date')}
             />
           </label>
-          <label className="block min-w-0 space-y-1">
-            <span className="block text-xs text-muted">Nota</span>
-            <input
-              value={notes}
-              onChange={event => setNotes(event.target.value)}
-              maxLength={300}
-              className={`${FIELD_BASE} border-line`}
-            />
-          </label>
         </div>
 
-        <div className="space-y-3 rounded-lg border border-line bg-app p-3">
-          <label className="block space-y-1">
+        <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto] items-end gap-2.5 rounded-lg border border-line bg-app p-3 xl:grid-cols-[minmax(0,1fr)_calc(6rem*var(--letter))_calc(7rem*var(--letter))_calc(8rem*var(--letter))_auto]">
+          <label className="col-span-full block min-w-0 space-y-1 xl:col-span-1">
             <span className="block text-xs text-muted">Producto</span>
             <input
               ref={productRef}
@@ -591,7 +703,6 @@ function TransferForm({
               </ul>
             </SuggestPopover>
           </label>
-          <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.2fr)] gap-2">
             <label className="block space-y-1">
               <span className="block text-xs text-muted">Cantidad</span>
               {unit === 'kg'
@@ -618,20 +729,21 @@ function TransferForm({
             </label>
             <label className="block space-y-1">
               <span className="block truncate text-xs text-muted" title="No es una compra ni un gasto">Valor (opcional)</span>
-              <NumericInput
-                aria-label="Valor estimado"
-                data-field="value"
-                value={valueRaw}
-                onChange={next => {
-                  valueEditedRef.current = true
-                  setValueRaw(next)
-                }}
-                className={fieldClass('value')}
-              />
+              <MoneyField>
+                <NumericInput
+                  aria-label="Valor estimado"
+                  data-field="value"
+                  value={valueRaw}
+                  onChange={next => {
+                    valueEditedRef.current = true
+                    setValueRaw(next)
+                  }}
+                  className={`${fieldClass('value')} ${MONEY_FIELD_PADDING}`}
+                />
+              </MoneyField>
             </label>
-          </div>
-          <Button type="button" variant="secondary" size="sm" className="w-full" disabled={saving} onClick={addLine}>
-            + Agregar otro producto
+          <Button type="button" variant="secondary" className="h-9 whitespace-nowrap" disabled={saving} onClick={addLine}>
+            + Agregar
           </Button>
         </div>
 
@@ -658,29 +770,42 @@ function TransferForm({
           </ul>
         )}
       </div>
-      <div className="shrink-0 space-y-2 border-t border-line p-4">
+      <div className="shrink-0 space-y-2 border-t border-line px-5 py-3">
         {error && <p role="alert" className="truncate text-sm text-danger-ink" title={error}>{error}</p>}
-        <Button type="submit" disabled={saving} className="w-full">Guardar envío</Button>
+        <div className="flex items-center gap-3">
+          <input
+            aria-label="Nota"
+            value={notes}
+            onChange={event => setNotes(event.target.value)}
+            maxLength={300}
+            placeholder="Nota"
+            className={`${FIELD_BASE} flex-1 border-line`}
+          />
+          <Button type="submit" disabled={saving} className="shrink-0">Guardar envío</Button>
+        </div>
       </div>
     </form>
   )
 }
 
-/** Tres columnas fijas: así los números quedan alineados entre envíos. Si no entra, el producto va arriba. */
-const SHIPMENT_GRID = 'grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_calc(9rem*var(--letter))] items-center gap-x-4 lg:grid-cols-[minmax(0,1fr)_calc(6rem*var(--letter))_calc(7rem*var(--letter))_calc(9.5rem*var(--letter))]'
-const SHIPMENT_PRODUCT = 'col-span-full min-w-0 lg:col-span-1'
+/** Tres columnas fijas: así los números quedan alineados. */
+const SHIPMENT_GRID = 'grid grid-cols-[minmax(0,1fr)_calc(5.5rem*var(--letter))_calc(5.75rem*var(--letter))_calc(8rem*var(--letter))] items-center gap-x-3'
 
 function Shipment({
   rows,
   session,
   fromName,
   toName,
+  onNew,
+  onCancel,
   onChanged,
 }: {
   rows: StoreTransferRow[]
   session: Pick<SessionInfo, 'userId' | 'role'>
   fromName: string
   toName: string
+  onNew: () => void
+  onCancel: (ids: string[]) => void
   onChanged: () => void
 }) {
   /** Arranca en lo que se mandó: se toca solo lo que llegó distinto. */
@@ -691,7 +816,7 @@ function Shipment({
   const listRef = useRef<HTMLUListElement>(null)
   const first = rows[0]!
   const route = `${fromName} → ${toName}`
-  const day = civilYmd(new Date(first.occurredAt))
+  const confirmed = rows.find(row => row.confirmedAt)
   const pending = rows.filter(storeTransferIsPending)
   const canCancel = pending.length > 0 && (session.role === 'admin' || session.userId === first.createdBy)
   const values = rows.flatMap(row => (row.estimatedValue != null && row.status !== 'cancelled' ? [row.estimatedValue] : []))
@@ -726,44 +851,26 @@ function Shipment({
     onChanged()
   }
 
-  async function cancel(): Promise<void> {
-    setBusy(true)
-    setError(null)
-    const result = await window.hw.cancelStoreTransfer({ ids: pending.map(row => row.id) })
-    setBusy(false)
-    if (!result.ok) {
-      setError(result.error ?? 'No se pudo cancelar.')
-      return
-    }
-    showAppToast('Envío cancelado', 'warning')
-    onChanged()
-  }
-
   return (
-    <article aria-label={`Envío ${route}`} className="space-y-2">
-      <div className="flex min-w-0 items-center gap-3">
-        <p className="min-w-0 flex-1 text-sm font-semibold text-ink">
-          {route}
-          <span className="ml-2 font-normal text-muted">
-            {`${day.slice(8, 10)}/${day.slice(5, 7)}`}
-            {rows.length > 1 && ` · ${rows.length} productos`}
-          </span>
-        </p>
-        {values.length > 0 && (
-          <span className="shrink-0 text-sm text-muted">
-            {'Valor estimado '}
-            <span className="tabular-nums text-ink">{formatARS(values.reduce((sum, value) => sum + value, 0))}</span>
-          </span>
-        )}
+    <article aria-label={`Envío ${route}`} className="flex min-h-0 flex-1 flex-col">
+      <div className="flex shrink-0 items-center gap-3 border-b border-line px-5 py-3">
+        <div className="min-w-0 flex-1">
+          <h2 className="truncate text-base font-semibold text-ink" title={route}>{route}</h2>
+          <p className="truncate text-xs text-muted">
+            {shipmentWhen(first)}
+            {values.length > 0 && ` · Valor estimado ${formatARS(values.reduce((sum, value) => sum + value, 0))}`}
+          </p>
+        </div>
         <TransferStatusTag label={storeTransferGroupLabel(rows)} />
+        <Button type="button" variant="secondary" size="sm" className="shrink-0" onClick={onNew}>+ Nuevo envío</Button>
       </div>
 
-      <div className="rounded-lg border border-line bg-app px-3">
-        <div className={`${SHIPMENT_GRID} py-1.5 text-xs text-muted`}>
-          <span className="hidden lg:block">Producto</span>
+      <div className="min-h-0 flex-1 overflow-y-auto px-5 py-3 [scrollbar-gutter:stable]">
+        <div className={`${SHIPMENT_GRID} pb-1.5 text-xs text-muted`}>
+          <span>Producto</span>
           <span className="text-right">Se mandó</span>
           <span className="text-right">Valor</span>
-          <span className="text-right">Llegó</span>
+          <span>Llegó</span>
         </div>
         <ul ref={listRef}>
           {rows.map(row => {
@@ -774,22 +881,22 @@ function Shipment({
               value: receivedText(row),
               onChange: (next: string) => setReceived(prev => ({ ...prev, [row.id]: next })),
               disabled: busy,
-              className: `h-8 w-24 rounded-lg border bg-input px-2 text-right text-sm tabular-nums text-ink focus:border-line-accent focus:outline-none ${badId === row.id ? 'border-danger' : 'border-line'}`,
+              className: `h-8 w-full min-w-0 flex-1 rounded-lg border bg-input px-2 text-sm tabular-nums text-ink focus:border-line-accent focus:outline-none ${badId === row.id ? 'border-danger' : 'border-line'}`,
             }
             return (
               <li key={row.id} className={`${SHIPMENT_GRID} min-h-[2.75rem] border-t border-line py-1.5 text-sm`}>
-                <span className={`${SHIPMENT_PRODUCT} break-words font-medium ${cancelled ? 'text-muted line-through' : 'text-ink'}`} title={row.productName}>{row.productName}</span>
+                <span className={`min-w-0 break-words font-medium ${cancelled ? 'text-muted line-through' : 'text-ink'}`} title={row.productName}>{row.productName}</span>
                 <span className="text-right tabular-nums text-ink">{transferQuantityText(row.quantity, row.unit)}</span>
                 <span className="text-right tabular-nums text-muted">{row.estimatedValue != null ? formatARS(row.estimatedValue) : '—'}</span>
                 {row.status === 'pending' ? (
-                  <span className="flex items-center justify-end gap-2">
+                  <span className="flex items-center gap-2">
                     {row.unit === 'kg'
                       ? <DecimalInput {...inputProps} weightMode maxDecimals={3} />
                       : <NumericInput {...inputProps} />}
-                    <span className="w-9 text-xs text-muted">{UNIT_SHORT[row.unit]}</span>
+                    <span className="w-8 shrink-0 text-xs text-muted">{UNIT_SHORT[row.unit]}</span>
                   </span>
                 ) : (
-                  <span className={`text-right tabular-nums ${row.hasDifference ? 'font-semibold text-danger-ink' : 'text-ink'}`}>
+                  <span className={`tabular-nums ${row.hasDifference ? 'font-semibold text-danger-ink' : 'text-ink'}`}>
                     {row.receivedQuantity != null ? transferQuantityText(row.receivedQuantity, row.unit) : '—'}
                   </span>
                 )}
@@ -797,22 +904,31 @@ function Shipment({
             )
           })}
         </ul>
+        {first.notes && <p className="mt-3 break-words text-sm text-ink"><span className="text-muted">Nota: </span>{first.notes}</p>}
+        <div className="mt-3 space-y-0.5 text-xs text-muted">
+          <p>{stamp('Cargado', first.createdByName, first.createdAt)}</p>
+          {confirmed?.confirmedAt && <p>{stamp('Recibido', confirmed.confirmedByName, confirmed.confirmedAt)}</p>}
+        </div>
       </div>
 
-      {(first.notes || pending.length > 0) && (
-        <div className="flex min-w-0 items-center gap-2">
-          <p className="min-w-0 flex-1 truncate text-sm text-muted" title={first.notes ?? undefined}>{first.notes}</p>
-          {canCancel && (
-            <Button type="button" size="sm" variant="secondary" disabled={busy} onClick={() => { void cancel() }}>
-              Cancelar envío
-            </Button>
-          )}
-          {pending.length > 0 && (
-            <Button type="button" size="sm" disabled={busy} onClick={() => { void confirm() }}>Confirmar llegada</Button>
-          )}
+      {pending.length > 0 && (
+        <div className="shrink-0 space-y-2 border-t border-line px-5 py-3">
+          {error && <p role="alert" className="truncate text-sm text-danger-ink" title={error}>{error}</p>}
+          <div className="flex items-center justify-end gap-2">
+            {canCancel && (
+              <Button type="button" variant="secondary" disabled={busy} onClick={() => onCancel(pending.map(row => row.id))}>
+                Cancelar envío
+              </Button>
+            )}
+            <Button type="button" disabled={busy} onClick={() => { void confirm() }}>Confirmar llegada</Button>
+          </div>
         </div>
       )}
-      {error && <p role="alert" className="truncate text-sm text-danger-ink" title={error}>{error}</p>}
     </article>
   )
+}
+
+/** «Cargado por Ana · 23/12, 02:35 p. m.» */
+function stamp(what: string, who: string | null | undefined, at: string): string {
+  return `${what}${who ? ` por ${who}` : ''} · ${shortDay(at)}, ${toLocalTime(at)}`
 }

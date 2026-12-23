@@ -88,6 +88,57 @@ describe('ExpenseModal — teclado de las listas', () => {
     expect(screen.queryByText('Precio (opcional, $/kg)')).not.toBeInTheDocument()
   })
 
+  it('muestra la cuenta sin signos menos, y lo pagado al otro local no queda a favor de este', async () => {
+    Element.prototype.scrollIntoView = vi.fn()
+    const user = userEvent.setup()
+    vi.mocked(window.hw.getUserOpenShift).mockResolvedValue({ ok: true, data: { storeId: 'norte' } } as never)
+    vi.mocked(window.hw.getStores).mockResolvedValue({ ok: true, data: [{ id: 'norte', name: 'Norte' }, { id: 'sur', name: 'Sur' }] } as never)
+    vi.mocked(window.hw.getProviderDebt).mockImplementation(async query => ({
+      ok: true, data: { balance: query.storeId === 'sur' ? 5000 : 2000 },
+    }) as never)
+    render(<ExpenseModal onRegistered={vi.fn()} onCancel={onCancel} />)
+    const field = await screen.findByPlaceholderText('Nombre del proveedor…')
+    await user.type(field, 'Guido')
+    await user.click(await screen.findByRole('tab', { name: 'Solo insumos' }))
+    await user.type(screen.getByLabelText('Total de la visita'), '10000')
+    await user.type(screen.getByLabelText('Entregado al proveedor'), '9000')
+    const row = (label: string) => screen.getByText(label).parentElement
+    await waitFor(() => expect(row('Total a pagar')).toHaveTextContent(/12\.000/))
+    expect(row('Entregado')).toHaveTextContent(/^Entregado\$\s?9\.000$/)
+    expect(row('Queda debiendo')).toHaveTextContent(/3\.000/)
+
+    // 12.000 cierran este local; los otros 4.000 van al otro.
+    await user.clear(screen.getByLabelText('Entregado al proveedor'))
+    await user.type(screen.getByLabelText('Entregado al proveedor'), '16000')
+    expect(row('Queda a favor')).toHaveTextContent(/4\.000/)
+    await user.click(screen.getByLabelText('El pago corresponde a deuda de otro local'))
+    expect(await screen.findByText('Este local queda sin deuda')).toBeInTheDocument()
+    expect(row('De eso, al otro local')).toHaveTextContent(/4\.000/)
+    expect(row('El otro local queda debiendo')).toHaveTextContent(/1\.000/)
+  })
+
+  it('al faltar un dato abre ese producto y lleva al campo', async () => {
+    Element.prototype.scrollIntoView = vi.fn()
+    const user = userEvent.setup()
+    render(<ExpenseModal onRegistered={vi.fn()} onCancel={onCancel} />)
+    await user.type(await screen.findByPlaceholderText('Nombre del proveedor…'), 'Guido')
+    const search = await screen.findByPlaceholderText('Buscar producto…')
+    await user.type(search, 'Pechuga')
+    fireEvent.keyDown(search, { key: 'Enter' })
+    await user.type(screen.getByLabelText('Kilos'), '10')
+    await user.type(search, 'Alitas')
+    fireEvent.keyDown(search, { key: 'Enter' })
+    await user.type(screen.getByLabelText('Kilos'), '5')
+    await user.type(screen.getByRole('textbox', { name: 'Precio por kilo' }), '2000')
+    // Solo un producto abierto por vez; el otro dice qué le falta.
+    expect(screen.getAllByLabelText('Kilos')).toHaveLength(1)
+    expect(screen.getByRole('button', { name: /Pechuga.*Falta el precio/ })).toHaveAttribute('aria-expanded', 'false')
+    await user.click(screen.getByRole('button', { name: 'Registrar' }))
+    expect(screen.getByRole('button', { name: /Pechuga/ , expanded: true })).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: 'Precio por kilo' })).toHaveFocus()
+    expect(screen.getByLabelText('Kilos')).toHaveValue('10')
+  })
+
   it('elige el concepto de Otros con el teclado', async () => {
     const user = userEvent.setup()
     render(<ExpenseModal onRegistered={vi.fn()} onCancel={onCancel} />)

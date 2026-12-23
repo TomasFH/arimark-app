@@ -2025,8 +2025,11 @@ export interface StoreTransferRow {
   hasDifference: boolean
   confirmedAt: string | null
   confirmedBy: string | null
+  /** Solo en la lista de la semana. Null si esta PC no conoce a esa persona. */
+  confirmedByName?: string | null
   createdAt: string
   createdBy: string
+  createdByName?: string | null
 }
 
 // ---------------------------------------------------------------------------

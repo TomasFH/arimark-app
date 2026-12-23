@@ -1,11 +1,16 @@
 /**
  * Lista única de la visita: arranca vacía. Pollo, maple y media res conviven.
  * No crea productos al escribir. La cantidad no se precarga.
+ *
+ * Cada producto queda cerrado en un renglón y se abre de a uno. Con `fill` ocupa
+ * todo el alto: buscador fijo arriba, lista con desplazamiento propio y total al pie.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import DecimalInput from '../components/DecimalInput'
 import NumericInput from '../components/NumericInput'
-import { parseNumericInput } from '../lib/numericInput'
+import MoneyField, { MONEY_FIELD_PADDING } from '../components/MoneyField'
+import { Chevron } from '../components/ActionIcons'
+import { formatKgQuantity, parseDecimalInput, parseNumericInput } from '../lib/numericInput'
 import { formatARS } from '../lib/datetime'
 import {
   MERCH_INTAKE_MAX_LINES,
@@ -29,7 +34,8 @@ import {
   type MerchWeighMode,
   type PurchaseMemory,
 } from '@carniceria/shared'
-import { SuggestPopover } from '../components/ui'
+import { CollapseReveal, SuggestPopover } from '../components/ui'
+import { visitLinesTotalSoFar } from '../lib/visitLinesTotal'
 
 export interface VisitCatalogProduct {
   id: string
@@ -51,6 +57,7 @@ interface Props {
   lines: MerchVisitFormLine[]
   onChange: (lines: MerchVisitFormLine[]) => void
   invalid?: boolean
+  fill?: boolean
 }
 
 type BillMode = 'kg' | 'unit' | 'pack' | 'pieces'
@@ -185,9 +192,11 @@ function markedIndex(index: number, count: number): number {
   return ((index % count) + count) % count
 }
 
-export default function ProviderVisitMerchBlock({ products, memory, lines, onChange, invalid = false }: Props) {
+export default function ProviderVisitMerchBlock({ products, memory, lines, onChange, invalid = false, fill = false }: Props) {
   const [query, setQuery] = useState('')
   const [focusKey, setFocusKey] = useState<string | null>(null)
+  /** Sin tocar nada todavía (`undefined`), un producto solo se ve abierto. */
+  const [openKey, setOpenKey] = useState<string | null | undefined>(undefined)
   const [highlight, setHighlight] = useState(0)
   const [listHidden, setListHidden] = useState(false)
   const queryRef = useRef<HTMLInputElement>(null)
@@ -216,10 +225,20 @@ export default function ProviderVisitMerchBlock({ products, memory, lines, onCha
     ? products.find(p => normalizeCatalogSearch(p.name) === queryKey) ?? null
     : null
 
-  const runningTotal = useMemo(() => {
-    const r = visitLinesFromForm(lines)
-    return r.ok ? r.total : null
-  }, [lines])
+  const runningTotal = useMemo(() => visitLinesTotalSoFar(lines), [lines])
+
+  const shownKey = openKey === undefined ? (lines.length === 1 ? lines[0]!.key : null) : openKey
+
+  // Al tocar «Registrar» y faltar algo, se abre el producto que hay que completar.
+  // Sin `fill` el aviso sigue a cada tecla: ahí no se mueve el foco.
+  useEffect(() => {
+    if (!invalid || !fill) return
+    if (lines.length === 0) { queryRef.current?.focus(); return }
+    const wrong = lines.find(line => resolveFormLine(line) == null)
+    if (!wrong) return
+    setOpenKey(wrong.key)
+    setFocusKey(wrong.key)
+  }, [invalid, fill])
 
   const counts = useMemo(() => {
     const map = new Map<string, number>()
@@ -289,6 +308,7 @@ export default function ProviderVisitMerchBlock({ products, memory, lines, onCha
     onChange([...lines, line])
     setQuery('')
     setFocusKey(line.key)
+    setOpenKey(line.key)
     setHighlight(0)
     setListHidden(false)
   }
@@ -323,20 +343,33 @@ export default function ProviderVisitMerchBlock({ products, memory, lines, onCha
     onChange(lines.filter(l => l.key !== key))
   }
 
-  return (
-    <div ref={rootRef} className={`space-y-3 rounded-xl border p-3 ${invalid ? 'border-danger bg-danger/5' : 'border-line bg-app'}`}>
-      <div className="flex items-center justify-between gap-2 min-w-0">
-        <p className="text-sm font-medium text-ink">Lo que llegó</p>
-        {runningTotal != null && runningTotal > 0 && (
-          <p className="shrink-0 text-sm font-semibold tabular-nums text-ink">{formatARS(runningTotal)}</p>
-        )}
-      </div>
+  const chip = fill
+    ? 'shrink-0 rounded-lg border border-line bg-panel px-3 py-2 text-sm text-ink hover:bg-hover'
+    : chipClass
 
-      <div>
+  return (
+    <div
+      ref={rootRef}
+      className={fill
+        ? `flex min-h-0 flex-1 flex-col ${invalid ? 'bg-danger/5' : ''}`
+        : `space-y-3 rounded-xl border p-3 ${invalid ? 'border-danger bg-danger/5' : 'border-line bg-app'}`}
+    >
+      {!fill && (
+        <div className="flex items-center justify-between gap-2 min-w-0">
+          <p className="text-sm font-medium text-ink">Lo que llegó</p>
+          {runningTotal > 0 && (
+            <p className="shrink-0 text-sm font-semibold tabular-nums text-ink">{formatARS(runningTotal)}</p>
+          )}
+        </div>
+      )}
+
+      <div className={fill ? 'flex shrink-0 items-start gap-2 px-5 pb-2 pt-2.5' : 'space-y-3'}>
+      <div className="min-w-0 flex-1">
         <input
           ref={queryRef}
           type="text"
           value={query}
+          aria-label="Buscar producto"
           onChange={e => {
             setQuery(e.target.value)
             setHighlight(0)
@@ -383,20 +416,26 @@ export default function ProviderVisitMerchBlock({ products, memory, lines, onCha
         </SuggestPopover>
       </div>
 
-      <div className="flex flex-wrap gap-2">
-        <button type="button" className={chipClass} onClick={() => pushLine(emptyMediaResFormLine())}>
+      <div className={`flex gap-2 ${fill ? 'shrink-0' : 'flex-wrap'}`}>
+        <button type="button" className={chip} onClick={() => pushLine(emptyMediaResFormLine())}>
           Media res
         </button>
-        <button type="button" className={chipClass} onClick={() => pushLine(emptyDelanteroFormLine())}>
+        <button type="button" className={chip} onClick={() => pushLine(emptyDelanteroFormLine())}>
           Delantero
         </button>
       </div>
+      </div>
 
-      <div className="space-y-3">
+      <div className={fill ? 'min-h-0 flex-1 space-y-2 overflow-y-auto px-5 pb-3 [scrollbar-gutter:stable]' : 'space-y-2'}>
+        {fill && lines.length === 0 && (
+          <p className="py-10 text-center text-sm text-muted">Buscá lo que llegó para empezar.</p>
+        )}
         {lines.map(line => (
           <VisitLineEditor
             key={line.key}
             line={line}
+            open={shownKey === line.key}
+            onToggle={() => { setFocusKey(null); setOpenKey(shownKey === line.key ? null : line.key) }}
             duplicate={(counts.get(merchProductKey(line.productId, line.name)) ?? 0) > 1}
             focusQty={focusKey === line.key}
             invalid={invalid}
@@ -405,12 +444,49 @@ export default function ProviderVisitMerchBlock({ products, memory, lines, onCha
           />
         ))}
       </div>
+
+      {fill && (
+        <div className="flex shrink-0 items-baseline justify-between gap-3 border-t border-line bg-panel px-5 py-2">
+          <span className="min-w-0 truncate text-sm text-muted">Total de lo que llegó{lines.length > 0 ? ` (${lines.length})` : ''}</span>
+          <span className="shrink-0 text-base font-semibold tabular-nums text-ink">{formatARS(runningTotal)}</span>
+        </div>
+      )}
     </div>
   )
 }
 
+function resolveFormLine(line: MerchVisitFormLine) {
+  const draft = merchFormLineToDraft(line)
+  if ('error' in draft) return null
+  const r = resolveMerchVisitLine(draft, { id: line.key, sortOrder: 0 })
+  return r.ok ? r.line : null
+}
+
+/** Lo que dice el renglón cerrado: «6 cajones × $ 45.000», o qué falta. */
+function lineSummary(line: MerchVisitFormLine, resolved: ReturnType<typeof resolveFormLine>): { text: string; missing: boolean; needsQuantity?: boolean } {
+  const mode = billMode(line)
+  const countRaw = mode === 'kg' ? line.kgRaw : mode === 'pack' ? line.packCountRaw : line.countRaw
+  const count = mode === 'kg' ? parseDecimalInput(countRaw) : parseNumericInput(countRaw)
+  if (!count) return { text: 'Falta la cantidad', missing: true, needsQuantity: true }
+  const one = count === 1
+  const quantity = mode === 'kg'
+    ? `${countRaw} kg`
+    : `${countRaw} ${mode === 'pack' ? (one ? 'cajón' : 'cajones') : mode === 'pieces' ? (one ? 'pieza' : 'piezas') : (one ? 'unidad' : 'unidades')}`
+  const price = parseDecimalInput(line.unitCostRaw)
+  if (mode === 'pieces') {
+    if (!resolved) return { text: `${quantity} · Faltan datos`, missing: true }
+    const kilos = line.weightRaws.reduce((sum, raw) => sum + (parseDecimalInput(raw) ?? 0), 0)
+    return { text: [quantity, kilos > 0 ? `${formatKgQuantity(kilos)} kg` : null].filter(Boolean).join(' · '), missing: false }
+  }
+  if (!price) return { text: `${quantity} · Falta el precio`, missing: true }
+  if (!resolved) return { text: `${quantity} · Faltan datos`, missing: true }
+  return { text: `${quantity} × $ ${line.unitCostRaw.replace(/,00$/, '')}`, missing: false }
+}
+
 function VisitLineEditor({
   line,
+  open,
+  onToggle,
   duplicate,
   focusQty,
   invalid,
@@ -418,6 +494,8 @@ function VisitLineEditor({
   onRemove,
 }: {
   line: MerchVisitFormLine
+  open: boolean
+  onToggle: () => void
   duplicate: boolean
   focusQty: boolean
   invalid: boolean
@@ -425,25 +503,22 @@ function VisitLineEditor({
   onRemove: () => void
 }) {
   const qtyRef = useRef<HTMLInputElement>(null)
+  const priceRef = useRef<HTMLInputElement>(null)
   const mode = billMode(line)
-  const resolved = (() => {
-    const draft = merchFormLineToDraft(line)
-    if ('error' in draft) return null
-    const r = resolveMerchVisitLine(draft, { id: line.key, sortOrder: 0 })
-    return r.ok ? r.line : null
-  })()
+  const resolved = resolveFormLine(line)
+  const summary = lineSummary(line, resolved)
   const lineInvalid = invalid && resolved == null
   const qtyClass = lineInvalid
     ? `${fieldClass} border-danger focus:border-danger focus-visible:ring-2 focus-visible:ring-danger`
     : fieldClass
 
   useEffect(() => {
-    if (!focusQty) return
-    const el = qtyRef.current
+    if (!focusQty || !open) return
+    const el = (summary.missing && !summary.needsQuantity ? priceRef.current : null) ?? qtyRef.current
     if (!el) return
     el.focus()
     el.scrollIntoView({ block: 'nearest' })
-  }, [focusQty])
+  }, [focusQty, open])
 
   function setMode(next: BillMode) {
     if (next === mode) return
@@ -458,86 +533,176 @@ function VisitLineEditor({
     })
   }
 
-  const priceLabel = mode === 'pack' ? 'Precio por cajón' : mode === 'unit' ? 'Precio por unidad' : 'Precio por kilo'
+  const priceLabel = mode === 'pack' ? 'Precio por cajón' : mode === 'unit' ? 'Precio por unidad' : mode === 'pieces' ? 'Precio (opcional, $/kg)' : 'Precio por kilo'
+  const arrivalPaid = mode === 'pieces' && isPieceArrivalFormLine(line)
+
+  const priceField = arrivalPaid ? (
+    <label className="block min-w-0 space-y-1">
+      <span className="block truncate text-xs text-muted" title="Monto pagado por la entrega">Monto pagado por la entrega</span>
+      <MoneyField>
+        <NumericInput
+          value={line.deliveryPaidRaw ?? ''}
+          onChange={v => onChange({
+            deliveryPaidRaw: v,
+            unitCostRaw: '0',
+            moneyRole: v.trim() ? 'informed' : 'none',
+          })}
+          className={`${fieldClass} ${MONEY_FIELD_PADDING}`}
+        />
+      </MoneyField>
+    </label>
+  ) : (
+    <label className="block min-w-0 space-y-1">
+      <span className="block truncate text-xs text-muted" title={priceLabel}>{priceLabel}</span>
+      <MoneyField>
+        <DecimalInput
+          ref={priceRef}
+          value={line.unitCostRaw}
+          onChange={v => {
+            const patch: Partial<MerchVisitFormLine> = { unitCostRaw: v }
+            if (mode === 'pieces') {
+              const role: MerchMoneyRole | null = v.trim()
+                ? (line.moneyRole === 'payable' ? 'payable' : 'informed')
+                : 'none'
+              patch.moneyRole = role
+            }
+            onChange(patch)
+          }}
+          maxDecimals={2}
+          className={`${lineInvalid ? qtyClass : fieldClass} ${MONEY_FIELD_PADDING}`}
+        />
+      </MoneyField>
+    </label>
+  )
+
+  const weightField = (key: number, label: string, raw: string) => (
+    <label key={key} className="block min-w-0 space-y-1">
+      <span className="text-xs text-muted">{label}</span>
+      <DecimalInput
+        value={raw}
+        onChange={v => onChange({ weightRaws: line.weightRaws.map((w, idx) => idx === key ? v : w) })}
+        weightMode
+        className={fieldClass}
+      />
+    </label>
+  )
 
   return (
-    <div className={`space-y-2 rounded-lg border bg-panel p-3 ${lineInvalid ? 'border-danger' : 'border-line'}`}>
-      <div className="flex items-center gap-2 min-w-0">
-        <p className="min-w-0 flex-1 truncate text-sm font-medium text-ink" title={line.name || 'Sin nombre'}>
-          {line.name || 'Sin nombre'}
-        </p>
+    <div className={`rounded-lg border bg-panel ${lineInvalid ? 'border-danger' : open ? 'border-line-strong' : 'border-line'}`}>
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={open}
+        className={`flex w-full min-w-0 items-center gap-3 rounded-lg px-3 py-2 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 ${open ? '' : 'hover:bg-hover'}`}
+      >
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-semibold text-ink" title={line.name || 'Sin nombre'}>{line.name || 'Sin nombre'}</span>
+          <span className={`block truncate text-xs tabular-nums ${summary.missing ? 'text-warning' : 'text-muted'}`} title={summary.text}>{summary.text}</span>
+        </span>
         {line.notForSale && (
-          <span className="shrink-0 text-2xs text-subtle" title="No se vende: suma al total y no crea producto">No se vende</span>
+          <span className="shrink-0 text-2xs text-muted" title="No se vende: suma al total y no crea producto">No se vende</span>
         )}
-        <button type="button" className="shrink-0 text-xs text-muted hover:text-danger" onClick={onRemove}>
-          Quitar
-        </button>
-      </div>
+        <span className="shrink-0 text-right">
+          <span className="block text-sm font-semibold tabular-nums text-ink">
+            {resolved && resolved.moneyRole !== 'none' ? formatARS(resolved.costTotal) : '—'}
+          </span>
+          {resolved?.moneyRole === 'informed' && <span className="block text-2xs text-muted">Costo informado</span>}
+        </span>
+        <Chevron open={open} />
+      </button>
 
-      {duplicate && (
-        <p className="text-2xs text-muted">Este producto está dos veces. Se recuerda una sola forma.</p>
-      )}
+      <CollapseReveal open={open}>
+      {open && (
+      <div className="space-y-2.5 px-3 pb-3 pt-0.5">
+        {duplicate && (
+          <p className="text-2xs text-muted">Este producto está dos veces. Se recuerda una sola forma.</p>
+        )}
 
-      <div className="flex flex-wrap gap-1">
-        {([
-          ['kg', 'Kilo'],
-          ['unit', 'Unidad'],
-          ['pack', 'Cajón'],
-          ['pieces', 'Por pieza'],
-        ] as const).map(([id, label]) => (
+        <div className="flex flex-wrap gap-1">
+          {([
+            ['kg', 'Kilo'],
+            ['unit', 'Unidad'],
+            ['pack', 'Cajón'],
+            ['pieces', 'Por pieza'],
+          ] as const).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setMode(id)}
+              className={`rounded-md px-2 py-1 text-xs ${mode === id ? 'bg-accent-soft text-ink' : 'text-muted hover:bg-hover'}`}
+            >
+              {label}
+            </button>
+          ))}
           <button
-            key={id}
             type="button"
-            onClick={() => setMode(id)}
-            className={`rounded-md px-2 py-1 text-xs ${mode === id ? 'bg-accent-soft text-ink' : 'text-muted hover:bg-hover'}`}
+            aria-label={`Quitar ${line.name || 'producto'}`}
+            className="ml-auto rounded-md px-2 py-1 text-xs text-muted hover:bg-hover hover:text-danger-ink"
+            onClick={onRemove}
           >
-            {label}
+            Quitar
           </button>
-        ))}
-      </div>
+        </div>
 
-      {mode === 'kg' && (
-        <label className="block space-y-1">
-          <span className="text-xs text-muted">Kilos</span>
-          <DecimalInput ref={qtyRef} value={line.kgRaw} onChange={v => onChange({ kgRaw: v })} weightMode className={qtyClass} />
-        </label>
-      )}
-
-      {mode === 'unit' && (
-        <label className="block space-y-1">
-          <span className="text-xs text-muted">Unidades</span>
-          <NumericInput ref={qtyRef} value={line.countRaw} onChange={v => onChange({ countRaw: v })} className={qtyClass} />
-        </label>
-      )}
-
-      {mode === 'pack' && (
-        <div className="space-y-2">
-          <div className="grid grid-cols-2 gap-2">
-            <label className="space-y-1">
-              <span className="text-xs text-muted">Cajones</span>
+        <div className={`grid gap-2.5 ${mode === 'pack' ? 'grid-cols-3' : 'grid-cols-2'}`}>
+          {mode === 'kg' && (
+            <label className="block min-w-0 space-y-1">
+              <span className="text-xs text-muted">Kilos</span>
+              <DecimalInput ref={qtyRef} value={line.kgRaw} onChange={v => onChange({ kgRaw: v })} weightMode className={qtyClass} />
+            </label>
+          )}
+          {mode === 'unit' && (
+            <label className="block min-w-0 space-y-1">
+              <span className="text-xs text-muted">Unidades</span>
+              <NumericInput ref={qtyRef} value={line.countRaw} onChange={v => onChange({ countRaw: v })} className={qtyClass} />
+            </label>
+          )}
+          {mode === 'pack' && (
+            <>
+              <label className="block min-w-0 space-y-1">
+                <span className="text-xs text-muted">Cajones</span>
+                <NumericInput
+                  ref={qtyRef}
+                  value={line.packCountRaw}
+                  onChange={v => {
+                    const n = parseNumericInput(v) ?? 0
+                    onChange({
+                      packCountRaw: v,
+                      weightRaws: line.weighMode === 'each' ? resizeWeightInputs(n, line.weightRaws) : line.weightRaws,
+                    })
+                  }}
+                  className={qtyClass}
+                />
+              </label>
+              <label className="block min-w-0 space-y-1">
+                <span className="text-xs text-muted">1 cajón =</span>
+                <NumericInput
+                  value={line.purchasePackContents != null ? String(line.purchasePackContents) : ''}
+                  onChange={v => onChange({ purchasePackContents: parseNumericInput(v) })}
+                  placeholder="unidades"
+                  className={fieldClass}
+                />
+              </label>
+            </>
+          )}
+          {mode === 'pieces' && (
+            <label className="block min-w-0 space-y-1">
+              <span className="text-xs text-muted">Piezas</span>
               <NumericInput
                 ref={qtyRef}
-                value={line.packCountRaw}
+                value={line.countRaw}
                 onChange={v => {
                   const n = parseNumericInput(v) ?? 0
-                  onChange({
-                    packCountRaw: v,
-                    weightRaws: line.weighMode === 'each' ? resizeWeightInputs(n, line.weightRaws) : line.weightRaws,
-                  })
+                  onChange({ countRaw: v, weightRaws: resizeWeightInputs(n, line.weightRaws) })
                 }}
                 className={qtyClass}
               />
             </label>
-            <label className="space-y-1">
-              <span className="text-xs text-muted">1 cajón =</span>
-              <NumericInput
-                value={line.purchasePackContents != null ? String(line.purchasePackContents) : ''}
-                onChange={v => onChange({ purchasePackContents: parseNumericInput(v) })}
-                placeholder="unidades"
-                className={fieldClass}
-              />
-            </label>
-          </div>
+          )}
+          {priceField}
+        </div>
+
+        {mode === 'pack' && (
           <div className="flex flex-wrap gap-1">
             {([
               [null, 'Sin pesar'],
@@ -554,113 +719,36 @@ function VisitLineEditor({
               </button>
             ))}
           </div>
-          {line.weighMode === 'total' && (
-            <label className="block space-y-1">
-              <span className="text-xs text-muted">Peso total (kg)</span>
-              <DecimalInput
-                value={line.weightRaws[0] ?? ''}
-                onChange={v => onChange({ weightRaws: [v] })}
-                weightMode
-                className={fieldClass}
-              />
-            </label>
-          )}
-          {line.weighMode === 'each' && line.weightRaws.map((raw, i) => (
-            <label key={i} className="block space-y-1">
-              <span className="text-xs text-muted">Cajón {i + 1} (kg)</span>
-              <DecimalInput
-                value={raw}
-                onChange={v => onChange({ weightRaws: line.weightRaws.map((w, idx) => idx === i ? v : w) })}
-                weightMode
-                className={fieldClass}
-              />
-            </label>
-          ))}
-        </div>
-      )}
-
-      {mode === 'pieces' && (
-        <div className="space-y-2">
+        )}
+        {mode === 'pack' && line.weighMode === 'total' && (
           <label className="block space-y-1">
-            <span className="text-xs text-muted">Piezas</span>
-            <NumericInput
-              ref={qtyRef}
-              value={line.countRaw}
-              onChange={v => {
-                const n = parseNumericInput(v) ?? 0
-                onChange({ countRaw: v, weightRaws: resizeWeightInputs(n, line.weightRaws) })
-              }}
-              className={qtyClass}
+            <span className="text-xs text-muted">Peso total (kg)</span>
+            <DecimalInput
+              value={line.weightRaws[0] ?? ''}
+              onChange={v => onChange({ weightRaws: [v] })}
+              weightMode
+              className={fieldClass}
             />
           </label>
-          {line.weightRaws.map((raw, i) => (
-            <label key={i} className="block space-y-1">
-              <span className="text-xs text-muted">Pieza {i + 1} (kg)</span>
-              <DecimalInput
-                value={raw}
-                onChange={v => onChange({ weightRaws: line.weightRaws.map((w, idx) => idx === i ? v : w) })}
-                weightMode
-                className={fieldClass}
-              />
-            </label>
-          ))}
-        </div>
-      )}
-
-      <label className="block space-y-1">
-        {mode === 'pieces' && isPieceArrivalFormLine(line) ? (
-          <>
-            <span className="text-xs text-muted">Monto pagado por la entrega</span>
-            <NumericInput
-              value={line.deliveryPaidRaw ?? ''}
-              onChange={v => onChange({
-                deliveryPaidRaw: v,
-                unitCostRaw: '0',
-                moneyRole: v.trim() ? 'informed' : 'none',
-              })}
-              className={fieldClass}
-            />
-          </>
-        ) : (
-          <>
-            <span className="text-xs text-muted">{mode === 'pieces' ? 'Precio (opcional, $/kg)' : priceLabel}</span>
-            <DecimalInput
-              value={line.unitCostRaw}
-              onChange={v => {
-                const patch: Partial<MerchVisitFormLine> = { unitCostRaw: v }
-                if (mode === 'pieces') {
-                  const role: MerchMoneyRole | null = v.trim()
-                    ? (line.moneyRole === 'payable' ? 'payable' : 'informed')
-                    : 'none'
-                  patch.moneyRole = role
-                }
-                onChange(patch)
-              }}
-              maxDecimals={2}
-              className={fieldClass}
-            />
-          </>
         )}
-      </label>
+        {((mode === 'pack' && line.weighMode === 'each') || mode === 'pieces') && line.weightRaws.length > 0 && (
+          <div className="grid grid-cols-3 gap-2.5">
+            {line.weightRaws.map((raw, i) => weightField(i, `${mode === 'pack' ? 'Cajón' : 'Pieza'} ${i + 1} (kg)`, raw))}
+          </div>
+        )}
 
-      {mode === 'pieces'
-        && !isPieceArrivalFormLine(line)
-        && line.unitCostRaw.trim() && (
-        <button
-          type="button"
-          className={chipClass}
-          onClick={() => onChange({ moneyRole: line.moneyRole === 'payable' ? 'informed' : 'payable' })}
-        >
-          {line.moneyRole === 'payable' ? 'Se paga' : 'Costo informado'}
-        </button>
+          {mode === 'pieces' && !arrivalPaid && line.unitCostRaw.trim() && (
+            <button
+              type="button"
+              className={chipClass}
+              onClick={() => onChange({ moneyRole: line.moneyRole === 'payable' ? 'informed' : 'payable' })}
+            >
+              {line.moneyRole === 'payable' ? 'Se paga' : 'Costo informado'}
+            </button>
+          )}
+      </div>
       )}
-
-      {resolved && resolved.moneyRole !== 'none' && (
-        <p className="text-xs text-muted">
-          {resolved.moneyRole === 'informed' ? 'Costo informado ' : 'Subtotal '}
-          <span className="tabular-nums">{formatARS(resolved.costTotal)}</span>
-        </p>
-      )}
+      </CollapseReveal>
     </div>
   )
 }

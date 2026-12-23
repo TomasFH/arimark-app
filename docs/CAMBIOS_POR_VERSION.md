@@ -16,6 +16,8 @@ Empezó con la 0.7.12. Para versiones anteriores, ver Novedades.
 - Caja cerrada: ahora dice quién cerró.
 - Efectivo por digital: ahora se le puede cobrar un recargo al cliente.
 - Mercadería entre locales: ahora se mandan varios productos juntos.
+- Mercadería entre locales: ahora se puede deshacer al cancelar un envío.
+- Mercadería entre locales: ahora se ve a qué hora se cargó cada envío y quién lo cargó y lo recibió.
 - Control de talones: ahora se puede explicar un talón sin venta.
 - Proveedores: ahora hay un buscador.
 - Proveedores: ahora la cajera puede consultarlos desde el Menú y saldar una deuda ahí mismo.
@@ -29,7 +31,9 @@ Empezó con la 0.7.12. Para versiones anteriores, ver Novedades.
 - Ahora se puede elegir el tamaño de la app: Chico, Normal, Grande o Muy grande.
 
 **Cambió**
-- Diseño nuevo, más ancho y ordenado: Proveedores, Resumen, Cerrar caja, Caja cerrada, Historial de turnos, Pagar sueldos, Registrar pedido, Empleados, Gestión de locales, Vales, Sebo y Mercadería entre locales.
+- Diseño nuevo, más ancho y ordenado: Proveedores, Resumen, Cerrar caja, Caja cerrada, Historial de turnos, Pagar sueldos, Registrar pedido, Registrar gasto, Empleados, Gestión de locales, Vales, Sebo y Mercadería entre locales.
+- Registrar gasto: ahora se ve el total a pagar, con la deuda anterior incluida, y cuánto queda debiendo.
+- Mercadería entre locales: se toca un envío de la lista para ver el detalle.
 - Los avisos se ven igual en toda la app y se van solos.
 - Contador de billetes: escribís la cantidad o el monto y el otro se completa solo.
 - Consultar turno e Historial de turnos: Gastos, Aportes, Señas y Vales ahora se ven todos igual.
@@ -63,6 +67,7 @@ Empezó con la 0.7.12. Para versiones anteriores, ver Novedades.
 - El botón «Actualizar» donde no hacía falta.
 
 **Arreglado**
+- Registrar gasto: lo que se paga de la deuda de otro local ya no aparece como saldo a favor.
 - Cobrar un pedido: si la seña cubre todo, ahora se puede confirmar.
 - La venta cargada ya no se borra al ir a otra pantalla.
 - Un pago a un proveedor ya no aparece partido en dos.
