@@ -177,7 +177,7 @@ export default function KretzSyncModal({ storeId, store, onClose }: Props) {
   })()
 
   const unplugWarning = (
-    <div className="mt-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2">
+    <div className="mt-3 rounded-xl border border-warning/30 bg-warning-soft px-3 py-2">
       <p className="text-xs text-ink">No desenchufes la balanza durante la carga.</p>
     </div>
   )
@@ -284,12 +284,12 @@ export default function KretzSyncModal({ storeId, store, onClose }: Props) {
           )}
 
           <div className="flex items-center justify-between rounded-xl border border-success/30 bg-success/10 px-3 py-2">
-            <span className="text-success">Enviados correctamente</span>
-            <span className="font-semibold tabular-nums text-success">{result.succeeded}</span>
+            <span className="text-success-ink">Enviados correctamente</span>
+            <span className="font-semibold tabular-nums text-success-ink">{result.succeeded}</span>
           </div>
 
           {isSystelResult(result) && result.differs.length > 0 && (
-            <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2">
+            <div className="rounded-xl border border-warning/30 bg-warning-soft px-3 py-2">
               <div className="flex items-center justify-between">
                 <span className="text-ink">La balanza los guardó distinto</span>
                 <span className="font-semibold tabular-nums text-ink">{result.differs.length}</span>

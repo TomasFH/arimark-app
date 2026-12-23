@@ -501,7 +501,7 @@ export default function StockCountModal({ onClose, storeId, countDate, onSaved }
 
         {successId ? (
           <div className="flex-1 flex flex-col items-center justify-center gap-3 px-6 py-12 text-center">
-            <p className="text-success font-medium">
+            <p className="text-success-ink font-medium">
               {countStatus === 'final' && lastEditedBy && recordedBy && lastEditedBy !== recordedBy
                 ? 'Conteo actualizado'
                 : 'Conteo finalizado'}
@@ -526,11 +526,11 @@ export default function StockCountModal({ onClose, storeId, countDate, onSaved }
                   ref={storePickerRef}
                   className={`rounded-lg p-2 -mx-1 ${
                     storePrompt
-                      ? 'ring-2 ring-amber-500/80 bg-amber-950/30'
+                      ? 'ring-2 ring-amber-500/80 bg-warning-soft'
                       : ''
                   }`}
                 >
-                  <p className={`text-2xs mb-1.5 ${storePrompt ? 'text-amber-300 font-medium' : 'text-muted'}`}>
+                  <p className={`text-2xs mb-1.5 ${storePrompt ? 'text-warning font-medium' : 'text-muted'}`}>
                     {storePrompt
                       ? 'Elegí un local para guardar este conteo'
                       : 'Local de este conteo'}
@@ -550,7 +550,7 @@ export default function StockCountModal({ onClose, storeId, countDate, onSaved }
                             title={s.name}
                             className={`min-w-0 max-w-full truncate rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
                               selected
-                                ? 'border-success/40 bg-success/10 text-success'
+                                ? 'border-success/40 bg-success/10 text-success-ink'
                                 : storePrompt
                                   ? 'border-amber-600/70 bg-hover text-ink hover:border-amber-400'
                                   : 'border-line bg-hover text-ink hover:border-success/40'
@@ -563,17 +563,17 @@ export default function StockCountModal({ onClose, storeId, countDate, onSaved }
                     </div>
                   )}
                   {storePrompt && error && (
-                    <p className="text-xs text-amber-200 mt-2">{error}</p>
+                    <p className="text-xs text-warning mt-2">{error}</p>
                   )}
                 </div>
               )}
               {countStatus === 'draft' && draftId && (
-                <p className="text-2xs text-amber-400/90">
+                <p className="text-2xs text-warning">
                   Borrador guardado. Cerrá con la X para seguir cobrando y reanudar después. Finalizalo antes del cierre de caja.
                 </p>
               )}
               {editedBySomeoneElse && (
-                <p className="text-2xs text-amber-300/90" title={lastEditedByName ?? undefined}>
+                <p className="text-2xs text-warning" title={lastEditedByName ?? undefined}>
                   Anotó {recordedByName ?? 'la cajera'}. Editado después por {lastEditedByName ?? 'otra persona'}.
                 </p>
               )}
@@ -645,7 +645,7 @@ export default function StockCountModal({ onClose, storeId, countDate, onSaved }
                                     onClick={() => toggleAdjust(row.product.id, 'kg', 'subtract')}
                                     className={`shrink-0 h-8 w-8 rounded-lg border text-ink hover:bg-hover disabled:opacity-50 ${
                                       isAdjusting && adjust.direction === 'subtract'
-                                        ? 'border-success/40 bg-raised text-success'
+                                        ? 'border-success/40 bg-raised text-success-ink'
                                         : 'border-line'
                                     }`}
                                     title="Restar un peso de lo anotado"
@@ -667,7 +667,7 @@ export default function StockCountModal({ onClose, storeId, countDate, onSaved }
                                     onClick={() => toggleAdjust(row.product.id, 'kg', 'add')}
                                     className={`shrink-0 h-8 w-8 rounded-lg border text-ink hover:bg-hover disabled:opacity-50 ${
                                       isAdjusting && adjust.direction === 'add'
-                                        ? 'border-success/40 bg-raised text-success'
+                                        ? 'border-success/40 bg-raised text-success-ink'
                                         : 'border-line'
                                     }`}
                                     title="Sumar un peso a lo anotado"
@@ -686,7 +686,7 @@ export default function StockCountModal({ onClose, storeId, countDate, onSaved }
                                     onClick={() => toggleAdjust(row.product.id, 'units', 'subtract')}
                                     className={`shrink-0 h-8 w-8 rounded-lg border text-ink hover:bg-hover disabled:opacity-50 ${
                                       isAdjusting && adjust.direction === 'subtract'
-                                        ? 'border-success/40 bg-raised text-success'
+                                        ? 'border-success/40 bg-raised text-success-ink'
                                         : 'border-line'
                                     }`}
                                     title="Restar unidades de lo anotado"
@@ -706,7 +706,7 @@ export default function StockCountModal({ onClose, storeId, countDate, onSaved }
                                     onClick={() => toggleAdjust(row.product.id, 'units', 'add')}
                                     className={`shrink-0 h-8 w-8 rounded-lg border text-ink hover:bg-hover disabled:opacity-50 ${
                                       isAdjusting && adjust.direction === 'add'
-                                        ? 'border-success/40 bg-raised text-success'
+                                        ? 'border-success/40 bg-raised text-success-ink'
                                         : 'border-line'
                                     }`}
                                     title="Sumar unidades a lo anotado"
@@ -893,7 +893,7 @@ export default function StockCountModal({ onClose, storeId, countDate, onSaved }
                 type="button"
                 onClick={() => void handleCancelConfirm()}
                 disabled={saving}
-                className="flex-1 py-2 rounded-xl bg-red-700 hover:bg-red-600 text-ink font-semibold transition-colors disabled:opacity-40"
+                className="flex-1 py-2 rounded-xl bg-red-700 hover:bg-red-600 text-white font-semibold transition-colors disabled:opacity-40"
               >
                 {saving ? 'Borrando…' : countStatus === 'final' ? 'Sí, descartar' : 'Sí, borrar'}
               </button>

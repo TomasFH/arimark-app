@@ -116,7 +116,7 @@ export default function BillCountGrid({
         {showExpectedDiff && expectedTotal != null && billRowsHaveInput(rows) && (
           <div className={`rounded-lg px-4 py-2.5 text-sm font-semibold ${
             diff === 0
-              ? 'bg-success/15 text-success'
+              ? 'bg-success/15 text-success-ink'
               : diff > 0
                 ? 'bg-warning-soft text-warning'
                 : 'bg-danger-soft text-danger-ink'

@@ -321,7 +321,7 @@ export default function DebtModal({ total, depositAmount = 0, onConfirm, onClose
                   ))}
                   <div className="flex items-center justify-between pt-1 text-xs">
                     <span className="text-muted">Total ingresado</span>
-                    <span className={`font-semibold tabular-nums ${Math.abs(splitTotal() - initialPayment) > 1 ? 'text-danger' : 'text-success'}`}>
+                    <span className={`font-semibold tabular-nums ${Math.abs(splitTotal() - initialPayment) > 1 ? 'text-danger' : 'text-success-ink'}`}>
                       {formatARS(splitTotal())} / {formatARS(initialPayment)}
                     </span>
                   </div>

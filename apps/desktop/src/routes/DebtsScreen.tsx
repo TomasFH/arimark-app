@@ -636,7 +636,7 @@ export default function DebtsScreen({ onBack, onLogout, isAdmin = false, initial
         >
             <p className="text-sm text-ink">
               ¿Cancelar la deuda de <strong>{cancelTarget.customerName}</strong> por{' '}
-              <strong className="text-amber-600">{formatARS(cancelTarget.balance)}</strong>?
+              <strong className="text-warning">{formatARS(cancelTarget.balance)}</strong>?
             </p>
             <p className="mt-2 text-xs text-muted">
               El saldo quedará en cero. La acción quedará registrada en el historial y no borrará los eventos anteriores.

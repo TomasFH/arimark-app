@@ -59,7 +59,7 @@ function BalanceCell({ row }: { row: CustomerDebtSummary }) {
   }
   if (hasCredit(row)) {
     return (
-      <span className="font-mono text-sm tabular-nums text-success">
+      <span className="font-mono text-sm tabular-nums text-success-ink">
         <span className="mr-1 font-sans text-xs">a favor</span>
         {formatARS(Math.abs(row.balance))}
       </span>

@@ -49,7 +49,7 @@ function when(iso: string): { day: string; time: string } {
 function Amount({ amount }: { amount: number }) {
   if (amount === 0) return <span className="font-mono text-sm tabular-nums text-subtle">{formatARS(0)}</span>
   return (
-    <span className={`font-mono text-sm tabular-nums ${amount > 0 ? 'text-ink' : 'text-success'}`}>
+    <span className={`font-mono text-sm tabular-nums ${amount > 0 ? 'text-ink' : 'text-success-ink'}`}>
       {amount > 0 ? '+' : '−'}{formatARS(Math.abs(amount))}
     </span>
   )
@@ -165,7 +165,7 @@ export function DebtAccountPanel({
           <div className="shrink-0 text-right">
             <p
               className={`font-mono text-2xl font-semibold tabular-nums ${
-                hasCredit(account) ? 'text-success' : owes(account) ? 'text-ink' : 'text-subtle'
+                hasCredit(account) ? 'text-success-ink' : owes(account) ? 'text-ink' : 'text-subtle'
               }`}
             >
               {formatARS(Math.abs(account.balance))}

@@ -1486,7 +1486,7 @@ export default function CashierScreen({
                 <button
                   type="button"
                   onClick={() => setShowExpenseModal(true)}
-                  className="shrink-0 rounded-full bg-amber-500/15 px-2.5 py-1 text-xs font-medium text-amber-700 hover:bg-amber-500/25"
+                  className="shrink-0 rounded-full bg-warning-soft px-2.5 py-1 text-xs font-medium text-warning hover:bg-amber-500/25"
                   title="Hay una visita de proveedor sin confirmar"
                 >
                   Visita en curso

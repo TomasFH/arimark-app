@@ -199,7 +199,7 @@ function Tile({ label, value, tone = 'text-ink', children }: { label: string; va
   return (
     <div className="min-w-0 px-4 py-3">
       <p className="text-sm text-muted">{label}</p>
-      <p className={`truncate text-xl font-semibold tabular-nums ${tone}`} title={value}>{value}</p>
+      <p className={`text-xl font-semibold tabular-nums ${tone}`}>{value}</p>
       <div className="text-sm text-muted">{children}</div>
     </div>
   )
@@ -272,7 +272,7 @@ function BlockTitle({ children }: { children: ReactNode }) {
 function Line({ label, value, strong = false }: { label: string; value: string; strong?: boolean }) {
   return (
     <div className={`flex min-w-0 items-baseline justify-between gap-3 text-sm ${strong ? 'mt-1 border-t border-line pb-1 pt-1.5 font-semibold text-ink' : 'py-1'}`}>
-      <dt className={`min-w-0 truncate ${strong ? '' : 'text-muted'}`} title={label}>{label}</dt>
+      <dt className={`min-w-0 ${strong ? '' : 'text-muted'}`}>{label}</dt>
       <dd className="shrink-0 tabular-nums text-ink">{value}</dd>
     </div>
   )

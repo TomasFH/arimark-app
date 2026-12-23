@@ -177,7 +177,7 @@ function DayChevron({ open }: { open: boolean }) {
   )
 }
 
-const VISIT_GRID = 'grid w-full min-w-0 grid-cols-[calc(4.5rem*var(--letter))_minmax(0,1.4fr)_minmax(0,0.8fr)_minmax(calc(8.5rem*var(--letter)),0.9fr)_minmax(calc(9.5rem*var(--letter)),1fr)_minmax(calc(7.5rem*var(--letter)),0.8fr)_minmax(calc(8.5rem*var(--letter)),0.9fr)] gap-x-4'
+const VISIT_GRID = 'grid w-full min-w-0 grid-cols-[calc(4.25rem*var(--letter))_minmax(calc(7.25rem*var(--letter)),1.4fr)_minmax(calc(5.5rem*var(--letter)),0.8fr)_minmax(calc(7rem*var(--letter)),0.9fr)_minmax(calc(6.25rem*var(--letter)),1fr)_minmax(calc(6.25rem*var(--letter)),0.8fr)_minmax(calc(7rem*var(--letter)),0.9fr)] gap-x-3 xl:gap-x-4'
 
 /** Un pago de cero es un dato: se muestra $0. */
 function PaidCell({ paid }: { paid: number }) {
@@ -205,7 +205,7 @@ function DebtCell({ balance, confirmed, strong = false }: { balance: number | nu
   const tone = strong ? 'font-semibold text-ink' : 'text-muted'
   return (
     <span className="flex min-w-0 flex-col items-end text-right text-sm tabular-nums">
-      <span className={`max-w-full truncate ${tone}`} title={text}>{text}</span>
+      <span className={`max-w-full ${tone}`} title={text}>{text}</span>
       {!confirmed && (
         <span className="max-w-full truncate text-2xs text-warning" title="Se cargó sin internet: el saldo no estaba confirmado">
           sin confirmar
@@ -534,24 +534,25 @@ export default function IngresosScreen({ onBack, onLogout, canPriceMediaRes, foc
                         </button>
                         <div className="min-w-0">
                           <div className="flex min-w-0 items-center gap-2">
-                            <p className="min-w-0 flex-1 truncate text-sm font-semibold text-ink" title={providerName}>{providerName}</p>
+                            <p className="min-w-0 line-clamp-2 flex-1 break-words text-sm font-semibold text-ink" title={providerName}>{providerName}</p>
                             {delivery.revision && <VisitRevisionBadge revision={delivery.revision} />}
                           </div>
                           {providerId && (
                             <button
                               type="button"
                               className="mt-0.5 block max-w-full truncate text-left text-xs text-accent hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+                              aria-label={accountLabel}
                               title={accountLabel}
                               onClick={event => {
                                 event.stopPropagation()
                                 setAccount({ providerId, providerName, storeId: storeIdFilter === 'all' ? sessionStoreId : storeIdFilter })
                               }}
                             >
-                              {accountLabel}
+                              Ver cuenta
                             </button>
                           )}
                         </div>
-                        <span className="min-w-0 truncate text-sm text-muted" title={delivery.storeName}>
+                        <span className="line-clamp-2 min-w-0 break-words text-sm text-muted" title={delivery.storeName}>
                           {delivery.storeName}
                         </span>
                         <DebtCell balance={delivery.debtBefore} confirmed={delivery.debtConfirmed} />

@@ -120,7 +120,7 @@ export default function CashierManagementScreen({ onBack, embedded = false, onCa
                   <p className="text-xs text-muted mt-0.5 truncate" title={c.email}>{c.email}</p>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
-                  <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${c.active ? 'bg-success/15 text-success' : 'bg-raised/80 text-muted'}`}>
+                  <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${c.active ? 'bg-success/15 text-success-ink' : 'bg-raised/80 text-muted'}`}>
                     {c.active ? 'Activa' : 'Inactiva'}
                   </span>
                   <button

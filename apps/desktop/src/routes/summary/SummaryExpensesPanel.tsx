@@ -107,18 +107,18 @@ function FigureButton({
       aria-pressed={selected}
       onClick={onSelect}
       className={cx(
-        'flex h-[calc(6rem*var(--letter))] min-w-0 flex-col justify-center rounded-xl border px-4 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
+        'flex h-full min-h-[calc(6rem*var(--letter))] py-2 min-w-0 flex-col justify-center rounded-xl border px-4 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
         selected ? 'border-line-accent bg-accent-soft' : 'border-line bg-panel hover:bg-hover',
       )}
     >
       <span className="truncate text-xs font-medium text-muted">{label}</span>
       <span
-        className={cx('mt-1 truncate text-2xl font-semibold tabular-nums tracking-tight', value == null ? 'text-muted' : 'text-ink')}
+        className={cx('mt-1 line-clamp-2 text-xl font-semibold leading-tight tabular-nums tracking-tight xl:text-2xl', value == null ? 'text-muted' : 'text-ink')}
         title={value ?? undefined}
       >
         {value ?? '—'}
       </span>
-      <span className="truncate text-xs text-muted">{detail}</span>
+      <span className="line-clamp-2 text-xs text-muted">{detail}</span>
     </button>
   )
 }

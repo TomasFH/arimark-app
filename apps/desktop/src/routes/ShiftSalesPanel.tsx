@@ -31,7 +31,7 @@ export function ShiftSalesTotals({ sales }: { sales: readonly ShiftSaleRow[] }) 
         <div className="grid grid-cols-3 gap-4">
           <div className="min-w-0">
             <p className="text-xs text-muted">Total en efectivo</p>
-            <p className="truncate text-base font-semibold text-success" title={formatARS(tally.cashAmount)}>
+            <p className="truncate text-base font-semibold text-success-ink" title={formatARS(tally.cashAmount)}>
               {formatARS(tally.cashAmount)}
             </p>
             {tally.cashSales > 0 && (
@@ -181,7 +181,7 @@ export default function ShiftSalesTable({ sales, error, onReload, onCancelled }:
                 >
                   <td className="py-2 pr-2 text-muted">
                     {isCancelled ? (
-                      <span className="text-xs text-red-500">✕</span>
+                      <span className="text-xs text-danger-ink">✕</span>
                     ) : (
                       isOpen ? '▾' : '▸'
                     )}
@@ -204,7 +204,7 @@ export default function ShiftSalesTable({ sales, error, onReload, onCancelled }:
                           <span className="text-ink">{summarizePaymentMethods(s.paymentMethods)}</span>
                         )}
                         {s.manualEntry && (
-                          <span className="ml-2 text-2xs rounded bg-amber-900/50 px-1.5 py-0.5 text-amber-300">manual</span>
+                          <span className="ml-2 text-2xs rounded bg-warning-soft px-1.5 py-0.5 text-warning">manual</span>
                         )}
                         {saleHasPriceFlag(s) && <SalePriceChangedTag className="ml-2" />}
                       </>
@@ -218,7 +218,7 @@ export default function ShiftSalesTable({ sales, error, onReload, onCancelled }:
                       </span>
                     )}
                   </td>
-                  <td className={`py-2 pr-3 text-right tabular-nums ${isCancelled ? 'text-muted line-through' : 'text-success'}`}>
+                  <td className={`py-2 pr-3 text-right tabular-nums ${isCancelled ? 'text-muted line-through' : 'text-success-ink'}`}>
                     {s.cashAmount > 0 ? formatARS(s.cashAmount) : '—'}
                   </td>
                   <td className={`py-2 pr-3 text-right tabular-nums ${isCancelled ? 'text-muted line-through' : 'text-pay-debit'}`}>

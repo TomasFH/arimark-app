@@ -238,7 +238,7 @@ export default function CustomerSearchCreate({ onSelect, onCreateNew, autoFocus 
           className="w-full rounded-lg border border-line bg-raised px-3 py-2 text-sm text-ink placeholder:text-subtle focus:border-line-accent focus:outline-none"
           maxLength={15}
         />
-        {phoneError && <p className="text-xs text-red-400 mt-1">{phoneError}</p>}
+        {phoneError && <p className="text-xs text-danger-ink mt-1">{phoneError}</p>}
       </div>
 
       <button

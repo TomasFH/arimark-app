@@ -665,16 +665,16 @@ export default function ExpenseModal({ onRegistered, onSaved, onCancel, onDraftC
           isCreditBalance
             ? `border ${successNoticeClass}`
             : isDebtBalance
-              ? 'border border-amber-500/30 bg-amber-500/10'
+              ? 'border border-warning/30 bg-warning-soft'
               : `border ${successNoticeClass}`
         }
         result={
           isSettled ? (
             <>
-              <p className="text-xs font-semibold text-success uppercase tracking-wide">{storeLabel}</p>
-              <p className="text-2xl font-bold text-success mt-1">Sin deuda</p>
+              <p className="text-xs font-semibold text-success-ink uppercase tracking-wide">{storeLabel}</p>
+              <p className="text-2xl font-bold text-success-ink mt-1">Sin deuda</p>
               {receipt.creditApplied > 0 && (
-                <p className="text-2xs text-success mt-1 leading-relaxed">
+                <p className="text-2xs text-success-ink mt-1 leading-relaxed">
                   La visita de {formatARS(receipt.visitTotal)} no quedó en deuda porque se aplicó
                   saldo a favor de {formatARS(receipt.creditApplied)}
                   {receipt.totalDelivered > 0
@@ -686,23 +686,23 @@ export default function ExpenseModal({ onRegistered, onSaved, onCancel, onDraftC
             </>
           ) : isDebtBalance ? (
             <>
-              <p className="text-xs font-semibold text-amber-700 uppercase tracking-wide">{storeLabel}</p>
-              <p className="text-2xl font-bold text-amber-600 mt-1">{formatARS(receipt.finalBalance)}</p>
+              <p className="text-xs font-semibold text-warning uppercase tracking-wide">{storeLabel}</p>
+              <p className="text-2xl font-bold text-warning mt-1">{formatARS(receipt.finalBalance)}</p>
               {receipt.newDebt > 0 && receipt.previousBalance > 0 && receipt.newDebt !== receipt.finalBalance && (
-                <p className="text-2xs text-amber-600/80 mt-0.5">
+                <p className="text-2xs text-warning mt-0.5">
                   De esta visita: {formatARS(receipt.newDebt)}
                 </p>
               )}
               {receipt.creditApplied > 0 && (
-                <p className="text-2xs text-success mt-1">
+                <p className="text-2xs text-success-ink mt-1">
                   Ya se descontó saldo a favor de {formatARS(receipt.creditApplied)}
                 </p>
               )}
             </>
           ) : (
             <>
-              <p className="text-xs font-semibold text-success uppercase tracking-wide">{storeLabel}</p>
-              <p className="text-2xl font-bold text-success mt-1">
+              <p className="text-xs font-semibold text-success-ink uppercase tracking-wide">{storeLabel}</p>
+              <p className="text-2xl font-bold text-success-ink mt-1">
                 A favor {formatARS(Math.abs(receipt.finalBalance))}
               </p>
             </>
@@ -728,7 +728,7 @@ export default function ExpenseModal({ onRegistered, onSaved, onCancel, onDraftC
           </div>
 
           {receipt.creditApplied > 0 && (
-            <div className="flex justify-between text-success">
+            <div className="flex justify-between text-success-ink">
               <span>Saldo a favor aplicado</span>
               <span className="font-semibold">− {formatARS(receipt.creditApplied)}</span>
             </div>
@@ -960,8 +960,8 @@ export default function ExpenseModal({ onRegistered, onSaved, onCancel, onDraftC
         {showVisitFields && hasProviderCredit && (
           <div className={`rounded-xl border ${successNoticeClass} px-4 py-3`}>
             <div className="flex items-center justify-between gap-2 min-w-0">
-              <p className="min-w-0 flex-1 truncate text-sm font-medium text-success">Saldo a favor</p>
-              <span className="shrink-0 text-sm font-bold tabular-nums text-success">{formatARS(previousCredit)}</span>
+              <p className="min-w-0 flex-1 truncate text-sm font-medium text-success-ink">Saldo a favor</p>
+              <span className="shrink-0 text-sm font-bold tabular-nums text-success-ink">{formatARS(previousCredit)}</span>
             </div>
             {isAdminAdjustNote(providerDebt?.lastEventNotes) && (
               <p className="mt-1 text-2xs text-ink/80" title={providerDebt?.lastEventNotes ?? undefined}>
@@ -1118,7 +1118,7 @@ export default function ExpenseModal({ onRegistered, onSaved, onCancel, onDraftC
             {totalParsed !== null && totalParsed > 0 && (
               <div className={`space-y-1.5 rounded-xl border px-4 py-3 ${
                 finalBalance > 0 || remainingCrossDebt > 0
-                  ? 'border-amber-500/30 bg-amber-500/10'
+                  ? 'border-warning/30 bg-warning-soft'
                   : successNoticeClass
               }`}>
                 {previousDebt > 0 && (
@@ -1144,15 +1144,15 @@ export default function ExpenseModal({ onRegistered, onSaved, onCancel, onDraftC
 
                 {creditAppliedToVisit > 0 && (
                   <div className="flex items-center justify-between gap-2 text-sm">
-                    <span className="text-success">Saldo a favor aplicado</span>
-                    <span className="font-semibold tabular-nums text-success">− {formatARS(creditAppliedToVisit)}</span>
+                    <span className="text-success-ink">Saldo a favor aplicado</span>
+                    <span className="font-semibold tabular-nums text-success-ink">− {formatARS(creditAppliedToVisit)}</span>
                   </div>
                 )}
 
                 {autoPaysOldDebt > 0 && (
                   <div className="flex items-center justify-between gap-2 text-sm">
-                    <span className="text-success">Deuda anterior saldada</span>
-                    <span className="tabular-nums text-success">− {formatARS(autoPaysOldDebt)}</span>
+                    <span className="text-success-ink">Deuda anterior saldada</span>
+                    <span className="tabular-nums text-success-ink">− {formatARS(autoPaysOldDebt)}</span>
                   </div>
                 )}
 
@@ -1165,8 +1165,8 @@ export default function ExpenseModal({ onRegistered, onSaved, onCancel, onDraftC
 
                 {crossLocalDebt && crossStoreBalance > 0 && appliedToCrossDebt > 0 && (
                   <div className="flex items-center justify-between gap-2 border-t border-line pt-1.5 text-sm">
-                    <span className="text-success">Deuda otro local pagada</span>
-                    <span className="tabular-nums text-success">− {formatARS(appliedToCrossDebt)}</span>
+                    <span className="text-success-ink">Deuda otro local pagada</span>
+                    <span className="tabular-nums text-success-ink">− {formatARS(appliedToCrossDebt)}</span>
                   </div>
                 )}
 
@@ -1178,25 +1178,25 @@ export default function ExpenseModal({ onRegistered, onSaved, onCancel, onDraftC
                 )}
 
                 {crossLocalDebt && crossStoreBalance > 0 && remainingCrossDebt === 0 && appliedToCrossDebt > 0 && creditBalance === 0 && autoNewDebt === 0 && (
-                  <div className="text-sm font-medium text-success">Deuda del otro local saldada</div>
+                  <div className="text-sm font-medium text-success-ink">Deuda del otro local saldada</div>
                 )}
 
                 {creditBalance > 0 && creditBalance !== Math.abs(Math.min(0, finalBalance)) && (
                   <div className="flex items-center justify-between gap-2 text-sm">
-                    <span className="text-success">Exceso de este pago</span>
-                    <span className="font-semibold tabular-nums text-success">+ {formatARS(creditBalance)}</span>
+                    <span className="text-success-ink">Exceso de este pago</span>
+                    <span className="font-semibold tabular-nums text-success-ink">+ {formatARS(creditBalance)}</span>
                   </div>
                 )}
 
                 {finalBalance < 0 && (
                   <div className="flex items-center justify-between gap-2 border-t border-line pt-1.5 text-sm">
-                    <span className="font-medium text-success">Saldo de este local</span>
-                    <span className="text-lg font-bold tabular-nums text-success">A favor {formatARS(-finalBalance)}</span>
+                    <span className="font-medium text-success-ink">Saldo de este local</span>
+                    <span className="text-lg font-bold tabular-nums text-success-ink">A favor {formatARS(-finalBalance)}</span>
                   </div>
                 )}
 
                 {finalBalance === 0 && creditBalance === 0 && displayedNewDebt === 0 && (!crossLocalDebt || remainingCrossDebt === 0) && (
-                  <div className="text-sm font-medium text-success">Este local queda sin deuda</div>
+                  <div className="text-sm font-medium text-success-ink">Este local queda sin deuda</div>
                 )}
               </div>
             )}
@@ -1254,7 +1254,7 @@ export default function ExpenseModal({ onRegistered, onSaved, onCancel, onDraftC
                         </div>
                       ) : null
                     ) : crossStoreDebt && crossStoreDebt.balance < 0 ? (
-                      <p className="text-2xs text-success mt-1">
+                      <p className="text-2xs text-success-ink mt-1">
                         Ese local tiene saldo a favor {formatARS(-crossStoreDebt.balance)}.
                       </p>
                     ) : crossStoreDebt && crossStoreDebt.balance <= 0 ? (

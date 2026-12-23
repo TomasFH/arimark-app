@@ -88,7 +88,7 @@ export default function StoreHoursScheduleEditor({ schedule, onChange }: Props) 
                 <button
                   type="button"
                   onClick={() => onChange(removeHoursBlock(schedule, index))}
-                  className="shrink-0 text-xs text-muted hover:text-red-400/80 transition-colors"
+                  className="shrink-0 text-xs text-muted hover:text-danger-ink transition-colors"
                 >
                   Quitar
                 </button>
@@ -142,7 +142,7 @@ export default function StoreHoursScheduleEditor({ schedule, onChange }: Props) 
             />
 
             {liveError && (
-              <p className="text-xs text-red-400/90">{liveError}</p>
+              <p className="text-xs text-danger-ink">{liveError}</p>
             )}
           </div>
         )

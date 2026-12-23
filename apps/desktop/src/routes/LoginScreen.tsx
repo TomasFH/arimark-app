@@ -145,7 +145,7 @@ export default function LoginScreen({ onLogin, businessName }: Props) {
 
           {resetNotice && (
             <div className="rounded-xl border border-line bg-accent-soft px-3 py-2.5">
-              <p className="text-sm text-success">{resetNotice}</p>
+              <p className="text-sm text-success-ink">{resetNotice}</p>
             </div>
           )}
 

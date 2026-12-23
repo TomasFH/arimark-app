@@ -35,7 +35,7 @@ export function SaleSplitChart({
         {slices.map(slice => (
           <li key={slice.key} className="flex min-w-0 items-center gap-2">
             <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: SLICE_COLOR[slice.key] }} />
-            <span className="min-w-0 flex-1 truncate text-sm text-ink" title={slice.label}>{slice.label}</span>
+            <span className="min-w-0 flex-1 text-sm text-ink">{slice.label}</span>
             <span className="shrink-0 text-sm font-semibold tabular-nums text-ink">
               {pending ? 'todavía no llegó' : formatARS(slice.amount)}
             </span>

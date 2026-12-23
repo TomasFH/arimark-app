@@ -382,10 +382,10 @@ export default function ProviderDebtHistoryModal({ provider, initialStoreId, onC
                 const saleLabel = providerAccountSaleLabel(evt.notes)
                 const balanceColor =
                   evt.runningBalance > 0
-                    ? 'text-orange-400'
+                    ? 'text-warning'
                     : evt.runningBalance < 0
-                      ? 'text-success'
-                      : 'text-green-400'
+                      ? 'text-success-ink'
+                      : 'text-success-ink'
                 const balanceLabel =
                   evt.runningBalance > 0
                     ? formatARS(evt.runningBalance)
@@ -404,19 +404,19 @@ export default function ProviderDebtHistoryModal({ provider, initialStoreId, onC
                         ? 'Deuda'
                         : 'Abono'
                 const typeColor = isAdjust
-                  ? 'text-violet-300'
+                  ? 'text-ink'
                   : isMoved
                     ? 'text-muted'
                     : isDebt
-                      ? 'text-orange-400'
-                      : 'text-green-400'
+                      ? 'text-warning'
+                      : 'text-success-ink'
                 const dotColor = isAdjust
-                  ? 'bg-violet-400'
+                  ? 'bg-line-strong'
                   : isMoved
                     ? 'bg-line'
                     : isDebt
-                      ? 'bg-orange-400'
-                      : 'bg-green-400'
+                      ? 'bg-warning'
+                      : 'bg-success'
                 return (
                   <div key={evt.id} className="px-4 py-3 flex items-start gap-3">
                     <div className={`shrink-0 mt-1 w-2 h-2 rounded-full ${dotColor}`} />
@@ -441,7 +441,7 @@ export default function ProviderDebtHistoryModal({ provider, initialStoreId, onC
                         )}
                       </div>
                       {isAdjust && evt.notes && (
-                        <p className="text-xs text-violet-200/90 min-w-0" title={evt.notes}>
+                        <p className="text-xs text-muted min-w-0" title={evt.notes}>
                           {adminAdjustNoteText(evt.notes)}
                         </p>
                       )}
@@ -525,7 +525,7 @@ export default function ProviderDebtHistoryModal({ provider, initialStoreId, onC
                   ? `Saldo — ${storeList.find(s => s.storeId === storeFilter)?.storeName ?? storeFilter}`
                   : 'Saldo actual (total)'}
               </span>
-              <span className={`text-sm font-bold ${currentBalance > 0 ? 'text-orange-400' : currentBalance < 0 ? 'text-success' : 'text-green-400'}`}>
+              <span className={`text-sm font-bold ${currentBalance > 0 ? 'text-warning' : currentBalance < 0 ? 'text-success-ink' : 'text-success-ink'}`}>
                 {currentBalance > 0
                   ? formatARS(currentBalance)
                   : currentBalance < 0
@@ -548,7 +548,7 @@ export default function ProviderDebtHistoryModal({ provider, initialStoreId, onC
                   <button
                     type="button"
                     onClick={() => setOverlay('debt')}
-                    className="shrink-0 px-3 py-2 rounded-xl border border-orange-600 text-orange-400 text-sm hover:bg-orange-950/40"
+                    className="shrink-0 px-3 py-2 rounded-xl border border-orange-600 text-warning text-sm hover:bg-warning-soft"
                   >
                     Registrar deuda
                   </button>
@@ -710,7 +710,7 @@ function AdminSettleDebtOverlay({
               <div key={s.storeId} className="rounded-xl border border-line-strong bg-raised px-3 py-2 space-y-2">
                 <div className="flex items-center gap-2 min-w-0">
                   <p className="min-w-0 flex-1 truncate text-sm" title={s.storeName}>{s.storeName}</p>
-                  <p className="shrink-0 text-xs text-orange-400">{formatARS(s.balance)}</p>
+                  <p className="shrink-0 text-xs text-warning">{formatARS(s.balance)}</p>
                 </div>
                 <div className="flex gap-2">
                   <NumericInput
@@ -797,7 +797,7 @@ function AdminRecordDebtOverlay({
         {error && <p className="text-sm text-danger">{error}</p>}
         <div className="flex gap-2">
           <button type="button" onClick={onClose} disabled={saving} className="flex-1 py-2.5 rounded-xl border border-line text-sm disabled:opacity-40">Cancelar</button>
-          <button type="button" onClick={() => void handleSubmit()} disabled={saving} className="flex-1 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-500 font-semibold text-sm disabled:opacity-40">
+          <button type="button" onClick={() => void handleSubmit()} disabled={saving} className="flex-1 py-2.5 rounded-xl bg-orange-600 text-white hover:bg-orange-500 font-semibold text-sm disabled:opacity-40">
             {saving ? 'Registrando…' : 'Registrar'}
           </button>
         </div>
@@ -885,12 +885,12 @@ function AdminAdjustDebtOverlay({
         {storeId ? (
           <p className="text-xs text-muted">
             Hoy la app muestra:{' '}
-            <span className={current > 0 ? 'text-orange-400' : current < 0 ? 'text-success' : 'text-ink'}>
+            <span className={current > 0 ? 'text-warning' : current < 0 ? 'text-success-ink' : 'text-ink'}>
               {current > 0 ? formatARS(current) : current < 0 ? `A favor ${formatARS(-current)}` : 'Sin deuda'}
             </span>
           </p>
         ) : (
-          <p className="text-xs text-amber-300">Elegí el local antes de fijar el saldo.</p>
+          <p className="text-xs text-warning">Elegí el local antes de fijar el saldo.</p>
         )}
         <div className="flex gap-1">
           {([
@@ -920,7 +920,7 @@ function AdminAdjustDebtOverlay({
             className={FIELD}
           />
         )}
-        <p className="text-xs text-violet-200/90">
+        <p className="text-xs text-muted">
           {formatAdminAdjustNote(target)}
         </p>
         {error && <p className="text-sm text-danger">{error}</p>}

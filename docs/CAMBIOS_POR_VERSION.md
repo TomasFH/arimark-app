@@ -37,6 +37,8 @@ Empezó con la 0.7.12. Para versiones anteriores, ver Novedades.
 - El zoom de cada una pasa solo al tamaño más parecido.
 - En un monitor chico, el tamaño más grande es Grande.
 - Pedidos: el total siempre se ve y los nombres largos van en dos renglones.
+- Mercadería recibida, Mercadería entre locales, Catálogo, Empleados, Historial y Resumen: ya no se cortan los nombres con la letra grande.
+- Los avisos y saldos se leen bien en modo claro y en modo oscuro.
 - Caja: los botones van en un renglón y la carga manual, en una fila.
 - Caja: los nombres largos de los productos se leen mejor.
 - Cobrar venta: las formas de pago van arriba, con color, y la nota se abre al tocarla.

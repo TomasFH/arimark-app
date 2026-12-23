@@ -291,7 +291,7 @@ function SalesTab({ onLog, onDataChanged, storeId }: { onLog: (entry: Omit<LogEn
         <button
           onClick={() => void generate(1)}
           disabled={busy}
-          className="w-full rounded border border-success/40 bg-success/15 py-1.5 text-xs font-semibold text-success hover:bg-success/20 disabled:opacity-40"
+          className="w-full rounded border border-success/40 bg-success/15 py-1.5 text-xs font-semibold text-success-ink hover:bg-success/20 disabled:opacity-40"
         >
           + 1 venta
         </button>
@@ -357,7 +357,7 @@ function WeekOrdersBlock({ onLog, onDataChanged }: { onLog: (entry: Omit<LogEntr
       <button
         onClick={() => void load()}
         disabled={busy}
-        className="w-full rounded border border-success/40 bg-success/15 py-1.5 text-xs font-semibold text-success hover:bg-success/20 disabled:opacity-40"
+        className="w-full rounded border border-success/40 bg-success/15 py-1.5 text-xs font-semibold text-success-ink hover:bg-success/20 disabled:opacity-40"
       >
         {busy ? 'Cargando…' : 'Cargar pedidos de la semana'}
       </button>
@@ -407,7 +407,7 @@ function ShiftSampleBlock({ onLog, onDataChanged }: { onLog: (entry: Omit<LogEnt
       <button
         onClick={() => void load()}
         disabled={busy}
-        className="w-full rounded border border-success/40 bg-success/15 py-1.5 text-xs font-semibold text-success hover:bg-success/20 disabled:opacity-40"
+        className="w-full rounded border border-success/40 bg-success/15 py-1.5 text-xs font-semibold text-success-ink hover:bg-success/20 disabled:opacity-40"
       >
         {busy ? 'Cargando…' : 'Cargar turno de ejemplo'}
       </button>
@@ -449,7 +449,7 @@ function ScreensSampleBlock({ onLog, onDataChanged, storeId }: { onLog: (entry: 
       <button
         onClick={() => void load()}
         disabled={busy}
-        className="w-full rounded border border-success/40 bg-success/15 py-1.5 text-xs font-semibold text-success hover:bg-success/20 disabled:opacity-40"
+        className="w-full rounded border border-success/40 bg-success/15 py-1.5 text-xs font-semibold text-success-ink hover:bg-success/20 disabled:opacity-40"
       >
         {busy ? 'Cargando…' : 'Cargar datos para pantallas'}
       </button>
@@ -496,7 +496,7 @@ function CashStatusSampleBlock({ onLog, onDataChanged }: { onLog: (entry: Omit<L
       <button
         onClick={() => void load()}
         disabled={busy}
-        className="w-full rounded border border-success/40 bg-success/15 py-1.5 text-xs font-semibold text-success hover:bg-success/20 disabled:opacity-40"
+        className="w-full rounded border border-success/40 bg-success/15 py-1.5 text-xs font-semibold text-success-ink hover:bg-success/20 disabled:opacity-40"
       >
         {busy ? 'Cargando…' : 'Cargar turnos cerrados'}
       </button>

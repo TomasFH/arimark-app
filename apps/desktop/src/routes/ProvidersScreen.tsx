@@ -39,7 +39,7 @@ function rowMoney(p: ProviderWithDebtRow): { label: string; className: string } 
   const owes = p.perStore.some(s => s.balance > 0)
   const credit = p.perStore.some(s => s.balance < 0)
   if (p.total > 0) return { label: formatARS(p.total), className: 'text-danger' }
-  if (p.total < 0) return { label: `A favor ${formatARS(-p.total)}`, className: 'text-success' }
+  if (p.total < 0) return { label: `A favor ${formatARS(-p.total)}`, className: 'text-success-ink' }
   if (owes && credit) return { label: 'Compensado', className: 'text-muted' }
   if (owes) return { label: 'Debe', className: 'text-danger' }
   return { label: 'Al día', className: 'text-muted' }
@@ -500,20 +500,20 @@ function ProviderFormModal({
         </div>
 
         {clash && !clash.archivedAt && (
-          <p className="text-sm text-amber-300">
+          <p className="text-sm text-warning">
             Ya existe un proveedor con ese nombre. No se puede duplicar: abrilo de la lista o usá otro nombre.
           </p>
         )}
         {clash?.archivedAt && (
-          <div className="rounded-xl border border-amber-800/60 bg-amber-950/30 px-3 py-2 space-y-2">
-            <p className="text-sm text-amber-200">
+          <div className="rounded-xl border border-warning/30 bg-warning-soft px-3 py-2 space-y-2">
+            <p className="text-sm text-warning">
               Ese nombre está en Eliminados. Restauralo para recuperar el historial, o usá otro nombre.
             </p>
             <button
               type="button"
               onClick={() => void handleRestore()}
               disabled={saving}
-              className="w-full py-2 rounded-lg bg-amber-700 hover:bg-amber-600 text-sm font-medium disabled:opacity-40"
+              className="w-full py-2 rounded-lg bg-amber-700 text-white hover:bg-amber-600 text-sm font-medium disabled:opacity-40"
             >
               {saving ? 'Restaurando…' : `Restaurar ${clash.name}`}
             </button>

@@ -103,7 +103,7 @@ export default function OpenPriceModal({ product, ticketTotal, cuts = [], onConf
     >
       <form id="open-price-form" onSubmit={handleSubmit} className="space-y-4">
         <div className="min-w-0">
-          <p className="truncate text-sm font-semibold text-ink" title={product.name}>
+          <p className="break-words text-sm font-semibold text-ink" title={product.name}>
             {product.name}
           </p>
           <p className="mt-1 text-xs text-muted">Vale solo para este ticket.</p>

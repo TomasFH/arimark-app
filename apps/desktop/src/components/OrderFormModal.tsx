@@ -1089,12 +1089,12 @@ export default function OrderFormModal({
             {form.depositPayments.map(payment => (
               <div key={payment.method} className="flex justify-between">
                 <span className="text-muted">{DEPOSIT_METHOD_LABELS[payment.method]}</span>
-                <span className="text-blue-300 font-semibold">{formatARS(payment.amount)}</span>
+                <span className="text-pay-debit font-semibold">{formatARS(payment.amount)}</span>
               </div>
             ))}
             <div className="flex justify-between border-t border-line pt-1">
               <span className="text-ink font-semibold">Total seña</span>
-              <span className="text-blue-300 font-bold">{formatARS(totalDeposit)}</span>
+              <span className="text-pay-debit font-bold">{formatARS(totalDeposit)}</span>
             </div>
           </div>
         </div>

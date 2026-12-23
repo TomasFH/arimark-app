@@ -285,10 +285,10 @@ export default function AttendanceModal({ onClose, storeId }: Props) {
                         className={`shrink-0 rounded-lg px-2.5 py-1 text-2xs font-medium transition-colors border ${
                           selected
                             ? opt.value === 'absent'
-                              ? 'bg-red-700/40 border-red-600 text-danger'
+                              ? 'bg-danger-soft border-red-600 text-danger'
                               : opt.value === 'late' || opt.value === 'early_departure'
-                                ? 'bg-amber-700/40 border-amber-600 text-amber-200'
-                                : 'bg-success/15 border-success/40 text-success'
+                                ? 'bg-warning-soft border-amber-600 text-warning'
+                                : 'bg-success/15 border-success/40 text-success-ink'
                             : 'bg-raised border-line text-muted hover:border-line-strong hover:text-ink'
                         }`}
                       >

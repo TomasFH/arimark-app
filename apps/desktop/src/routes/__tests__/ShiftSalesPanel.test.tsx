@@ -86,7 +86,7 @@ describe('Consultar turno, pestaña Ventas — precio de lista y columna digital
 
     const plain = leafWithAmount(3000).closest('tr')
     expect(plain?.querySelector('.line-through')).toBeNull()
-    expect(plain?.querySelector('td.text-success')).toBeTruthy()
+    expect(plain?.querySelector('td.text-success-ink')).toBeTruthy()
     expect(plain?.querySelector('td.text-pay-debit')).toBeTruthy()
 
     const digital = leavesWithAmount(40000).find(el => el.closest('td')?.classList.contains('text-pay-debit'))

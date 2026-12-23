@@ -60,10 +60,10 @@ export default function CartSectionBlock<T>({ section, grouped, onRemoveTotal, r
             <span className="ml-1.5 text-xs font-normal text-muted">{brand}</span>
           </p>
           {ticket.status === 'exact' && (
-            <p className="text-xs text-success">La suma de los productos coincide con el ticket.</p>
+            <p className="text-xs text-success-ink">La suma de los productos coincide con el ticket.</p>
           )}
           {ticket.status === 'rounding' && (
-            <p className="text-xs text-success">
+            <p className="text-xs text-success-ink">
               Coincide. El ticket dice {formatARS(total.amount - ticket.linesSum)} más por el redondeo de la balanza.
             </p>
           )}
