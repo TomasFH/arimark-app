@@ -281,6 +281,7 @@ export function registerProvidersHandlers(): void {
 
     const session = getActiveSession()
     if (!session) return { ok: false, error: 'No hay sesión activa.', code: 'NO_SESSION' }
+    if (session.role !== 'admin') return { ok: false, error: 'Solo disponible para los jefes.', code: 'FORBIDDEN' }
 
     const { id, name, phone, notes } = parsed.data
     const now = new Date().toISOString()
@@ -410,6 +411,7 @@ export function registerProvidersHandlers(): void {
 
     const session = getActiveSession()
     if (!session) return { ok: false, error: 'No hay sesión activa.', code: 'NO_SESSION' }
+    if (session.role !== 'admin') return { ok: false, error: 'Solo disponible para los jefes.', code: 'FORBIDDEN' }
 
     const { id } = parsed.data
     const now = new Date().toISOString()

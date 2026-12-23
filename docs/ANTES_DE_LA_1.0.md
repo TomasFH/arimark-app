@@ -6,6 +6,8 @@ Lo que falta hacer antes de la 1.0. Lo de después está en `docs/POST_1.0.md`. 
 
 Orden acordado el 2026-12-12 (a la noche): **primero el 4 (deudas de proveedores), máxima prioridad**, y después el 2, el tamaño de pantalla y Stock. El caso de Oso mostró que, con internet inestable, la caja puede mostrar una deuda equivocada en millones sin avisar.
 
+**Stock (decidido el 2026-12-23):** no entra en la 0.9.0. Va en las 0.9.x, empezando por arreglar la pantalla de Conteo de stock. La versión definitiva queda para después de la 1.0.
+
 ## 2. Historial compacto (mejor experiencia para los jefes)
 
 - **Lo primero que se ve de un turno:** si la caja dio bien o mal y, si dio mal, por cuánto.

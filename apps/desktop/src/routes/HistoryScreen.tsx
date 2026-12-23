@@ -498,6 +498,7 @@ function ShiftListItem({
         <div className="min-w-0 flex-1">
           <p className="break-words text-sm font-medium text-ink">{identity}</p>
           <p className="break-words text-xs text-muted">{shift.cashierName}</p>
+          {shift.closedByOther && <p className="break-words text-xs text-warning">Lo cerró {shift.closedByOther}</p>}
         </div>
         <div className="shrink-0 text-right">
           <div className="flex items-center justify-end gap-1">

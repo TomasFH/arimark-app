@@ -442,6 +442,8 @@ Pendiente de largo plazo (no bloqueante):
 
 **Orden propuesto** (detalle en el documento): 1) herramienta de familias y formas de compra, como proyecto aparte, 2) ventas por familia en el Resumen, 3) arreglos previos (conteo por producto y no por PLU, precio abierto sin corte visible para los jefes, media res y pollo atados a su familia, bola y cuadrada en dos PLU), 4) stock por unidad, aproximado, empezando por las bolsas para el cliente, 5) envíos entre locales mejorados, 6) stock por kilo de lo que entra igual que se vende (con el pollo como una sola familia), 7) media res y delantero con tabla publicada, 8) milanesas y hamburguesas con receta (la picada solo se cuenta).
 
+**Decidido el 2026-12-23 (reemplaza la pausa del 11/12):** nada de Stock entra en la 0.9.0. Va en las 0.9.x, empezando por arreglar la pantalla de Conteo de stock; la versión definitiva, después de la 1.0.
+
 **Pausado (2026-12-11): el stock queda para después de la 1.0.** Se investigó y se dejó la propuesta de familias en `docs/FAMILIAS_PROPUESTA.md`. Las formas de compra, la «Salida de mercadería» y el «Sin corte» quedaron a medio hacer, sin juntar, cada uno en su rama `claude/…`, con notas de lo decidido. El arreglo de los vínculos oferta → corte está terminado en `claude/fervent-greider-d872a5`: no es stock, arregla un error de cobro de pedidos de hoy.
 
 **Modelo por eventos con disponibilidad estimada.**

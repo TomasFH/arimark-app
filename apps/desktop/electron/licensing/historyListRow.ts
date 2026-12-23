@@ -10,6 +10,7 @@ export interface HistoryListFicha {
   startedAt: string
   closedAt: string | null
   cashierName: string
+  closedByOther?: string | null
   storeId?: string | null
   openingCash: number
   source?: string | null
@@ -25,6 +26,17 @@ export interface HistoryListFicha {
   closingCash?: number | null
   deliveredAmount?: number | null
   cashMargin?: number | null
+}
+
+/** Quién cerró el turno, si no fue su cajera. Null: lo cerró ella o no se anotó. */
+export function closedByOther(shift: {
+  userId: string
+  closedAt?: string | null
+  closedByUserId?: string | null
+  closedByName?: string | null
+}): string | null {
+  if (!shift.closedAt || !shift.closedByUserId || shift.closedByUserId === shift.userId) return null
+  return shift.closedByName?.trim() || 'otra persona'
 }
 
 function finite(value: number | null | undefined): number | null {
@@ -61,6 +73,7 @@ export function historyListRowFromFicha(ficha: HistoryListFicha): HistoryShiftRo
     startedAt: ficha.startedAt,
     closedAt: ficha.closedAt,
     cashierName: ficha.cashierName,
+    closedByOther: ficha.closedByOther ?? null,
     storeId: ficha.storeId ?? null,
     salesCount: null,
     totalRevenue: sealed ? soldTotal : null,

@@ -177,7 +177,7 @@ export default function CeboModal({ onClose }: Props) {
       setError(r.error)
       return
     }
-    showAppToast(editingId ? 'Cebo modificado' : 'Cebo guardado')
+    showAppToast(editingId ? 'Entrega modificada' : 'Entrega guardada')
     resetForm()
     setListLoading(true)
     const listed = await window.hw.listShiftCebo({ weekOffset })

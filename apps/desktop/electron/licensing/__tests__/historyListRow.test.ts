@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { historyListRowFromFicha, type HistoryListFicha } from '../historyListRow'
+import { closedByOther, historyListRowFromFicha, type HistoryListFicha } from '../historyListRow'
 
 function ficha(partial: Partial<HistoryListFicha> = {}): HistoryListFicha {
   return {
@@ -60,5 +60,16 @@ describe('historyListRowFromFicha', () => {
     const row = historyListRowFromFicha(ficha({ soldTotal: 500_000 }))
     expect(row.totalsSealed).toBe(false)
     expect(row.totalRevenue).toBeNull()
+  })
+})
+
+describe('closedByOther', () => {
+  const shift = { userId: 'ana', closedAt: '2026-12-15T23:00:00.000Z', closedByUserId: 'jaz', closedByName: 'Jaz' }
+  it('dice quién lo cerró solo si no fue su cajera', () => {
+    expect(closedByOther(shift)).toBe('Jaz')
+    expect(closedByOther({ ...shift, closedByName: null })).toBe('otra persona')
+    expect(closedByOther({ ...shift, closedByUserId: 'ana' })).toBeNull()
+    expect(closedByOther({ ...shift, closedByUserId: null })).toBeNull()
+    expect(closedByOther({ ...shift, closedAt: null })).toBeNull()
   })
 })

@@ -6,11 +6,19 @@ Empezó con la 0.7.12. Para versiones anteriores, ver Novedades.
 
 ---
 
-## En preparación (después de la 0.8.2)
+## En preparación (después de la 0.9.0)
+
+Nada todavía.
+
+---
+
+## 0.9.0 — 23 de diciembre de 2026
 
 **Nuevo**
 - Caja: ahora se puede dejar una venta en espera y seguir con otra.
 - Caja: si falta asignar un producto, al cobrar te lleva a ese producto.
+- Abrir turno: si quedó abierto el turno de otra cajera, ahora avisa y se cierra ahí.
+- Historial de turnos: ahora dice quién cerró un turno que quedó abierto.
 - Cerrar caja y Abrir turno: ahora se pueden escribir sumas, como 45000+12000.
 - Caja cerrada: la imagen se copia sola para pegarla en WhatsApp.
 - Caja cerrada: ahora dice quién cerró.
@@ -27,6 +35,8 @@ Empezó con la 0.7.12. Para versiones anteriores, ver Novedades.
 - Cobro dividido: ahora dice desde cuánto efectivo hay descuento.
 - Cobro dividido: ahora se entiende mejor el descuento por efectivo, y con «?» se ve la cuenta.
 - Cobro dividido: ahora avisa cuánta plata de menos se cobra al poner un descuento a mano, y con «?» explica por qué.
+- Al confirmar una venta, el aviso ahora dice cuánto se cobró.
+- Ahora hay un aviso al guardar un gasto, un ingreso, un cobro de fiado o un sueldo.
 - Ahora se puede volver a la pantalla anterior con la tecla Escape.
 - Ahora se puede elegir el tamaño de la app: Chico, Normal, Grande o Muy grande.
 
@@ -72,6 +82,7 @@ Empezó con la 0.7.12. Para versiones anteriores, ver Novedades.
 - La venta cargada ya no se borra al ir a otra pantalla.
 - Un pago a un proveedor ya no aparece partido en dos.
 - Consultar turno: las ventas ya no se ven por detrás del encabezado.
+- Abrir turno: si no se anotó cuánto quedó, ya no aparece el monto de un turno más viejo.
 - Saldar deuda: ahora se ve cuánto queda debiendo mientras se escribe el pago.
 - Consultar turno: las filas sin nada más para mostrar ya no se abren vacías.
 - Consultar turno: la nota y el concepto ya no aparecen dos veces.

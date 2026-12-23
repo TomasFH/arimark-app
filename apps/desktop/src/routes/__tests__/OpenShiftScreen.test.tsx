@@ -202,4 +202,57 @@ describe('OpenShiftScreen — retomar turno propio', () => {
       expect(payload()).toMatchObject({ openingCash: 2500 })
     })
   })
+  describe('turno abierto de otra cajera', () => {
+    const OTHER = { shiftId: 's-9', userId: 'user-9', userName: 'Amelie', shiftType: 'morning' as const, startedAt: '2026-12-15T11:00:00.000Z' }
+    const older: CashHandoverSnapshot = {
+      fromShiftId: 'old', fromUserId: 'u', fromCashierName: 'Jaz', fromClosedAt: '2026-12-14T23:00:00.000Z', bills: [], counted: false, cashLeft: 9000,
+    }
+    async function arrive() {
+      window.hw.closeOtherShift = vi.fn().mockResolvedValue({ ok: true, data: undefined })
+      vi.mocked(window.hw.getActiveShift).mockResolvedValue({ ok: true, data: null })
+      vi.mocked(window.hw.getStoreOpenShift).mockResolvedValue({ ok: true, data: OTHER })
+      vi.mocked(window.hw.getCashHandover).mockResolvedValueOnce({ ok: true, data: older })
+        .mockResolvedValue({ ok: true, data: { ...older, fromShiftId: 's-9', fromCashierName: 'Amelie', cashLeft: null } })
+      vi.mocked(window.hw.openShift).mockResolvedValue({ ok: true, data: OWN_SHIFT })
+      render(<OpenShiftScreen onShiftOpened={vi.fn()} storeId="store-1" userId="user-1" />)
+      return screen.findByRole('dialog', { name: 'El turno de Amelie quedó abierto' })
+    }
+
+    it('avisa al llegar y se cierra ahí, también sin montos', async () => {
+      const user = userEvent.setup()
+      await arrive()
+      await waitFor(() => expect(screen.getByLabelText('Cambio inicial en caja')).toHaveValue('9.000'))
+      await user.click(screen.getByRole('button', { name: 'Cerrar ese turno' }))
+      expect(window.hw.closeOtherShift).toHaveBeenCalledWith({ shiftId: 's-9' })
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+      // Amelie no anotó cuánto dejó: no queda lo del turno de antes.
+      await waitFor(() => expect(screen.getByLabelText('Cambio inicial en caja')).toHaveValue(''))
+      expect(screen.queryByText('El turno de Amelie sigue abierto.')).not.toBeInTheDocument()
+    })
+
+    it('si se deja para después, «Abrir turno» vuelve a avisar y no abre encima', async () => {
+      const user = userEvent.setup()
+      await arrive()
+      await user.click(screen.getByRole('button', { name: 'Volver' }))
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+      expect(screen.getByText('El turno de Amelie sigue abierto.')).toBeInTheDocument()
+      await user.click(screen.getByRole('button', { name: 'Abrir turno' }))
+      expect(await screen.findByRole('dialog')).toBeInTheDocument()
+      expect(window.hw.openShift).not.toHaveBeenCalled()
+    })
+
+    it('si no se pudo cerrar, la ventana queda con el error; si ya estaba cerrado, sigue', async () => {
+      const user = userEvent.setup()
+      await arrive()
+      vi.mocked(window.hw.closeOtherShift)
+        .mockResolvedValueOnce({ ok: false, error: 'Error al cerrar el turno.' })
+        .mockResolvedValueOnce({ ok: false, error: 'Ese turno ya está cerrado.', code: 'ALREADY_CLOSED' })
+      await user.type(screen.getByRole('textbox', { name: 'Quedó en la caja' }), '5000')
+      await user.click(screen.getByRole('button', { name: 'Cerrar ese turno' }))
+      expect(await screen.findByText('Error al cerrar el turno.')).toBeInTheDocument()
+      expect(screen.getByRole('textbox', { name: 'Quedó en la caja' })).toHaveValue('5.000')
+      await user.click(screen.getByRole('button', { name: 'Cerrar ese turno' }))
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    })
+  })
 })

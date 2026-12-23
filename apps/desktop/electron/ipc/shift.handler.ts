@@ -19,7 +19,7 @@ import { startDaemon, stopDaemon, dismissWarning } from './inactivityDaemon'
 import { getBusinessConfig } from '../businessConfig'
 import { activePartialTotal, listPartialDeliveries, partialDeliveredTotal } from '../db/partialDeliveries'
 import { loadCashHandoverForStore, pushUnsyncedShifts, reconcileStoreShifts } from '../licensing/shiftSync'
-import type { CashHandoverSnapshot, IpcResult, ShiftInfo, ShiftSummary } from '../../src/types/hw-api'
+import type { CashHandoverSnapshot, IpcResult, ShiftInfo, ShiftSummary, StoreOpenShift } from '../../src/types/hw-api'
 import { addDepositToTotals, emptyDepositTotals } from '../lib/depositPayments'
 import { cashDebtCollected } from '../lib/debtCash'
 import { currentCashMargin } from '../db/cashMargin'
@@ -659,7 +659,7 @@ export function registerShiftHandlers(): void {
   // Retorna el turno abierto del local actual (cualquier usuario), o null si no hay ninguno.
   // Usado por el renderer para pre-verificar el estado del local antes de mostrar el formulario
   // de apertura de turno (evita el parpadeo de carga al hacer click en "Abrir turno").
-  ipcMain.handle(IPC.GET_STORE_OPEN_SHIFT, async (_event): Promise<IpcResult<{ userId: string; shiftId: string; userName: string } | null>> => {
+  ipcMain.handle(IPC.GET_STORE_OPEN_SHIFT, async (_event): Promise<IpcResult<StoreOpenShift | null>> => {
     const session = getActiveSession()
     if (!session) {
       return { ok: false, error: 'No hay sesión activa.', code: 'NO_SESSION' }
@@ -670,7 +670,7 @@ export function registerShiftHandlers(): void {
     try {
       const db = getDb()
       const shift = db
-        .select({ id: shifts.id, userId: shifts.userId })
+        .select({ id: shifts.id, userId: shifts.userId, shiftType: shifts.shiftType, startedAt: shifts.startedAt })
         .from(shifts)
         .where(and(
           eq(shifts.storeId, session.storeId),
@@ -686,7 +686,7 @@ export function registerShiftHandlers(): void {
       const ownerUser = db.select({ name: users.name }).from(users).where(eq(users.id, shift.userId)).get()
       const userName = ownerUser?.name ?? shift.userId
 
-      return { ok: true, data: { userId: shift.userId, shiftId: shift.id, userName } }
+      return { ok: true, data: { userId: shift.userId, shiftId: shift.id, userName, shiftType: shift.shiftType, startedAt: shift.startedAt } }
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err)
       log.error('[ipc:get-store-open-shift] Error inesperado', message)
