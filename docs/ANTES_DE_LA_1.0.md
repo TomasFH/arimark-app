@@ -133,6 +133,7 @@ Tamaño de pantalla ya está unido: esto es lo que sigue. **Bocetos antes de toc
 #### Proveedores en el Menú de la caja (Consultas)
 
 - ✅ **Hecho el 2026-12-23 en la misma rama, sin unir: falta probarlo.** Lo de abajo es el pedido original.
+- ✅ **Agregado el 2026-12-23, misma rama:** la cajera salda desde la cuenta con la plata de la caja (abre la misma ventana de «Saldar deuda» con el proveedor elegido). Al jefe que entró desde la caja, `PaySourceModal` le pregunta si sale de esa caja o de afuera. Desde el panel de los jefes nunca toca una caja, aunque haya turnos abiertos. Registrar y Ajustar deuda no mueven plata: no preguntan. Lo mismo para el jefe en «Ver cuenta» de Mercadería recibida, si entró desde la caja.
 - **Pedido:** que la cajera pueda consultar la cuenta de cualquier proveedor, también de uno al que no se le debe nada, sin pasar por «Saldar deuda».
 - **Se sostiene:** solo los jefes corrigen una deuda a mano; las cajeras ven que ese movimiento se hizo.
 - **Averiguado:** no se encontró una decisión escrita en contra (documentos e historial de cambios). La pantalla nació solo para los jefes; el 27/11 (`e04aa36`) se abrió la cuenta a la cajera en solo lectura, desde Mercadería recibida, y ahí quedó. Hoy la ve en «Ver cuenta», pero solo de un proveedor con una visita en la semana que se mira.

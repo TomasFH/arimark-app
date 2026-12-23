@@ -2,7 +2,7 @@
  * ProvidersScreen — cuenta de proveedores.
  *
  * El admin ve la deuda combinada y puede crear, editar, ocultar, saldar, registrar y ajustar.
- * La cajera entra desde Menú → Consultas y solo mira; le paga desde Gastos del turno.
+ * La cajera entra desde Menú → Consultas: mira y puede saldar con la plata de la caja.
  * Desde la caja abre en el local del turno, con un selector para ver los demás.
  *
  * Diseño: lista con buscador a la izquierda y, al costado, la cuenta del proveedor elegido
@@ -23,8 +23,8 @@ interface Props {
   onLogout: () => void
   onOpenVisit?: (visit: { id: string; createdAt: string }) => void
   /**
-   * El admin salda, registra y ajusta. La cajera solo mira la cuenta;
-   * le paga al proveedor desde Gastos del turno.
+   * El admin salda, registra y ajusta. La cajera mira la cuenta y, con turno,
+   * salda con la plata de la caja.
    */
   canManageDebt?: boolean
   /** Local del turno, si se entra desde la caja: la pantalla abre mostrando ese local. */
@@ -343,6 +343,7 @@ export default function ProvidersScreen({ onBack, onLogout, onOpenVisit, canMana
                     headerExtra={canManageDebt ? panelMenu(selected) : undefined}
                     lockedStoreId={shiftStoreId ? storeId : undefined}
                     canManageDebt={canManageDebt}
+                    payFromShift={shiftStoreId != null}
                     onClose={() => undefined}
                     onSettled={() => void load(true)}
                     onOpenVisit={onOpenVisit}

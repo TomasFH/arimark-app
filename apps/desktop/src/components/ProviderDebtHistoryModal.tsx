@@ -10,8 +10,10 @@ import { isAdminAdjustNote, formatAdminAdjustNote, adminAdjustNoteText, provider
 import { joinSplitPayments, normalizeProviderAccount } from '../lib/providerAccount'
 import UnconfirmedBalanceNotice from './UnconfirmedBalanceNotice'
 import type { ProviderWithDebtRow, ProviderAccountHistory, ProviderDebtEventRow, StoreRow } from '../types/hw-api'
-import { ModalCloseButton, ModalLayer } from './ui'
+import { Button, ModalCloseButton, ModalLayer } from './ui'
 import VisitRevisionNote from './VisitRevisionNote'
+import PaySourceModal from './PaySourceModal'
+import SettleProviderDebtModal from '../routes/SettleProviderDebtModal'
 
 const HISTORY_PAGE = 20
 
@@ -61,6 +63,11 @@ export interface ProviderDebtHistoryModalProps {
   embedded?: boolean
   /** Botones del encabezado (editar, eliminar…), solo en el panel. */
   headerExtra?: ReactNode
+  /**
+   * Se abrió desde la caja, con turno: la cajera salda con la plata de la caja
+   * y al jefe se le pregunta de dónde sale.
+   */
+  payFromShift?: boolean
   /** El local lo elige la pantalla (null = todos): la cuenta no muestra sus pestañas. */
   lockedStoreId?: string | null
   /** Línea chica bajo el nombre (teléfono, notas). */
@@ -118,14 +125,14 @@ function openingLines(
     }))
 }
 
-export default function ProviderDebtHistoryModal({ provider, initialStoreId, onClose, onSettled, onOpenVisit, canManageDebt = true, embedded = false, headerExtra, subtitle, lockedStoreId }: ProviderDebtHistoryModalProps & { canManageDebt?: boolean }) {
+export default function ProviderDebtHistoryModal({ provider, initialStoreId, onClose, onSettled, onOpenVisit, canManageDebt = true, embedded = false, headerExtra, subtitle, lockedStoreId, payFromShift = false }: ProviderDebtHistoryModalProps & { canManageDebt?: boolean }) {
   const [loading, setLoading] = useState(true)
   const [account, setAccount] = useState<ProviderAccountHistory>({ openings: [], events: [], confirmed: true })
   const [error, setError] = useState<string | null>(null)
   const [ownStoreFilter, setStoreFilter] = useState<string | null>(initialStoreId ?? null)
   const storeFilter = lockedStoreId !== undefined ? lockedStoreId : ownStoreFilter
   const [stores, setStores] = useState<StoreRow[]>([])
-  const [overlay, setOverlay] = useState<'none' | 'settle' | 'debt' | 'adjust'>('none')
+  const [overlay, setOverlay] = useState<'none' | 'source' | 'settle' | 'settle-shift' | 'debt' | 'adjust'>('none')
   const [page, setPage] = useState(0)
   useEffect(() => { setPage(0) }, [lockedStoreId])
   const historyListRef = useRef<HTMLDivElement>(null)
@@ -263,8 +270,8 @@ export default function ProviderDebtHistoryModal({ provider, initialStoreId, onC
     historyListRef.current?.scrollTo?.({ top: 0 })
   }, [historyPage, storeFilter])
 
-  async function refreshAfterChange() {
-    setOverlay('none')
+  async function refreshAfterChange(keepOpen = false) {
+    if (!keepOpen) setOverlay('none')
     await fetchHistory()
     onSettled?.()
   }
@@ -538,13 +545,16 @@ export default function ProviderDebtHistoryModal({ provider, initialStoreId, onC
               </span>
             </div>
             {unconfirmed && <UnconfirmedBalanceNotice blocksActions={canManageDebt} />}
+            {!canManageDebt && payFromShift && (canSettle || unconfirmed) && (
+              <Button className="w-full" onClick={() => setOverlay('settle-shift')}>Saldar deuda</Button>
+            )}
             {canManageDebt && (
               <>
                 <div className="flex gap-2">
                   <button
                     type="button"
                     disabled={!canSettle && !unconfirmed}
-                    onClick={() => setOverlay('settle')}
+                    onClick={() => setOverlay(payFromShift ? 'source' : 'settle')}
                     className="flex-1 py-2 rounded-xl bg-accent hover:bg-accent text-sm font-medium disabled:opacity-40 disabled:hover:bg-accent"
                   >
                     Saldar deuda
@@ -574,6 +584,21 @@ export default function ProviderDebtHistoryModal({ provider, initialStoreId, onC
 
   const overlays = (
     <>
+      {overlay === 'source' && (
+        <PaySourceModal
+          onShiftCash={() => setOverlay('settle-shift')}
+          onOutside={() => setOverlay('settle')}
+          onClose={() => setOverlay('none')}
+        />
+      )}
+      {overlay === 'settle-shift' && (
+        <SettleProviderDebtModal
+          initialProvider={{ id: provider.id, name: provider.name }}
+          onClose={() => setOverlay('none')}
+          // El comprobante queda abierto: solo se actualiza la cuenta de atrás.
+          onSaved={() => void refreshAfterChange(true)}
+        />
+      )}
       {overlay === 'settle' && (
         <AdminSettleDebtOverlay
           providerId={provider.id}

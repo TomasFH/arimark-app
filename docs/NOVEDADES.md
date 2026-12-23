@@ -37,7 +37,8 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 
 ### Proveedores
 
-- **La cajera puede consultar a cualquier proveedor.** Antes, para saber si se le debía algo había que entrar a «Saldar deuda» o buscar una visita. Ahora está en Menú → Consultas → Proveedores, con todos los proveedores, también los que están al día. Abre en el local donde se trabaja y arriba se puede elegir otro. Es solo para mirar: corregir una deuda sigue siendo de los jefes.
+- **La cajera puede consultar a cualquier proveedor.** Antes, para saber si se le debía algo había que entrar a «Saldar deuda» o buscar una visita. Ahora está en Menú → Consultas → Proveedores, con todos los proveedores, también los que están al día. Abre en el local donde se trabaja y arriba se puede elegir otro. Si ese local le debe, aparece «Saldar deuda», que paga con la plata de la caja, igual que desde el Menú. Corregir una deuda sigue siendo de los jefes.
+- **Si un jefe salda una deuda estando en la caja, la app pregunta de dónde sale la plata.** Antes nunca se descontaba de la caja. Ahora elige «De esta caja», que la descuenta del turno, o «De afuera», que no la toca. Desde el panel de los jefes no pregunta y no se descuenta de ninguna caja.
 - **La pantalla Proveedores aprovecha todo el ancho.** Antes, cada proveedor se abría como una fila que se estiraba hacia abajo y el resto de la pantalla quedaba vacío; para ver la cuenta había que abrir una ventana. Ahora la lista está a la izquierda y, al tocar un proveedor, su cuenta aparece a la derecha, con los movimientos, el saldo por local y los botones de saldar, registrar y ajustar. Editar, compensar entre locales y eliminar están en el menú de arriba de la cuenta.
 - **Buscador de proveedores.** Arriba de la lista se busca por nombre o por teléfono. Mercadería recibida sigue abriendo la cuenta en una ventana, como antes.
 

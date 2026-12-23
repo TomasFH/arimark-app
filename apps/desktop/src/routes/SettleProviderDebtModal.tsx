@@ -23,6 +23,8 @@ type PickedProvider = Pick<OwedProviderRow, 'id' | 'name'>
 interface Props {
   onClose: () => void
   onSaved?: () => void
+  /** Proveedor ya elegido, si se abre desde su cuenta. */
+  initialProvider?: PickedProvider
 }
 
 interface StoreBalance {
@@ -57,12 +59,12 @@ interface SettleReceipt {
 const successNoticeClass =
   'border-line-strong bg-[color-mix(in_srgb,var(--success)_12%,transparent)]'
 
-export default function SettleProviderDebtModal({ onClose, onSaved }: Props) {
+export default function SettleProviderDebtModal({ onClose, onSaved, initialProvider }: Props) {
   const [providers, setProviders] = useState<OwedProviderRow[]>([])
   const [providersLoaded, setProvidersLoaded] = useState(false)
   const [stores, setStores] = useState<StoreRow[]>([])
-  const [providerInput, setProviderInput] = useState('')
-  const [selected, setSelected] = useState<PickedProvider | null>(null)
+  const [providerInput, setProviderInput] = useState(initialProvider?.name ?? '')
+  const [selected, setSelected] = useState<PickedProvider | null>(initialProvider ?? null)
   const [highlight, setHighlight] = useState(0)
   const providerInputRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLUListElement>(null)
@@ -82,7 +84,7 @@ export default function SettleProviderDebtModal({ onClose, onSaved }: Props) {
 
   useEffect(() => {
     loadOwed()
-    providerInputRef.current?.focus()
+    if (!initialProvider) providerInputRef.current?.focus()
     void window.hw.getStores().then(r => {
       if (r.ok) setStores(r.data.filter(s => !s.archivedAt))
     })
@@ -439,7 +441,7 @@ export default function SettleProviderDebtModal({ onClose, onSaved }: Props) {
             placeholder="Nombre del proveedor…"
             className="mt-1 w-full rounded-lg border border-line bg-input px-3 py-2 text-ink placeholder:text-subtle focus:outline-none focus:border-line-accent"
           />
-          {providersLoaded && providers.length === 0 && (
+          {providersLoaded && providers.length === 0 && !selected && (
             <p className="mt-1 text-2xs text-muted">No se le debe nada a ningún proveedor.</p>
           )}
           {!selected && listUnconfirmed && <UnconfirmedBalanceNotice className="mt-2" />}

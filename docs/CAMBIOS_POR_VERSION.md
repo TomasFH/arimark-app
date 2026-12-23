@@ -18,7 +18,8 @@ Empezó con la 0.7.12. Para versiones anteriores, ver Novedades.
 - Mercadería entre locales: ahora se mandan varios productos juntos.
 - Control de talones: ahora se puede explicar un talón sin venta.
 - Proveedores: ahora hay un buscador.
-- Proveedores: ahora la cajera puede consultarlos desde el Menú.
+- Proveedores: ahora la cajera puede consultarlos desde el Menú y saldar una deuda ahí mismo.
+- Proveedores: si un jefe salda una deuda desde la caja, ahora elige si la plata sale de la caja o de afuera.
 - Consultar turno: ahora se puede tocar una seña, un vale o una entrega parcial para ver el detalle.
 - Empleados: ahora hay un buscador y se puede filtrar por local.
 - Cobro dividido: ahora dice desde cuánto efectivo hay descuento.
