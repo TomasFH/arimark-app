@@ -99,6 +99,25 @@ Salió de pasar a la app el balance semanal de Camarones del 14/12.
 47. **Marucha: PLU 30, $15.000.** Se cobraba con «Asado x2kg» porque valía lo mismo, y sus ventas se mezclaban con las del asado.
 48. **Recorte = Carnaza común (28).** Lo que queda de los cortes y se raspa de los huesos. No lleva PLU propio.
 
+### Quinta tanda (2026-12-24)
+
+Respuestas del desarrollador con su papá, que es carnicero.
+
+49. **Falda:** la de puchero y la parrillera se cuentan juntas. Una sola familia, «Falda» (6, 312 y 313).
+50. **Mocho (34):** trae el «entero» (cuadrada, tortuguita y peceto), la nalga con su tapa, y el osobuco. La tortuguita se nombró dos veces: adentro del entero y aparte. **Falta confirmar** si va una sola vez.
+51. **Centro de entraña:** no es la entraña común. Es achura (en el dictado salió «anchura») y hoy no tiene PLU propio. No se une con Entraña (33).
+52. **Bifes angostos, bife de chorizo y bifes con lomo:** una sola pieza que se corta en el momento. Se cuentan juntos.
+53. **Bifes anchos, ojo de bife y marucha:** se entendió lo mismo, una sola pieza con los tres. **Falta confirmar** la marucha, y si asado y asado americano también van juntos (sin contestar).
+54. **Rendimiento de la media res:** el papá del desarrollador dice que tendría que salir del balance. Sirve como control, pero no alcanza solo: ver «Aprender sin despostar».
+55. **Pollo:** lo que se anota es el peso del pollo solo, sin cajón. No se descuenta nada. Si viene algo congelado, no se tiene en cuenta.
+56. **Pollo de campo (101):** queda aparte, en duda. Hoy se usaría para cobrar otro precio en algún caso que no se recuerda. Si es el mismo pollo, al pollo común le van a faltar esos kilos.
+57. **Comida del personal: se quiere.** La app mira que no se pase de un tope de kilos; lo que se pasa se registra solo como vale, y se tiene que poder deshacer. Falta el tope, si es por persona y por día, y la confirmación de los jefes.
+58. **«Sin corte» y «Otros»:** el objetivo es que no se usen. Hoy son frecuentes porque la app está en pruebas.
+59. **Ventas mientras se cuenta:** si la app avisa, que no moleste pero que no pase desapercibido.
+60. **Hora en el conteo:** al desarrollador no le interesa guardarla. **Queda por resolver:** el aviso de la decisión 59 y la comparación con las ventas del domingo la necesitan por dentro, aunque no se muestre.
+61. **Conteo:** tiene que aceptar «no queda nada» y poder consultarse desde cualquier dispositivo.
+62. **Envases con kilos:** lo que importa son los kilos, como en el pollo por cajón. 3 bolsas de 5 kg entran como 15 kg.
+
 ---
 
 ## Filosofía del sistema
@@ -575,5 +594,5 @@ Cerradas el 2026-12-10: qué puede hacer la cajera con las familias (decisión 1
    - **Falta preguntar a los jefes:** a cuánto queda el kilo de cada milanesa en la oferta de 3 kg. El de pollo ya se sabe: $8.000. Si en cambio cobran un total redondo por combinación, esta idea no sirve y se repiensa.
    - **Al cargarlo:** confirmar en el campo PLU que 316 a 318 siguen libres, crear los tres y que un jefe dé de baja el 343. No reusar el 343 para otra cosa: las ventas viejas lo tienen.
 2. **Recetas de milanesas y hamburguesas:** postergadas (decisión 41). Los datos que ya se saben están en «Elaborados».
-3. **Comida del personal:** si los jefes la quieren, cuál es el tope y si lo que pasa del tope se cobra (decisión 37).
+3. **Comida del personal:** se quiere, y lo que pasa del tope va a vale (decisión 57). Falta cuál es el tope, si es por persona y por día, y que lo confirmen los jefes.
 4. **Precio abierto (PLU 998/950):** regla cerrada, no reabrir. Lista en 0, el código no trae el peso, y el kilo a descontar del corte elegido es el importe del ticket dividido por el precio tipeado en esa venta.
