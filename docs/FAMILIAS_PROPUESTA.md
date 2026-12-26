@@ -430,13 +430,13 @@ Una bolsa nueva que se cree desde la visita (decisión 35) también es una famil
 
 - **1:** afuera de las familias.
 - **2:** una sola familia, «Falda».
-- **3:** conjunto de cortes: cuadrada, tortuguita, peceto, nalga, tapa de nalga y osobuco.
-- **4:** aparte por ahora, en duda.
+- **3:** conjunto de cortes: cuadrada, tortuguita, peceto, nalga, tapa de nalga y osobuco. Falta confirmar si trae también cuadril, colita de cuadril y bola de lomo.
+- **4:** aparte por ahora, en duda: puede ser el mismo pollo cobrado más caro.
 - **5:** separados.
 - **6:** es Costillita (151), mal anotada. No lleva PLU nuevo.
-- **7:** no es la entraña común: es achura, sin PLU propio.
+- **7:** no es la entraña común: es achura, sin PLU propio. Falta confirmar si se cobra como Entraña (33).
 - **8:** por unidad.
-- **9:** angostos, bife de chorizo y bifes con lomo, juntos. Anchos, ojo de bife y marucha, juntos (falta confirmar la marucha). Asado y asado americano, sin contestar.
+- **9:** angostos, bife de chorizo y bifes con lomo, juntos. Anchos, ojo de bife y marucha, juntos (falta confirmar la marucha). Asado y asado americano, juntos.
 
 **1. Asado especial (950). ¿Lo dejamos fuera de las familias, como el 998?**
 Es de precio abierto: al cobrar, la cajera elige de qué corte salió, y esa regla ya está cerrada. *Mi opinión:* afuera. Si además va en «Asado», la misma venta tendría dos reglas. En Camarones no se usó hasta el 2/12; en San Martín hay dos ventas de prueba.

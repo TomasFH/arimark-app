@@ -104,13 +104,13 @@ Salió de pasar a la app el balance semanal de Camarones del 14/12.
 Respuestas del desarrollador con su papá, que es carnicero.
 
 49. **Falda:** la de puchero y la parrillera se cuentan juntas. Una sola familia, «Falda» (6, 312 y 313).
-50. **Mocho (34):** trae el «entero» (cuadrada, tortuguita y peceto), la nalga con su tapa, y el osobuco. La tortuguita se nombró dos veces: adentro del entero y aparte. **Falta confirmar** si va una sola vez.
-51. **Centro de entraña:** no es la entraña común. Es achura (en el dictado salió «anchura») y hoy no tiene PLU propio. No se une con Entraña (33).
+50. **Mocho (34):** trae el «entero» (cuadrada, tortuguita y peceto), la nalga con su tapa, y el osobuco. La tortuguita va una sola vez. Una lámina de otra carnicería que mandó el desarrollador (26/12) suma **cuadril, colita de cuadril y bola de lomo**. **Falta confirmar** si el mocho que se vende acá también los trae.
+51. **Centro de entraña:** no es la entraña común. Es achura y no tiene PLU propio. El desarrollador supone que hoy se cobra como Entraña (33). **Falta confirmarlo** (26/12); hasta entonces no se une con Entraña.
 52. **Bifes angostos, bife de chorizo y bifes con lomo:** una sola pieza que se corta en el momento. Se cuentan juntos.
-53. **Bifes anchos, ojo de bife y marucha:** se entendió lo mismo, una sola pieza con los tres. **Falta confirmar** la marucha, y si asado y asado americano también van juntos (sin contestar).
+53. **Bifes anchos, ojo de bife y marucha:** se entendió lo mismo, una sola pieza con los tres. **Falta confirmar** la marucha. Asado (1) y asado americano (3) también van juntos (26/12): es la misma pieza, el costillar, cortada distinto.
 54. **Rendimiento de la media res:** el papá del desarrollador dice que tendría que salir del balance. Sirve como control, pero no alcanza solo: ver «Aprender sin despostar».
 55. **Pollo:** lo que se anota es el peso del pollo solo, sin cajón. No se descuenta nada. Si viene algo congelado, no se tiene en cuenta.
-56. **Pollo de campo (101):** queda aparte, en duda. Hoy se usaría para cobrar otro precio en algún caso que no se recuerda. Si es el mismo pollo, al pollo común le van a faltar esos kilos.
+56. **Pollo de campo (101):** queda aparte, en duda. Hoy se usaría para cobrar otro precio en algún caso que no se recuerda. El 26/12 el desarrollador dijo que cree que es el mismo pollo, cobrado más caro. Falta preguntar. Si es el mismo, al pollo común le van a faltar esos kilos.
 57. **Comida del personal: se quiere.** La app mira que no se pase de un tope de kilos; lo que se pasa se registra solo como vale, y se tiene que poder deshacer. Falta el tope, si es por persona y por día, y la confirmación de los jefes.
 58. **«Sin corte» y «Otros»:** el objetivo es que no se usen. Hoy son frecuentes porque la app está en pruebas.
 59. **Ventas mientras se cuenta:** si la app avisa, que no moleste pero que no pase desapercibido.
