@@ -881,10 +881,11 @@ function parsePurchaseUnitCostRaw(raw: string): number | null {
   return Number.isFinite(rounded) ? rounded : null
 }
 
+/** Kilos es-AR. El campo muestra 1250 kg como «1.250»: ahí el punto es de miles. «12.5» sigue siendo 12 y medio. */
 function parseKgRaw(raw: string): number | null {
   const t = raw.trim()
   if (!t) return null
-  const normalized = t.includes(',')
+  const normalized = t.includes(',') || /^[1-9]\d{0,2}(\.\d{3})+$/.test(t)
     ? t.replace(/\./g, '').replace(',', '.')
     : t
   const n = Number(normalized)

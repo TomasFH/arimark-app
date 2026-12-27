@@ -181,6 +181,16 @@ export function formatDecimalInputValue(raw: string, maxDecimals = 2, options: F
   return formattedInt
 }
 
+/**
+ * Peso tipeado sobre un valor que ya estaba formateado. Los puntos que ya había son de miles
+ * («1.250» → «1.2500» al agregar un 0): si no apareció uno nuevo, no son una coma.
+ */
+export function formatWeightEdit(raw: string, previous: string, maxDecimals = 3, maxWholeDigits?: number): string {
+  const dots = (text: string) => text.split('.').length - 1
+  const typed = dots(raw) <= dots(previous) ? raw.replace(/\./g, '') : raw
+  return formatDecimalInputValue(typed, maxDecimals, { weightMode: true, maxWholeDigits })
+}
+
 /** Formatea un peso en kg para DecimalInput (vacío si es 0). */
 export function formatKgQuantity(kg: number): string {
   const next = Math.max(0, Math.round(kg * 1000) / 1000)

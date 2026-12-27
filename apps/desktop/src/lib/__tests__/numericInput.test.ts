@@ -5,6 +5,7 @@ import {
   formatNumericInputValue,
   parseNumericInput,
   formatDecimalInputValue,
+  formatWeightEdit,
   parseDecimalInput,
   adjustKgInputValue,
   applyKgDelta,
@@ -152,6 +153,28 @@ describe('numericInput', () => {
         expect(formatDecimalInputValue('1500', 3, { weightMode: true, maxWholeDigits: 3 })).toBe('150')
         expect(formatDecimalInputValue('120,5', 3, { weightMode: true, maxWholeDigits: 3 })).toBe('120,5')
       })
+    })
+  })
+
+  describe('formatWeightEdit', () => {
+    /** Tipea tecla por tecla, como en el campo. ⌫ borra la última. */
+    const type = (keys: string) => [...keys].reduce(
+      (value, key) => formatWeightEdit(key === '⌫' ? value.slice(0, -1) : value + key, value),
+      '',
+    )
+
+    it('el punto de miles que ya estaba no se vuelve coma al seguir escribiendo o borrar', () => {
+      expect(type('1250')).toBe('1.250')
+      expect(type('12500')).toBe('12.500')
+      expect(type('1250⌫')).toBe('125')
+      expect(type('1250,5')).toBe('1.250,5')
+    })
+
+    it('el punto que escribe la persona sigue siendo la coma', () => {
+      expect(type('12.5')).toBe('12,5')
+      expect(type('0.49')).toBe('0,49')
+      expect(type('049')).toBe('0,49')
+      expect(type('1250.5')).toBe('1.250,5')
     })
   })
 

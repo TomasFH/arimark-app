@@ -253,6 +253,20 @@ describe('merchVisit', () => {
     expect(emptyChickenFormLine(9000.4).unitCostRaw).toBe('9.000,40')
   })
 
+  it('kilos de 1.000 para arriba: el punto es de miles, no una coma', () => {
+    const line = (kgRaw: string) => merchFormLineToDraft(emptyMerchVisitFormLine({
+      name: 'Bondiola', catalogUnit: 'kg', kgRaw, unitCostRaw: '1.000',
+    }))
+    expect(line('1.250')).toMatchObject({ kg: 1250 })
+    expect(line('1.250,5')).toMatchObject({ kg: 1250.5 })
+    expect(line('12.500')).toMatchObject({ kg: 12500 })
+    expect(line('1,25')).toMatchObject({ kg: 1.25 })
+    expect(line('12.5')).toMatchObject({ kg: 12.5 })
+    expect(line('0.490')).toMatchObject({ kg: 0.49 })
+    const resolved = resolveMerchVisitLine(line('1.250') as Parameters<typeof resolveMerchVisitLine>[0], { id: 'l', sortOrder: 0 })
+    expect(resolved.ok && resolved.line.costTotal).toBe(1_250_000)
+  })
+
   it('cantidad del comprobante: pollo, maple, kg y media res', () => {
     const pollo = resolveMerchVisitLine({
       productId: null,
