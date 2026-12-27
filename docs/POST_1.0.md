@@ -133,7 +133,7 @@ La 1.0 es la PC. El celu queda para después de la 1.0, y quizás para más adel
 
 ## Volver atrás un cambio grande de precios (reemplaza a «Versiones»)
 
-Pedido del desarrollador del 2026-12-27, para después de la 1.0. Propuesta sin aprobar en `PLAN.md`, «Versiones del catálogo hay que mejorarlo».
+Pedido del desarrollador del 2026-12-27, para después de la 1.0. Idea aprobada, sin hacer. Detalle en `PLAN.md`, «Versiones del catálogo hay que mejorarlo».
 
 ## Reportes de errores a la nube (con Opus; pasado de antes de la 1.0 el 2026-12-14)
 

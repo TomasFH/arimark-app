@@ -775,8 +775,8 @@ function VisitLineEditor({
         {packKgTotal && <p className="text-xs tabular-nums text-muted">{packKgTotal}</p>}
 
         {mode === 'pack' && (
-          <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Peso">
-            <span className="pr-1 text-xs text-muted" aria-hidden="true">Peso:</span>
+          <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Kilos">
+            <span className="pr-1 text-xs text-muted" aria-hidden="true">Kilos:</span>
             {weighOptions.map(([id, label]) => (
               <button
                 key={label}

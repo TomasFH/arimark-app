@@ -23,7 +23,7 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 ### Registrar gasto (visita de un proveedor)
 
 - **Bolsas, cajas y paquetes, además de cajones.** Antes, si el proveedor traía bolsas de patitas, había que cargarlas como cajones. Ahora se elige cómo vino y se pone cuántos kilos trae cada una: «3 bolsas × 5 kg = 15 kg». El precio sigue siendo por bolsa, como en la boleta. Si no se saben los kilos, se guarda igual y dice «Faltan los kilos».
-- **Más claro cómo se anota el peso.** Antes las opciones eran «Sin pesar», «Cada cajón» y «Peso total». Ahora, en lo que se vende por kilo, dicen «Todas iguales» (los kilos de la etiqueta), «Una por una» y «Todo junto». Lo que se vende por unidad sigue con «Sin pesar».
+- **Más claro cómo se anota el peso.** Antes las opciones eran «Sin pesar», «Cada cajón» y «Peso total». Ahora, en lo que se vende por kilo, dicen «Todas iguales» (los kilos de la etiqueta), «Una por una» y «Peso total» (un solo peso para todas). Lo que se vende por unidad sigue con «Sin pesar».
 - **La próxima visita ya lo trae puesto.** Se recuerda por proveedor cómo vino y cuántos kilos traía. Si cambia, la app pregunta si lo recuerda.
 - El pollo en cajones se carga como siempre.
 

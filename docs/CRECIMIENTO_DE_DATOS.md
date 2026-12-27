@@ -15,7 +15,7 @@ Pedido del desarrollador: ver si con los meses la nube gratis (Spark) o la PC se
 2. **Versiones viejas del catálogo.** El código quiere dejar las últimas 10 (`catalogPublish.ts`, `MAX_CATALOG_REVISIONS`), pero las reglas prohíben borrar en `revisions`, así que se acumulan. Además, cada publicación vuelve a bajar todas. Propuesta: permitir borrar solo ahí y leer solo las que sobran.
 3. **La copia diaria de la base no corre.** `backupDaily` existe en `electron/db/backup.ts` y nadie la llama; solo se copia antes de una migración. Si se activa, corregir antes el borrado de los `.bak`, que no se borran nunca.
 4. **Documento del catálogo (tope 1 MiB):** hoy unos 0,2 MB con 160 productos; el tope llegaría cerca de los 290.
-5. **Conteos de stock:** están solo en la PC. Si se rompe el disco, se pierden.
+5. **Conteos de stock:** están solo en la PC. Si se rompe el disco, se pierden. Tienen que subir a la nube: va con el arreglo de Conteo de stock (un documento por conteo, muy poco lugar).
 
 ## Si algún día hay que recortar
 
@@ -28,7 +28,9 @@ Pedido del desarrollador: ver si con los meses la nube gratis (Spark) o la PC se
 ## Charlado con el desarrollador (2026-12-27)
 
 - Quiere poder revisar lo viejo con todo el detalle, incluso de años atrás (por ejemplo, un problema entre empleados). **No se borra ni se resume nada mientras alcance el lugar.**
-- Propuso que la app sepa cuánto lugar queda y, al llegar al 70 %, empiece a resumir lo más viejo. La app no puede preguntarle a la nube cuánto hay ocupado con lo que usa hoy (la conexión de la app no da ese dato; haría falta otro servicio de Google con credenciales de administrador). Alcanza con mirarlo a mano cada 3 meses. Si hace falta, se puede estimar contando documentos.
+- Propuso que la app sepa cuánto lugar queda y, al llegar al 70 %, empiece a resumir lo más viejo. La app no puede preguntarle a la nube cuánto hay ocupado con lo que usa hoy (la conexión de la app no da ese dato; haría falta otro servicio de Google con credenciales de administrador). No quiere tener que acordarse de mirarlo.
+- **Aviso por mail (buscado el 2026-12-27, sin probar):** Google Cloud Monitoring tiene la medida `firestore.googleapis.com/storage/data_and_index_storage_bytes` (datos más índices) y permite un aviso por mail al pasar un tope. No cobra por los avisos hasta, como pronto, el 1/9/2027 (USD 0,35 por mes cada uno). **La documentación no dice si se puede en un proyecto Spark sin facturación:** hay que probarlo en la consola. No activar la facturación por esto. Firebase no documenta que avise solo.
+- Al pasarse del cupo gratis, Firebase corta el uso de ese producto. No aclara qué pasa con lo guardado.
 - Se sigue hablando después.
 - **Ojo al activar la copia diaria:** `backupDaily` copia el archivo directo; con la base abierta puede faltarle lo último (queda en el `-wal`). Usar la copia propia de SQLite.
 

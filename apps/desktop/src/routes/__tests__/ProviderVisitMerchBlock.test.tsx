@@ -238,7 +238,7 @@ describe('ProviderVisitMerchBlock — envases con kilos', () => {
   it('el peso total reemplaza la cuenta', async () => {
     const user = userEvent.setup()
     render(<Form products={[patitas]} initial={{ ...formLineFromProduct(patitas, memory), packCountRaw: '3' }} />)
-    await user.click(screen.getByRole('button', { name: 'Todo junto' }))
+    await user.click(screen.getByRole('button', { name: 'Peso total' }))
     expect(screen.queryByText('3 bolsas × 2,5 kg = 7,5 kg')).not.toBeInTheDocument()
     expect(screen.queryByLabelText('1 bolsa =')).not.toBeInTheDocument()
     expect(screen.queryByLabelText('Kilos de cada bolsa')).not.toBeInTheDocument()

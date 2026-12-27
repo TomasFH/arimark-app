@@ -96,7 +96,7 @@ export function weighModeLabels(
   return [
     [null, soldByKg ? (feminine ? 'Todas iguales' : 'Todos iguales') : 'Sin pesar'],
     ['each', feminine ? 'Una por una' : 'Uno por uno'],
-    ['total', 'Todo junto'],
+    ['total', 'Peso total'],
   ]
 }
 
@@ -363,7 +363,7 @@ export function purchaseRecallChanges(
 
 export function formatWeighMode(mode: MerchWeighMode | null, packLabel?: string | null): string {
   if (mode === 'each') return isFemininePack(packLabel) ? 'una por una' : 'uno por uno'
-  if (mode === 'total') return 'todo junto'
+  if (mode === 'total') return 'peso total'
   return 'sin pesar'
 }
 
