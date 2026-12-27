@@ -2,11 +2,24 @@
 
 Lo que falta hacer antes de la 1.0. Lo de después está en `docs/POST_1.0.md`. **Lo que se termina se borra de esta lista:** al desarrollador no le interesa repasar lo hecho, salvo que lo pida.
 
-**Meta: la 1.0 lista para la primera semana de enero de 2027** (decidido el 2026-12-14). El tamaño de pantalla ya no espera a enero: va uno de estos días.
+**Meta anterior: la 1.0 lista para la primera semana de enero de 2027** (decidido el 2026-12-14; ver abajo el cambio del 27/12). El tamaño de pantalla ya no espera a enero: va uno de estos días.
 
 Orden acordado el 2026-12-12 (a la noche): **primero el 4 (deudas de proveedores), máxima prioridad**, y después el 2, el tamaño de pantalla y Stock. El caso de Oso mostró que, con internet inestable, la caja puede mostrar una deuda equivocada en millones sin avisar.
 
-**Stock (decidido el 2026-12-23):** no entra en la 0.9.0. Va en las 0.9.x, empezando por arreglar la pantalla de Conteo de stock. La versión definitiva queda para después de la 1.0.
+**Qué es la 1.0 (dicho por el desarrollador el 2026-12-27, cambia lo del 14/12 y lo del 23/12):** la 1.0 es la versión con el sistema de stock completo, al menos una primera versión. Antes va una versión «semifinal»: todo lo demás cerrado y los números de los jefes confirmados por ellos. La fecha de la primera semana de enero ya no cierra con esto: falta que el desarrollador elija una nueva.
+
+## Para la versión semifinal (armado el 2026-12-27)
+
+Objetivo: que los jefes puedan dejar el cuaderno. La caja ya coincidió con el cuaderno varias veces. Lo que falta confirmar es el Resumen.
+
+1. **Comparar una semana del cuaderno con el Resumen**, número por número: igual, distinto o no está. Primero el desarrollador solo, después con los jefes. Lo que «no está» es la lista de lo que falta. **Propuesto, sin arrancar:** hacen falta las fotos del cuaderno de una semana cerrada.
+2. **La deuda de Oso volvió a desfasarse (avisado el 27/12, sin datos todavía).** Hubo desconexiones. Pedir: páginas del cuaderno desde el último día que coincidió, y copia de la base y del registro de la PC del local. No ajustarla a mano antes de revisarla.
+3. **Kilos de 1.000 para arriba** en una visita (más abajo).
+4. **Copia de seguridad diaria** de la PC (`docs/CRECIMIENTO_DE_DATOS.md`).
+5. Probar la rama `claude/tercera-vuelta-rediseno` e instalar la misma versión en todas las PCs, también la de los jefes y San Martín.
+6. Pruebas que debe el desarrollador: deudas sin internet, tickets sin PLU, Chorizo Rosca.
+
+**Stock:** el Conteo ya acepta 0 y sube a la nube (27/12, sin probar en la app). Sigue contar por familia, y después el resto de `docs/STOCK_DOMINIO_FUNCIONAL.md`.
 
 ## 2. Historial compacto (mejor experiencia para los jefes)
 
@@ -45,7 +58,7 @@ Anotado el 2026-12-13 y el 2026-12-14. Una sesión (o varias) dedicada a redise�
 
 **Ya aprobadas, no se tocan:** Fiados y Pedidos (de los jefes), Catálogo, Control de talones, Descuentos, Ajustes, Ingreso de efectivo, Entrega parcial, y en el Resumen las pestañas Resumen y Ventas. Mercadería recibida se vuelve a rediseñar (pedido el 2026-12-27, ver «Tercera vuelta»); sus columnas de plata ya se arreglaron (ver «Mercadería recibida: Pagado y Quedó debiendo» en Prioridad alta).
 
-**Falta mirar antes de opinar:** Conteo de stock (parece aceptable, hay que probarlo más) e Historial de conteos (nunca se probó, está vacío).
+**Falta mirar antes de opinar:** Conteo de stock e Historial de conteos (nunca se probó, está vacío). El 27/12 se midió: con la pantalla de 1366 × 768 entran solo dos productos a la vez en el conteo. Propuesto, sin decidir: un renglón por producto, para que entren muchos más.
 
 ### Balanzas: revisar la configuración desde la app (pedido 2026-12-16)
 

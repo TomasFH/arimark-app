@@ -300,6 +300,7 @@ const hw: HwApi = {
   getStockCountDetail: payload => ipcRenderer.invoke(IPC.GET_STOCK_COUNT_DETAIL, payload),
   getDraftStockCount: payload => ipcRenderer.invoke(IPC.GET_DRAFT_STOCK_COUNT, payload),
   discardStockCountDraft: payload => ipcRenderer.invoke(IPC.DISCARD_STOCK_COUNT_DRAFT, payload),
+  syncStockCounts: () => ipcRenderer.invoke(IPC.SYNC_STOCK_COUNTS),
 
   // Clientes especiales (Fase 6)
   createCustomer: payload => ipcRenderer.invoke(IPC.CREATE_CUSTOMER, payload),

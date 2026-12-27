@@ -1510,13 +1510,16 @@ export interface StockCountItemSnapshot {
 export interface StockCountItemRow {
   id: string
   stockCountId: string
+  /** Número interno del producto. Null en los conteos viejos. */
+  catalogProductId: string | null
   /** PLU */
   productId: number
   productName: string
-  /** Gramos (null si no aplica). */
+  /** Gramos (null si no aplica). 0 = no queda. */
   quantityKg: number | null
   quantityUnits: number | null
   notes: string | null
+  countedAt: string | null
 }
 
 export interface StockCountRow {
@@ -1541,6 +1544,8 @@ export interface StockCountDetail extends StockCountRow {
 }
 
 export interface CreateStockCountItemPayload {
+  catalogProductId?: string | null
+  /** PLU */
   productId: number
   productName: string
   quantityKg?: number | null
@@ -2714,6 +2719,8 @@ export interface HwApi {
   getStockCountDetail: (payload: GetStockCountDetailPayload) => Promise<IpcResult<StockCountDetail>>
   getDraftStockCount: (payload?: GetDraftStockCountPayload) => Promise<IpcResult<StockCountDetail | null>>
   discardStockCountDraft: (payload: GetStockCountDetailPayload) => Promise<IpcResult>
+  /** Baja los conteos hechos en otra PC. Falla sin internet; la lista local sigue sirviendo. */
+  syncStockCounts: () => Promise<IpcResult<{ changed: number }>>
 
   // ---- Clientes especiales (Fase 6) ----
   /** Crea un cliente nuevo */

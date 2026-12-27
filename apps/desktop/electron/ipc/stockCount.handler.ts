@@ -7,6 +7,7 @@
  *   GET_STOCK_COUNT_DETAIL  — items de un conteo
  *   GET_DRAFT_STOCK_COUNT   — borrador abierto del local, si hay
  *   DISCARD_STOCK_COUNT_DRAFT — borrar un borrador
+ *   SYNC_STOCK_COUNTS       — bajar los conteos hechos en otra PC
  */
 import { ipcMain } from 'electron'
 import { z } from 'zod'
@@ -17,6 +18,10 @@ import { IPC } from './channels'
 import { getDb } from '../db/client'
 import { stockCounts, stockCountItems, stores, users } from '../db/schema'
 import { getActiveSession } from '../activeSession'
+import { getBusinessConfig } from '../businessConfig'
+import { pullStockCounts, pushUnsyncedStockCounts } from '../licensing/stockCountSync'
+import { withDebtReadTimeout } from '../licensing/providerStoreBalance'
+import { todayLocalYmd } from '../../src/lib/datetime'
 import type {
   IpcResult,
   StockCountRow,
@@ -29,14 +34,15 @@ import type {
 const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Fecha inválida (YYYY-MM-DD)')
 
 const itemSchema = z.object({
+  catalogProductId: z.string().min(1).max(128).optional().nullable(),
   productId: z.number().int().positive(),
   productName: z.string().min(1).max(200).transform(s => s.trim()),
   quantityKg: z.number().int().min(0).max(999_999_999).optional().nullable(),
   quantityUnits: z.number().int().min(0).max(999_999_999).optional().nullable(),
   notes: z.string().max(500).transform(s => s.trim()).optional().nullable(),
 }).refine(
-  d => (d.quantityKg != null && d.quantityKg > 0) || (d.quantityUnits != null && d.quantityUnits > 0),
-  { message: 'Cada ítem debe tener cantidad en kg (gramos) o unidades > 0.' },
+  d => d.quantityKg != null || d.quantityUnits != null,
+  { message: 'Cada ítem debe tener cantidad en kg (gramos) o unidades. 0 = no queda.' },
 )
 
 const createSchema = z.object({
@@ -78,11 +84,13 @@ function toItemRow(row: typeof stockCountItems.$inferSelect): StockCountItemRow 
   return {
     id: row.id,
     stockCountId: row.stockCountId,
+    catalogProductId: row.catalogProductId ?? null,
     productId: row.productId,
     productName: row.productName,
     quantityKg: row.quantityKg ?? null,
     quantityUnits: row.quantityUnits ?? null,
     notes: row.notes ?? null,
+    countedAt: row.countedAt ?? null,
   }
 }
 
@@ -169,6 +177,15 @@ function resolveStoreId(
   return { storeId: session.storeId }
 }
 
+function sameProduct(
+  a: { catalogProductId?: string | null; productId: number },
+  b: { catalogProductId?: string | null; productId: number },
+): boolean {
+  return a.catalogProductId && b.catalogProductId
+    ? a.catalogProductId === b.catalogProductId
+    : a.productId === b.productId
+}
+
 export function registerStockCountHandlers(): void {
   // --------------------------------------------------------------------------
   // CREATE_STOCK_COUNT
@@ -246,15 +263,32 @@ export function registerStockCountHandlers(): void {
       const originalItemsJson =
         existing?.originalItems
         ?? (nextStatus === 'final' ? snapshotItems(items) : null)
-      const itemRows: typeof stockCountItems.$inferInsert[] = items.map(item => ({
-        id: uuidv4(),
-        stockCountId: countId,
-        productId: item.productId,
-        productName: item.productName,
-        quantityKg: item.quantityKg ?? null,
-        quantityUnits: item.quantityUnits ?? null,
-        notes: item.notes === undefined || item.notes === '' ? null : item.notes,
-      }))
+      const previousItems = existing
+        ? db.select().from(stockCountItems).where(eq(stockCountItems.stockCountId, existing.id)).all()
+        : []
+      // Corregir otro día un conteo cerrado arregla el número; no quiere decir que se contó de nuevo.
+      const lateCorrection = existing != null
+        && asStatus(existing.status) === 'final'
+        && existing.countDate !== todayLocalYmd()
+      const itemRows: typeof stockCountItems.$inferInsert[] = items.map(item => {
+        const quantityKg = item.quantityKg ?? null
+        const quantityUnits = item.quantityUnits ?? null
+        const previous = previousItems.find(p => sameProduct(p, item))
+        const unchanged = previous != null
+          && (previous.quantityKg ?? null) === quantityKg
+          && (previous.quantityUnits ?? null) === quantityUnits
+        return {
+          id: uuidv4(),
+          stockCountId: countId,
+          catalogProductId: item.catalogProductId ?? null,
+          productId: item.productId,
+          productName: item.productName,
+          quantityKg,
+          quantityUnits,
+          notes: item.notes === undefined || item.notes === '' ? null : item.notes,
+          countedAt: unchanged || lateCorrection ? (previous?.countedAt ?? null) : now,
+        }
+      })
 
       db.transaction(tx => {
         if (existing) {
@@ -267,6 +301,7 @@ export function registerStockCountHandlers(): void {
               originalItems: originalItemsJson,
               lastEditedBy: session.userId,
               lastEditedAt: now,
+              syncedAt: null,
             })
             .where(eq(stockCounts.id, countId))
             .run()
@@ -313,6 +348,12 @@ export function registerStockCountHandlers(): void {
         originalItems: parseOriginalItems(originalItemsJson),
       }
 
+      if (nextStatus === 'final') {
+        pushUnsyncedStockCounts(getBusinessConfig().tenant_id).catch(err =>
+          log.warn('[ipc:create-stock-count] No se pudo subir el conteo (queda pendiente)', err),
+        )
+      }
+
       return {
         ok: true,
         data: {
@@ -320,17 +361,33 @@ export function registerStockCountHandlers(): void {
           items: itemRows.map(r => ({
             id: r.id,
             stockCountId: countId,
+            catalogProductId: r.catalogProductId ?? null,
             productId: r.productId,
             productName: r.productName,
             quantityKg: r.quantityKg ?? null,
             quantityUnits: r.quantityUnits ?? null,
             notes: r.notes ?? null,
+            countedAt: r.countedAt ?? null,
           })),
         },
       }
     } catch (err) {
       log.error('[ipc:create-stock-count] Error inesperado', err)
       return { ok: false, error: 'Error al guardar el conteo de stock.' }
+    }
+  })
+
+  // --------------------------------------------------------------------------
+  // SYNC_STOCK_COUNTS
+  // --------------------------------------------------------------------------
+  ipcMain.handle(IPC.SYNC_STOCK_COUNTS, async (): Promise<IpcResult<{ changed: number }>> => {
+    if (!getActiveSession()) return { ok: false, error: 'No hay sesión activa.', code: 'NO_SESSION' }
+    try {
+      const changed = await withDebtReadTimeout(pullStockCounts(getBusinessConfig().tenant_id))
+      return { ok: true, data: { changed } }
+    } catch (err) {
+      log.warn('[ipc:sync-stock-counts] No se pudieron bajar los conteos', err)
+      return { ok: false, error: 'Sin conexión. Puede faltar algún conteo hecho en otra PC.', code: 'OFFLINE' }
     }
   })
 

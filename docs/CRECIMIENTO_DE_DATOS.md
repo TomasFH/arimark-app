@@ -15,7 +15,7 @@ Pedido del desarrollador: ver si con los meses la nube gratis (Spark) o la PC se
 2. **Versiones viejas del catálogo.** El código quiere dejar las últimas 10 (`catalogPublish.ts`, `MAX_CATALOG_REVISIONS`), pero las reglas prohíben borrar en `revisions`, así que se acumulan. Además, cada publicación vuelve a bajar todas. Propuesta: permitir borrar solo ahí y leer solo las que sobran.
 3. **La copia diaria de la base no corre.** `backupDaily` existe en `electron/db/backup.ts` y nadie la llama; solo se copia antes de una migración. Si se activa, corregir antes el borrado de los `.bak`, que no se borran nunca.
 4. **Documento del catálogo (tope 1 MiB):** hoy unos 0,2 MB con 160 productos; el tope llegaría cerca de los 290.
-5. **Conteos de stock:** están solo en la PC. Si se rompe el disco, se pierden. Tienen que subir a la nube: va con el arreglo de Conteo de stock (un documento por conteo, muy poco lugar).
+5. **Conteos de stock:** ~~están solo en la PC~~ desde el 27/12 suben al finalizarse (rama `claude/tercera-vuelta-rediseno`). Un documento por conteo; los renglones van como texto para no crear un índice por producto.
 
 ## Si algún día hay que recortar
 

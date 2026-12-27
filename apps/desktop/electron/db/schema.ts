@@ -981,6 +981,10 @@ export const stockCounts = sqliteTable(
     originalItems: text('original_items'),
     lastEditedBy: text('last_edited_by'),
     lastEditedAt: text('last_edited_at'),
+    /** null = pendiente de subir. 'before-cloud' = de antes de subirse a la nube; no viaja salvo que se corrija. */
+    syncedAt: text('synced_at'),
+    /** Hora del servidor de la copia bajada; marca desde dónde leer la próxima vez. */
+    cloudStamp: text('cloud_stamp'),
   },
   table => [
     index('idx_stock_counts_store_date').on(table.storeId, table.countDate),
@@ -995,13 +999,17 @@ export const stockCountItems = sqliteTable(
     stockCountId: text('stock_count_id')
       .notNull()
       .references(() => stockCounts.id),
+    /** Número interno del producto: no cambia aunque cambie el PLU. Null en los conteos viejos. */
+    catalogProductId: text('catalog_product_id'),
     /** PLU del producto al momento del conteo. */
     productId: integer('product_id').notNull(),
     productName: text('product_name').notNull(),
-    /** Cantidad en gramos (null si el producto no se cuenta por kg). */
+    /** Cantidad en gramos (null si el producto no se cuenta por kg). 0 = se contó y no queda. */
     quantityKg: integer('quantity_kg'),
     quantityUnits: integer('quantity_units'),
     notes: text('notes'),
+    /** Cuándo se contó este renglón (ISO). Interno: para saber qué se vendió después. */
+    countedAt: text('counted_at'),
   },
   table => [index('idx_stock_count_items_count').on(table.stockCountId)],
 )

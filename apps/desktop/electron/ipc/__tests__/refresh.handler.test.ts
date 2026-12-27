@@ -65,6 +65,10 @@ vi.mock('../../licensing/storeTransferSync', () => ({
   pushUnsyncedStoreTransfers: vi.fn().mockResolvedValue(undefined),
 }))
 
+vi.mock('../../licensing/stockCountSync', () => ({
+  pushUnsyncedStockCounts: vi.fn().mockResolvedValue(undefined),
+}))
+
 vi.mock('../../licensing/merchRubroSync', () => ({
   ensureMerchRubrosSynced: vi.fn().mockResolvedValue(undefined),
 }))

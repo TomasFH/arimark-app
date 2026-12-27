@@ -1,7 +1,7 @@
 /**
  * Formulario de conteo de stock (dominical / periódico).
  * kg → se persisten en gramos; unidades enteras con NumericInput.
- * Filas vacías no se guardan.
+ * Fila vacía = no se contó, no se guarda. 0 = se contó y no queda.
  * X / Esc / clic fuera: guarda y cierra. Cancelar: borra el borrador (con confirmación si hay datos).
  * Un conteo finalizado se puede seguir editando mientras la caja no esté cerrada (cajera) o siempre (admin).
  */
@@ -13,11 +13,10 @@ import { useCatalogSyncReload } from '../lib/useCatalogSyncReload'
 import {
   applyKgDelta,
   applyUnitsDelta,
-  formatKgQuantity,
-  formatNumericInputValue,
   parseDecimalInput,
   parseNumericInput,
 } from '../lib/numericInput'
+import { countKgText, countUnitsText } from '../lib/stockCount'
 import type { CreateStockCountItemPayload, ProductRow, StockCountItemRow, StoreRow } from '../types/hw-api'
 import { ModalCloseButton, ModalLayer } from '../components/ui'
 
@@ -57,15 +56,19 @@ function emptyRows(products: ProductRow[]): DraftRow[] {
 }
 
 function overlayItems(products: ProductRow[], items: StockCountItemRow[]): DraftRow[] {
-  const byPlu = new Map(items.map(i => [i.productId, i]))
-  const byName = new Map(items.map(i => [i.productName.trim().toLowerCase(), i]))
+  const byId = new Map(items.flatMap(i => (i.catalogProductId ? [[i.catalogProductId, i] as const] : [])))
+  // Renglones de antes, sin número interno: por PLU o por nombre.
+  const old = items.filter(i => !i.catalogProductId)
+  const byPlu = new Map(old.map(i => [i.productId, i]))
+  const byName = new Map(old.map(i => [i.productName.trim().toLowerCase(), i]))
   return products.map(product => {
-    const saved = byPlu.get(product.pluNumber)
+    const saved = byId.get(product.id)
+      ?? byPlu.get(product.pluNumber)
       ?? byName.get(product.name.trim().toLowerCase())
     return {
       product,
-      kgText: saved?.quantityKg != null ? formatKgQuantity(saved.quantityKg / 1000) : '',
-      unitsText: saved?.quantityUnits != null ? formatNumericInputValue(String(saved.quantityUnits)) : '',
+      kgText: countKgText(saved?.quantityKg),
+      unitsText: countUnitsText(saved?.quantityUnits),
       notes: saved?.notes ?? '',
     }
   })
@@ -73,6 +76,10 @@ function overlayItems(products: ProductRow[], items: StockCountItemRow[]): Draft
 
 function rowHasValue(row: DraftRow): boolean {
   return Boolean(row.kgText.trim() || row.unitsText.trim() || row.notes.trim())
+}
+
+function countedAmount(row: DraftRow): number | null {
+  return row.product.unit === 'kg' ? parseDecimalInput(row.kgText) : parseNumericInput(row.unitsText)
 }
 
 export default function StockCountModal({ onClose, storeId, countDate, onSaved }: Props) {
@@ -113,6 +120,7 @@ export default function StockCountModal({ onClose, storeId, countDate, onSaved }
   const effectiveStoreId = storeId || chosenStoreId
   const storeName = stores.find(s => s.id === effectiveStoreId)?.name
   const hasProgress = rows.some(rowHasValue)
+  const countedRows = rows.filter(row => countedAmount(row) !== null).length
   const editedBySomeoneElse = Boolean(
     lastEditedBy && recordedBy && lastEditedBy !== recordedBy,
   )
@@ -165,6 +173,9 @@ export default function StockCountModal({ onClose, storeId, countDate, onSaved }
     let cancelled = false
     setLoading(true)
     void (async () => {
+      // Si hoy ya se contó en otra PC, se sigue ese conteo en lugar de empezar otro.
+      await window.hw.syncStockCounts()
+      if (cancelled) return
       const res = await window.hw.getDraftStockCount({
         ...(effectiveStoreId ? { storeId: effectiveStoreId } : {}),
         countDate: date,
@@ -259,11 +270,12 @@ export default function StockCountModal({ onClose, storeId, countDate, onSaved }
         return null
       }
 
-      const grams = kg != null && kg > 0 ? kgToGrams(kg) : null
-      const unitsVal = units != null && units > 0 ? units : null
+      const grams = kg != null ? kgToGrams(kg) : null
+      const unitsVal = units
       if (grams == null && unitsVal == null) continue
 
       items.push({
+        catalogProductId: row.product.id,
         productId: row.product.pluNumber,
         productName: row.product.name,
         quantityKg: grams,
@@ -398,7 +410,9 @@ export default function StockCountModal({ onClose, storeId, countDate, onSaved }
       requireStore()
       return
     }
-    if (currentHasProgress || countStatusRef.current === 'final') {
+    // Mirar un conteo ya registrado y cerrarlo no cuenta como corrección.
+    const untouchedFinal = countStatusRef.current === 'final' && !dirtyRef.current
+    if (!untouchedFinal && (currentHasProgress || countStatusRef.current === 'final')) {
       const id = await persist(countStatusRef.current === 'final' ? 'final' : 'draft')
       if (id === null) return
       if (id !== 'skipped') onSaved?.(id)
@@ -439,14 +453,14 @@ export default function StockCountModal({ onClose, storeId, countDate, onSaved }
         setError('Indicá cuántos kg sumar o restar.')
         return
       }
-      updateRow(row.product.id, { kgText: next })
+      updateRow(row.product.id, { kgText: next || '0' })
     } else {
       const next = applyUnitsDelta(row.unitsText, deltaText, sign)
       if (next === null) {
         setError('Indicá cuántas unidades sumar o restar.')
         return
       }
-      updateRow(row.product.id, { unitsText: next })
+      updateRow(row.product.id, { unitsText: next || '0' })
     }
     setAdjust(null)
     setDeltaText('')
@@ -578,7 +592,7 @@ export default function StockCountModal({ onClose, storeId, countDate, onSaved }
                 </p>
               )}
               <p className="text-2xs text-muted">
-                Si lo dejás vacío, no entra en el conteo (packs, ofertas, o lo que no hay). + y − suman o restan un peso a lo ya anotado.
+                Si no queda nada, poné 0. Lo que dejes vacío figura como no contado.
               </p>
               {!loading && rows.length > 0 && (
                 <>
@@ -591,11 +605,10 @@ export default function StockCountModal({ onClose, storeId, countDate, onSaved }
                     disabled={saving}
                     className="w-full rounded-lg bg-hover border border-line px-3 py-2 text-sm text-ink placeholder:text-subtle focus:outline-none focus:border-line-accent"
                   />
-                  {searchNorm && (
-                    <p className="text-2xs text-muted">
-                      {filteredRows.length} de {rows.length} productos
-                    </p>
-                  )}
+                  <p className="text-2xs text-muted">
+                    {countedRows === 1 ? '1 producto contado' : `${countedRows} productos contados`}
+                    {searchNorm ? ` · ${filteredRows.length} de ${rows.length} en la búsqueda` : ''}
+                  </p>
                 </>
               )}
             </div>
@@ -628,6 +641,11 @@ export default function StockCountModal({ onClose, storeId, countDate, onSaved }
                         <p className="min-w-0 flex-1 text-sm text-ink truncate" title={row.product.name}>
                           {row.product.name}
                         </p>
+                        {countedAmount(row) === 0 && (
+                          <span className="shrink-0 rounded-md border border-line-strong bg-raised px-1.5 py-0.5 text-2xs font-medium text-ink">
+                            No queda
+                          </span>
+                        )}
                         <span className="shrink-0 text-2xs text-subtle uppercase">
                           {row.product.unit === 'kg' ? 'kg' : 'unid.'}
                         </span>
@@ -658,7 +676,7 @@ export default function StockCountModal({ onClose, storeId, countDate, onSaved }
                                     maxDecimals={3}
                                     weightMode
                                     disabled={saving}
-                                    placeholder="0,000"
+                                    placeholder="Sin contar"
                                     className="min-w-0 flex-1 rounded-lg bg-raised border border-line px-2.5 py-1.5 text-sm text-ink placeholder:text-subtle focus:outline-none focus:border-line-accent"
                                   />
                                   <button
@@ -697,7 +715,7 @@ export default function StockCountModal({ onClose, storeId, countDate, onSaved }
                                     value={row.unitsText}
                                     onChange={v => updateRow(row.product.id, { unitsText: v })}
                                     disabled={saving}
-                                    placeholder="0"
+                                    placeholder="Sin contar"
                                     className="min-w-0 flex-1 rounded-lg bg-raised border border-line px-2.5 py-1.5 text-sm text-ink placeholder:text-subtle focus:outline-none focus:border-line-accent"
                                   />
                                   <button

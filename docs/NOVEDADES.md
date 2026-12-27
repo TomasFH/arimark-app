@@ -31,6 +31,12 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 
 - **El producto se elige de la lista.** Antes se podía escribir cualquier nombre. Ahora tiene que ser uno del catálogo, así se sabe exactamente qué se mandó. Los envíos ya cargados siguen igual.
 
+### Conteo de stock
+
+- **Se puede anotar que no queda nada.** Antes, poner 0 era lo mismo que dejarlo vacío: no se sabía si no quedaba o si nadie lo había contado. Ahora 0 dice «No queda», y vacío dice «Sin contar».
+- **Los conteos se ven desde cualquier PC.** Antes quedaban solo en la PC donde se contó. Ahora, al finalizarlo, se sube solo, y los jefes lo ven en Stock → Historial de conteos. Sin internet se guarda igual y se sube cuando vuelve. Los borradores no se suben, y los conteos hechos con versiones anteriores quedan en su PC.
+- **Mirar no es corregir.** Antes, si un jefe abría un conteo terminado y lo cerraba sin tocar nada, quedaba como editado por él. Ya no.
+
 ### Otros
 
 - **Texto del icono del escritorio.** Antes, al pasar el mouse, mostraba palabras técnicas. Ahora dice solo «App de gestión para carnicerías».

@@ -114,8 +114,8 @@ Respuestas del desarrollador con su papá, que es carnicero.
 57. **Comida del personal: se quiere.** La app mira que no se pase de un tope de kilos; lo que se pasa se registra solo como vale, y se tiene que poder deshacer. Falta el tope, si es por persona y por día, y la confirmación de los jefes.
 58. **«Sin corte» y «Otros»:** el objetivo es que no se usen. Hoy son frecuentes porque la app está en pruebas.
 59. **Ventas mientras se cuenta:** si la app avisa, que no moleste pero que no pase desapercibido.
-60. **Hora en el conteo:** al desarrollador no le interesa guardarla. **Queda por resolver:** el aviso de la decisión 59 y la comparación con las ventas del domingo la necesitan por dentro, aunque no se muestre.
-61. **Conteo:** tiene que aceptar «no queda nada» y poder consultarse desde cualquier dispositivo.
+60. **Hora en el conteo:** al desarrollador no le interesa guardarla. **Queda por resolver:** el aviso de la decisión 59 y la comparación con las ventas del domingo la necesitan por dentro, aunque no se muestre. **Hecho el 27/12:** se guarda por renglón, sin mostrarla. Si se corrige el número otro día, la hora no cambia.
+61. **Conteo:** tiene que aceptar «no queda nada» y poder consultarse desde cualquier dispositivo. **Hecho el 27/12** en las PCs (rama `claude/tercera-vuelta-rediseno`).
 62. **Envases con kilos:** lo que importa son los kilos, como en el pollo por cajón. 3 bolsas de 5 kg entran como 15 kg.
 
 ---
@@ -490,7 +490,7 @@ Para reusar y no duplicar. «Dónde vive» es para quien programe.
 
 ## Arreglos que el stock necesita antes
 
-1. **El conteo guarda el PLU como si fuera el producto.** Si cambia el PLU, la historia queda apuntando a otro producto. Además lista todos los productos de venta, ofertas incluidas: no tiene sentido contar «Asado x2kg». Arreglo: guardar el número interno del producto (no cambia nunca) junto con la copia del nombre y del PLU de ese momento, y contar por familia. Fresco y congelado, más adelante (decisión 20). Ejemplo: si el 406 pasa a ser solo «Bola de lomo pieza entera», un conteo viejo de «406» parecería de bola, aunque era de bola y cuadrada juntas.
+1. **El conteo guarda el PLU como si fuera el producto.** (**Hecho el 27/12:** ya guarda el número interno. Falta contar por familia.) Si cambia el PLU, la historia queda apuntando a otro producto. Además lista todos los productos de venta, ofertas incluidas: no tiene sentido contar «Asado x2kg». Arreglo: guardar el número interno del producto (no cambia nunca) junto con la copia del nombre y del PLU de ese momento, y contar por familia. Fresco y congelado, más adelante (decisión 20). Ejemplo: si el 406 pasa a ser solo «Bola de lomo pieza entera», un conteo viejo de «406» parecería de bola, aunque era de bola y cuadrada juntas.
 2. **Envíos entre locales:** mejorarlos como dice «Envíos entre locales» (decisiones 11 y 27).
 3. **Precio abierto sin corte** (decisión 9). **Propuesta** de pantalla: la lista de cortes abre primero y «Sin corte» es un botón aparte. **Decidido** que el admin lo vea: en el historial del turno y en el Resumen semanal, cuántas ventas de precio abierto quedaron sin corte, qué porcentaje son y de qué cajera.
 4. **Media res, delantero y pollo entero** de la visita, atados a su familia.

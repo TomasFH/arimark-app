@@ -1562,4 +1562,30 @@ describe('migrations', () => {
     expect(db.exec('SELECT pack_kg, typeof(pack_kg) FROM merchandise_intake_lines')[0]!.values[0]).toEqual([2.5, 'real'])
     db.close()
   })
+
+  it('los conteos de antes no suben solos a la nube y conservan lo contado (migración 0091)', async () => {
+    const folder = path.resolve(__dirname, '../../../drizzle')
+    const journal = JSON.parse(fs.readFileSync(path.join(folder, 'meta/_journal.json'), 'utf8')) as { entries: { tag: string; when: number }[] }
+    const index = journal.entries.findIndex(entry => entry.tag === '0091_stock_count_cloud')
+    expect(journal.entries[index]!.when).toBeGreaterThan(journal.entries[index - 1]!.when)
+    const initSqlJs = (await import('sql.js')).default
+    const sqlJsDir = path.dirname(require.resolve('sql.js'))
+    const SQL = await initSqlJs({ locateFile: (file: string) => path.resolve(sqlJsDir, file) })
+    const db = new SQL.Database()
+    const runFile = (tag: string) => {
+      for (const statement of fs.readFileSync(path.join(folder, `${tag}.sql`), 'utf8').split('--> statement-breakpoint')) {
+        if (statement.trim()) db.run(statement.trim())
+      }
+    }
+    for (const entry of journal.entries.slice(0, index)) runFile(entry.tag)
+    db.run('PRAGMA foreign_keys = OFF')
+    db.run(`INSERT INTO stock_counts (id, store_id, count_date, recorded_by, created_at, status) VALUES ('viejo', 's', '2026-12-20', 'u', '2026-12-20T20:00:00.000Z', 'final')`)
+    db.run(`INSERT INTO stock_count_items (id, stock_count_id, product_id, product_name, quantity_kg) VALUES ('r', 'viejo', 1, 'Asado', 12500)`)
+
+    runFile('0091_stock_count_cloud')
+
+    expect(db.exec(`SELECT status, synced_at, cloud_stamp FROM stock_counts`)[0]!.values[0]).toEqual(['final', 'before-cloud', null])
+    expect(db.exec(`SELECT product_id, quantity_kg, catalog_product_id, counted_at FROM stock_count_items`)[0]!.values[0]).toEqual([1, 12500, null, null])
+    db.close()
+  })
 })

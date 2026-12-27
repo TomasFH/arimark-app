@@ -237,6 +237,7 @@ export const IPC = {
   GET_STOCK_COUNT_DETAIL: 'ipc:get-stock-count-detail',
   GET_DRAFT_STOCK_COUNT: 'ipc:get-draft-stock-count',
   DISCARD_STOCK_COUNT_DRAFT: 'ipc:discard-stock-count-draft',
+  SYNC_STOCK_COUNTS: 'ipc:sync-stock-counts',
 
   // Historial completo (Fase 7 — solo admin)
   GET_HISTORY_SHIFTS: 'ipc:get-history-shifts',

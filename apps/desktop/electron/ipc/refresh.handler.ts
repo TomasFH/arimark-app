@@ -22,6 +22,7 @@ import {
 } from '../licensing/providerSync'
 import { pushUnsyncedMerchandiseIntakes } from '../licensing/merchIntakeSync'
 import { pushUnsyncedStoreTransfers } from '../licensing/storeTransferSync'
+import { pushUnsyncedStockCounts } from '../licensing/stockCountSync'
 import { ensureMerchRubrosSynced } from '../licensing/merchRubroSync'
 import type { IpcResult } from '../../src/types/hw-api'
 
@@ -122,6 +123,9 @@ export function registerRefreshHandlers(): void {
       )
       pushUnsyncedStoreTransfers(config.tenant_id).catch(err =>
         log.warn('[ipc:refresh-remote-data] pushUnsyncedStoreTransfers falló (no bloqueante)', err),
+      )
+      pushUnsyncedStockCounts(config.tenant_id).catch(err =>
+        log.warn('[ipc:refresh-remote-data] pushUnsyncedStockCounts falló (no bloqueante)', err),
       )
 
       log.info('[ipc:refresh-remote-data] Sync remoto disparado', { storeId, role: session.role })

@@ -4,7 +4,8 @@
  */
 import { useEffect, useState } from 'react'
 import { AdminSectionHeader } from '../components/AdminSectionHeader'
-import { formatKg, toLocalDate, toLocalDateTime } from '../lib/datetime'
+import { toLocalDate, toLocalDateTime } from '../lib/datetime'
+import { countedLabel } from '../lib/stockCount'
 import type { StockCountDetail, StockCountRow, StoreRow } from '../types/hw-api'
 import { ModalCloseButton, ModalLayer } from '../components/ui'
 import StockCountModal from './StockCountModal'
@@ -12,11 +13,6 @@ import StockCountModal from './StockCountModal'
 interface Props {
   onBack: () => void
   onLogout: () => void
-}
-
-function gramsToKgLabel(grams: number | null): string {
-  if (grams == null) return '—'
-  return formatKg(grams / 1000)
 }
 
 function originalChangedLabel(
@@ -29,10 +25,7 @@ function originalChangedLabel(
   const kgChanged = (orig.quantityKg ?? null) !== (item.quantityKg ?? null)
   const unitsChanged = (orig.quantityUnits ?? null) !== (item.quantityUnits ?? null)
   if (!kgChanged && !unitsChanged) return null
-  const parts: string[] = []
-  if (kgChanged && orig.quantityKg != null) parts.push(gramsToKgLabel(orig.quantityKg))
-  if (unitsChanged && orig.quantityUnits != null) parts.push(`${orig.quantityUnits} u.`)
-  return parts.length > 0 ? parts.join(' ') : null
+  return countedLabel(orig)
 }
 
 export default function StockCountHistoryScreen({ onBack, onLogout }: Props) {
@@ -43,6 +36,7 @@ export default function StockCountHistoryScreen({ onBack, onLogout }: Props) {
   const [list, setList] = useState<StockCountRow[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [syncWarning, setSyncWarning] = useState<string | null>(null)
   const [detail, setDetail] = useState<StockCountDetail | null>(null)
   const [detailLoading, setDetailLoading] = useState(false)
   const [detailSearch, setDetailSearch] = useState('')
@@ -84,6 +78,9 @@ export default function StockCountHistoryScreen({ onBack, onLogout }: Props) {
       const storesRes = await window.hw.getStores()
       if (storesRes.ok) setStores(storesRes.data.filter(s => !s.archivedAt))
       await loadList()
+      const sync = await window.hw.syncStockCounts()
+      if (!sync.ok) setSyncWarning(sync.error ?? 'Sin conexión. Puede faltar algún conteo.')
+      else if (sync.data.changed > 0) await loadList()
     })()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -167,6 +164,7 @@ export default function StockCountHistoryScreen({ onBack, onLogout }: Props) {
       </div>
 
       <div className="flex-1 overflow-y-auto p-4 space-y-2">
+        {syncWarning && <p className="text-sm text-warning">{syncWarning}</p>}
         {loading && <p className="text-sm text-muted text-center py-10">Cargando…</p>}
 
         {error && (
@@ -217,7 +215,7 @@ export default function StockCountHistoryScreen({ onBack, onLogout }: Props) {
                   )}
                 </div>
                 <p className="text-xs text-muted truncate" title={row.recordedByName}>
-                  {row.itemCount} ítem{row.itemCount !== 1 ? 's' : ''} · {row.recordedByName} ·{' '}
+                  {row.itemCount} producto{row.itemCount !== 1 ? 's' : ''} · {row.recordedByName} ·{' '}
                   {toLocalDateTime(row.updatedAt ?? row.createdAt)}
                 </p>
               </div>
@@ -323,8 +321,7 @@ export default function StockCountHistoryScreen({ onBack, onLogout }: Props) {
                     )}
                   </div>
                   <div className="shrink-0 text-right text-xs tabular-nums text-ink">
-                    {item.quantityKg != null && <p>{gramsToKgLabel(item.quantityKg)}</p>}
-                    {item.quantityUnits != null && <p>{item.quantityUnits} u.</p>}
+                    <p>{countedLabel(item)}</p>
                     {origLabel && (
                       <p className="text-2xs text-muted" title={`Original: ${origLabel}`}>
                         <span className="line-through">{origLabel}</span> original

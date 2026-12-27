@@ -18,10 +18,21 @@ vi.mock('../../activeSession', () => ({
   getActiveSession: vi.fn(),
 }))
 
+vi.mock('../../businessConfig', () => ({
+  getBusinessConfig: vi.fn(() => ({ tenant_id: 'test-license' })),
+}))
+
+vi.mock('../../licensing/stockCountSync', () => ({
+  pushUnsyncedStockCounts: vi.fn().mockResolvedValue(undefined),
+  pullStockCounts: vi.fn().mockResolvedValue(0),
+}))
+
 import { ipcMain } from 'electron'
 import { getDb } from '../../db/client'
 import { getActiveSession } from '../../activeSession'
 import { registerStockCountHandlers } from '../stockCount.handler'
+import { pullStockCounts, pushUnsyncedStockCounts } from '../../licensing/stockCountSync'
+import { todayLocalYmd } from '../../../src/lib/datetime'
 import type { StockCountDetail, StockCountRow } from '../../../src/types/hw-api'
 
 type HandlerFn = (_event: unknown, payload?: unknown) => unknown
@@ -152,10 +163,64 @@ describe('stockCount.handler', () => {
     it('rechaza ítem sin cantidad', () => {
       const res = getHandler('ipc:create-stock-count')(null, {
         countDate: '2026-08-02',
-        items: [{ productId: 1, productName: 'X', quantityKg: 0, quantityUnits: 0 }],
+        items: [{ productId: 1, productName: 'X', quantityKg: null, quantityUnits: null }],
       }) as { ok: boolean; code?: string }
       expect(res.ok).toBe(false)
       expect(res.code).toBe('INVALID_PAYLOAD')
+    })
+  })
+
+  describe('no queda, hora de cada renglón y nube', () => {
+    type Saved = { ok: boolean; data: StockCountDetail }
+    const save = (payload: Record<string, unknown>) => getHandler('ipc:create-stock-count')(null, payload) as Saved
+    const line = (id: string, plu: number, quantityKg: number) => ({ catalogProductId: id, productId: plu, productName: id, quantityKg })
+
+    it('guarda 0 como «no queda»', () => {
+      const res = save({ countDate: '2026-08-02', items: [line('asado', 1, 0)] })
+      expect(res.ok).toBe(true)
+      expect(res.data.items[0]).toMatchObject({ catalogProductId: 'asado', productId: 1, quantityKg: 0 })
+    })
+
+    it('cada renglón guarda su hora, y solo cambia la del que se volvió a contar', () => {
+      vi.useFakeTimers()
+      try {
+        vi.setSystemTime(new Date('2027-01-03T20:00:00.000Z'))
+        const countDate = todayLocalYmd()
+        save({ countDate, status: 'draft', items: [line('asado', 1, 5000), line('vacio', 5, 3000)] })
+        vi.setSystemTime(new Date('2027-01-03T20:30:00.000Z'))
+        const res = save({ countDate, status: 'final', items: [line('asado', 1, 5000), line('vacio', 5, 2000)] })
+        expect(res.data.items.map(i => i.countedAt)).toEqual(['2027-01-03T20:00:00.000Z', '2027-01-03T20:30:00.000Z'])
+
+        // El jefe corrige un número al otro día: no se contó de nuevo.
+        vi.setSystemTime(new Date('2027-01-04T15:00:00.000Z'))
+        const late = save({ id: res.data.id, countDate, status: 'final', items: [line('asado', 1, 6000), line('vacio', 5, 2000), line('nalga', 9, 1000)] })
+        expect(late.data.items.map(i => i.countedAt)).toEqual(['2027-01-03T20:00:00.000Z', '2027-01-03T20:30:00.000Z', null])
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    it('el borrador no sube; el finalizado sí, y corregirlo lo deja pendiente otra vez', () => {
+      save({ countDate: '2026-08-02', status: 'draft', items: [line('asado', 1, 5000)] })
+      expect(pushUnsyncedStockCounts).not.toHaveBeenCalled()
+      save({ countDate: '2026-08-02', status: 'final', items: [line('asado', 1, 5000)] })
+      expect(pushUnsyncedStockCounts).toHaveBeenCalledWith('test-license')
+
+      db.update(stockCounts).set({ syncedAt: '2026-08-02T20:00:00.000Z' }).run()
+      save({ countDate: '2026-08-02', status: 'final', items: [line('asado', 1, 0)] })
+      expect(db.select().from(stockCounts).get()?.syncedAt).toBeNull()
+    })
+
+    it('sin internet avisa que puede faltar algo; sin sesión no lee la nube', async () => {
+      const sync = getHandler('ipc:sync-stock-counts') as () => Promise<{ ok: boolean; code?: string }>
+      vi.mocked(pullStockCounts).mockRejectedValueOnce(new Error('unavailable'))
+      expect(await sync()).toMatchObject({ ok: false, code: 'OFFLINE' })
+      vi.mocked(pullStockCounts).mockResolvedValueOnce(2)
+      expect(await sync()).toEqual({ ok: true, data: { changed: 2 } })
+      vi.mocked(pullStockCounts).mockClear()
+      vi.mocked(getActiveSession).mockReturnValue(null)
+      expect(await sync()).toMatchObject({ ok: false, code: 'NO_SESSION' })
+      expect(pullStockCounts).not.toHaveBeenCalled()
     })
   })
 
