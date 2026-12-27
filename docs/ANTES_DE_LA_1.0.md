@@ -13,7 +13,11 @@ Orden acordado el 2026-12-12 (a la noche): **primero el 4 (deudas de proveedores
 Objetivo: que los jefes puedan dejar el cuaderno. La caja ya coincidió con el cuaderno varias veces. Lo que falta confirmar es el Resumen.
 
 1. **Comparar una semana del cuaderno con el Resumen**, número por número: igual, distinto o no está. Primero el desarrollador solo, después con los jefes. Lo que «no está» es la lista de lo que falta. **Propuesto, sin arrancar:** hacen falta las fotos del cuaderno de una semana cerrada.
-2. **La deuda de Oso volvió a desfasarse (avisado el 27/12, sin datos todavía).** Hubo desconexiones. Pedir: páginas del cuaderno desde el último día que coincidió, y copia de la base y del registro de la PC del local. No ajustarla a mano antes de revisarla.
+2. **Deuda de Oso en Camarones: revisada el 27/12, falta corregirla.** App $2.635.435, cuaderno $1.412.277. Hasta el 22/12 a la tarde coinciden ($3.908.032). La diferencia ($1.223.158) es exacta: **la visita del 23/12 a la mañana no está en la app** (mercadería $1.176.842, pagó $2.400.000).
+   - **Error de cuenta en el cuaderno ese día:** morcilla 24,65 kg × $2.970 = $73.210, y está anotado $732.105 (sería con 246,5 kg). Si los kilos son 24,65, la visita suma $518.018 y la deuda real es **$753.453**. Lo decide el remito de Oso. No corregir la deuda antes de verlo.
+   - Falta saber por qué no está: no se cargó, quedó como visita sin confirmar en la PC del local, o se anotó como gasto «Otros». Mirar el turno del 23/12 a la mañana.
+   - **22/12 a la mañana:** se pagó con un cheque de $1.705.900 y $2.200.000 en efectivo. En la app, los $3.905.900 figuran como efectivo de la caja. Los 5 cajones de pollo ($320.000) se cargaron como pago y no como venta a cuenta. La deuda está bien; la caja de ese turno, mirarla.
+   - Hoy la app no deja repartir un mismo pago entre «No salió de la caja» y efectivo. Se puede en dos pasos: la visita con el cheque tildando «No salió de la caja», y el efectivo por «Saldar deuda».
 3. Probar la rama `claude/tercera-vuelta-rediseno`. De poner la misma versión en todas las PCs se encarga el desarrollador.
 4. Pruebas que debe el desarrollador: deudas sin internet, tickets sin PLU, Chorizo Rosca.
 
