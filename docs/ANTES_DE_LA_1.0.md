@@ -43,7 +43,7 @@ Anotado el 2026-12-13 y el 2026-12-14. Una sesión (o varias) dedicada a redise�
 - Sin sumar colores: lo llamativo sale del diseño, no del color.
 - Tarjetas del mismo tamaño cuando van juntas.
 
-**Ya aprobadas, no se tocan:** Fiados y Pedidos (de los jefes), Catálogo, Control de talones, Descuentos, Ajustes, Ingreso de efectivo, Entrega parcial, y en el Resumen las pestañas Resumen y Ventas. Mercadería recibida está bien de diseño (lo de las medias reses es una tarea aparte, más abajo), y sus columnas de plata ya se arreglaron (ver «Mercadería recibida: Pagado y Quedó debiendo» en Prioridad alta).
+**Ya aprobadas, no se tocan:** Fiados y Pedidos (de los jefes), Catálogo, Control de talones, Descuentos, Ajustes, Ingreso de efectivo, Entrega parcial, y en el Resumen las pestañas Resumen y Ventas. Mercadería recibida se vuelve a rediseñar (pedido el 2026-12-27, ver «Tercera vuelta»); sus columnas de plata ya se arreglaron (ver «Mercadería recibida: Pagado y Quedó debiendo» en Prioridad alta).
 
 **Falta mirar antes de opinar:** Conteo de stock (parece aceptable, hay que probarlo más) e Historial de conteos (nunca se probó, está vacío).
 
@@ -147,6 +147,24 @@ Tamaño de pantalla ya está unido: esto es lo que sigue. **Bocetos antes de toc
 - **Averiguado:** no se encontró una decisión escrita en contra (documentos e historial de cambios). La pantalla nació solo para los jefes; el 27/11 (`e04aa36`) se abrió la cuenta a la cajera en solo lectura, desde Mercadería recibida, y ahí quedó. Hoy la ve en «Ver cuenta», pero solo de un proveedor con una visita en la semana que se mira.
 - **Qué falta:** la entrada en el Menú y que la lista funcione para la cajera (`GET_PROVIDERS_WITH_DEBT` solo responde a los jefes). La cuenta ya tiene el modo solo lectura (`canManageDebt`), pero en `ProvidersScreen` hay que esconder también Nuevo, editar, ocultar, borrar y compensar entre locales. La lista no lee la nube (usa los saldos que ya tiene la PC); abrir una cuenta sí. Por eso, para la cajera no conviene abrir sola la cuenta del primero de la lista.
 - **Decidido (2026-12-23):** la cajera puede ver las deudas de los dos locales, pero la pantalla abre en el local donde trabaja, como en otras partes de la app. Para ver el otro se elige arriba (`HistoryStoreSelect` ya hace eso).
+
+### Tercera vuelta (pedida el 2026-12-27, sin hacer)
+
+**Bocetos antes de tocar código.** Se revisa en claro, en oscuro, y en Normal y Muy grande.
+
+#### Medias reses: que el precio se encuentre fácil
+
+- **Pedido:** ni el desarrollador encuentra dónde los jefes anotan lo pagado por las medias reses. Tiene que ser más fácil, sin crear una sección nueva.
+- **Hoy:** panel de los jefes → Análisis → Mercadería recibida → abrir el día → abrir la visita → campo «Monto pagado por la entrega» (`MediaResPaidEditor` en `IngresosScreen.tsx`). También vale para el delantero. Es un costo informado: no sale de la caja ni crea deuda.
+- En el Resumen se ve que falta («sin precio» y «N ingresos de media res sin precio no suman»), pero es solo texto. En Delantero no se muestra el precio.
+- **Propuesta, sin decidir:** poder escribirlo donde se ve que falta, en Resumen → Mercadería → Medias reses y Delantero, y que el aviso del Resumen lleve ahí. Se mantiene también en Mercadería recibida, a la vista en el detalle.
+- **Falta decidir:** si alcanza con anotar cuánto costó o también hace falta saber si ya se pagó.
+
+#### Mercadería recibida: lista a la izquierda, detalle a la derecha
+
+- **Pedido:** es la única que usa todo el ancho para una tabla y se siente sobrecargada. Que se parezca a Fiados, Pedidos y Proveedores.
+- **Se mantiene:** «Ver cuenta» del proveedor, y la cuenta Deuda anterior · Entró · Se pagó · Deuda que queda.
+- **Dónde:** `src/routes/IngresosScreen.tsx`. La usan los jefes y las cajeras (la cajera no ve el precio de media res ni de delantero).
 
 ## Balance semanal de la carnicería (cuándo, sin decidir)
 
