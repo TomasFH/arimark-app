@@ -335,6 +335,31 @@ describe('merchIntakeSync — visitas corregidas o anuladas', () => {
     )
   })
 
+  it('sube y baja los kilos por envase, y una versión vieja sin el campo no los borra', async () => {
+    insertIntake(db, { id: 'bolsas', syncedAt: null, rubroName: 'Patitas' })
+    db.update(merchandiseIntakeLines).set({
+      template: 'packs', packLabel: 'Bolsa', count: 3, packCount: 3, packKg: 5, netKg: 15, unitCount: null,
+      weightsJson: '[]', costUnit: 'pack', unitCost: 12_000, costTotal: 36_000,
+    }).where(eq(merchandiseIntakeLines.intakeId, 'bolsas')).run()
+    await pushUnsyncedMerchandiseIntakes(TENANT)
+    const sent = mockSetDoc.mock.calls[0]![1] as { lines: Array<Record<string, unknown>> }
+    expect(sent.lines[0]).toMatchObject({ packKg: 5, packLabel: 'Bolsa', netKg: 15 })
+
+    const pull = async (line: Record<string, unknown>) => {
+      vi.mocked(getDocs).mockResolvedValueOnce({ docs: [{ id: 'bolsas', data: () => ({ ...sent, lines: [line] }) }] } as never)
+      await pullMerchandiseIntakesForStoreWeek(TENANT, 'store-001', '2020-01-01T00:00:00.000Z', '2100-01-01T00:00:00.000Z')
+      return db.select().from(merchandiseIntakeLines).where(eq(merchandiseIntakeLines.intakeId, 'bolsas')).get()
+    }
+    const { packKg: _packKg, ...old } = sent.lines[0]!
+    expect(await pull(old)).toMatchObject({ packKg: 5, netKg: 15, costTotal: 36_000 })
+    // Otra PC con esta versión corrige a 4 kg, o los saca: manda la nube.
+    expect(await pull({ ...old, packKg: 4, netKg: 12 })).toMatchObject({ packKg: 4, netKg: 12 })
+    expect(await pull({ ...old, packKg: null, netKg: null })).toMatchObject({ packKg: null, netKg: null })
+    // Corregida con la versión vieja: es otro renglón y no hereda nada.
+    expect(await pull({ ...old, id: 'otro', netKg: null })).toMatchObject({ packKg: null })
+    expect(getDocs).toHaveBeenCalledTimes(4)
+  })
+
   it('baja una visita anulada aunque no tenga renglones, y deja las que no tienen renglones sin motivo', async () => {
     const createdAt = new Date().toISOString()
     vi.mocked(getDocs).mockResolvedValueOnce({

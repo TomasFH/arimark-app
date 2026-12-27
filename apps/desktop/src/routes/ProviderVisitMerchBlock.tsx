@@ -15,9 +15,12 @@ import { formatARS } from '../lib/datetime'
 import {
   MERCH_INTAKE_MAX_LINES,
   MERCH_INTAKE_NAME_MAX,
+  VISIT_PACK_LABELS,
   emptyDelanteroFormLine,
   emptyMediaResFormLine,
   emptyMerchVisitFormLine,
+  formLineTakesPackKg,
+  formatPackKgTotal,
   formatPurchaseUnitCost,
   formatPurchaseUnitCostInput,
   isPieceArrivalFormLine,
@@ -25,9 +28,13 @@ import {
   merchFormLineToDraft,
   merchProductKey,
   normalizeCatalogSearch,
+  packLabelPlural,
+  packLabelSingular,
   resizeWeightInputs,
   resolveMerchVisitLine,
+  samePackLabel,
   visitLinesFromForm,
+  visitPackLabel,
   type MerchCostUnit,
   type MerchMoneyRole,
   type MerchVisitFormLine,
@@ -76,8 +83,9 @@ export function formLineFromProduct(product: VisitCatalogProduct, memory?: Purch
     productId: product.id,
     name: product.name,
     catalogUnit: costUnit === 'kg' ? 'kg' : 'unit',
-    purchasePackLabel: costUnit === 'pack' ? (product.purchasePackLabel || 'Cajón') : null,
+    purchasePackLabel: costUnit === 'pack' ? visitPackLabel(memory?.packLabel ?? product.purchasePackLabel) : null,
     purchasePackContents: packContents,
+    packKgRaw: costUnit === 'pack' && product.unit === 'kg' ? formatKgQuantity(memory?.packKg ?? 0) : '',
     weighPieces: false,
     costUnit,
     weighMode: memory?.weighMode ?? null,
@@ -93,7 +101,7 @@ export function formLineFromRemembered(memory: PurchaseMemory & { name: string }
   return emptyFormLine({
     name: memory.name.slice(0, MERCH_INTAKE_NAME_MAX),
     catalogUnit: memory.costUnit === 'kg' ? 'kg' : 'unit',
-    purchasePackLabel: pack ? 'Cajón' : null,
+    purchasePackLabel: pack ? visitPackLabel(memory.packLabel) : null,
     purchasePackContents: pack ? memory.packContents : null,
     costUnit: memory.costUnit,
     weighMode: memory.weighMode,
@@ -127,7 +135,7 @@ function billMode(line: MerchVisitFormLine): BillMode {
   return 'kg'
 }
 
-function patchForMode(mode: BillMode, line: MerchVisitFormLine): Partial<MerchVisitFormLine> {
+function patchForMode(mode: BillMode, line: MerchVisitFormLine, packLabel: string | null): Partial<MerchVisitFormLine> {
   if (mode === 'pieces') {
     return {
       catalogUnit: null,
@@ -137,6 +145,7 @@ function patchForMode(mode: BillMode, line: MerchVisitFormLine): Partial<MerchVi
       moneyRole: line.unitCostRaw.trim() ? (line.moneyRole === 'payable' ? 'payable' : 'informed') : 'none',
       purchasePackContents: null,
       packCountRaw: '',
+      packKgRaw: '',
       kgRaw: '',
     }
   }
@@ -147,7 +156,7 @@ function patchForMode(mode: BillMode, line: MerchVisitFormLine): Partial<MerchVi
       weighPieces: false,
       weighMode: line.weighMode,
       moneyRole: 'payable',
-      purchasePackLabel: line.purchasePackLabel || 'Cajón',
+      purchasePackLabel: visitPackLabel(packLabel ?? line.purchasePackLabel),
       kgRaw: '',
       countRaw: '',
     }
@@ -161,6 +170,7 @@ function patchForMode(mode: BillMode, line: MerchVisitFormLine): Partial<MerchVi
       moneyRole: 'payable',
       purchasePackContents: null,
       packCountRaw: '',
+      packKgRaw: '',
       kgRaw: '',
       weightRaws: [],
     }
@@ -173,6 +183,7 @@ function patchForMode(mode: BillMode, line: MerchVisitFormLine): Partial<MerchVi
     moneyRole: 'payable',
     purchasePackContents: null,
     packCountRaw: '',
+    packKgRaw: '',
     countRaw: '',
     weightRaws: [],
   }
@@ -248,6 +259,8 @@ export default function ProviderVisitMerchBlock({ products, memory, lines, onCha
     }
     return map
   }, [lines])
+
+  const soldByKg = useMemo(() => new Set(products.filter(p => p.unit === 'kg').map(p => p.id)), [products])
 
   const showAdd = Boolean(query.trim()) && !exact && lines.length < MERCH_INTAKE_MAX_LINES
 
@@ -434,6 +447,7 @@ export default function ProviderVisitMerchBlock({ products, memory, lines, onCha
           <VisitLineEditor
             key={line.key}
             line={line}
+            soldByKg={line.productId != null && soldByKg.has(line.productId)}
             open={shownKey === line.key}
             onToggle={() => { setFocusKey(null); setOpenKey(shownKey === line.key ? null : line.key) }}
             duplicate={(counts.get(merchProductKey(line.productId, line.name)) ?? 0) > 1}
@@ -462,8 +476,16 @@ function resolveFormLine(line: MerchVisitFormLine) {
   return r.ok ? r.line : null
 }
 
-/** Lo que dice el renglón cerrado: «6 cajones × $ 45.000», o qué falta. */
-function lineSummary(line: MerchVisitFormLine, resolved: ReturnType<typeof resolveFormLine>): { text: string; missing: boolean; needsQuantity?: boolean } {
+interface LineSummary {
+  text: string
+  missing: boolean
+  needsQuantity?: boolean
+  /** Se puede guardar así, pero conviene que se note. */
+  warn?: boolean
+}
+
+/** Lo que dice el renglón cerrado: «3 bolsas × $ 12.000 · 15 kg», o qué falta. */
+function lineSummary(line: MerchVisitFormLine, resolved: ReturnType<typeof resolveFormLine>, asksPackKg: boolean): LineSummary {
   const mode = billMode(line)
   const countRaw = mode === 'kg' ? line.kgRaw : mode === 'pack' ? line.packCountRaw : line.countRaw
   const count = mode === 'kg' ? parseDecimalInput(countRaw) : parseNumericInput(countRaw)
@@ -471,7 +493,7 @@ function lineSummary(line: MerchVisitFormLine, resolved: ReturnType<typeof resol
   const one = count === 1
   const quantity = mode === 'kg'
     ? `${countRaw} kg`
-    : `${countRaw} ${mode === 'pack' ? (one ? 'cajón' : 'cajones') : mode === 'pieces' ? (one ? 'pieza' : 'piezas') : (one ? 'unidad' : 'unidades')}`
+    : `${countRaw} ${mode === 'pack' ? (one ? packLabelSingular(line.purchasePackLabel) : packLabelPlural(visitPackLabel(line.purchasePackLabel))) : mode === 'pieces' ? (one ? 'pieza' : 'piezas') : (one ? 'unidad' : 'unidades')}`
   const price = parseDecimalInput(line.unitCostRaw)
   if (mode === 'pieces') {
     if (!resolved) return { text: `${quantity} · Faltan datos`, missing: true }
@@ -480,11 +502,19 @@ function lineSummary(line: MerchVisitFormLine, resolved: ReturnType<typeof resol
   }
   if (!price) return { text: `${quantity} · Falta el precio`, missing: true }
   if (!resolved) return { text: `${quantity} · Faltan datos`, missing: true }
-  return { text: `${quantity} × $ ${line.unitCostRaw.replace(/,00$/, '')}`, missing: false }
+  const text = `${quantity} × $ ${line.unitCostRaw.replace(/,00$/, '')}`
+  if (asksPackKg && resolved.netKg == null) return { text: `${text} · Faltan los kilos`, missing: false, warn: true }
+  if (resolved.packKg != null && resolved.netKg != null) return { text: `${text} · ${formatKgQuantity(resolved.netKg)} kg`, missing: false }
+  return { text, missing: false }
+}
+
+function capitalize(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1)
 }
 
 function VisitLineEditor({
   line,
+  soldByKg,
   open,
   onToggle,
   duplicate,
@@ -494,6 +524,8 @@ function VisitLineEditor({
   onRemove,
 }: {
   line: MerchVisitFormLine
+  /** El producto se vende por kilo: el envase se anota con sus kilos y no con sus unidades. */
+  soldByKg: boolean
   open: boolean
   onToggle: () => void
   duplicate: boolean
@@ -506,7 +538,19 @@ function VisitLineEditor({
   const priceRef = useRef<HTMLInputElement>(null)
   const mode = billMode(line)
   const resolved = resolveFormLine(line)
-  const summary = lineSummary(line, resolved)
+  // Un renglón ya guardado con kilos los sigue pidiendo aunque el producto no esté más en la lista.
+  const hadPackKg = useRef(line.packKgRaw !== '').current
+  const asksPackKg = (soldByKg || hadPackKg) && formLineTakesPackKg(line)
+  const packLabel = visitPackLabel(line.purchasePackLabel)
+  const packName = packLabelSingular(packLabel)
+  const packsName = packLabelPlural(packLabel)
+  const ownPackLabel = useRef(line.purchasePackLabel).current
+  const packLabels: string[] = [...VISIT_PACK_LABELS]
+  if (ownPackLabel && !packLabels.some(label => samePackLabel(label, ownPackLabel))) packLabels.push(ownPackLabel)
+  const packKgTotal = asksPackKg && line.weighMode == null
+    ? formatPackKgTotal(parseNumericInput(line.packCountRaw), parseDecimalInput(line.packKgRaw), packLabel)
+    : null
+  const summary = lineSummary(line, resolved, asksPackKg)
   const lineInvalid = invalid && resolved == null
   const qtyClass = lineInvalid
     ? `${fieldClass} border-danger focus:border-danger focus-visible:ring-2 focus-visible:ring-danger`
@@ -520,9 +564,14 @@ function VisitLineEditor({
     el.scrollIntoView({ block: 'nearest' })
   }, [focusQty, open])
 
-  function setMode(next: BillMode) {
+  function setMode(next: BillMode, label: string | null = null) {
+    // De una bolsa a una caja cambia solo el nombre: lo ya cargado queda.
+    if (next === 'pack' && mode === 'pack') {
+      if (label && !samePackLabel(label, packLabel)) onChange({ purchasePackLabel: label })
+      return
+    }
     if (next === mode) return
-    onChange(patchForMode(next, line))
+    onChange(patchForMode(next, line, label))
   }
 
   function setWeigh(next: MerchWeighMode | null) {
@@ -533,7 +582,7 @@ function VisitLineEditor({
     })
   }
 
-  const priceLabel = mode === 'pack' ? 'Precio por cajón' : mode === 'unit' ? 'Precio por unidad' : mode === 'pieces' ? 'Precio (opcional, $/kg)' : 'Precio por kilo'
+  const priceLabel = mode === 'pack' ? `Precio por ${packName}` : mode === 'unit' ? 'Precio por unidad' : mode === 'pieces' ? 'Precio (opcional, $/kg)' : 'Precio por kilo'
   const arrivalPaid = mode === 'pieces' && isPieceArrivalFormLine(line)
 
   const priceField = arrivalPaid ? (
@@ -597,7 +646,7 @@ function VisitLineEditor({
       >
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-semibold text-ink" title={line.name || 'Sin nombre'}>{line.name || 'Sin nombre'}</span>
-          <span className={`block truncate text-xs tabular-nums ${summary.missing ? 'text-warning' : 'text-muted'}`} title={summary.text}>{summary.text}</span>
+          <span className={`block truncate text-xs tabular-nums ${summary.missing || summary.warn ? 'text-warning' : 'text-muted'}`} title={summary.text}>{summary.text}</span>
         </span>
         {line.notForSale && (
           <span className="shrink-0 text-2xs text-muted" title="No se vende: suma al total y no crea producto">No se vende</span>
@@ -622,14 +671,14 @@ function VisitLineEditor({
           {([
             ['kg', 'Kilo'],
             ['unit', 'Unidad'],
-            ['pack', 'Cajón'],
+            ...packLabels.map((label): [BillMode, string] => ['pack', label]),
             ['pieces', 'Por pieza'],
-          ] as const).map(([id, label]) => (
+          ] as Array<[BillMode, string]>).map(([id, label]) => (
             <button
-              key={id}
+              key={label}
               type="button"
-              onClick={() => setMode(id)}
-              className={`rounded-md px-2 py-1 text-xs ${mode === id ? 'bg-accent-soft text-ink' : 'text-muted hover:bg-hover'}`}
+              onClick={() => setMode(id, id === 'pack' ? label : null)}
+              className={`rounded-md px-2 py-1 text-xs ${mode === id && (id !== 'pack' || samePackLabel(label, packLabel)) ? 'bg-accent-soft text-ink' : 'text-muted hover:bg-hover'}`}
             >
               {label}
             </button>
@@ -660,7 +709,7 @@ function VisitLineEditor({
           {mode === 'pack' && (
             <>
               <label className="block min-w-0 space-y-1">
-                <span className="text-xs text-muted">Cajones</span>
+                <span className="block truncate text-xs text-muted" title={capitalize(packsName)}>{capitalize(packsName)}</span>
                 <NumericInput
                   ref={qtyRef}
                   value={line.packCountRaw}
@@ -674,15 +723,29 @@ function VisitLineEditor({
                   className={qtyClass}
                 />
               </label>
-              <label className="block min-w-0 space-y-1">
-                <span className="text-xs text-muted">1 cajón =</span>
-                <NumericInput
-                  value={line.purchasePackContents != null ? String(line.purchasePackContents) : ''}
-                  onChange={v => onChange({ purchasePackContents: parseNumericInput(v) })}
-                  placeholder="unidades"
-                  className={fieldClass}
-                />
-              </label>
+              {asksPackKg ? (
+                <label className="block min-w-0 space-y-1">
+                  <span className="block truncate text-xs text-muted" title={`Kilos de cada ${packName}`}>Kilos de cada {packName}</span>
+                  <DecimalInput
+                    value={line.packKgRaw}
+                    onChange={v => onChange({ packKgRaw: v })}
+                    weightMode
+                    maxDecimals={3}
+                    maxWholeDigits={3}
+                    className={fieldClass}
+                  />
+                </label>
+              ) : (
+                <label className="block min-w-0 space-y-1">
+                  <span className="block truncate text-xs text-muted" title={`1 ${packName} =`}>1 {packName} =</span>
+                  <NumericInput
+                    value={line.purchasePackContents != null ? String(line.purchasePackContents) : ''}
+                    onChange={v => onChange({ purchasePackContents: parseNumericInput(v) })}
+                    placeholder="unidades"
+                    className={fieldClass}
+                  />
+                </label>
+              )}
             </>
           )}
           {mode === 'pieces' && (
@@ -702,11 +765,13 @@ function VisitLineEditor({
           {priceField}
         </div>
 
+        {packKgTotal && <p className="text-xs tabular-nums text-muted">{packKgTotal}</p>}
+
         {mode === 'pack' && (
           <div className="flex flex-wrap gap-1">
             {([
               [null, 'Sin pesar'],
-              ['each', 'Cada cajón'],
+              ['each', `Cada ${packName}`],
               ['total', 'Peso total'],
             ] as const).map(([id, label]) => (
               <button
@@ -733,7 +798,7 @@ function VisitLineEditor({
         )}
         {((mode === 'pack' && line.weighMode === 'each') || mode === 'pieces') && line.weightRaws.length > 0 && (
           <div className="grid grid-cols-3 gap-2.5">
-            {line.weightRaws.map((raw, i) => weightField(i, `${mode === 'pack' ? 'Cajón' : 'Pieza'} ${i + 1} (kg)`, raw))}
+            {line.weightRaws.map((raw, i) => weightField(i, `${mode === 'pack' ? packLabel : 'Pieza'} ${i + 1} (kg)`, raw))}
           </div>
         )}
 

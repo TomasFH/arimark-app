@@ -207,6 +207,19 @@ describe('corregir o anular una visita (ipc:correct-merch-visit)', () => {
     expect(db.select().from(expenses).where(eq(expenses.id, expenseId)).get()?.amount).toBe(950_000)
   })
 
+  it('corregir una visita con bolsas: cambian los kilos y no la plata', () => {
+    const bolsas = (packKg: number | null) => ({
+      ...vacio(1), name: 'Patitas', catalogUnit: 'unit' as const, kg: null, costUnit: 'pack' as const,
+      purchasePackLabel: 'Bolsa', packCount: 4, unitCost: 250_000, ...(packKg != null ? { packKg } : {}),
+    })
+    const lineNow = () => db.select().from(merchandiseIntakeLines).where(eq(merchandiseIntakeLines.intakeId, intakeId)).get()!
+    // Cargada sin kilos, como la guardaba la versión anterior: misma plata.
+    expect(correct({ lines: [bolsas(null)] })).toMatchObject({ ok: true, data: { cashDelta: 0, debtDelta: 0 } })
+    expect(lineNow()).toMatchObject({ packKg: null, netKg: null, costTotal: 1_000_000 })
+    expect(correct({ lines: [bolsas(2.5)], reason: 'Faltaban los kilos' })).toMatchObject({ ok: true, data: { cashDelta: 0, debtDelta: 0 } })
+    expect(lineNow()).toMatchObject({ packKg: 2.5, netKg: 10, packLabel: 'Bolsa', costTotal: 1_000_000 })
+  })
+
   it('una segunda corrección guarda la versión original, no la intermedia', () => {
     expect(correct({}).ok).toBe(true)
     expect(correct({ lines: [vacio(90)], reason: 'Otra vez mal' }).ok).toBe(true)

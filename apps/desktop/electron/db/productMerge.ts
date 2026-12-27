@@ -54,6 +54,8 @@ function movePurchaseMemory(tx: Db, fromId: string, intoId: string, intoName: st
         costUnit: row.costUnit,
         unitCost: row.unitCost,
         packContents: row.packContents,
+        packKg: row.packKg,
+        packLabel: row.packLabel,
         weighMode: row.weighMode,
         notForSale: row.notForSale,
         updatedAt: row.updatedAt,

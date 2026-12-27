@@ -68,7 +68,7 @@ function visitCost(lines: MerchIntakeLineSnapshot[]): number {
 
 function unitPriceText(line: MerchIntakeLineSnapshot): string {
   return line.unitCost > 0
-    ? `${formatARS(line.unitCost)}${line.costUnit ? ` ${formatMerchCostUnit(line.costUnit)}` : ''}`
+    ? `${formatARS(line.unitCost)}${line.costUnit ? ` ${formatMerchCostUnit(line.costUnit, line.packLabel)}` : ''}`
     : 'sin precio'
 }
 

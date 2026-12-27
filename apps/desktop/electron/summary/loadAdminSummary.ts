@@ -705,6 +705,7 @@ async function loadVisits(
         grossKg: line.grossKg,
         costUnit: line.costUnit,
         packCount: line.packCount,
+        packLabel: line.packLabel,
         weightsKg,
         costTotal: line.costTotal,
         moneyRole,

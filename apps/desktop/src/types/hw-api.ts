@@ -2575,6 +2575,10 @@ export interface HwApi {
     costUnit: 'kg' | 'unit' | 'pack'
     unitCost: number
     packContents: number | null
+    /** Kilos que trae cada envase (bolsa de 5 kg). */
+    packKg: number | null
+    /** Nombre del envase (bolsa, caja, cajón). Null en lo recordado antes de guardarlo. */
+    packLabel: string | null
     weighMode: 'each' | 'total' | null
     /** «No se vende»: la visita lo ofrece así. */
     notForSale: boolean

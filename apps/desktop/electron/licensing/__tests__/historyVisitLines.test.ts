@@ -23,6 +23,7 @@ function line(partial: Partial<MerchIntakeLineSnapshot> & Pick<MerchIntakeLineSn
     unitCost: partial.unitCost ?? 0,
     costTotal: partial.costTotal ?? 0,
     packCount: null,
+    packKg: null,
     weighMode: null,
     moneyRole: 'payable',
     notForSale: false,

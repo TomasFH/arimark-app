@@ -13,6 +13,8 @@ export interface ChickenLineInput {
   nameKey?: string | null
   costUnit?: string | null
   packCount?: number | null
+  /** Nombre del envase. Ausente o null: cajón, como en lo viejo. */
+  packLabel?: string | null
   count?: number | null
   netKg?: number | null
   grossKg?: number | null
@@ -62,6 +64,9 @@ function mentionsPollo(key: string): boolean {
 }
 
 function measuredInCrates(line: ChickenLineInput): boolean {
+  // Las bolsas de patitas dicen pollo y vienen por envase, pero no son cajones de pollo.
+  const label = merchNameKey(line.packLabel ?? '')
+  if (label && !label.startsWith('cajon')) return false
   if (line.costUnit === 'pack') return true
   return typeof line.packCount === 'number' && Number.isFinite(line.packCount) && line.packCount > 0
 }

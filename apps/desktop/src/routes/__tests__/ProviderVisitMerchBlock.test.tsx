@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -186,5 +187,80 @@ describe('ProviderVisitMerchBlock — «No se vende» recordado', () => {
     expect(line).toMatchObject({ name: 'Pan rallado', notForSale: true, costUnit: 'kg', catalogUnit: 'kg' })
     expect(line.unitCostRaw).toMatch(/^1\.500/)
     expect(screen.queryByText(/Vacío/)).not.toBeInTheDocument()
+  })
+})
+
+describe('ProviderVisitMerchBlock — envases con kilos', () => {
+  const patitas: VisitCatalogProduct = { id: 'patitas', name: 'Patitas de pollo', unit: 'kg', pluNumber: 40 }
+  const bolsaBlanca: VisitCatalogProduct = { id: 'blanca', name: 'Bolsa blanca', unit: 'unit', pluNumber: 901 }
+  const memory = {
+    unitCost: 12_000, costUnit: 'pack' as const, packContents: null, weighMode: null, packKg: 2.5, packLabel: 'Bolsa', name: 'Patitas de pollo',
+  }
+
+  /** Igual que el formulario real: lo que cambia vuelve a la pantalla. */
+  function Form({ products, initial, onLines }: {
+    products: VisitCatalogProduct[]; initial: MerchVisitFormLine; onLines?: (lines: MerchVisitFormLine[]) => void
+  }) {
+    const [lines, setLines] = useState([initial])
+    return (
+      <ProviderVisitMerchBlock products={products} memory={{}} lines={lines} onChange={next => { setLines(next); onLines?.(next) }} />
+    )
+  }
+
+  it('patitas en bolsas: pide los kilos de cada una y muestra la cuenta', async () => {
+    const user = userEvent.setup()
+    const onLines = vi.fn()
+    render(<Form products={[patitas]} initial={formLineFromProduct(patitas)} onLines={onLines} />)
+    await user.click(screen.getByRole('button', { name: 'Bolsa' }))
+    await user.type(screen.getByLabelText('Bolsas'), '3')
+    await user.type(screen.getByRole('textbox', { name: 'Precio por bolsa' }), '12000')
+    expect(screen.getByText('3 bolsas × $ 12.000 · Faltan los kilos')).toHaveClass('text-warning')
+    await user.type(screen.getByLabelText('Kilos de cada bolsa'), '5')
+    expect(screen.getByText('3 bolsas × 5 kg = 15 kg')).toBeInTheDocument()
+    expect(screen.getByText('3 bolsas × $ 12.000 · 15 kg')).toHaveClass('text-muted')
+    expect(screen.getAllByText(/\$\s?36\.000/).length).toBeGreaterThan(0)
+    expect(screen.getByRole('button', { name: 'Cada bolsa' })).toBeInTheDocument()
+
+    // Cambiar el envase no borra lo cargado.
+    await user.click(screen.getByRole('button', { name: 'Caja' }))
+    expect(screen.getByText('3 cajas × 5 kg = 15 kg')).toBeInTheDocument()
+    expect(onLines.mock.calls.at(-1)?.[0][0]).toMatchObject({ purchasePackLabel: 'Caja', packKgRaw: '5', packCountRaw: '3' })
+  })
+
+  it('lo recordado de ese proveedor viene puesto', () => {
+    const line = formLineFromProduct(patitas, memory)
+    expect(line).toMatchObject({ costUnit: 'pack', purchasePackLabel: 'Bolsa', packKgRaw: '2,5', packCountRaw: '' })
+    render(<Form products={[patitas]} initial={line} />)
+    expect(screen.getByLabelText('Kilos de cada bolsa')).toHaveValue('2,5')
+  })
+
+  it('el peso total reemplaza la cuenta', async () => {
+    const user = userEvent.setup()
+    render(<Form products={[patitas]} initial={{ ...formLineFromProduct(patitas, memory), packCountRaw: '3' }} />)
+    await user.click(screen.getByRole('button', { name: 'Peso total' }))
+    expect(screen.queryByText('3 bolsas × 2,5 kg = 7,5 kg')).not.toBeInTheDocument()
+    await user.type(screen.getByLabelText('Peso total (kg)'), '7,2')
+    expect(screen.getByText('3 bolsas × $ 12.000 · 7,2 kg')).toBeInTheDocument()
+  })
+
+  it('bolsas para clientes: el paquete se anota con sus unidades', async () => {
+    const user = userEvent.setup()
+    render(<Form products={[bolsaBlanca]} initial={formLineFromProduct(bolsaBlanca)} />)
+    await user.click(screen.getByRole('button', { name: 'Paquete' }))
+    expect(screen.getByLabelText('1 paquete =')).toHaveAttribute('placeholder', 'unidades')
+    expect(screen.queryByLabelText(/Kilos de cada/)).not.toBeInTheDocument()
+  })
+
+  it('el pollo en cajones se carga como siempre', async () => {
+    const user = userEvent.setup()
+    render(<Form products={[]} initial={{ ...formLineFromProduct({ ...patitas, name: 'Pollo' }), productId: null }} />)
+    await user.click(screen.getByRole('button', { name: 'Cajón' }))
+    await user.type(screen.getByLabelText('Cajones'), '2')
+    await user.type(screen.getByRole('textbox', { name: 'Precio por cajón' }), '45000')
+    expect(screen.getByLabelText('1 cajón =')).toBeInTheDocument()
+    expect(screen.getByText('2 cajones × $ 45.000')).toHaveClass('text-muted')
+    await user.click(screen.getByRole('button', { name: 'Cada cajón' }))
+    expect(screen.getByLabelText('Cajón 1 (kg)')).toBeInTheDocument()
+    expect(screen.getByLabelText('Cajón 2 (kg)')).toBeInTheDocument()
   })
 })

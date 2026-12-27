@@ -117,6 +117,46 @@ describe('ExpenseModal — teclado de las listas', () => {
     expect(row('El otro local queda debiendo')).toHaveTextContent(/1\.000/)
   })
 
+  it('bolsas con otros kilos: avisa qué cambió y manda los kilos de cada bolsa', async () => {
+    Element.prototype.scrollIntoView = vi.fn()
+    const user = userEvent.setup()
+    const confirmMerchVisit = vi.fn().mockResolvedValue({ ok: false, error: 'corte del test' })
+    Object.assign(window.hw, { confirmMerchVisit })
+    vi.mocked(window.hw.getUserOpenShift).mockResolvedValue({ ok: true, data: { storeId: 'norte' } } as never)
+    vi.mocked(window.hw.getAllProducts).mockResolvedValue({
+      ok: true, data: [{ id: 'patitas', name: 'Patitas', unit: 'kg', pluNumber: 40, category: 'chicken', active: true, available: true }],
+    } as never)
+    vi.mocked(window.hw.getProviderPurchasePrices).mockResolvedValue({
+      ok: true,
+      data: [{
+        productKey: 'p:patitas', name: 'Patitas', costUnit: 'pack', unitCost: 12_000, packContents: null,
+        packKg: 4, packLabel: 'Bolsa', weighMode: null, notForSale: false,
+      }],
+    } as never)
+    render(<ExpenseModal onRegistered={vi.fn()} onCancel={onCancel} />)
+    const field = await screen.findByPlaceholderText('Nombre del proveedor…')
+    await user.type(field, 'g')
+    expect(await screen.findByText('Guido')).toBeInTheDocument()
+    fireEvent.keyDown(field, { key: 'Enter' })
+    const search = await screen.findByPlaceholderText('Buscar producto…')
+    await user.type(search, 'Patitas')
+    await screen.findByText('PLU 40')
+    fireEvent.keyDown(search, { key: 'Enter' })
+    await user.type(screen.getByLabelText('Bolsas'), '3')
+    const kilos = screen.getByLabelText('Kilos de cada bolsa')
+    expect(kilos).toHaveValue('4')
+    await user.clear(kilos)
+    await user.type(kilos, '5')
+    await user.click(screen.getByRole('button', { name: 'Registrar' }))
+    expect(await screen.findByText('1 bolsa = 4 kg → 5 kg')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Recordar los nuevos' }))
+    await user.click(await screen.findByRole('button', { name: 'Confirmar' }))
+    expect(confirmMerchVisit).toHaveBeenCalledWith(expect.objectContaining({
+      acceptPriceUpdates: true,
+      lines: [expect.objectContaining({ packCount: 3, packKg: 5, purchasePackLabel: 'Bolsa', costUnit: 'pack', unitCost: 12_000 })],
+    }))
+  })
+
   it('al faltar un dato abre ese producto y lleva al campo', async () => {
     Element.prototype.scrollIntoView = vi.fn()
     const user = userEvent.setup()

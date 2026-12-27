@@ -14,7 +14,7 @@ export type MerchIntakeTemplate = (typeof MERCH_INTAKE_TEMPLATES)[number]
 
 export const MERCH_INTAKE_TEMPLATE_LABELS: Record<MerchIntakeTemplate, string> = {
   pieces_weight: 'Piezas con kilo cada una',
-  packs: 'Bultos (cajón / maple)',
+  packs: 'Envases del proveedor (cajón / maple)',
   weight: 'Solo kilos',
   count: 'Solo unidades',
 }
@@ -106,6 +106,47 @@ function roundKg(n: number): number {
   return Math.round(n * 1000) / 1000
 }
 
+/** Nombre del envase del proveedor cuando nadie anotó otro. */
+export const DEFAULT_PACK_LABEL = 'Cajón'
+/** Envase de un renglón viejo que no guardó el nombre. */
+const UNKNOWN_PACK_LABEL = 'envase'
+export const PACK_LABEL_MAX = 40
+
+/** Nombre del envase limpio (bolsa, caja, cajón). Null si está vacío. */
+export function normalizePackLabel(value: unknown): string | null {
+  if (typeof value !== 'string') return null
+  const label = value.trim().replace(/\s+/g, ' ')
+  return label ? label.slice(0, PACK_LABEL_MAX) : null
+}
+
+/** Kilos que trae cada envase, al gramo. Null si no es un peso válido. */
+export function normalizePackKg(value: unknown): number | null {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0 || value > MERCH_INTAKE_QUANTITY_MAX) {
+    return null
+  }
+  const kg = roundKg(value)
+  return kg > 0 ? kg : null
+}
+
+/** «Bolsa» → «bolsas», «Cajón» → «cajones», «Cajón de 12» → «cajones de 12». */
+export function packLabelPlural(label: string): string {
+  const [first = '', ...rest] = label.trim().toLowerCase().split(/\s+/)
+  return [pluralWord(first), ...rest].join(' ')
+}
+
+function pluralWord(word: string): string {
+  if (/[oó]n$/.test(word)) return `${word.slice(0, -2)}ones`
+  if (word.endsWith('z')) return `${word.slice(0, -1)}ces`
+  if (/[lrd]$/.test(word)) return `${word}es`
+  if (!/\p{L}$/u.test(word) || /[sx]$/.test(word)) return word
+  return `${word}s`
+}
+
+/** «1 bolsa», «3 bolsas». */
+export function formatPackQuantity(count: number, label: string): string {
+  return count === 1 ? `1 ${label.trim().toLowerCase()}` : `${count} ${packLabelPlural(label)}`
+}
+
 function validateWeights(weightsKg: number[], label: string): string | null {
   if (!Array.isArray(weightsKg) || weightsKg.length < 1) {
     return `Indicá el peso de cada ${label}.`
@@ -145,13 +186,13 @@ export function computeMerchLineFacts(input: MerchLineComputeInput): MerchLineCo
   }
 
   if (input.template === 'packs') {
-    const err = validateWeights(input.packGrossKg, 'bulto')
+    const err = validateWeights(input.packGrossKg, 'envase')
     if (err) return { ok: false, error: err }
     if (!Number.isInteger(input.packContents) || input.packContents <= 0) {
-      return { ok: false, error: 'Indicá cuántas unidades van en cada bulto.' }
+      return { ok: false, error: 'Indicá cuántas unidades van en cada envase.' }
     }
     if (!Number.isFinite(input.packTareKg) || input.packTareKg < 0) {
-      return { ok: false, error: 'La tara del bulto no puede ser negativa.' }
+      return { ok: false, error: 'La tara del envase no puede ser negativa.' }
     }
     const weightsKg = input.packGrossKg.map(roundKg)
     const count = weightsKg.length
@@ -256,7 +297,6 @@ export function formatMerchLineSummary(
   facts: Pick<MerchLineFacts, 'count' | 'netKg' | 'unitCount' | 'kgPerUnit' | 'packContents'>,
   packLabel?: string | null,
 ): string {
-  const bulto = (packLabel && packLabel.trim()) || 'bulto'
   if (template === 'pieces_weight') {
     const kg = facts.netKg != null ? ` · ${formatKg3(facts.netKg)}` : ''
     return `${facts.count} pza${facts.count === 1 ? '' : 's'}${kg}`
@@ -265,7 +305,7 @@ export function formatMerchLineSummary(
     const units = facts.unitCount != null ? ` · ${facts.unitCount} u` : ''
     const kg = facts.netKg != null ? ` · ${formatKg3(facts.netKg)} neto` : ''
     const avg = facts.kgPerUnit != null ? ` · ${formatKg3(facts.kgPerUnit)}/u` : ''
-    return `${facts.count} ${bulto}${facts.count === 1 ? '' : 's'}${units}${kg}${avg}`
+    return `${formatPackHead(facts.count, packLabel ?? null)}${units}${kg}${avg}`
   }
   if (template === 'weight') {
     return facts.netKg != null ? formatKg3(facts.netKg) : '0 kg'
@@ -332,6 +372,11 @@ export interface MerchIntakeLineSnapshot {
   unitCost: number
   costTotal: number
   packCount: number | null
+  /**
+   * Kilos que trae cada envase según la boleta o la etiqueta (bolsa de 5 kg).
+   * Null si no se anotó y en las visitas de antes de guardarlo.
+   */
+  packKg: number | null
   /** null en visitas viejas: un kilo por cajón, no un peso total. */
   weighMode: 'each' | 'total' | null
   /** payable entra al total. informed es costo anotado. none no tiene precio. */
@@ -351,10 +396,10 @@ export function resolveMerchLineFacts(
     const packContents = draft.packContents ?? defaults.packContents
     const packTareKg = draft.packTareKg ?? defaults.packTareKg
     if (packContents == null) {
-      return { ok: false, error: 'Indicá cuántas unidades van en cada bulto (o cargalo en el rubro).' }
+      return { ok: false, error: 'Indicá cuántas unidades van en cada envase (o cargalo en el rubro).' }
     }
     if (packTareKg == null) {
-      return { ok: false, error: 'Indicá la tara del bulto en kg (0 si no tiene). Podés guardarla en el rubro.' }
+      return { ok: false, error: 'Indicá la tara del envase en kg (0 si no tiene). Podés guardarla en el rubro.' }
     }
     return computeMerchLineFacts({
       template: 'packs',
@@ -404,6 +449,7 @@ export function snapshotFromFacts(
     unitCost: 0,
     costTotal: 0,
     packCount: null,
+    packKg: null,
     weighMode: null,
     moneyRole: 'payable',
     notForSale: false,
@@ -541,6 +587,7 @@ export function parseMerchLineSnapshot(raw: unknown, index: number, intakeId: st
       const n = asFiniteNumber(data['packCount'])
       return n != null && n > 0 ? Math.round(n) : null
     })(),
+    packKg: normalizePackKg(asFiniteNumber(data['packKg'])),
     weighMode: data['weighMode'] === 'each' || data['weighMode'] === 'total' ? data['weighMode'] : null,
     moneyRole: data['moneyRole'] === 'informed' || data['moneyRole'] === 'none'
       ? data['moneyRole']
@@ -595,6 +642,7 @@ export function merchLineToFirestore(line: MerchIntakeLineSnapshot): Record<stri
     unitCost: line.unitCost,
     costTotal: line.costTotal,
     packCount: line.packCount,
+    packKg: line.packKg,
     weighMode: line.weighMode,
     moneyRole: line.moneyRole,
     notForSale: line.notForSale,
@@ -734,11 +782,7 @@ function providerLabel(name: string | null | undefined): string {
 }
 
 function formatPackHead(count: number, packLabel: string | null): string {
-  const raw = (packLabel && packLabel.trim()) || 'bulto'
-  const lower = raw.toLowerCase()
-  if (count === 1) return `1 ${lower}`
-  if (lower === 'cajón' || lower === 'cajon') return `${count} cajones`
-  return `${count} ${lower}`
+  return formatPackQuantity(count, normalizePackLabel(packLabel) ?? UNKNOWN_PACK_LABEL)
 }
 
 function formatWeekRubroQty(total: {
