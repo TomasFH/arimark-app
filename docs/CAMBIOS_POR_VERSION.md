@@ -8,7 +8,14 @@ Empezó con la 0.7.12. Para versiones anteriores, ver Novedades.
 
 ## En preparación (después de la 0.9.0)
 
-Nada todavía.
+**Nuevo**
+- Resumen: ahora los jefes pueden cargar ahí mismo lo que pagaron por las medias reses y el delantero.
+- Resumen: si falta algún precio, ahora avisa que el número real es menor y te lleva a cargarlo.
+
+**Cambió**
+- Mercadería recibida: diseño nuevo, con las visitas a la izquierda y el detalle de la elegida a la derecha.
+- Mercadería recibida: las visitas sin el precio de las medias reses ahora dicen «Falta el precio».
+- El icono del escritorio ahora dice solo «App de gestión para carnicerías».
 
 ---
 

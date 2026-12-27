@@ -8,7 +8,19 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 
 ## En preparación
 
-Nada todavía.
+### Para los jefes
+
+- **El precio de las medias reses se carga desde el Resumen.** Antes había que entrar a Mercadería recibida, abrir el día y después la visita. Ahora, en Resumen → Mercadería → Medias reses o Delantero, cada entrega tiene «Cargar precio»: se escribe cuánto se pagó y listo. Tocando un precio ya cargado se cambia. Sigue sin salir de la caja.
+- **El Resumen avisa cuando falta un precio.** Antes decía en letra chica que esas entregas no sumaban. Ahora, debajo de «Ventas menos compras y gastos», avisa que el número real es menor, con un botón que lleva a cargarlos. Al cargarlos, el número se corrige en el momento. También avisa por el delantero.
+
+### Mercadería recibida
+
+- **Las visitas a la izquierda y el detalle a la derecha.** Antes era una tabla a todo el ancho que se iba abriendo hacia abajo. Ahora se ve la lista de la semana por día, y al tocar una visita se ve al lado la deuda, lo que entró, lo que se pagó y los productos. «Ver cuenta» sigue estando.
+- **Se nota qué visita no tiene el precio.** A los jefes les aparece «Falta el precio» en la lista, y lo cargan en el detalle.
+
+### Otros
+
+- **Texto del icono del escritorio.** Antes, al pasar el mouse, mostraba palabras técnicas. Ahora dice solo «App de gestión para carnicerías».
 
 ---
 

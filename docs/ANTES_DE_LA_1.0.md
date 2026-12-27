@@ -148,23 +148,13 @@ Tamaño de pantalla ya está unido: esto es lo que sigue. **Bocetos antes de toc
 - **Qué falta:** la entrada en el Menú y que la lista funcione para la cajera (`GET_PROVIDERS_WITH_DEBT` solo responde a los jefes). La cuenta ya tiene el modo solo lectura (`canManageDebt`), pero en `ProvidersScreen` hay que esconder también Nuevo, editar, ocultar, borrar y compensar entre locales. La lista no lee la nube (usa los saldos que ya tiene la PC); abrir una cuenta sí. Por eso, para la cajera no conviene abrir sola la cuenta del primero de la lista.
 - **Decidido (2026-12-23):** la cajera puede ver las deudas de los dos locales, pero la pantalla abre en el local donde trabaja, como en otras partes de la app. Para ver el otro se elige arriba (`HistoryStoreSelect` ya hace eso).
 
-### Tercera vuelta (pedida el 2026-12-27, sin hacer)
+### Tercera vuelta (pedida y hecha el 2026-12-27, falta probarla e instalador)
 
-**Bocetos antes de tocar código.** Se revisa en claro, en oscuro, y en Normal y Muy grande.
+Rama `claude/tercera-vuelta-rediseno`, sin unir a `pre-1.0`. El desarrollador aprobó la idea y pidió aplicarla directo.
 
-#### Medias reses: que el precio se encuentre fácil
-
-- **Pedido:** ni el desarrollador encuentra dónde los jefes anotan lo pagado por las medias reses. Tiene que ser más fácil, sin crear una sección nueva.
-- **Hoy:** panel de los jefes → Análisis → Mercadería recibida → abrir el día → abrir la visita → campo «Monto pagado por la entrega» (`MediaResPaidEditor` en `IngresosScreen.tsx`). También vale para el delantero. Es un costo informado: no sale de la caja ni crea deuda.
-- En el Resumen se ve que falta («sin precio» y «N ingresos de media res sin precio no suman»), pero es solo texto. En Delantero no se muestra el precio.
-- **Propuesta, sin decidir:** poder escribirlo donde se ve que falta, en Resumen → Mercadería → Medias reses y Delantero, y que el aviso del Resumen lleve ahí. Se mantiene también en Mercadería recibida, a la vista en el detalle.
-- **Falta decidir:** si alcanza con anotar cuánto costó o también hace falta saber si ya se pagó.
-
-#### Mercadería recibida: lista a la izquierda, detalle a la derecha
-
-- **Pedido:** es la única que usa todo el ancho para una tabla y se siente sobrecargada. Que se parezca a Fiados, Pedidos y Proveedores.
-- **Se mantiene:** «Ver cuenta» del proveedor, y la cuenta Deuda anterior · Entró · Se pagó · Deuda que queda.
-- **Dónde:** `src/routes/IngresosScreen.tsx`. La usan los jefes y las cajeras (la cajera no ve el precio de media res ni de delantero).
+- ✅ **Medias reses y delantero: el precio se carga donde se nota que falta.** Resumen → Mercadería → «Cargar precio» en cada entrega; el aviso debajo de «Ventas menos compras y gastos» lleva ahí. El mismo control está en el detalle de Mercadería recibida (`src/components/PiecePriceField.tsx`). Al guardar, la cuenta se corrige sin volver a leer la nube.
+- **Para qué sirve (dicho por el desarrollador):** que los jefes vean si la semana dejó plata o no. Sin ese costo, el Resumen mostraba $22 millones de más. La deuda y cómo lo pagan no interesan: sigue siendo un costo informado, sin caja ni deuda.
+- ✅ **Mercadería recibida: lista por día a la izquierda, visita a la derecha.** Se mantienen «Ver cuenta» y la cuenta Deuda anterior · Entró · Se pagó · Deuda que queda. La cajera no ve el precio de media res ni de delantero.
 
 ## Balance semanal de la carnicería (cuándo, sin decidir)
 
