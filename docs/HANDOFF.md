@@ -222,5 +222,6 @@ Sí puede pedir una sesión:
 
 ## Skills en esta PC
 
+- **Antes de tocar una pantalla:** leer `apps/desktop/DESIGN.md` (reglas de diseño del desarrollador, completada el 27/12) y cargar Impeccable (`C:\Users\TheGamerShop-PC\.claude\skills\impeccable`). Al final, `impeccable detect --changed`. La revisión automática de Impeccable no está instalada, a propósito.
 - Impeccable: `C:\Users\TheGamerShop-PC\.cursor\plugins\cache\cursor-public\impeccable\9dad388a41944a0d2b8d1fb547c8556d2ecb49e7\skills\impeccable`
 - grill-me: no está en `.cursor`, `.claude` ni `%LOCALAPPDATA%\Claude`.
