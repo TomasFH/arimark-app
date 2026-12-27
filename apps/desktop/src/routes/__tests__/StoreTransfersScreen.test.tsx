@@ -4,11 +4,42 @@ import userEvent from '@testing-library/user-event'
 import { mondayWeekRange, transferOccurredAt } from '@carniceria/shared'
 import StoreTransfersScreen from '../StoreTransfersScreen'
 import { AppToastHost } from '../../components/ui/AppToast'
-import type { StoreTransferRow } from '../../types/hw-api'
+import type { AdminProductRow, StoreTransferRow } from '../../types/hw-api'
 
+function product(id: string, name: string, extra: Partial<AdminProductRow> = {}): AdminProductRow {
+  return { id, name, category: 'beef_cut', unit: 'kg', pluNumber: null, baseProductId: null, active: true, available: true, price: null, ...extra }
+}
+
+const CATALOG = [
+  product('p-vacio', 'Vacío', { pluNumber: 7 }),
+  product('p-asado', 'Asado'),
+  product('p-nalga', 'Nalga'),
+  product('p-pollo', 'Pollo'),
+  product('p-chorizo', 'Chorizo'),
+]
+
+/** La lista de sugerencias necesita medidas para dibujarse. */
+function mockFieldRects(): void {
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function mockRect(this: HTMLElement) {
+    if (this instanceof HTMLInputElement) {
+      return {
+        x: 16, y: 80, top: 80, bottom: 120, left: 16, right: 320, width: 304, height: 40,
+        toJSON() { return {} },
+      } as DOMRect
+    }
+    return {
+      x: 0, y: 0, top: 0, bottom: 520, left: 0, right: 360, width: 360, height: 520,
+      toJSON() { return {} },
+    } as DOMRect
+  })
+}
+
+/** Envío de antes: solo el nombre escrito. */
 const ROW: StoreTransferRow = {
   id: '11111111-1111-4111-8111-111111111111',
   productName: 'Vacío',
+  productId: null,
+  pluNumber: null,
   quantity: 4,
   unit: 'kg',
   fromStoreId: 'norte',
@@ -42,7 +73,7 @@ describe('StoreTransfersScreen', () => {
       listStoreTransfers: vi.fn().mockResolvedValue({ ok: true, data: [ROW] }),
       createStoreTransfer: vi.fn().mockResolvedValue({ ok: true, data: { ids: ['nuevo'] } }),
       confirmStoreTransfer: vi.fn().mockResolvedValue({ ok: true, data: { hasDifference: false } }),
-      getAllProducts: vi.fn().mockResolvedValue({ ok: true, data: [] }),
+      getAllProducts: vi.fn().mockResolvedValue({ ok: true, data: CATALOG }),
       getUiSettings: vi.fn().mockResolvedValue({ ok: true, data: { zoomFactor: 1, colorScheme: 'light' } }),
       setUiSettings: vi.fn().mockResolvedValue({ ok: true }),
       onUiSettingsChanged: vi.fn(() => () => undefined),
@@ -91,7 +122,7 @@ describe('StoreTransfersScreen', () => {
 
     await waitFor(() => expect(window.hw.createStoreTransfer).toHaveBeenCalled())
     expect(window.hw.createStoreTransfer).toHaveBeenCalledWith(expect.objectContaining({
-      items: [{ productName: 'Asado', quantity: 2, unit: 'kg', estimatedValue: null }],
+      items: [{ productId: 'p-asado', quantity: 2, unit: 'kg', estimatedValue: null }],
       fromStoreId: 'norte',
       toStoreId: 'sur',
     }))
@@ -124,7 +155,7 @@ describe('StoreTransfersScreen', () => {
     await user.click(screen.getByRole('button', { name: 'Guardar envío' }))
     await waitFor(() => expect(window.hw.createStoreTransfer).toHaveBeenCalledTimes(1))
     const payload = vi.mocked(window.hw.createStoreTransfer).mock.calls[0]![0]
-    expect(payload.items.map(item => [item.productName, item.quantity])).toEqual([['Asado', 50], ['Pollo', 3], ['Chorizo', 5]])
+    expect(payload.items.map(item => [item.productId, item.quantity])).toEqual([['p-asado', 50], ['p-pollo', 3], ['p-chorizo', 5]])
     expect(screen.queryByRole('list', { name: 'Productos del envío' })).not.toBeInTheDocument()
   })
 
@@ -235,20 +266,9 @@ describe('StoreTransfersScreen', () => {
     expect(screen.getByLabelText('Producto')).toHaveValue('Asado')
   })
 
-  it('sugiere el corte del catálogo y no la oferta', async () => {
+  it('sugiere el corte del catálogo y no la oferta, sin ofrecer agregar uno escrito', async () => {
     const user = userEvent.setup()
-    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function mockRect(this: HTMLElement) {
-      if (this instanceof HTMLInputElement) {
-        return {
-          x: 16, y: 80, top: 80, bottom: 120, left: 16, right: 320, width: 304, height: 40,
-          toJSON() { return {} },
-        } as DOMRect
-      }
-      return {
-        x: 0, y: 0, top: 0, bottom: 520, left: 0, right: 360, width: 360, height: 520,
-        toJSON() { return {} },
-      } as DOMRect
-    })
+    mockFieldRects()
     vi.mocked(window.hw.getAllProducts).mockResolvedValue({
       ok: true,
       data: [
@@ -267,8 +287,8 @@ describe('StoreTransfersScreen', () => {
     expect(screen.queryByRole('button', { name: /Asado x2kg/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /PLU 301/ })).not.toBeInTheDocument()
 
+    expect(screen.queryByRole('button', { name: /Agregar «/ })).not.toBeInTheDocument()
     expect(fireEvent.keyDown(field, { key: 'ArrowDown' })).toBe(false)
-    expect(document.querySelector('[data-merch-marked="true"]')).toHaveTextContent('Agregar')
     expect(fireEvent.keyDown(field, { key: 'ArrowUp' })).toBe(false)
     expect(document.querySelector('[data-merch-marked="true"]')).toHaveTextContent('Asado')
     expect(fireEvent.keyDown(field, { key: 'Enter' })).toBe(false)
@@ -278,18 +298,7 @@ describe('StoreTransfersScreen', () => {
 
   it('completa el valor estimado con el precio de lista por la cantidad y deja editarlo', async () => {
     const user = userEvent.setup()
-    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function mockRect(this: HTMLElement) {
-      if (this instanceof HTMLInputElement) {
-        return {
-          x: 16, y: 80, top: 80, bottom: 120, left: 16, right: 320, width: 304, height: 40,
-          toJSON() { return {} },
-        } as DOMRect
-      }
-      return {
-        x: 0, y: 0, top: 0, bottom: 520, left: 0, right: 360, width: 360, height: 520,
-        toJSON() { return {} },
-      } as DOMRect
-    })
+    mockFieldRects()
     vi.mocked(window.hw.getAllProducts).mockResolvedValue({
       ok: true,
       data: [
@@ -317,7 +326,136 @@ describe('StoreTransfersScreen', () => {
     await user.selectOptions(screen.getByLabelText('Llega a'), 'sur')
     await user.click(screen.getByRole('button', { name: 'Guardar envío' }))
     await waitFor(() => expect(window.hw.createStoreTransfer).toHaveBeenCalledWith(expect.objectContaining({
-      items: [{ productName: 'Aceite', quantity: 3, unit: 'u', estimatedValue: 15000 }],
+      items: [{ productId: 'aceite', quantity: 3, unit: 'u', estimatedValue: 15000 }],
     })))
+  })
+
+  async function renderReady(role: 'cashier' | 'admin' = 'cashier') {
+    const user = userEvent.setup()
+    mockFieldRects()
+    render(<StoreTransfersScreen session={{ userId: 'ana', role, storeId: 'norte' }} onBack={vi.fn()} onLogout={vi.fn()} />)
+    await screen.findByText(/^Vacío/)
+    await waitFor(() => expect(screen.getByLabelText('Llega a')).toHaveValue('sur'))
+    return { user, field: screen.getByLabelText('Producto') }
+  }
+
+  const save = () => screen.getByRole('button', { name: 'Guardar envío' })
+
+  it('se elige de la lista y el renglón lleva ese producto', async () => {
+    const { user, field } = await renderReady()
+    await user.type(field, 'cho')
+    await user.click(await screen.findByRole('button', { name: /Chorizo/ }))
+    expect(field).toHaveValue('Chorizo')
+    await user.type(screen.getByLabelText('Cantidad'), '5')
+    await user.click(screen.getByRole('button', { name: '+ Agregar' }))
+    expect(screen.getByRole('list', { name: 'Productos del envío' })).toHaveTextContent('Chorizo')
+    await user.click(save())
+    await waitFor(() => expect(window.hw.createStoreTransfer).toHaveBeenCalledWith(expect.objectContaining({
+      items: [{ productId: 'p-chorizo', quantity: 5, unit: 'kg', estimatedValue: null }],
+    })))
+  })
+
+  it('el nombre exacto sin tildes ni mayúsculas vale como elegido', async () => {
+    const { user, field } = await renderReady()
+    await user.type(field, 'VACIO')
+    await user.type(screen.getByLabelText('Cantidad'), '1')
+    await user.click(save())
+    await waitFor(() => expect(window.hw.createStoreTransfer).toHaveBeenCalledWith(expect.objectContaining({
+      items: [{ productId: 'p-vacio', quantity: 1, unit: 'kg', estimatedValue: null }],
+    })))
+  })
+
+  it('un texto que no es del catálogo no se guarda: va al campo y lo explica', async () => {
+    const { user, field } = await renderReady()
+    await user.type(field, 'Lengua')
+    expect(await screen.findByText('No está en el catálogo.')).toBeInTheDocument()
+    await user.type(screen.getByLabelText('Cantidad'), '2')
+    expect(save()).toBeEnabled()
+    await user.click(save())
+    expect(screen.getByRole('alert')).toHaveTextContent('Elegí el producto de la lista.')
+    expect(field).toHaveFocus()
+    expect(field.className).toContain('border-danger')
+    await user.click(screen.getByRole('button', { name: '+ Agregar' }))
+    expect(screen.queryByRole('list', { name: 'Productos del envío' })).not.toBeInTheDocument()
+    expect(window.hw.createStoreTransfer).not.toHaveBeenCalled()
+  })
+
+  it('cambiar el texto después de elegir suelta el producto', async () => {
+    const { user, field } = await renderReady()
+    await user.type(field, 'cho')
+    await user.click(await screen.findByRole('button', { name: /Chorizo/ }))
+    await user.type(field, ' colorado')
+    await user.type(screen.getByLabelText('Cantidad'), '2')
+    await user.click(save())
+    expect(screen.getByRole('alert')).toHaveTextContent('Elegí el producto de la lista.')
+    expect(window.hw.createStoreTransfer).not.toHaveBeenCalled()
+
+    await user.clear(field)
+    await user.type(field, 'Nalga')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(field.className).not.toContain('border-danger')
+    await user.click(save())
+    await waitFor(() => expect(window.hw.createStoreTransfer).toHaveBeenCalledWith(expect.objectContaining({
+      items: [{ productId: 'p-nalga', quantity: 2, unit: 'kg', estimatedValue: null }],
+    })))
+  })
+
+  it('con dos productos del mismo nombre hay que elegir cuál', async () => {
+    vi.mocked(window.hw.getAllProducts).mockResolvedValue({
+      ok: true,
+      data: [product('p-uno', 'Matambre', { pluNumber: 20 }), product('p-dos', 'Matambre', { pluNumber: 160 })],
+    })
+    const { user, field } = await renderReady()
+    await user.type(field, 'Matambre')
+    await user.type(screen.getByLabelText('Cantidad'), '2')
+    await user.click(save())
+    expect(screen.getByRole('alert')).toHaveTextContent('Elegí el producto de la lista.')
+    expect(window.hw.createStoreTransfer).not.toHaveBeenCalled()
+
+    await user.click(await screen.findByRole('button', { name: /PLU 160/ }))
+    await user.click(save())
+    await waitFor(() => expect(window.hw.createStoreTransfer).toHaveBeenCalledWith(expect.objectContaining({
+      items: [{ productId: 'p-dos', quantity: 2, unit: 'kg', estimatedValue: null }],
+    })))
+  })
+
+  it('al cambiar el origen, lo que allá no está disponible deja de estar elegido', async () => {
+    vi.mocked(window.hw.getAllProducts).mockImplementation(async storeId => ({
+      ok: true,
+      data: storeId === 'norte' ? CATALOG : [product('p-asado', 'Asado')],
+    }))
+    const { user, field } = await renderReady('admin')
+    await user.type(field, 'Asado')
+    await user.type(screen.getByLabelText('Cantidad'), '2')
+    await user.click(screen.getByRole('button', { name: '+ Agregar' }))
+    await user.type(field, 'Nalga')
+    await user.type(screen.getByLabelText('Cantidad'), '3')
+    await user.selectOptions(screen.getByLabelText('Sale de'), 'sur')
+    await waitFor(() => expect(window.hw.getAllProducts).toHaveBeenLastCalledWith('sur'))
+    await user.click(save())
+    expect(screen.getByRole('alert')).toHaveTextContent('Elegí el producto de la lista.')
+    // Lo ya agregado se conserva: el id del producto es el mismo en todos los locales.
+    expect(screen.getByRole('list', { name: 'Productos del envío' })).toHaveTextContent('Asado')
+    expect(window.hw.createStoreTransfer).not.toHaveBeenCalled()
+  })
+
+  it('la cajera que carga algo que sale del otro local elige con el catálogo del suyo, sin valor sugerido', async () => {
+    vi.mocked(window.hw.getAllProducts).mockImplementation(async storeId => (
+      storeId === 'norte'
+        ? { ok: true, data: [product('p-asado', 'Asado', { price: 10000, available: false })] }
+        : { ok: false, error: 'Solo podés editar el catálogo de tu local.' }
+    ))
+    const { user, field } = await renderReady()
+    await user.selectOptions(screen.getByLabelText('Sale de'), 'sur')
+    await waitFor(() => expect(screen.getByLabelText('Llega a')).toHaveValue('norte'))
+    await user.type(field, 'Asado')
+    await user.type(screen.getByLabelText('Cantidad'), '2')
+    expect(screen.getByLabelText('Valor estimado')).toHaveValue('')
+    await user.click(save())
+    await waitFor(() => expect(window.hw.createStoreTransfer).toHaveBeenCalledWith(expect.objectContaining({
+      items: [{ productId: 'p-asado', quantity: 2, unit: 'kg', estimatedValue: null }],
+      fromStoreId: 'sur',
+    })))
+    expect(window.hw.getAllProducts).not.toHaveBeenCalledWith('sur')
   })
 })

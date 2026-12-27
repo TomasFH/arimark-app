@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { groupStoreTransfers, transferOccurredAt } from '@carniceria/shared'
 import { createInMemoryDb } from '../../db/__tests__/helpers/inMemoryDb'
-import { debtEvents, expenses, merchandiseIntakes, storeTransfers, stores, users } from '../../db/schema'
+import { debtEvents, expenses, merchandiseIntakes, products, storeTransfers, stores, users } from '../../db/schema'
 
 vi.mock('electron', () => ({
   ipcMain: { handle: vi.fn() },
@@ -62,9 +62,9 @@ const ADMIN = {
 }
 
 function draft(overrides: Record<string, unknown> = {}) {
-  const { productName = 'Vacío', quantity = 4, unit = 'kg', estimatedValue = null, ...shipment } = overrides
+  const { productId = 'p-vacio', quantity = 4, unit = 'kg', estimatedValue = null, ...shipment } = overrides
   return {
-    items: [{ productName, quantity, unit, estimatedValue }],
+    items: [{ productId, quantity, unit, estimatedValue }],
     fromStoreId: 'norte',
     toStoreId: 'sur',
     occurredAt: WHEN,
@@ -88,6 +88,13 @@ describe('storeTransfer.handler', () => {
     ]).run()
     db.insert(users).values({ id: 'ana', name: 'Ana', createdAt: now }).run()
     db.insert(users).values({ id: 'luis', name: 'Luis', createdAt: now }).run()
+    db.insert(products).values([
+      { id: 'p-vacio', name: 'Vacío', category: 'beef_cut', unit: 'kg', pluNumber: 7, createdAt: now },
+      { id: 'p-asado', name: 'Asado', category: 'beef_cut', unit: 'kg', pluNumber: 1, createdAt: now },
+      { id: 'p-pollo', name: 'Pollo', category: 'poultry', unit: 'kg', createdAt: now },
+      { id: 'p-maple', name: 'Maple', category: 'other', unit: 'unit', createdAt: now },
+      { id: 'p-baja', name: 'Viejo', category: 'other', unit: 'kg', active: false, createdAt: now },
+    ]).run()
     vi.mocked(getDb).mockReturnValue(db as unknown as ReturnType<typeof getDb>)
     vi.mocked(getActiveSession).mockReturnValue(CASHIER)
     registerStoreTransferHandlers()
@@ -115,6 +122,25 @@ describe('storeTransfer.handler', () => {
         quantity: 4,
       })
       expect(others()).toEqual({ expenses: 0, debts: 0, intakes: 0 })
+    })
+
+    it('guarda el producto, con el nombre y el PLU del catálogo y no los de la pantalla', () => {
+      const result = getHandler('ipc:create-store-transfer')(null, {
+        ...draft(),
+        items: [{ productId: 'p-vacio', productName: 'Inventado', pluNumber: 999, quantity: 4, unit: 'kg' }],
+      })
+      expect(result.ok).toBe(true)
+      expect(db.select().from(storeTransfers).all()[0]).toMatchObject({ productId: 'p-vacio', productName: 'Vacío', pluNumber: 7 })
+    })
+
+    it('un nombre escrito a mano, sin producto elegido, se rechaza', () => {
+      const result = getHandler('ipc:create-store-transfer')(null, {
+        ...draft(),
+        items: [{ productName: 'Vacío', quantity: 4, unit: 'kg' }],
+      })
+      expect(result).toMatchObject({ ok: false, code: 'INVALID_PAYLOAD' })
+      expect(getDb).not.toHaveBeenCalled()
+      expect(db.select().from(storeTransfers).all()).toHaveLength(0)
     })
 
     it('un admin sin fila en users también puede dar de alta', () => {
@@ -161,9 +187,9 @@ describe('storeTransfer.handler', () => {
       ...draft(),
       notes: 'flete',
       items: [
-        { productName: 'Asado', quantity: 50, unit: 'kg', estimatedValue: 1_000_000 },
-        { productName: 'Vacío', quantity: 12.5, unit: 'kg', estimatedValue: null },
-        { productName: 'Pollo', quantity: 3, unit: 'cajon', estimatedValue: 150_000 },
+        { productId: 'p-asado', quantity: 50, unit: 'kg', estimatedValue: 1_000_000 },
+        { productId: 'p-vacio', quantity: 12.5, unit: 'kg', estimatedValue: null },
+        { productId: 'p-pollo', quantity: 3, unit: 'cajon', estimatedValue: 150_000 },
       ],
     }
     const create = (): string[] =>
@@ -185,10 +211,26 @@ describe('storeTransfer.handler', () => {
     it('si un producto no es válido, no se guarda ninguno', () => {
       const result = getHandler('ipc:create-store-transfer')(null, {
         ...shipment,
-        items: [...shipment.items, { productName: 'Maple', quantity: 1.5, unit: 'u' }],
+        items: [...shipment.items, { productId: 'p-maple', quantity: 1.5, unit: 'u' }],
       })
       expect(result).toMatchObject({ ok: false, code: 'QUANTITY' })
       expect(db.select().from(storeTransfers).all()).toHaveLength(0)
+    })
+
+    it('si un producto ya no está en el catálogo, no se guarda ninguno y lo explica', () => {
+      for (const productId of ['no-existe', 'p-baja']) {
+        const result = getHandler('ipc:create-store-transfer')(null, {
+          ...shipment,
+          items: [...shipment.items, { productId, quantity: 1, unit: 'kg' }],
+        })
+        expect(result).toMatchObject({
+          ok: false,
+          code: 'NOT_IN_CATALOG',
+          error: 'Ese producto ya no está en el catálogo. Elegilo de nuevo.',
+        })
+      }
+      expect(db.select().from(storeTransfers).all()).toHaveLength(0)
+      expect(pushUnsyncedStoreTransfers).not.toHaveBeenCalled()
     })
 
     it('confirma todo junto; si uno ya no está pendiente, no confirma ninguno', () => {
@@ -326,6 +368,27 @@ describe('storeTransfer.handler', () => {
       expect(getDb).not.toHaveBeenCalled()
       expect(pushUnsyncedStoreTransfers).not.toHaveBeenCalled()
       expect(db.select().from(storeTransfers).all()[0]?.status).toBe('pending')
+    })
+  })
+
+  describe('envío de antes, sin producto', () => {
+    const OLD = '44444444-4444-4444-8444-444444444444'
+    beforeEach(() => {
+      db.insert(storeTransfers).values({
+        id: OLD, productName: 'Matambre casero', quantity: 4, unit: 'kg', fromStoreId: 'norte', toStoreId: 'sur',
+        occurredAt: WHEN, status: 'pending', createdAt: '2026-11-20T15:00:00.000Z', createdBy: 'ana',
+      }).run()
+    })
+
+    it('se confirma igual y sigue sin producto', () => {
+      const result = getHandler('ipc:confirm-store-transfer')(null, { items: [{ id: OLD, receivedQuantity: 4 }] })
+      expect(result).toEqual({ ok: true, data: { hasDifference: false } })
+      expect(db.select().from(storeTransfers).all()[0]).toMatchObject({ status: 'confirmed', productId: null, productName: 'Matambre casero' })
+    })
+
+    it('se cancela igual', () => {
+      expect(getHandler('ipc:cancel-store-transfer')(null, { ids: [OLD] }).ok).toBe(true)
+      expect(db.select().from(storeTransfers).all()[0]).toMatchObject({ status: 'cancelled', productId: null })
     })
   })
 

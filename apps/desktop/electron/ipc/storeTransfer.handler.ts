@@ -8,7 +8,6 @@ import { v4 as uuidv4 } from 'uuid'
 import log from 'electron-log'
 import {
   STORE_TRANSFER_ITEMS_MAX,
-  STORE_TRANSFER_NAME_MAX,
   STORE_TRANSFER_NOTES_MAX,
   STORE_TRANSFER_QUANTITY_MAX,
   STORE_TRANSFER_UNITS,
@@ -25,7 +24,7 @@ import { userNamesById } from '../db/userNames'
 import {
   cancelStoreTransferRow,
   confirmStoreTransferRow,
-  createStoreTransfer,
+  createStoreTransferFromCatalog,
   writeAllStoreTransfers,
   type StoreTransferWriteError,
 } from '../db/storeTransfers'
@@ -35,7 +34,8 @@ const unitSchema = z.enum(STORE_TRANSFER_UNITS)
 
 const createSchema = z.object({
   items: z.array(z.object({
-    productName: z.string().trim().min(1).max(STORE_TRANSFER_NAME_MAX),
+    // El nombre y el PLU no viajan desde la pantalla: se leen del catálogo por este id.
+    productId: z.string().trim().min(1).max(128),
     quantity: z.number().positive().max(STORE_TRANSFER_QUANTITY_MAX),
     unit: unitSchema,
     estimatedValue: z.number().int().min(0).max(STORE_TRANSFER_VALUE_MAX).nullable().optional(),
@@ -79,6 +79,7 @@ const REASON_TEXT: Record<StoreTransferWriteError, string> = {
   NOT_FOUND: 'No se encontró ese movimiento.',
   NOT_PENDING: 'Ese movimiento ya no está pendiente.',
   FORBIDDEN: 'No se puede cancelar este movimiento.',
+  NOT_IN_CATALOG: 'Ese producto ya no está en el catálogo. Elegilo de nuevo.',
 }
 
 function fail(reason: StoreTransferWriteError): IpcError {
@@ -132,21 +133,23 @@ export function registerStoreTransferHandlers(): void {
     const actor = readActor(IPC.CREATE_STORE_TRANSFER, createSchema, payload)
     if (!actor.ok) return actor
     const { items, ...shipment } = actor.data
-    const drafts: StoreTransferDraft[] = []
+    const drafts: Array<StoreTransferDraft & { productId: string }> = []
     for (const item of items) {
       const draft = validateStoreTransferDraft({
         ...shipment,
         ...item,
+        // Acá se revisa lo demás sin abrir la base; el nombre real se lee al guardar.
+        productName: item.productId,
         notes: shipment.notes ?? null,
         estimatedValue: item.estimatedValue ?? null,
       })
       if (!draft.ok) return fail(draft.reason)
-      drafts.push(draft.draft)
+      drafts.push({ ...draft.draft, productId: item.productId })
     }
 
     try {
       const createdAt = nextShipmentStamp()
-      const created = writeAllStoreTransfers(getDb(), drafts, (tx, draft) => createStoreTransfer(tx, {
+      const created = writeAllStoreTransfers(getDb(), drafts, (tx, draft) => createStoreTransferFromCatalog(tx, {
         id: uuidv4(),
         ...draft,
         createdBy: actor.session.userId,

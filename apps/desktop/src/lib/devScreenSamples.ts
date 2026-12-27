@@ -8,7 +8,7 @@
  * Cada parte que no se puede (por ejemplo, falta un segundo local) se saltea y
  * se informa; el resto se carga igual. Todo lleva «[dev]» en el nombre o la nota.
  */
-import { civilYmd, transferOccurredAt } from '@carniceria/shared'
+import { civilYmd, normalizeCatalogSearch, transferOccurredAt } from '@carniceria/shared'
 import type { HwApi, ProductRow } from '../types/hw-api'
 
 export type DevScreensApi = Pick<HwApi,
@@ -190,19 +190,29 @@ export async function seedDevScreens(api: DevScreensApi, sessionStoreId: string,
   }
   if (other) {
     const names = ['Asado', 'Vacío', 'Pollo', 'Chorizo', 'Matambre', 'Bondiola', 'Costilla', 'Nalga', 'Milanesa de carne', 'Tapa de asado con hueso para parrilla']
+    // El envío pide un producto del catálogo: el de ese nombre si está, y si no, otro cualquiera.
+    const catalog = productsResult.ok ? productsResult.data.filter(p => !p.baseProductId) : []
+    const sampleProduct = (index: number) => {
+      const name = names[index % names.length]!
+      return catalog.find(p => normalizeCatalogSearch(p.name) === normalizeCatalogSearch(name))
+        ?? catalog[index % catalog.length]!
+    }
+    if (catalog.length === 0) report.skipped.push('Entre locales: no hay productos en el catálogo')
     // Cuántos productos lleva cada envío: de uno solo a ocho.
     const sizes = [3, 1, 5, 2, 8, 1, 4, 2, 6, 3, 1, 2]
     let transfersOk = 0
     let transferError = ''
     const shipments: Array<{ ids: string[]; quantities: number[] }> = []
-    for (let i = 0; i < sizes.length; i++) {
+    for (let i = 0; catalog.length > 0 && i < sizes.length; i++) {
       const outgoing = i % 2 === 0
       const items = Array.from({ length: sizes[i]! }, (_, k) => {
-        const crates = names[(i + k) % names.length] === 'Pollo'
+        const picked = sampleProduct(i + k)
+        const crates = normalizeCatalogSearch(picked.name) === 'pollo'
+        const byUnit = picked.unit === 'unit'
         return {
-          productName: names[(i + k) % names.length]!,
-          quantity: crates ? 2 + k : 3 + ((i + k) * 1.5) % 22,
-          unit: crates ? 'cajon' as const : 'kg' as const,
+          productId: picked.id,
+          quantity: crates ? 2 + k : byUnit ? 3 + ((i + k) % 10) : 3 + ((i + k) * 1.5) % 22,
+          unit: crates ? 'cajon' as const : byUnit ? 'u' as const : 'kg' as const,
           estimatedValue: k % 4 === 3 ? null : 20_000 + (i + k) * 7_500,
         }
       })

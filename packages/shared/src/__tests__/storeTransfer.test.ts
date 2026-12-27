@@ -41,6 +41,8 @@ describe('storeTransfer', () => {
       ok: true,
       draft: {
         productName: 'Vacío',
+        productId: null,
+        pluNumber: null,
         quantity: 12,
         unit: 'kg',
         fromStoreId: 'norte',
@@ -56,6 +58,16 @@ describe('storeTransfer', () => {
     expect(draft({ quantity: 0 })).toEqual({ ok: false, reason: 'QUANTITY' })
     expect(draft({ estimatedValue: 10.5 })).toEqual({ ok: false, reason: 'VALUE' })
     expect(draft({ occurredAt: '2026-11-15T22:00:00.000-03:00' })).toEqual({ ok: false, reason: 'DATE' })
+  })
+
+  it('el producto puede faltar (envíos viejos); si viene, tiene que ser válido', () => {
+    expect(draft({ productId: ' p-vacio ', pluNumber: 7 })).toMatchObject({ ok: true, draft: { productId: 'p-vacio', pluNumber: 7 } })
+    expect(draft({ productId: 'p-vacio' })).toMatchObject({ ok: true, draft: { productId: 'p-vacio', pluNumber: null } })
+    // Un número sin producto no dice nada: no se guarda.
+    expect(draft({ pluNumber: 7 })).toMatchObject({ ok: true, draft: { productId: null, pluNumber: null } })
+    expect(draft({ productId: '  ' })).toEqual({ ok: false, reason: 'PRODUCT' })
+    expect(draft({ productId: 'x'.repeat(129) })).toEqual({ ok: false, reason: 'PRODUCT' })
+    expect(draft({ productId: 'p-vacio', pluNumber: 1.5 })).toEqual({ ok: false, reason: 'PRODUCT' })
   })
 
   it('confirma igual, marca la diferencia y no confirma un cancelado', () => {

@@ -5,6 +5,7 @@
 import { and, eq, inArray } from 'drizzle-orm'
 import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3'
 import {
+  STORE_TRANSFER_NAME_MAX,
   cancelStoreTransfer,
   confirmStoreTransfer,
   validateStoreTransferDraft,
@@ -12,7 +13,7 @@ import {
   type StoreTransferDraftError,
 } from '@carniceria/shared'
 import * as schema from './schema'
-import { storeTransfers, stores } from './schema'
+import { products, storeTransfers, stores } from './schema'
 
 export type StoreTransferDb = BetterSQLite3Database<typeof schema>
 
@@ -27,6 +28,7 @@ export type StoreTransferWriteError =
   | 'NOT_PENDING'
   | 'QUANTITY'
   | 'FORBIDDEN'
+  | 'NOT_IN_CATALOG'
 
 type WriteResult<T> = { ok: true } & T | { ok: false; reason: StoreTransferWriteError }
 
@@ -74,6 +76,8 @@ export function createStoreTransfer(
   input: {
     id: string
     productName: string
+    productId?: string | null
+    pluNumber?: number | null
     quantity: number
     unit: string
     fromStoreId: string
@@ -98,6 +102,8 @@ export function createStoreTransfer(
     tx.insert(storeTransfers).values({
       id,
       productName: draft.productName,
+      productId: draft.productId,
+      pluNumber: draft.pluNumber,
       quantity: draft.quantity,
       unit: draft.unit,
       fromStoreId: draft.fromStoreId,
@@ -117,6 +123,27 @@ export function createStoreTransfer(
       syncedAt: null,
     }).run()
     return { ok: true, id }
+  })
+}
+
+/**
+ * Alta desde la pantalla: el producto es uno del catálogo de esta PC, y el nombre y
+ * el PLU salen de ahí (no de lo que mande la pantalla).
+ */
+export function createStoreTransferFromCatalog(
+  db: StoreTransferDb | StoreTransferTx,
+  input: Omit<Parameters<typeof createStoreTransfer>[1], 'productName' | 'productId' | 'pluNumber'> & { productId: string },
+): WriteResult<{ id: string }> {
+  const product = db.select({ name: products.name, pluNumber: products.pluNumber })
+    .from(products)
+    .where(and(eq(products.id, input.productId), eq(products.active, true)))
+    .get()
+  if (!product) return { ok: false, reason: 'NOT_IN_CATALOG' }
+  return createStoreTransfer(db, {
+    ...input,
+    // En el catálogo un nombre puede ser más largo que en un envío.
+    productName: product.name.trim().slice(0, STORE_TRANSFER_NAME_MAX),
+    pluNumber: product.pluNumber,
   })
 }
 

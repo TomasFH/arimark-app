@@ -1,6 +1,7 @@
 /**
- * Unir un producto repetido en otro: la mercadería, el stock y lo que recuerda cada
- * proveedor pasan al que queda, y el repetido se da de baja con su auditoría.
+ * Unir un producto repetido en otro: la mercadería (visitas y envíos entre locales), el
+ * stock y lo que recuerda cada proveedor pasan al que queda, y el repetido se da de baja
+ * con su auditoría.
  *
  * Lo usan la limpieza al arrancar (`catalogDuplicates.ts`) y el sync del catálogo,
  * cuando llega de otra PC un producto con el mismo PLU y el mismo nombre que uno de acá.
@@ -12,7 +13,7 @@
  *
  * Las visitas de mercadería ya subidas a la nube no se vuelven a subir: otra PC pudo
  * corregirlas y esta copia podría estar atrasada. Al bajarlas, cada PC lee el id viejo
- * como el producto que quedó (`activeProducts.ts`).
+ * como el producto que quedó (`activeProducts.ts`). Con los envíos es igual.
  */
 import { randomUUID } from 'node:crypto'
 import { and, eq, ne } from 'drizzle-orm'
@@ -24,6 +25,7 @@ import {
   products,
   providerPurchasePrices,
   stockEntries,
+  storeTransfers,
 } from './schema'
 
 type Db = ReturnType<typeof getDb>
@@ -101,6 +103,11 @@ export function mergeProductInto(tx: Db, input: MergeProductInput): void {
   tx.update(stockEntries)
     .set({ productId: intoId })
     .where(eq(stockEntries.productId, fromId))
+    .run()
+  // El nombre y el PLU del envío quedan como se anotaron ese día.
+  tx.update(storeTransfers)
+    .set({ productId: intoId })
+    .where(eq(storeTransfers.productId, fromId))
     .run()
   // Ofertas del repetido: pasan al que queda. El que queda no puede ser oferta de sí mismo.
   tx.update(products)

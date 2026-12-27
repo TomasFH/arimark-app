@@ -12,6 +12,7 @@ import {
   shifts,
   stockEntries,
   stores,
+  storeTransfers,
   users,
 } from '../schema'
 
@@ -185,6 +186,22 @@ describe('mergeUnnumberedDuplicates', () => {
       expect(row('papa-original')?.active).toBe(false)
       const audit = db.select().from(catalogAuditEvents).where(eq(catalogAuditEvents.productId, 'papa-original')).get()
       expect(audit?.action).toBe('retire_global')
+    })
+
+    it('los envíos entre locales de la copia pasan a la del PLU, con el nombre y el PLU de ese día', () => {
+      addProduct('papa-original', 'Papa carita', null)
+      addProduct('papa-lista', 'Papa carita', 504)
+      db.insert(stores).values({ id: 'otro', name: 'Otro', createdAt: T0 }).run()
+      db.insert(storeTransfers).values({
+        id: 'envio-1', productName: 'Papa carita', productId: 'papa-original', quantity: 3, unit: 'u',
+        fromStoreId: STORE, toStoreId: 'otro', occurredAt: T0, status: 'pending', createdAt: T0, createdBy: 'user-jefe', syncedAt: T0,
+      }).run()
+
+      mergeUnnumberedDuplicates('2026-12-11T10:00:00.000Z')
+
+      expect(db.select().from(storeTransfers).get()).toMatchObject({
+        productId: 'papa-lista', productName: 'Papa carita', pluNumber: null, syncedAt: T0,
+      })
     })
 
     it('si el proveedor recordaba las dos, queda el recuerdo más nuevo', () => {

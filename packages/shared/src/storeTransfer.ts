@@ -18,6 +18,8 @@ export const STORE_TRANSFER_ITEMS_MAX = 40
 /** Si el período trae más que esto, la lista se muestra incompleta. */
 export const STORE_TRANSFER_PENDING_LIMIT = 100
 
+const PRODUCT_ID_MAX = 128
+
 export type StoreTransferStatus = 'pending' | 'confirmed' | 'cancelled'
 
 export type StoreTransferActorRole = 'admin' | 'cashier'
@@ -26,6 +28,10 @@ const UNITS = new Set<string>(STORE_TRANSFER_UNITS)
 
 export interface StoreTransferDraft {
   productName: string
+  /** Producto del catálogo. Null en los envíos de antes, que solo tienen el nombre. */
+  productId: string | null
+  /** PLU del día del envío. Null si el producto no tiene número. */
+  pluNumber: number | null
   quantity: number
   unit: StoreTransferUnit
   fromStoreId: string
@@ -65,6 +71,8 @@ function quantityOk(quantity: number, unit: StoreTransferUnit, allowZero: boolea
 
 export function validateStoreTransferDraft(input: {
   productName: string
+  productId?: string | null
+  pluNumber?: number | null
   quantity: number
   unit: string
   fromStoreId: string
@@ -75,6 +83,15 @@ export function validateStoreTransferDraft(input: {
 }): { ok: true; draft: StoreTransferDraft } | { ok: false; reason: StoreTransferDraftError } {
   const productName = cleanText(input.productName)
   if (productName.length < 1 || productName.length > STORE_TRANSFER_NAME_MAX) {
+    return { ok: false, reason: 'PRODUCT' }
+  }
+  // Puede faltar (envíos viejos). El alta nueva lo exige el proceso principal.
+  const productId = input.productId == null ? null : cleanText(input.productId)
+  if (productId != null && (productId.length < 1 || productId.length > PRODUCT_ID_MAX)) {
+    return { ok: false, reason: 'PRODUCT' }
+  }
+  const pluNumber = productId == null ? null : input.pluNumber ?? null
+  if (pluNumber != null && (!Number.isInteger(pluNumber) || pluNumber < 1)) {
     return { ok: false, reason: 'PRODUCT' }
   }
   if (!UNITS.has(input.unit)) return { ok: false, reason: 'UNIT' }
@@ -106,6 +123,8 @@ export function validateStoreTransferDraft(input: {
     ok: true,
     draft: {
       productName,
+      productId,
+      pluNumber,
       quantity: input.quantity,
       unit,
       fromStoreId,

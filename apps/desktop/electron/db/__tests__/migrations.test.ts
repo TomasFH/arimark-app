@@ -1483,4 +1483,38 @@ describe('migrations', () => {
       .toEqual([0])
     db.close()
   })
+  it('los envíos de antes quedan sin producto y sin PLU (migración 0089)', async () => {
+    const journal = JSON.parse(fs.readFileSync(
+      path.resolve(__dirname, '../../../drizzle/meta/_journal.json'),
+      'utf8',
+    )) as { entries: { tag: string; when: number }[] }
+    const previous = journal.entries.find(entry => entry.tag === '0088_deposit_refund')
+    const current = journal.entries.find(entry => entry.tag === '0089_transfer_product')
+    expect(current?.when).toBeGreaterThan(previous!.when)
+    const initSqlJs = (await import('sql.js')).default
+    const sqlJsDir = path.dirname(require.resolve('sql.js'))
+    const SQL = await initSqlJs({ locateFile: (file: string) => path.resolve(sqlJsDir, file) })
+    const db = new SQL.Database()
+    const folder = path.resolve(__dirname, '../../../drizzle')
+    const runFile = (tag: string) => {
+      const sqlText = fs.readFileSync(path.join(folder, `${tag}.sql`), 'utf8')
+      for (const statement of sqlText.split('--> statement-breakpoint')) {
+        const trimmed = statement.trim()
+        if (trimmed) db.run(trimmed)
+      }
+    }
+    for (const entry of journal.entries) {
+      if (entry.tag === '0089_transfer_product') break
+      runFile(entry.tag)
+    }
+    db.run('PRAGMA foreign_keys = OFF')
+    db.run(`INSERT INTO store_transfers (id, product_name, quantity, unit, from_store_id, to_store_id, occurred_at, status, created_at, created_by)
+      VALUES ('envio-viejo', 'Vacío', 4, 'kg', 'norte', 'sur', '2026-12-10T03:00:00.000Z', 'pending', '2026-12-10T12:00:00.000Z', 'u')`)
+
+    runFile('0089_transfer_product')
+
+    expect(db.exec(`SELECT product_name, quantity, status, product_id, plu_number FROM store_transfers WHERE id = 'envio-viejo'`)[0]!.values[0])
+      .toEqual(['Vacío', 4, 'pending', null, null])
+    db.close()
+  })
 })
