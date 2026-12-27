@@ -156,6 +156,10 @@ Rama `claude/tercera-vuelta-rediseno`, sin unir a `pre-1.0`. El desarrollador ap
 - **Para qué sirve (dicho por el desarrollador):** que los jefes vean si la semana dejó plata o no. Sin ese costo, el Resumen mostraba $22 millones de más. La deuda y cómo lo pagan no interesan: sigue siendo un costo informado, sin caja ni deuda.
 - ✅ **Mercadería recibida: lista por día a la izquierda, visita a la derecha.** Se mantienen «Ver cuenta» y la cuenta Deuda anterior · Entró · Se pagó · Deuda que queda. La cajera no ve el precio de media res ni de delantero.
 
+## Kilos de 1.000 para arriba en una visita (encontrado el 2026-12-27, sin arreglar)
+
+En Registrar gasto, al cargar un producto por kilo con 1.000 kg o más y sin coma, la app escribe «1.250» pero guarda 1,25 kg, y la plata sale mal (1.250 kg × $1.000 da $1.250 en lugar de $1.250.000). Comprobado con el código. Es de antes; con menos de 1.000 kg anda bien. También afecta el «Peso total» de los envases, ahí sin tocar la plata. Se arregla en `parseKgRaw` (`packages/shared/src/merchVisit.ts`), que usan la PC y el celu.
+
 ## Balance semanal de la carnicería (cuándo, sin decidir)
 
 Anotado el 2026-12-14. El desarrollador tiene un balance semanal bastante limpio de esta semana (lo que hay en la carnicería al arrancar el lunes 14/12). Quiere pasar esos datos a la app para trabajar con ellos y ver qué se puede sacar. Va esta semana, en otra sesión (decidido el 2026-12-14). Falta decidir cómo entran. Antes de diseñar, ver qué ya existe (conteo de stock, `docs/STOCK_DOMINIO_FUNCIONAL.md`) y pedirle el balance.

@@ -18,6 +18,18 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 - **Las visitas a la izquierda y el detalle a la derecha.** Antes era una tabla a todo el ancho que se iba abriendo hacia abajo. Ahora se ve la lista de la semana por día, y al tocar una visita se ve al lado la deuda, lo que entró, lo que se pagó y los productos. «Ver cuenta» sigue estando.
 - **Se nota qué visita no tiene el precio.** A los jefes les aparece «Falta el precio» en la lista, y lo cargan en el detalle.
 
+- **Se ven los kilos de lo que vino en bolsas.** Antes decía solo cuántos envases. Ahora dice «3 bolsas · 15 kg».
+
+### Registrar gasto (visita de un proveedor)
+
+- **Bolsas, cajas y paquetes, además de cajones.** Antes, si el proveedor traía bolsas de patitas, había que cargarlas como cajones. Ahora se elige cómo vino y se pone cuántos kilos trae cada una: «3 bolsas × 5 kg = 15 kg». El precio sigue siendo por bolsa, como en la boleta. Si no se saben los kilos, se guarda igual y dice «Faltan los kilos».
+- **La próxima visita ya lo trae puesto.** Se recuerda por proveedor cómo vino y cuántos kilos traía. Si cambia, la app pregunta si lo recuerda.
+- El pollo en cajones se carga como siempre.
+
+### Mercadería entre locales
+
+- **El producto se elige de la lista.** Antes se podía escribir cualquier nombre. Ahora tiene que ser uno del catálogo, así se sabe exactamente qué se mandó. Los envíos ya cargados siguen igual.
+
 ### Otros
 
 - **Texto del icono del escritorio.** Antes, al pasar el mouse, mostraba palabras técnicas. Ahora dice solo «App de gestión para carnicerías».

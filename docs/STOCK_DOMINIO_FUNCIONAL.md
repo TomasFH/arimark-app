@@ -21,7 +21,7 @@ No contiene migraciones ni algoritmos. Sí nombra dónde vive cada pieza que ya 
 Dos cosas distintas se llaman «bolsa» en el local. No mezclarlas:
 
 - **Bolsas para el cliente:** las que se le dan al cliente para llevar la compra. Son productos del catálogo (bolsa ecológica, blanca, negra) y se venden por unidad desde la caja.
-- **Envase del proveedor:** como llega la mercadería. Puede ser una bolsa (patitas de pollo congeladas, 5 kg), una caja o un cajón (pollo, maples). En la app de hoy todo envase se llama «cajón».
+- **Envase del proveedor:** como llega la mercadería. Puede ser una bolsa (patitas de pollo congeladas, 5 kg), una caja o un cajón (pollo, maples). Desde el 2026-12-27 la visita deja elegir cajón, bolsa, caja o paquete.
 
 No usar la palabra «bulto» en la app ni en los documentos.
 
@@ -217,7 +217,7 @@ Caso que hoy no encaja: «Milanesas x3kg» (mezcla con precio que depende de qu�
 - En la visita, un producto que se vende por kilo puede cargarse **por envase, con los kilos que trae cada envase** (dato de la boleta o de la etiqueta). La app calcula los kilos: 3 bolsas × 5 kg = 15 kg. El precio queda por envase, como en la boleta.
 - Esos kilos por envase se recuerdan **por proveedor y producto**. Otro proveedor puede traer bolsas de 3 kg. Si cambia, la visita ya pregunta si recordar el cambio (eso existe).
 - Si quieren precisión, pesan el total y tipean el peso real. Ese modo («peso total») ya existe para el cajón de pollo.
-- El nombre del envase (bolsa, caja, cajón) también se recuerda por proveedor. Hoy siempre dice «cajón».
+- El nombre del envase (bolsa, caja, cajón) también se recuerda por proveedor (hecho el 2026-12-27).
 - Las unidades por envase ya existen para lo que se vende por unidad (Maple: cajón de 12). Sirven igual para las bolsas para el cliente (paquete de N bolsas).
 - **Bolsas para el cliente, hoy** (revisado 2026-12-10): ya son productos del catálogo con PLU (900 ecológica, 901 blanca, 902 negra), y la visita del proveedor ya deja cargarlas en unidades. Ninguna de las tres tiene cargado cuántas bolsas trae el paquete. Eso falta para cargarlas por paquete («3 paquetes de 100»).
 - **Bolsa nueva desde la visita** (decisiones 35 y 43): si la bolsa del proveedor no está en la lista, se crea ahí mismo con nombre, precio de venta y número.
@@ -458,7 +458,7 @@ Para reusar y no duplicar. «Dónde vive» es para quien programe.
 | Visita en Gastos | PC y celu. Tipos: Productos, Media res, Delantero, Pollo, Insumos. Renglones con producto, kilos netos, unidades, envases, pesos por pieza y costo. Borrador por turno. | Es el evento «ingreso». No hay que recapturar: el stock lee estas visitas. | `merchandise_intakes` + `merchandise_intake_lines`; `merchVisit.ts`; `ExpenseModal`, `ProviderVisitMerchBlock` |
 | Media res, delantero, pollo entero | Entran por nombre fijo, sin producto del catálogo. | Tienen que apuntar a su mercadería (media res al perfil; pollo a Pollo). | `MEDIA_RES_VISIT_NAME`, `DELANTERO_VISIT_NAME`, `CHICKEN_VISIT_NAME` |
 | Corregir o anular una visita | Con quién, motivo y cómo estaba antes. | El stock usa la versión corregida. | migración `0068` |
-| Memoria de compra por proveedor | Último costo, unidad (kilo, unidad, cajón), unidades por cajón, modo de pesar (cada cajón o total), nombre y «no se vende». Pregunta si recordar un cambio. | Base de «formas de compra» y del costo para la rentabilidad. Falta guardar los kilos por envase. | `provider_purchase_prices`, `purchaseRecallChanges` |
+| Memoria de compra por proveedor | Último costo, unidad (kilo, unidad, cajón), unidades por cajón, modo de pesar (cada cajón o total), nombre y «no se vende». Pregunta si recordar un cambio. | Base de «formas de compra» y del costo para la rentabilidad. Desde el 2026-12-27 también el nombre del envase y los kilos de cada uno. | `provider_purchase_prices`, `purchaseRecallChanges` |
 | «Agregar» un nombre nuevo | Crea un producto del catálogo **sin PLU** al confirmar la visita. | Un nombre mal escrito crea una ficha nueva. Con familias, el alta pregunta a qué familia pertenece. | `attachVisitProducts` en `merchIntake.handler.ts` |
 | «No se vende» | Insumos que suman a la plata pero no son mercadería de venta. | Fuera del stock, salvo que se decida controlarlos. | `not_for_sale` |
 | Lista vieja de rubros | Media res, Pollo entero, Bondiola, Costilla de cerdo, Chinchulín, Chorizo, Morcilla, Carbón, Leña, Limpieza, Maple, Cerdo, Delantero. Sigue en la nube (13 documentos). | Es una segunda lista de mercaderías con otros nombres. No usarla como catálogo paralelo: retirarla o mapearla. | `merchandise_intake_rubros` |

@@ -11,10 +11,14 @@ Empezó con la 0.7.12. Para versiones anteriores, ver Novedades.
 **Nuevo**
 - Resumen: ahora los jefes pueden cargar ahí mismo lo que pagaron por las medias reses y el delantero.
 - Resumen: si falta algún precio, ahora avisa que el número real es menor y te lleva a cargarlo.
+- Registrar gasto: ahora se puede elegir si vino en bolsa, caja, cajón o paquete.
+- Registrar gasto: ahora se anotan los kilos de cada bolsa y la app suma el total. Lo recuerda para la próxima.
 
 **Cambió**
 - Mercadería recibida: diseño nuevo, con las visitas a la izquierda y el detalle de la elegida a la derecha.
 - Mercadería recibida: las visitas sin el precio de las medias reses ahora dicen «Falta el precio».
+- Mercadería recibida: ahora se ve cuántas bolsas y cuántos kilos llegaron.
+- Mercadería entre locales: ahora el producto se elige de la lista del catálogo.
 - El icono del escritorio ahora dice solo «App de gestión para carnicerías».
 
 ---

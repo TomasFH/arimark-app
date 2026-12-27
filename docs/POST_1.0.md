@@ -81,7 +81,7 @@ La 1.0 es la PC. El celu queda para después de la 1.0, y quizás para más adel
   - Si algún día el celu sigue el mismo turno que la PC, sus ventas tienen que sumar en la misma ficha.
 - **Ventas mientras se cuenta (idea, sin decidir, 2026-12-23).** Se anotan 10 kg de asado y antes del cierre se venden 2. Hoy la cajera los resta a mano. La app podría saberlo por la hora de cada renglón. Riesgo: que reste la app y también la cajera, o que aparezca más mercadería en el medio. Si se hace, que solo avise («se vendieron 2 kg después de anotarlo») y la cajera decida. Probar primero con conteos reales.
 - **Trabajo del stock a medio hacer (pausado 2026-12-11).** Se empezó antes de tiempo y se frenó. Nada está en la rama de trabajo, y nada compila ni está probado. Cada rama tiene un commit «wip(…)», con el código hecho hasta ahí y las notas en `docs/pausado/` (lo investigado, lo que el desarrollador decidió y lo que falta). Al retomar, juntar con la rama de trabajo de ese momento y renumerar la migración: las tres usaron la `0078`.
-  - `claude/formas-de-compra-791e41`: kilos por envase en la visita, recordados por proveedor; bolsas por paquete.
+  - `claude/formas-de-compra-791e41`: kilos por envase en la visita, recordados por proveedor (**hecho aparte el 2026-12-27**, no retomar esa parte); bolsas por paquete con PLU.
     - Alta de un producto que no está en el catálogo: al tocar «Agregar» se abre una ventana que pregunta si se carga ahora (precio y número sugerido) o después (como hoy). Vale para cualquier producto, no solo bolsas.
   - `claude/salida-mercaderia-4e55fd`: «Salida de mercadería», con motivo opcional.
     - Una sola pantalla para todos: la cajera entra por Menú → Consultas y los jefes por «Stock».
