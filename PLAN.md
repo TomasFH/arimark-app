@@ -47,7 +47,7 @@ Estos cambios se aplican **antes** de implementar nada, porque condicionan arqui
 
 ### Backups locales
 
-- Backup automático **diario** al cierre del último turno: copia el SQLite a `userData/backups/daily-YYYYMMDD.sqlite`, mantiene últimos 30 días, comprime después de 7.
+- Backup automático **diario** (desde el 2026-12-27, `electron/db/dailyBackup.ts`): al abrir la app si hoy no hay copia, y otra vez al cerrar cada turno. Queda en `userData/backups/daily-AAAA-MM-DD.sqlite`. Se guardan las últimas 10. Cada copia se revisa antes de reemplazar a la anterior.
 - Botón manual de "Backup ahora" en panel admin.
 
 ### Productos por local

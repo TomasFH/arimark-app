@@ -6,6 +6,7 @@ import { eq, and, isNull, desc, count, sum, sql, ne } from 'drizzle-orm'
 import { billLinesTotal, compactBillLines, isEmptyBillCount, parseBillLines } from '@carniceria/shared'
 import { IPC } from './channels'
 import { getDb } from '../db/client'
+import { requestDailyBackup } from '../db/dailyBackup'
 import { shifts, sales, salePayments, expenses, debtEvents, orders, users } from '../db/schema'
 import { cashLeftFromClose, insertBillLines, readLastClosedHandover } from '../db/billCountStore'
 import { closingCashFromParts } from '../db/shiftCloseAmounts'
@@ -642,6 +643,7 @@ export function registerShiftHandlers(): void {
         closingCash,
         auto: closingCash === undefined,
       })
+      void requestDailyBackup('shift-closed')
 
       return { ok: true, data: undefined }
     } catch (err) {
@@ -812,6 +814,7 @@ export function registerShiftHandlers(): void {
 
       sealClosedShiftMoney(db, shiftId, now)
 
+      void requestDailyBackup('shift-closed')
       const config = getBusinessConfig()
       await pushUnsyncedShifts(config.tenant_id)
 
@@ -885,6 +888,7 @@ export function registerShiftHandlers(): void {
         stopDaemon()
       }
 
+      void requestDailyBackup('shift-closed')
       const config = getBusinessConfig()
       await pushUnsyncedShifts(config.tenant_id)
 

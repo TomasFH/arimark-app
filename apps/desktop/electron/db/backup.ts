@@ -1,10 +1,10 @@
 import fs from 'fs'
 import path from 'path'
+import Database from 'better-sqlite3'
 import log from 'electron-log'
 
 const MAX_PRE_MIGRATION_BACKUPS = 3
-const MAX_DAILY_BACKUPS = 30
-const COMPRESS_AFTER_DAYS = 7
+const MAX_DAILY_BACKUPS = 10
 
 export interface BackupResult {
   ok: boolean
@@ -28,6 +28,7 @@ export function backupBeforeMigration(dbPath: string, previousMigration = 'ningu
   try {
     ensureDir(backupsDir)
     const backupPath = uniqueBackupPath(backupsDir, migrationNumber)
+    foldPendingWrites(dbPath)
     fs.copyFileSync(dbPath, backupPath)
     log.info('[backup] Backup pre-migración creado', backupPath)
     pruneOldBackups(backupsDir, 'pre-migration-', MAX_PRE_MIGRATION_BACKUPS)
@@ -39,37 +40,88 @@ export function backupBeforeMigration(dbPath: string, previousMigration = 'ningu
   }
 }
 
+/** Lo que se necesita de la base abierta: la copia propia de SQLite, que incluye lo último guardado. */
+export interface BackupSource {
+  backup(destination: string): Promise<unknown>
+}
+
+export interface DailyBackupOptions {
+  /** true = rehacer la de hoy (al cerrar un turno). false = solo si hoy todavía no hay. */
+  replace: boolean
+  now?: Date
+  /** Lanza si la copia no se puede abrir o está dañada. */
+  verify?: (copyPath: string) => void
+}
+
 /**
- * Crea una copia diaria de la DB al cierre del último turno.
- * Mantiene los últimos MAX_DAILY_BACKUPS días.
- * Comprime (renombra a .bak) los backups con más de COMPRESS_AFTER_DAYS días.
+ * Copia del día, con la app abierta. Una por fecha local; quedan las últimas 10.
+ * Se arma aparte y se revisa antes de ocupar su lugar: si algo sale mal, las copias
+ * anteriores quedan como estaban. No lanza.
  */
-export function backupDaily(dbPath: string): BackupResult {
-  if (!fs.existsSync(dbPath)) {
-    return { ok: false, error: 'La base de datos no existe en la ruta indicada.' }
-  }
-
+export async function backupDaily(
+  source: BackupSource,
+  dbPath: string,
+  { replace, now = new Date(), verify = assertHealthyCopy }: DailyBackupOptions,
+): Promise<BackupResult> {
   const backupsDir = path.join(path.dirname(dbPath), 'backups')
-  ensureDir(backupsDir)
-
-  const today = new Date().toISOString().slice(0, 10).replace(/-/g, '')
-  const backupPath = path.join(backupsDir, `daily-${today}.sqlite`)
-
-  if (fs.existsSync(backupPath)) {
-    log.info('[backup] Backup diario ya existe para hoy', backupPath)
-    return { ok: true, backupPath }
-  }
+  const backupPath = path.join(backupsDir, `daily-${localStamp(now).slice(0, 10)}.sqlite`)
+  const tempPath = `${backupPath}.tmp`
 
   try {
-    fs.copyFileSync(dbPath, backupPath)
-    log.info('[backup] Backup diario creado', backupPath)
+    ensureDir(backupsDir)
+    if (!replace && fs.existsSync(backupPath)) return { ok: true, backupPath }
+
+    fs.rmSync(tempPath, { force: true })
+    await source.backup(tempPath)
+    verify(tempPath)
+    fs.renameSync(tempPath, backupPath)
+    log.info('[backup] Copia del día lista', backupPath)
     pruneOldBackups(backupsDir, 'daily-', MAX_DAILY_BACKUPS)
-    markOldBackups(backupsDir, 'daily-', COMPRESS_AFTER_DAYS)
     return { ok: true, backupPath }
   } catch (err) {
     const error = err instanceof Error ? err.message : String(err)
-    log.error('[backup] Error al crear backup diario', error)
+    log.error('[backup] No se pudo hacer la copia del día. Quedan las anteriores', error)
+    removeQuietly(tempPath)
     return { ok: false, error }
+  }
+}
+
+function assertHealthyCopy(copyPath: string): void {
+  const copy = new Database(copyPath, { fileMustExist: true })
+  try {
+    // Un solo archivo, sin -wal al lado.
+    copy.pragma('journal_mode = DELETE')
+    const result = copy.pragma('quick_check(1)', { simple: true })
+    if (result !== 'ok') throw new Error(`La copia no pasó la revisión: ${String(result)}`)
+  } finally {
+    copy.close()
+  }
+}
+
+/**
+ * Si la app no se cerró bien, lo último guardado está en el archivo `-wal`.
+ * Se pasa a la base antes de copiarla; si no, la copia sale sin eso.
+ */
+function foldPendingWrites(dbPath: string): void {
+  const walPath = `${dbPath}-wal`
+  if (!fs.existsSync(walPath) || fs.statSync(walPath).size === 0) return
+  try {
+    const sqlite = new Database(dbPath, { fileMustExist: true })
+    try {
+      sqlite.pragma('wal_checkpoint(TRUNCATE)')
+    } finally {
+      sqlite.close()
+    }
+  } catch (err) {
+    log.warn('[backup] No se pudo juntar lo último guardado antes de copiar', err)
+  }
+}
+
+function removeQuietly(filePath: string): void {
+  try {
+    fs.rmSync(filePath, { force: true })
+  } catch (err) {
+    log.warn('[backup] No se pudo borrar la copia a medio hacer', filePath, err)
   }
 }
 
@@ -83,6 +135,9 @@ export function restoreFromBackup(backupPath: string, targetDbPath: string): Bac
 
   try {
     fs.copyFileSync(backupPath, targetDbPath)
+    // Son de la base reemplazada: si quedan, SQLite podría mezclarlos con la copia.
+    fs.rmSync(`${targetDbPath}-wal`, { force: true })
+    fs.rmSync(`${targetDbPath}-shm`, { force: true })
     log.info('[backup] DB restaurada desde', backupPath)
     return { ok: true, backupPath }
   } catch (err) {
@@ -151,26 +206,4 @@ function pruneOldBackups(dir: string, prefix: string, maxCount: number): void {
       log.warn('[backup] No se pudo eliminar backup antiguo', oldest.fullPath, err)
     }
   }
-}
-
-/**
- * Renombra backups más viejos que daysThreshold a .bak (indicador de compresión pendiente).
- */
-function markOldBackups(dir: string, prefix: string, daysThreshold: number): void {
-  const now = Date.now()
-  const threshold = daysThreshold * 24 * 60 * 60 * 1000
-
-  fs.readdirSync(dir)
-    .filter(f => f.startsWith(prefix) && f.endsWith('.sqlite'))
-    .forEach(f => {
-      const fullPath = path.join(dir, f)
-      const stat = fs.statSync(fullPath)
-      if (now - stat.mtimeMs > threshold) {
-        const bakPath = fullPath.replace('.sqlite', '.bak')
-        if (!fs.existsSync(bakPath)) {
-          fs.renameSync(fullPath, bakPath)
-          log.info('[backup] Backup marcado como .bak', bakPath)
-        }
-      }
-    })
 }

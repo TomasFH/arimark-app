@@ -10,6 +10,7 @@ vi.mock('electron-log', () => ({
   default: { error: vi.fn(), info: vi.fn(), warn: vi.fn(), debug: vi.fn() },
 }))
 
+vi.mock('../../db/dailyBackup', () => ({ requestDailyBackup: vi.fn().mockResolvedValue(undefined) }))
 vi.mock('../../db/client', () => ({
   getDb: vi.fn(),
 }))

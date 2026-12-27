@@ -14,6 +14,7 @@ import { getDbPath, getDb } from './db/client'
 import { stores } from './db/schema'
 import { eq } from 'drizzle-orm'
 import { runMigrations } from './db/migrate'
+import { requestDailyBackup } from './db/dailyBackup'
 import {
   ensureCatalogSeedUser,
   ensureMasterCatalogProducts,
@@ -227,6 +228,7 @@ app.whenReady().then(async () => {
   await manager.start()
 
   attachQuitConfirm(createWindow())
+  void requestDailyBackup('start')
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()
