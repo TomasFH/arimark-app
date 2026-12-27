@@ -450,26 +450,32 @@ export default function StockCountModal({ onClose, storeId, countDate, onSaved }
     next?.select()
   }
 
+  /** Cantidad que queda con lo que se está sumando o restando. Null si no hay nada válido escrito. */
+  function adjustedText(row: DraftRow): string | null {
+    if (!adjust || adjust.productId !== row.product.id) return null
+    const sign = adjust.direction === 'add' ? 1 : -1
+    const next = adjust.kind === 'kg'
+      ? applyKgDelta(row.kgText, deltaText, sign)
+      : applyUnitsDelta(row.unitsText, deltaText, sign)
+    return next === null ? null : next || '0'
+  }
+
   function applyAdjust(row: DraftRow) {
     if (!adjust || adjust.productId !== row.product.id) return
-    const sign = adjust.direction === 'add' ? 1 : -1
-    if (adjust.kind === 'kg') {
-      const next = applyKgDelta(row.kgText, deltaText, sign)
-      if (next === null) {
-        setError('Indicá cuántos kg sumar o restar.')
-        return
-      }
-      updateRow(row.product.id, { kgText: next || '0' })
-    } else {
-      const next = applyUnitsDelta(row.unitsText, deltaText, sign)
-      if (next === null) {
-        setError('Indicá cuántas unidades sumar o restar.')
-        return
-      }
-      updateRow(row.product.id, { unitsText: next || '0' })
+    const next = adjustedText(row)
+    if (next === null) {
+      setError(adjust.kind === 'kg' ? 'Indicá cuántos kg sumar o restar.' : 'Indicá cuántas unidades sumar o restar.')
+      return
     }
+    updateRow(row.product.id, adjust.kind === 'kg' ? { kgText: next } : { unitsText: next })
+    closeAdjust(row.product.id)
+  }
+
+  /** Cierra sumar/restar y vuelve a la cantidad del producto, para seguir con Enter. */
+  function closeAdjust(productId: string) {
     setAdjust(null)
     setDeltaText('')
+    listRef.current?.querySelector<HTMLInputElement>(`[data-count-field="${productId}"]`)?.focus()
   }
 
   useEffect(() => {
@@ -632,13 +638,14 @@ export default function StockCountModal({ onClose, storeId, countDate, onSaved }
               )}
 
               {!loading && filteredRows.length > 0 && (
-                <div className="divide-y divide-line rounded-xl border border-line bg-hover">
-                  {filteredRows.map(row => {
+                <div className="overflow-hidden rounded-xl border border-line">
+                  {filteredRows.map((row, index) => {
                     const id = row.product.id
                     const isKg = row.product.unit === 'kg'
                     return (
                       <StockCountLine
                         key={id}
+                        id={id}
                         pluNumber={row.product.pluNumber}
                         name={row.product.name}
                         unit={isKg ? 'kg' : 'unit'}
@@ -652,7 +659,9 @@ export default function StockCountModal({ onClose, storeId, countDate, onSaved }
                         delta={deltaText}
                         onDelta={setDeltaText}
                         onApplyDelta={() => applyAdjust(row)}
-                        onCancelDelta={() => { setAdjust(null); setDeltaText('') }}
+                        onCancelDelta={() => closeAdjust(id)}
+                        deltaResult={adjustedText(row)}
+                        striped={index % 2 === 1}
                         onNext={focusNextField}
                         disabled={saving}
                       />

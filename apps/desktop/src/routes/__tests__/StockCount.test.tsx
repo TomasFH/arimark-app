@@ -61,6 +61,23 @@ describe('Conteo de stock', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Restar a Asado' }))
     await userEvent.type(screen.getByLabelText('Cuánto restar'), '5{Enter}')
     expect(asado).toHaveValue('0')
+    expect(asado).toHaveFocus()
+  })
+
+  it('al sumar muestra cómo queda antes de confirmar; Escape no cambia nada', async () => {
+    render(<StockCountModal storeId="cam" onClose={vi.fn()} />)
+    const [asado] = await fields()
+    await userEvent.type(asado!, '12,5')
+    await userEvent.click(screen.getByRole('button', { name: 'Sumar a Asado' }))
+    await userEvent.type(screen.getByLabelText('Cuánto sumar'), '2,3')
+    expect(screen.getByText('= 14,8')).toBeInTheDocument()
+    await userEvent.keyboard('{Escape}')
+    expect(asado).toHaveValue('12,5')
+    expect(screen.queryByLabelText('Cuánto sumar')).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Sumar a Asado' }))
+    await userEvent.type(screen.getByLabelText('Cuánto sumar'), '2,3')
+    await userEvent.click(screen.getByRole('button', { name: 'Listo' }))
+    expect(asado).toHaveValue('14,8')
   })
 
   it('Enter pasa al siguiente producto, también con la búsqueda puesta', async () => {
