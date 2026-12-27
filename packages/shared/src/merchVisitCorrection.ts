@@ -55,6 +55,7 @@ export function merchSnapshotToFormLine(line: MerchIntakeLineSnapshot): MerchVis
       weightRaws: weighMode === 'each' || weighMode === 'total'
         ? line.weightsKg.map(kg => kgInput(kg))
         : [],
+      packKgRaw: kgInput(line.packKg),
       unitCostRaw: costInput(line.unitCost),
       moneyRole: 'payable',
     })

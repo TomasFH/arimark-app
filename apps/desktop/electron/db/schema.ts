@@ -1211,6 +1211,8 @@ export const merchandiseIntakeLines = sqliteTable(
     unitCost: real('unit_cost').notNull().default(0),
     costTotal: integer('cost_total').notNull().default(0),
     packCount: integer('pack_count'),
+    /** Kilos que trae cada envase según la boleta (bolsa de 5 kg). Null si no se anotó. */
+    packKg: real('pack_kg'),
     /** null = histórico: un kilo por cajón, no un peso total. */
     weighMode: text('weigh_mode'),
     /** null en filas viejas: se cobra si hay importe. */
@@ -1335,6 +1337,10 @@ export const providerPurchasePrices = sqliteTable(
     unitCost: real('unit_cost').notNull(),
     /** 1 cajón = N. No entra en la cuenta. Null si no hay equivalencia. */
     packContents: integer('pack_contents'),
+    /** 1 bolsa = N kg, en lo que se vende por kilo. Null si no se anotó. */
+    packKg: real('pack_kg'),
+    /** Nombre del envase (bolsa, caja, cajón). Null en lo viejo. */
+    packLabel: text('pack_label'),
     /** each | total. Null si no se pesa. */
     weighMode: text('weigh_mode'),
     /** Insumo que se compra y no se vende (pan rallado): la próxima visita lo ofrece así. */

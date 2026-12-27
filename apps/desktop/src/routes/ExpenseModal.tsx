@@ -32,11 +32,13 @@ import MoneyField, { MONEY_FIELD_PADDING } from '../components/MoneyField'
 import { visitLinesTotalSoFar } from '../lib/visitLinesTotal'
 import {
   emptyMediaResFormLine,
+  formatKg3,
   formatPurchaseUnitCost,
   formatRecallCostUnit,
   formatWeighMode,
   merchProductKey,
   merchVisitReceiptItems,
+  packLabelSingular,
   purchaseRecallChanges,
   resolveMerchVisitLine,
   visitLinesFromForm,
@@ -572,6 +574,8 @@ export default function ExpenseModal({ onRegistered, onSaved, onCancel, onDraftC
           costUnit: d.costUnit ?? null,
           packContents: d.costUnit === 'pack' ? d.purchasePackContents : null,
           weighMode: d.weighMode ?? null,
+          packKg: d.packKg ?? null,
+          packLabel: d.costUnit === 'pack' ? d.purchasePackLabel : null,
         })),
         memory,
       )
@@ -741,7 +745,7 @@ export default function ExpenseModal({ onRegistered, onSaved, onCancel, onDraftC
   if (confirmStep === 'prices') {
     return (
       <Modal open onClose={() => setConfirmStep(null)} title="Para la próxima visita" size="md">
-        <p className="text-sm text-muted">Cambió el precio, la unidad, la equivalencia o la pesada. ¿Lo recordamos?</p>
+        <p className="text-sm text-muted">Cambió el precio o la forma de compra. ¿Lo recordamos?</p>
         <ul className="mt-3 space-y-3">
           {recallChanges.map(c => (
             <li key={c.productKey} className="min-w-0 text-sm">
@@ -751,13 +755,19 @@ export default function ExpenseModal({ onRegistered, onSaved, onCancel, onDraftC
                   <p className="tabular-nums">{formatPurchaseUnitCost(c.price.previous)} → {formatPurchaseUnitCost(c.price.next)}</p>
                 )}
                 {c.costUnit && (
-                  <p>{formatRecallCostUnit(c.costUnit.previous)} → {formatRecallCostUnit(c.costUnit.next)}</p>
+                  <p>{formatRecallCostUnit(c.costUnit.previous, c.previousLabel)} → {formatRecallCostUnit(c.costUnit.next, c.label)}</p>
+                )}
+                {c.packLabel && (
+                  <p>{packLabelSingular(c.packLabel.previous)} → {packLabelSingular(c.packLabel.next)}</p>
+                )}
+                {c.packKg && (
+                  <p>1 {packLabelSingular(c.label)} = {c.packKg.previous != null ? formatKg3(c.packKg.previous) : '—'} → {c.packKg.next != null ? formatKg3(c.packKg.next) : '—'}</p>
                 )}
                 {c.packContents && (
-                  <p>1 cajón = {c.packContents.previous ?? '—'} → {c.packContents.next ?? '—'}</p>
+                  <p>1 {packLabelSingular(c.label)} = {c.packContents.previous ?? '—'} → {c.packContents.next ?? '—'}</p>
                 )}
                 {c.weighMode && (
-                  <p>{formatWeighMode(c.weighMode.previous)} → {formatWeighMode(c.weighMode.next)}</p>
+                  <p>{formatWeighMode(c.weighMode.previous, c.previousLabel)} → {formatWeighMode(c.weighMode.next, c.label)}</p>
                 )}
                 {c.duplicate && <p>Está dos veces. Se recuerda una sola forma.</p>}
               </div>

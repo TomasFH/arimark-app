@@ -1,6 +1,7 @@
 /**
  * Último costo de compra por proveedor. Colección chica (1 doc por proveedor).
  * Path: licenses/{tenantId}/providerPurchasePrices/{providerId}
+ * Los kilos y el nombre del envase viajan en el mismo documento: no suman lecturas.
  */
 import { getFirestore, doc, setDoc, getDoc } from 'firebase/firestore'
 import log from 'electron-log'
@@ -13,7 +14,10 @@ import {
   coerceMerchCostUnit,
   coerceMerchWeighMode,
   merchProductKey,
+  normalizePackKg,
+  normalizePackLabel,
   roundPurchaseUnitCost,
+  samePackLabel,
   type MerchCostUnit,
   type MerchWeighMode,
 } from '@carniceria/shared'
@@ -25,6 +29,8 @@ export interface PurchasePriceRow {
   costUnit: MerchCostUnit
   unitCost: number
   packContents: number | null
+  packKg: number | null
+  packLabel: string | null
   weighMode: MerchWeighMode | null
   notForSale: boolean
   updatedAt: string
@@ -66,6 +72,11 @@ export async function pullProviderPurchasePrices(
       eq(providerPurchasePrices.productKey, productKey),
     )).get()
     if (existing && existing.syncedAt == null) continue
+    // Una versión anterior no manda estos campos: se conserva lo de esta PC, si sigue por envase.
+    const packs = costUnit === 'pack'
+    const kept = packs && existing?.costUnit === 'pack' ? existing : null
+    const packKg = !packs ? null : row['packKg'] === undefined ? kept?.packKg ?? null : normalizePackKg(row['packKg'])
+    const packLabel = !packs ? null : row['packLabel'] === undefined ? kept?.packLabel ?? null : normalizePackLabel(row['packLabel'])
     db.insert(providerPurchasePrices).values({
       providerId,
       productKey,
@@ -73,13 +84,15 @@ export async function pullProviderPurchasePrices(
       costUnit,
       unitCost,
       packContents,
+      packKg,
+      packLabel,
       weighMode,
       notForSale,
       updatedAt,
       syncedAt: now,
     }).onConflictDoUpdate({
       target: [providerPurchasePrices.providerId, providerPurchasePrices.productKey],
-      set: { name: name.slice(0, 80), costUnit, unitCost, packContents, weighMode, notForSale, updatedAt, syncedAt: now },
+      set: { name: name.slice(0, 80), costUnit, unitCost, packContents, packKg, packLabel, weighMode, notForSale, updatedAt, syncedAt: now },
     }).run()
   }
 }
@@ -106,6 +119,8 @@ export async function pushUnsyncedProviderPurchasePrices(tenantId: string): Prom
         costUnit: string
         unitCost: number
         packContents: number | null
+        packKg: number | null
+        packLabel: string | null
         weighMode: string | null
         notForSale: boolean
         updatedAt: string
@@ -116,6 +131,8 @@ export async function pushUnsyncedProviderPurchasePrices(tenantId: string): Prom
           costUnit: row.costUnit,
           unitCost: row.unitCost,
           packContents: row.packContents,
+          packKg: row.packKg,
+          packLabel: row.packLabel,
           weighMode: row.weighMode,
           notForSale: row.notForSale,
           updatedAt: row.updatedAt,
@@ -164,6 +181,8 @@ export function localPurchasePrices(providerId: string): PurchasePriceRow[] {
       costUnit: r.costUnit,
       unitCost: r.unitCost,
       packContents: r.packContents,
+      packKg: normalizePackKg(r.packKg),
+      packLabel: normalizePackLabel(r.packLabel),
       weighMode: coerceMerchWeighMode(r.weighMode),
       notForSale: r.notForSale,
       updatedAt: r.updatedAt,
@@ -195,6 +214,10 @@ export function applyPurchasePrices(
       costUnit: MerchCostUnit | null
       unitCost: number
       packContents?: number | null
+      /** Kilos que trae cada envase (bolsa de 5 kg). */
+      packKg?: number | null
+      /** Nombre del envase (bolsa, caja, cajón). */
+      packLabel?: string | null
       weighMode?: MerchWeighMode | null
       /** «No se vende»: la próxima visita lo ofrece así, sin pasar por el catálogo. */
       notForSale?: boolean
@@ -211,12 +234,17 @@ export function applyPurchasePrices(
       eq(providerPurchasePrices.productKey, line.productKey),
     )).get()
     const packContents = line.packContents != null && line.packContents > 0 ? Math.round(line.packContents) : null
+    const packKg = normalizePackKg(line.packKg)
+    const packLabel = normalizePackLabel(line.packLabel)
     const weighMode = coerceMerchWeighMode(line.weighMode)
     const notForSale = line.notForSale === true
     const previous = existing ? roundPurchaseUnitCost(existing.unitCost) : null
     const shapeChanged = existing != null && (
       existing.costUnit !== line.costUnit
       || (existing.packContents ?? null) !== packContents
+      || normalizePackKg(existing.packKg) !== packKg
+      // Lo recordado antes de guardar el nombre no lo tenía: anotarlo no es un cambio.
+      || (existing.packLabel != null && packLabel != null && !samePackLabel(existing.packLabel, packLabel))
       || coerceMerchWeighMode(existing.weighMode) !== weighMode
     )
     const priceChanged = previous != null && previous !== unitCost
@@ -228,6 +256,8 @@ export function applyPurchasePrices(
       costUnit: line.costUnit,
       unitCost,
       packContents,
+      packKg,
+      packLabel,
       weighMode,
       notForSale,
       updatedAt: opts.now,
@@ -239,6 +269,8 @@ export function applyPurchasePrices(
         costUnit: line.costUnit,
         unitCost,
         packContents,
+        packKg,
+        packLabel,
         weighMode,
         notForSale,
         updatedAt: opts.now,

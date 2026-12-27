@@ -46,6 +46,8 @@ export function usePurchaseMemory(providerId: string | null): PurchaseMemoryMap 
           unitCost: row.unitCost,
           costUnit: row.costUnit,
           packContents: row.packContents ?? null,
+          packKg: row.packKg ?? null,
+          packLabel: row.packLabel ?? null,
           weighMode: row.weighMode ?? null,
           name: row.name,
           notForSale: row.notForSale,

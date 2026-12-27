@@ -3,13 +3,18 @@
  * Hechos de renglón + costo de compra. No aplica perfiles de stock.
  */
 import {
+  DEFAULT_PACK_LABEL,
   MERCH_INTAKE_MAX_LINES,
   MERCH_INTAKE_MAX_WEIGHTS,
   MERCH_INTAKE_NAME_MAX,
   MERCH_INTAKE_QUANTITY_MAX,
   computeMerchLineFacts,
   formatKg3,
+  formatPackQuantity,
   merchNameKey,
+  normalizePackKg,
+  normalizePackLabel,
+  packLabelPlural,
   roundPurchaseUnitCost,
   snapshotFromFacts,
   type MerchIntakeLineSnapshot,
@@ -49,7 +54,31 @@ export const DELANTERO_VISIT_NAME = 'Delantero'
 export const CHICKEN_VISIT_NAME = 'Pollo'
 
 export const DEFAULT_MAPLE_PACK_CONTENTS = 12
-export const DEFAULT_MAPLE_PACK_LABEL = 'Cajón'
+export const DEFAULT_MAPLE_PACK_LABEL = DEFAULT_PACK_LABEL
+
+/** Envases que la visita ofrece. Otro nombre (del catálogo o recordado) también vale. */
+export const VISIT_PACK_LABELS = ['Cajón', 'Bolsa', 'Caja', 'Paquete'] as const
+
+/** Nombre del envase de un renglón: el anotado o «Cajón». */
+export function visitPackLabel(label: string | null | undefined): string {
+  return normalizePackLabel(label) ?? DEFAULT_PACK_LABEL
+}
+
+/** «bolsa», en minúscula, para leer dentro de una frase. */
+export function packLabelSingular(label: string | null | undefined): string {
+  return visitPackLabel(label).toLowerCase()
+}
+
+/** Mismo envase aunque cambien mayúsculas o tildes: «Cajón» y «cajon» son iguales. */
+export function samePackLabel(a: string | null | undefined, b: string | null | undefined): boolean {
+  return merchNameKey(visitPackLabel(a)) === merchNameKey(visitPackLabel(b))
+}
+
+/** «cuántos cajones», «cuántas bolsas». */
+function howManyPacks(label: string | null | undefined): string {
+  const singular = packLabelSingular(label)
+  return `${/^\S*a(\s|$)/.test(singular) ? 'cuántas' : 'cuántos'} ${packLabelPlural(singular)}`
+}
 
 export function coerceMerchCostUnit(value: unknown): MerchCostUnit | null {
   return value === 'kg' || value === 'unit' || value === 'pack' ? value : null
@@ -77,18 +106,25 @@ export function coerceMerchVisitKind(value: unknown): MerchVisitKind | null {
   return value === 'catalog' || value === 'media_res' || value === 'chicken' ? value : null
 }
 
-export function formatMerchCostUnit(unit: MerchCostUnit): string {
+export function formatMerchCostUnit(unit: MerchCostUnit, packLabel?: string | null): string {
   if (unit === 'kg') return '$/kg'
-  if (unit === 'pack') return '$/cajón'
+  if (unit === 'pack') return `$/${packLabelSingular(packLabel)}`
   return '$/u'
 }
 
 export function formatPackCountLabel(count: number, packLabel: string | null | undefined): string {
-  const raw = (packLabel && packLabel.trim()) || DEFAULT_MAPLE_PACK_LABEL
-  const lower = raw.toLowerCase()
-  if (count === 1) return `1 ${lower}`
-  if (lower === 'cajón' || lower === 'cajon') return `${count} cajones`
-  return `${count} ${lower}`
+  return formatPackQuantity(count, visitPackLabel(packLabel))
+}
+
+/** «3 bolsas × 5 kg = 15 kg». Null si falta la cantidad o los kilos. */
+export function formatPackKgTotal(
+  packCount: number | null | undefined,
+  packKg: number | null | undefined,
+  packLabel: string | null | undefined,
+): string | null {
+  const kg = normalizePackKg(packKg)
+  if (packCount == null || !Number.isInteger(packCount) || packCount <= 0 || kg == null) return null
+  return `${formatPackCountLabel(packCount, packLabel)} × ${formatKg3(kg)} = ${formatKg3(packCount * kg)}`
 }
 
 /** Cantidad de caja para el comprobante: producto aparte; acá unidades y/o kg. */
@@ -178,6 +214,8 @@ export interface MerchVisitLineDraft {
   unitCost: number
   /** Si está, pisa la inferencia (pollo: pack + kilos por cajón). */
   costUnit?: MerchCostUnit | null
+  /** Kilos que trae cada envase. Sin pesar, los kilos del renglón son envases × estos kilos. */
+  packKg?: number | null
   /** each = un kilo por cajón. total = un solo kilo. null = maple sin pesar, o histórico. */
   weighMode?: MerchWeighMode | null
   /** Por pieza con precio y sin rol: arranca como costo informado. */
@@ -211,6 +249,10 @@ export interface PurchaseMemory {
   costUnit: MerchCostUnit
   packContents: number | null
   weighMode: MerchWeighMode | null
+  /** Kilos que trae cada envase (bolsa de 5 kg). Ausente o null si no se anotó. */
+  packKg?: number | null
+  /** Nombre del envase (bolsa, caja, cajón). Ausente o null en lo recordado antes de guardarlo. */
+  packLabel?: string | null
   /** Nombre como se anotó la última vez. */
   name?: string
   /** Se compró como «No se vende»: la próxima visita lo ofrece así. */
@@ -223,7 +265,13 @@ export interface PurchaseRecallChange {
   price: { previous: number; next: number } | null
   costUnit: { previous: MerchCostUnit; next: MerchCostUnit } | null
   packContents: { previous: number | null; next: number | null } | null
+  packKg: { previous: number | null; next: number | null } | null
+  packLabel: { previous: string; next: string } | null
   weighMode: { previous: MerchWeighMode | null; next: MerchWeighMode | null } | null
+  /** Envase de ahora, para nombrarlo en el aviso («1 bolsa = 5 kg»). */
+  label: string
+  /** Envase recordado. */
+  previousLabel: string
   /** El mismo producto está más de una vez: el recuerdo guarda una sola forma. */
   duplicate: boolean
 }
@@ -236,6 +284,8 @@ export function purchaseRecallChanges(
     costUnit: MerchCostUnit | null
     packContents: number | null
     weighMode: MerchWeighMode | null
+    packKg?: number | null
+    packLabel?: string | null
   }>,
   memory: Record<string, PurchaseMemory>,
 ): PurchaseRecallChange[] {
@@ -263,29 +313,43 @@ export function purchaseRecallChanges(
     const prevWeigh = previous.weighMode ?? null
     const nextWeigh = line.weighMode ?? null
     const weighMode = prevWeigh !== nextWeigh ? { previous: prevWeigh, next: nextWeigh } : null
-    if (!price && !costUnit && !packContents && !weighMode && !duplicate) continue
+    const packs = line.costUnit === 'pack'
+    const prevKg = normalizePackKg(previous.packKg)
+    const nextKg = normalizePackKg(line.packKg)
+    const packKg = packs && prevKg !== nextKg ? { previous: prevKg, next: nextKg } : null
+    // Un recuerdo viejo no guardaba el nombre del envase: anotarlo no es un cambio que preguntar.
+    const prevLabel = normalizePackLabel(previous.packLabel)
+    const nextLabel = normalizePackLabel(line.packLabel)
+    const packLabel = packs && prevLabel && nextLabel && !samePackLabel(prevLabel, nextLabel)
+      ? { previous: prevLabel, next: nextLabel }
+      : null
+    if (!price && !costUnit && !packContents && !packKg && !packLabel && !weighMode && !duplicate) continue
     out.push({
       productKey: line.productKey,
       name: line.name,
       price,
       costUnit,
       packContents,
+      packKg,
+      packLabel,
       weighMode,
+      label: visitPackLabel(nextLabel ?? prevLabel),
+      previousLabel: visitPackLabel(prevLabel ?? nextLabel),
       duplicate,
     })
   }
   return out
 }
 
-export function formatWeighMode(mode: MerchWeighMode | null): string {
-  if (mode === 'each') return 'cada cajón'
+export function formatWeighMode(mode: MerchWeighMode | null, packLabel?: string | null): string {
+  if (mode === 'each') return `cada ${packLabelSingular(packLabel)}`
   if (mode === 'total') return 'peso total'
   return 'sin pesar'
 }
 
-export function formatRecallCostUnit(unit: MerchCostUnit): string {
+export function formatRecallCostUnit(unit: MerchCostUnit, packLabel?: string | null): string {
   if (unit === 'kg') return 'kilo'
-  if (unit === 'pack') return 'cajón'
+  if (unit === 'pack') return packLabelSingular(packLabel)
   return 'unidad'
 }
 
@@ -350,14 +414,21 @@ export function resolveMerchVisitLine(
   const notForSale = draft.notForSale === true
 
   if (costUnitHint === 'pack') {
+    const packLabel = visitPackLabel(draft.purchasePackLabel)
     const packs = draft.packCount
     if (packs == null || !Number.isInteger(packs) || packs <= 0 || packs > MERCH_INTAKE_QUANTITY_MAX) {
-      return { ok: false, error: `Indicá cuántos cajones de ${name}.` }
+      return { ok: false, error: `Indicá ${howManyPacks(packLabel)} de ${name}.` }
     }
     if (unitCost <= 0) {
-      return { ok: false, error: `Indicá el precio por cajón de ${name}.` }
+      return { ok: false, error: `Indicá el precio por ${packLabelSingular(packLabel)} de ${name}.` }
     }
-    const packLabel = draft.purchasePackLabel || DEFAULT_MAPLE_PACK_LABEL
+    const packKg = normalizePackKg(draft.packKg)
+    if (draft.packKg != null && packKg == null) {
+      return { ok: false, error: `Revisá los kilos de cada ${packLabelSingular(packLabel)} de ${name}.` }
+    }
+    // Con kilos por envase no corren las unidades por envase: es una cosa o la otra.
+    const unitsPerPack = packKg == null && packContents != null && packContents > 0 ? packContents : null
+    // El precio es por envase: los kilos nunca entran en la cuenta de la plata.
     const costTotal = lineCostTotal('pack', unitCost, packs)
     if (weighMode === 'total') {
       if (weights.length !== 1) {
@@ -385,7 +456,8 @@ export function resolveMerchVisitLine(
           unitCost,
           costTotal,
           packCount: packs,
-          packContents: packContents != null && packContents > 0 ? packContents : null,
+          packContents: unitsPerPack,
+          packKg,
           weightsKg: [kg],
           weighMode: 'total',
           moneyRole: 'payable',
@@ -395,7 +467,7 @@ export function resolveMerchVisitLine(
     }
     if (weighMode === 'each' || weights.length > 0) {
       if (weights.length !== packs) {
-        return { ok: false, error: 'Cada cajón necesita su kilo.' }
+        return { ok: false, error: `Cada ${packLabelSingular(packLabel)} necesita su kilo.` }
       }
       const factsOk = computeMerchLineFacts({ template: 'pieces_weight', weightsKg: weights })
       if (!factsOk.ok) return factsOk
@@ -417,12 +489,17 @@ export function resolveMerchVisitLine(
           unitCost,
           costTotal,
           packCount: packs,
-          packContents: packContents != null && packContents > 0 ? packContents : null,
+          packContents: unitsPerPack,
+          packKg,
           weighMode: 'each',
           moneyRole: 'payable',
           notForSale,
         },
       }
+    }
+    const kg = packKg != null ? roundKg(packs * packKg) : null
+    if (kg != null && kg > MERCH_INTAKE_QUANTITY_MAX) {
+      return { ok: false, error: `Revisá los kilos de ${name}.` }
     }
     const line = snapshotFromFacts({
       id: opts.id,
@@ -433,12 +510,12 @@ export function resolveMerchVisitLine(
       packLabel,
     }, {
       count: packs,
-      packContents: packContents != null && packContents > 0 ? packContents : null,
+      packContents: unitsPerPack,
       packTareKg: 0,
       hasIce: false,
-      grossKg: null,
-      netKg: null,
-      unitCount: packContents != null && packContents > 0 ? packs * packContents : null,
+      grossKg: kg,
+      netKg: kg,
+      unitCount: unitsPerPack != null ? packs * unitsPerPack : null,
       kgPerUnit: null,
       weightsKg: [],
     })
@@ -452,6 +529,7 @@ export function resolveMerchVisitLine(
         unitCost,
         costTotal,
         packCount: packs,
+        packKg,
         weighMode: null,
         moneyRole: 'payable',
         notForSale,
@@ -462,7 +540,7 @@ export function resolveMerchVisitLine(
   if (usePack) {
     const packs = draft.packCount
     if (packs == null || !Number.isInteger(packs) || packs <= 0 || packs > MERCH_INTAKE_QUANTITY_MAX) {
-      return { ok: false, error: `Indicá cuántos ${(draft.purchasePackLabel || 'cajón').toLowerCase()}s de ${name}.` }
+      return { ok: false, error: `Indicá ${howManyPacks(draft.purchasePackLabel)} de ${name}.` }
     }
     const unitCount = packs * packContents
     const line = snapshotFromFacts({
@@ -660,6 +738,8 @@ export interface MerchVisitFormLine {
   weighMode: MerchWeighMode | null
   moneyRole: MerchMoneyRole | null
   notForSale: boolean
+  /** Kilos que trae cada envase, como se tipearon. Vacío si no se anotó. */
+  packKgRaw: string
 }
 
 export function emptyMerchVisitFormLine(partial?: Partial<MerchVisitFormLine>): MerchVisitFormLine {
@@ -681,8 +761,22 @@ export function emptyMerchVisitFormLine(partial?: Partial<MerchVisitFormLine>): 
     weighMode: null,
     moneyRole: null,
     notForSale: false,
+    packKgRaw: '',
     ...partial,
   }
+}
+
+/**
+ * El renglón admite «Kilos de cada bolsa». Con un kilo por envase ya se sabe cuánto trae
+ * cada uno, y el cajón con peso total (el pollo) se carga como siempre.
+ */
+export function formLineTakesPackKg(
+  line: Pick<MerchVisitFormLine, 'costUnit' | 'weighMode' | 'weighPieces' | 'purchasePackLabel'>,
+): boolean {
+  if (line.costUnit !== 'pack') return false
+  const weighMode = line.weighMode ?? (line.weighPieces ? 'each' : null)
+  if (weighMode === 'each') return false
+  return weighMode == null || !samePackLabel(line.purchasePackLabel, DEFAULT_PACK_LABEL)
 }
 
 export function emptyMediaResFormLine(): MerchVisitFormLine {
@@ -804,7 +898,7 @@ export function merchFormLineToDraft(line: MerchVisitFormLine): MerchVisitLineDr
   } else if (parsedCost == null || parsedCost <= 0) {
     return {
       error: costUnit === 'pack'
-        ? `Indicá el precio por cajón de ${name}.`
+        ? `Indicá el precio por ${packLabelSingular(line.purchasePackLabel)} de ${name}.`
         : `Indicá el precio de compra de ${name}.`,
     }
   }
@@ -818,7 +912,7 @@ export function merchFormLineToDraft(line: MerchVisitFormLine): MerchVisitLineDr
   } else if (costUnit === 'pack' && weighMode === 'each') {
     const packs = parsePesosRaw(line.packCountRaw)
     if (packs != null && packs > 0 && weightsKg.length !== packs) {
-      return { error: 'Cada cajón necesita su kilo.' }
+      return { error: `Cada ${packLabelSingular(line.purchasePackLabel)} necesita su kilo.` }
     }
   } else if (isPieces) {
     const pieces = parsePesosRaw(line.countRaw)
@@ -841,6 +935,7 @@ export function merchFormLineToDraft(line: MerchVisitFormLine): MerchVisitLineDr
     weightsKg,
     unitCost: pieceLump ? 0 : unitCost,
     costUnit,
+    packKg: formLineTakesPackKg(line) ? parseKgRaw(line.packKgRaw ?? '') : null,
     weighMode,
     moneyRole: pieceLump
       ? (deliveryPaid != null && deliveryPaid > 0 ? 'informed' : 'none')
@@ -897,6 +992,7 @@ export function parseMerchVisitFormLines(raw: string | null | undefined): MerchV
         weighMode: coerceMerchWeighMode(r['weighMode']),
         moneyRole: coerceMerchMoneyRole(r['moneyRole']),
         notForSale: r['notForSale'] === true,
+        packKgRaw: typeof r['packKgRaw'] === 'string' ? r['packKgRaw'] : '',
       })
     }
     return lines.slice(0, MERCH_INTAKE_MAX_LINES)

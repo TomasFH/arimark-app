@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { eq } from 'drizzle-orm'
 import { createInMemoryDb } from '../../db/__tests__/helpers/inMemoryDb'
 import {
   stores,
@@ -80,7 +81,7 @@ import { getDb } from '../../db/client'
 import { getActiveSession } from '../../activeSession'
 import { pullMerchandiseIntakesForStoreWeek } from '../../licensing/merchIntakeSync'
 import { isFirebaseAvailable } from '../../licensing/firebase'
-import { mondayWeekRange } from '@carniceria/shared'
+import { formatMerchVisitQty, mondayWeekRange, type MerchIntakeLineSnapshot, type MerchVisitFormLine } from '@carniceria/shared'
 import { registerMerchIntakeHandlers } from '../merchIntake.handler'
 
 type HandlerFn = (_event: unknown, payload?: unknown) => unknown
@@ -424,6 +425,59 @@ describe('merchIntake.handler visita', () => {
     expect(line?.costTotal).toBe(18_000)
     expect(db.select().from(expenses).all()).toHaveLength(1)
     expect(db.select().from(providerDebtEvents).all()[0]?.type).toBe('debt')
+  })
+
+  it('3 bolsas de 5 kg: guarda 15 kg, cobra por bolsa y recuerda el envase', async () => {
+    const patitas = {
+      productId: null,
+      name: 'Patitas de pollo',
+      catalogUnit: 'unit' as const,
+      purchasePackLabel: 'Bolsa',
+      purchasePackContents: null,
+      kg: null,
+      packCount: 3,
+      count: null,
+      weightsKg: [],
+      unitCost: 12_000,
+      costUnit: 'pack' as const,
+      packKg: 5,
+    }
+    const result = getHandler('ipc:confirm-merch-visit')(null, {
+      lines: [patitas], provider: 'Guido', visitKind: 'catalog', amount: 36_000, acceptPriceUpdates: true,
+    }) as { ok: boolean }
+    expect(result.ok).toBe(true)
+    const line = db.select().from(merchandiseIntakeLines).all()[0]!
+    expect(line).toMatchObject({ packCount: 3, packKg: 5, netKg: 15, packLabel: 'Bolsa', costTotal: 36_000 })
+    expect(db.select().from(expenses).all()[0]?.amount).toBe(36_000)
+    // Si no estaba en el catálogo, se crea por kilo.
+    expect(db.select().from(products).where(eq(products.id, line.productId!)).get()?.unit).toBe('kg')
+
+    const providerId = db.select().from(merchandiseIntakes).all()[0]!.providerId!
+    const prices = await getHandler('ipc:get-provider-purchase-prices')(null, { providerId }) as {
+      ok: boolean; data: Array<Record<string, unknown>>
+    }
+    expect(prices.data[0]).toMatchObject({ costUnit: 'pack', unitCost: 12_000, packKg: 5, packLabel: 'Bolsa', packContents: null })
+
+    const week = await getHandler('ipc:list-merch-week')(null, { weekOffset: 0, storeIdFilter: 'store-001' }) as {
+      data: { providers: Array<{ deliveries: Array<{ lines: MerchIntakeLineSnapshot[] }> }> }
+    }
+    expect(formatMerchVisitQty(week.data.providers[0]!.deliveries[0]!.lines[0]!)).toBe('3 bolsas · 15 kg')
+  })
+
+  it('rechaza kilos por envase en cero o negativos', () => {
+    const result = getHandler('ipc:confirm-merch-visit')(null, {
+      lines: [{ ...MAPLE_LINE, costUnit: 'pack', packKg: 0 }], provider: 'Guido', amount: 0, acceptPriceUpdates: true,
+    }) as { ok: boolean; code?: string }
+    expect(result).toMatchObject({ ok: false, code: 'INVALID_PAYLOAD' })
+  })
+
+  it('el borrador guarda los kilos por envase', () => {
+    const saved = getHandler('ipc:save-merch-visit-draft')(null, {
+      provider: 'Guido', lines: [{ ...FORM_LINE, purchasePackLabel: 'Bolsa', packKgRaw: '2,5' }],
+    }) as { ok: boolean }
+    expect(saved.ok).toBe(true)
+    const draft = getHandler('ipc:get-merch-visit-draft')(null) as { data: { lines: MerchVisitFormLine[] } }
+    expect(draft.data.lines[0]).toMatchObject({ purchasePackLabel: 'Bolsa', packKgRaw: '2,5' })
   })
 
   it('persiste intake_kind del proveedor al confirmar', () => {

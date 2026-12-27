@@ -98,6 +98,8 @@ export const visitLineDraftSchema = z.object({
   weightsKg: z.array(z.number().positive().max(MERCH_INTAKE_QUANTITY_MAX)).max(MERCH_INTAKE_MAX_WEIGHTS),
   unitCost: z.number().finite().nonnegative(),
   costUnit: z.enum(['kg', 'unit', 'pack']).nullable().optional(),
+  /** Kilos que trae cada envase (bolsa de 5 kg). */
+  packKg: z.number().positive().max(MERCH_INTAKE_QUANTITY_MAX).nullable().optional(),
   weighMode: z.enum(['each', 'total']).nullable().optional(),
   moneyRole: z.enum(['payable', 'informed', 'none']).nullable().optional(),
   deliveryPaid: z.number().int().nonnegative().nullable().optional(),
@@ -122,6 +124,7 @@ const formLineSchema = z.object({
   weighMode: z.enum(['each', 'total']).nullable().optional(),
   moneyRole: z.enum(['payable', 'informed', 'none']).nullable().optional(),
   notForSale: z.boolean().optional(),
+  packKgRaw: z.string().max(32).optional(),
 })
 
 const saveDraftSchema = z.object({
@@ -260,6 +263,8 @@ function namesById(db: ReturnType<typeof getDb>, ids: string[]): Map<string, str
 }
 
 function saleUnitForLine(line: MerchIntakeLineSnapshot): 'kg' | 'unit' {
+  // Un envase anotado con sus kilos (bolsa de 5 kg) es algo que se vende por kilo.
+  if (line.costUnit === 'pack' && line.packKg != null) return 'kg'
   if (line.costUnit === 'unit' || line.costUnit === 'pack') return 'unit'
   if (line.costUnit === 'kg' || line.template === 'weight' || line.template === 'pieces_weight') return 'kg'
   return 'unit'
@@ -339,6 +344,8 @@ export function purchaseMemoryLines(lines: MerchIntakeLineSnapshot[]) {
       costUnit: l.costUnit,
       unitCost: l.unitCost,
       packContents: l.costUnit === 'pack' ? l.packContents : null,
+      packKg: l.costUnit === 'pack' ? l.packKg : null,
+      packLabel: l.costUnit === 'pack' ? l.packLabel : null,
       weighMode: l.weighMode,
       notForSale: l.notForSale,
     })
@@ -879,6 +886,8 @@ export function registerMerchIntakeHandlers(): void {
     costUnit: 'kg' | 'unit' | 'pack'
     unitCost: number
     packContents: number | null
+    packKg: number | null
+    packLabel: string | null
     weighMode: 'each' | 'total' | null
   }>>> => {
     const parsed = getPricesSchema.safeParse(payload)
@@ -902,6 +911,8 @@ export function registerMerchIntakeHandlers(): void {
           costUnit: r.costUnit,
           unitCost: r.unitCost,
           packContents: r.packContents,
+          packKg: r.packKg,
+          packLabel: r.packLabel,
           weighMode: r.weighMode,
           notForSale: r.notForSale,
         })),

@@ -6,17 +6,24 @@ import {
   emptyChickenFormLine,
   emptyMediaResFormLine,
   emptyMerchVisitFormLine,
+  formatMerchCostUnit,
   formatMerchVisitQty,
+  formatPackKgTotal,
+  formatRecallCostUnit,
+  formatWeighMode,
   formatPurchaseUnitCostInput,
   lineCostTotal,
   merchFormLineToDraft,
   merchProductKey,
   merchVisitReceiptItems,
   merchVisitTotal,
+  parseMerchVisitFormLines,
   purchasePriceChanges,
   purchaseRecallChanges,
   resolveMerchVisitLine,
+  type MerchVisitFormLine,
 } from '../merchVisit'
+import { merchLineToFirestore, packLabelPlural, parseMerchLineSnapshot, type MerchIntakeLineSnapshot } from '../merchIntake'
 
 describe('merchVisit', () => {
   it('bondiola: kilos × último costo', () => {
@@ -428,7 +435,11 @@ describe('merchVisit', () => {
       price: null,
       costUnit: { previous: 'unit', next: 'pack' },
       packContents: { previous: null, next: 12 },
+      packKg: null,
+      packLabel: null,
       weighMode: null,
+      label: 'Cajón',
+      previousLabel: 'Cajón',
       duplicate: false,
     }])
     expect(purchaseRecallChanges([
@@ -483,5 +494,133 @@ describe('merchVisit', () => {
     expect(perKg.ok).toBe(true)
     if (!perKg.ok) return
     expect(perKg.line.costTotal).toBe(200_000)
+  })
+})
+
+describe('envases con kilos (bolsas de patitas)', () => {
+  /** Guido trae 3 bolsas de patitas de 5 kg, a $12.000 la bolsa. */
+  function patitas(partial: Partial<MerchVisitFormLine> = {}): MerchVisitFormLine {
+    return emptyMerchVisitFormLine({
+      productId: 'prod-patitas',
+      name: 'Patitas de pollo',
+      catalogUnit: 'unit',
+      costUnit: 'pack',
+      purchasePackLabel: 'Bolsa',
+      packCountRaw: '3',
+      packKgRaw: '5',
+      unitCostRaw: '12.000,00',
+      moneyRole: 'payable',
+      ...partial,
+    })
+  }
+
+  function resolved(line: MerchVisitFormLine): MerchIntakeLineSnapshot {
+    const draft = merchFormLineToDraft(line)
+    if ('error' in draft) throw new Error(draft.error)
+    const result = resolveMerchVisitLine(draft, { id: 'l1', sortOrder: 0 })
+    if (!result.ok) throw new Error(result.error)
+    return result.line
+  }
+
+  it('3 bolsas × 5 kg = 15 kg, y se paga por bolsa, no por kilo', () => {
+    const line = resolved(patitas())
+    expect(line).toMatchObject({
+      packCount: 3, count: 3, packKg: 5, netKg: 15, packLabel: 'Bolsa',
+      costUnit: 'pack', unitCost: 12_000, costTotal: 36_000, unitCount: null, weighMode: null, weightsKg: [],
+    })
+    expect(formatMerchVisitQty(line)).toBe('3 bolsas · 15 kg')
+    expect(formatPackKgTotal(3, 5, 'Bolsa')).toBe('3 bolsas × 5 kg = 15 kg')
+  })
+
+  it('admite 2,5 kg por bolsa', () => {
+    const line = resolved(patitas({ packKgRaw: '2,5' }))
+    expect(line).toMatchObject({ packKg: 2.5, netKg: 7.5, costTotal: 36_000 })
+    expect(formatPackKgTotal(3, 2.5, 'Bolsa')).toBe('3 bolsas × 2,5 kg = 7,5 kg')
+    // Suma sin restos de coma flotante.
+    expect(resolved(patitas({ packKgRaw: '0,1' })).netKg).toBe(0.3)
+  })
+
+  it('el peso total pisa la cuenta de los kilos y no toca la plata', () => {
+    const line = resolved(patitas({ weighMode: 'total', weightRaws: ['14,8'] }))
+    expect(line).toMatchObject({ netKg: 14.8, packKg: 5, packCount: 3, costTotal: 36_000 })
+    expect(formatMerchVisitQty(line)).toBe('3 bolsas · peso total 14,8 kg')
+  })
+
+  it('sin los kilos se guarda igual, sin inventar kilos', () => {
+    const line = resolved(patitas({ packKgRaw: '' }))
+    expect(line).toMatchObject({ packKg: null, netKg: null, packCount: 3, costTotal: 36_000 })
+    expect(formatMerchVisitQty(line)).toBe('3 bolsas')
+    expect(formatPackKgTotal(3, null, 'Bolsa')).toBeNull()
+  })
+
+  it('rechaza kilos por envase imposibles y nombra el envase', () => {
+    const draft = merchFormLineToDraft(patitas())
+    if ('error' in draft) throw new Error(draft.error)
+    expect(resolveMerchVisitLine({ ...draft, packKg: -1 }, { id: 'l', sortOrder: 0 }))
+      .toEqual({ ok: false, error: 'Revisá los kilos de cada bolsa de Patitas de pollo.' })
+    expect(resolveMerchVisitLine({ ...draft, packCount: null }, { id: 'l', sortOrder: 0 }))
+      .toEqual({ ok: false, error: 'Indicá cuántas bolsas de Patitas de pollo.' })
+    expect(resolveMerchVisitLine({ ...draft, packCount: null, purchasePackLabel: null }, { id: 'l', sortOrder: 0 }))
+      .toEqual({ ok: false, error: 'Indicá cuántos cajones de Patitas de pollo.' })
+    expect(merchFormLineToDraft(patitas({ unitCostRaw: '' })))
+      .toEqual({ error: 'Indicá el precio por bolsa de Patitas de pollo.' })
+  })
+
+  it('paquete de bolsas para clientes: sigue por unidades', () => {
+    const line = resolved(patitas({
+      productId: 'bolsa-blanca', name: 'Bolsa blanca', purchasePackLabel: 'Paquete', purchasePackContents: 100, packKgRaw: '',
+    }))
+    expect(line).toMatchObject({ packCount: 3, packContents: 100, unitCount: 300, packKg: null, netKg: null, costTotal: 36_000 })
+    expect(formatMerchVisitQty(line)).toBe('3 paquetes')
+  })
+
+  it('el pollo en cajones pesado no toma kilos por envase', () => {
+    const pollo = { name: 'Pollo', productId: null, purchasePackLabel: 'Cajón', packCountRaw: '2', packKgRaw: '20' }
+    const each = resolved(patitas({ ...pollo, weighMode: 'each', weightRaws: ['18,5', '19'] }))
+    expect(each).toMatchObject({ template: 'pieces_weight', packKg: null, netKg: 37.5, weightsKg: [18.5, 19], costTotal: 24_000 })
+    expect(formatMerchVisitQty(each)).toBe('2 cajones · 18,5 kg · 19 kg')
+    const total = resolved(patitas({ ...pollo, weighMode: 'total', weightRaws: ['37,5'] }))
+    expect(total).toMatchObject({ template: 'weight', packKg: null, netKg: 37.5, costTotal: 24_000 })
+    expect(formatMerchVisitQty(total)).toBe('2 cajones · peso total 37,5 kg')
+  })
+
+  it('pregunta si cambiaron los kilos o el envase, y no si es la primera vez que se anota el nombre', () => {
+    const now = {
+      productKey: 'p:patitas', name: 'Patitas', unitCost: 12_000, costUnit: 'pack' as const,
+      packContents: null, weighMode: null, packKg: 5, packLabel: 'Bolsa',
+    }
+    const memory = { unitCost: 12_000, costUnit: 'pack' as const, packContents: null, weighMode: null }
+    expect(purchaseRecallChanges([now], { 'p:patitas': { ...memory, packKg: 5, packLabel: 'bolsa' } })).toEqual([])
+    expect(purchaseRecallChanges([now], { 'p:patitas': { ...memory, packKg: 5 } })).toEqual([])
+    expect(purchaseRecallChanges([now], { 'p:patitas': { ...memory, packKg: 4, packLabel: 'Caja' } })[0]).toMatchObject({
+      price: null, packKg: { previous: 4, next: 5 }, packLabel: { previous: 'Caja', next: 'Bolsa' }, label: 'Bolsa', previousLabel: 'Caja',
+    })
+    // Lo que quedó de Guido: «por unidad», sin kilos.
+    expect(purchaseRecallChanges([now], { 'p:patitas': { ...memory, costUnit: 'unit' } })[0]).toMatchObject({
+      costUnit: { previous: 'unit', next: 'pack' }, packKg: { previous: null, next: 5 }, packLabel: null, label: 'Bolsa',
+    })
+  })
+
+  it('va y vuelve de la nube, y un renglón viejo sin el campo se lee igual', () => {
+    const line = resolved(patitas({ packKgRaw: '2,5' }))
+    const cloud = merchLineToFirestore(line)
+    expect(cloud['packKg']).toBe(2.5)
+    expect(parseMerchLineSnapshot(cloud, 0, 'v1')).toEqual(line)
+    const { packKg: _packKg, ...old } = cloud
+    expect(parseMerchLineSnapshot(old, 0, 'v1')).toEqual({ ...line, packKg: null })
+  })
+
+  it('un borrador guardado antes de los kilos por envase se abre igual', () => {
+    const { packKgRaw: _packKgRaw, ...old } = patitas()
+    expect(parseMerchVisitFormLines(JSON.stringify([old]))[0]?.packKgRaw).toBe('')
+    expect(parseMerchVisitFormLines(JSON.stringify([patitas()]))[0]?.packKgRaw).toBe('5')
+  })
+
+  it('los textos usan el nombre del envase, y sin nombre siguen diciendo cajón', () => {
+    expect([formatMerchCostUnit('pack'), formatMerchCostUnit('pack', 'Bolsa')]).toEqual(['$/cajón', '$/bolsa'])
+    expect([formatRecallCostUnit('pack'), formatRecallCostUnit('pack', 'Caja')]).toEqual(['cajón', 'caja'])
+    expect([formatWeighMode('each'), formatWeighMode('each', 'Bolsa')]).toEqual(['cada cajón', 'cada bolsa'])
+    expect(['Cajón', 'Bolsa', 'Caja', 'Paquete', 'Maple', 'Cajón de 12'].map(packLabelPlural))
+      .toEqual(['cajones', 'bolsas', 'cajas', 'paquetes', 'maples', 'cajones de 12'])
   })
 })

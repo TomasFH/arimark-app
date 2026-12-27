@@ -257,6 +257,7 @@ describe('syncPayloads', () => {
         unitCost: 2200,
         costTotal: 396000,
         packCount: null,
+        packKg: null,
         weighMode: null,
         moneyRole: 'payable' as const,
         notForSale: false,

@@ -6,6 +6,7 @@ import { getDb } from '../db/client'
 import { merchandiseIntakeLines, merchandiseIntakeRubros } from '../db/schema'
 import {
   FACTORY_MERCH_RUBROS,
+  normalizePackKg,
   parseMerchWeightsJson,
   serializeMerchWeightsJson,
   type MerchIntakeLineSnapshot,
@@ -52,6 +53,7 @@ export function merchDbLineToSnapshot(row: {
   unitCost?: number | null
   costTotal?: number | null
   packCount?: number | null
+  packKg?: number | null
   weighMode?: string | null
   moneyRole?: string | null
   notForSale?: boolean | null
@@ -78,6 +80,7 @@ export function merchDbLineToSnapshot(row: {
     unitCost: row.unitCost ?? 0,
     costTotal: row.costTotal ?? 0,
     packCount: row.packCount ?? null,
+    packKg: normalizePackKg(row.packKg),
     weighMode: row.weighMode === 'each' || row.weighMode === 'total' ? row.weighMode : null,
     moneyRole: row.moneyRole === 'informed' || row.moneyRole === 'none' ? row.moneyRole : 'payable',
     notForSale: row.notForSale === true,
@@ -108,6 +111,7 @@ export function snapshotToDbLine(intakeId: string, line: MerchIntakeLineSnapshot
     unitCost: line.unitCost,
     costTotal: line.costTotal,
     packCount: line.packCount,
+    packKg: line.packKg,
     weighMode: line.weighMode,
     moneyRole: line.moneyRole,
     notForSale: line.notForSale,

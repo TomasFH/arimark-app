@@ -58,6 +58,32 @@ function linesOnMergedProducts(
   })
 }
 
+/**
+ * Una versión anterior de la app sube los renglones sin los kilos por envase. Si el
+ * renglón es el mismo que ya estaba en esta PC, se conservan los de acá.
+ */
+function keepLocalPackKg(
+  db: ReturnType<typeof getDb>,
+  intakeId: string,
+  rawLines: unknown,
+  lines: MerchIntakeLineSnapshot[],
+): MerchIntakeLineSnapshot[] {
+  if (!Array.isArray(rawLines)) return lines
+  const withField = new Set(rawLines.flatMap((raw: unknown) => {
+    const row = raw as { id?: unknown; packKg?: unknown } | null
+    return row && typeof row === 'object' && row.packKg !== undefined ? [row.id] : []
+  }))
+  if (lines.every(line => line.costUnit !== 'pack' || withField.has(line.id))) return lines
+  const local = new Map(linesForIntake(db, intakeId).map(line => [line.id, line]))
+  return lines.map(line => {
+    if (withField.has(line.id)) return line
+    const own = local.get(line.id)
+    const same = own?.packKg != null && line.costUnit === 'pack'
+      && own.packCount === line.packCount && own.netKg === line.netKg
+    return same ? { ...line, packKg: own.packKg } : line
+  })
+}
+
 export async function pushUnsyncedMerchandiseIntakes(tenantId: string): Promise<void> {
   if (!isFirebaseAvailable()) return
 
@@ -213,6 +239,7 @@ export async function pullMerchandiseIntakesForStoreWeek(
       syncedAt: now,
     }
 
+    const keptLines = keepLocalPackKg(db, id, data['lines'], lines)
     db.transaction(tx => {
       tx.insert(merchandiseIntakes).values({
         id,
@@ -243,7 +270,7 @@ export async function pullMerchandiseIntakesForStoreWeek(
           syncedAt: header.syncedAt,
         },
       }).run()
-      replaceIntakeLines(tx, id, linesOnMergedProducts(db, productIndex, lines))
+      replaceIntakeLines(tx, id, linesOnMergedProducts(db, productIndex, keptLines))
     })
     upserted += 1
   }

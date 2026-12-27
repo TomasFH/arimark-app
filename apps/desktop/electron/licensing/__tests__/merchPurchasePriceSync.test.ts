@@ -11,12 +11,26 @@ vi.mock('../firebase', () => ({
   isFirebaseAvailable: vi.fn(() => false),
 }))
 
+vi.mock('firebase/firestore', () => ({
+  getFirestore: vi.fn(() => ({})),
+  doc: vi.fn(() => ({})),
+  getDoc: vi.fn(),
+  setDoc: vi.fn().mockResolvedValue(undefined),
+}))
+
 vi.mock('electron-log', () => ({
   default: { error: vi.fn(), info: vi.fn(), warn: vi.fn(), debug: vi.fn() },
 }))
 
 import { getDb } from '../../db/client'
-import { applyPurchasePrices, localPurchasePrices } from '../merchPurchasePriceSync'
+import { getDoc, setDoc } from 'firebase/firestore'
+import { isFirebaseAvailable } from '../firebase'
+import {
+  applyPurchasePrices,
+  localPurchasePrices,
+  pullProviderPurchasePrices,
+  pushUnsyncedProviderPurchasePrices,
+} from '../merchPurchasePriceSync'
 
 describe('merchPurchasePriceSync', () => {
   let db: Awaited<ReturnType<typeof createInMemoryDb>>['db']
@@ -139,6 +153,50 @@ describe('merchPurchasePriceSync', () => {
     const next = localPurchasePrices('prov-oso').find(r => r.productKey === 'p:pollo')
     expect(next?.unitCost).toBe(9500)
     expect(next?.weighMode).toBe('total')
+  })
+
+  describe('kilos y nombre del envase', () => {
+    const bolsa = { productKey: 'p:patitas', name: 'Patitas', costUnit: 'pack' as const, unitCost: 12_000, packKg: 5, packLabel: 'Bolsa' }
+    const apply = (line: Partial<typeof bolsa>, acceptPriceUpdates: boolean) => applyPurchasePrices(
+      db as unknown as ReturnType<typeof getDb>,
+      { providerId: 'prov-oso', lines: [{ ...bolsa, ...line }], acceptPriceUpdates, now: '2026-12-27T10:00:00.000Z' },
+    )
+    const pull = async (item: Record<string, unknown>) => {
+      db.update(providerPurchasePrices).set({ syncedAt: '2026-12-27T10:00:00.000Z' }).run()
+      vi.mocked(isFirebaseAvailable).mockReturnValueOnce(true)
+      vi.mocked(getDoc).mockResolvedValueOnce({
+        exists: () => true,
+        data: () => ({ items: { 'p:patitas': { name: 'Patitas', unitCost: 12_500, updatedAt: '2026-12-27T11:00:00.000Z', ...item } } }),
+      } as never)
+      await pullProviderPurchasePrices('t', 'prov-oso')
+      return localPurchasePrices('prov-oso')[0]
+    }
+
+    it('los recuerda y no los cambia si no se acepta', () => {
+      apply({}, true)
+      apply({ packKg: 4 }, false)
+      apply({ packLabel: 'Caja' }, false)
+      expect(localPurchasePrices('prov-oso')[0]).toMatchObject({ packKg: 5, packLabel: 'Bolsa' })
+      apply({ packKg: 2.5, packLabel: 'Caja' }, true)
+      expect(localPurchasePrices('prov-oso')[0]).toMatchObject({ packKg: 2.5, packLabel: 'Caja' })
+    })
+
+    it('viajan en el documento del proveedor', async () => {
+      apply({}, true)
+      vi.mocked(isFirebaseAvailable).mockReturnValueOnce(true)
+      await pushUnsyncedProviderPurchasePrices('t')
+      expect(vi.mocked(setDoc).mock.calls.at(-1)![1]).toMatchObject({
+        items: { 'p:patitas': { packKg: 5, packLabel: 'Bolsa', unitCost: 12_000 } },
+      })
+      expect(await pull({ costUnit: 'pack', packKg: 4, packLabel: 'Caja' })).toMatchObject({ packKg: 4, packLabel: 'Caja', unitCost: 12_500 })
+    })
+
+    it('un documento de una versión anterior no borra lo de esta PC, salvo que ya no sea por envase', async () => {
+      apply({}, true)
+      expect(await pull({ costUnit: 'pack' })).toMatchObject({ packKg: 5, packLabel: 'Bolsa', unitCost: 12_500 })
+      // El merge de la nube conserva los campos aunque la versión vieja haya pasado a kilo.
+      expect(await pull({ costUnit: 'kg', packKg: 5, packLabel: 'Bolsa' })).toMatchObject({ costUnit: 'kg', packKg: null, packLabel: null })
+    })
   })
 
   it('guarda centavos del unitario y no reescala un entero', () => {

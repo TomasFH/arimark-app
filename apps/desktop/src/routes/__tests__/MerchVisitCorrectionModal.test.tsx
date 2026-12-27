@@ -94,6 +94,24 @@ describe('MerchVisitCorrectionModal', () => {
     expect(onDone).toHaveBeenCalled()
   })
 
+  it('corregir una visita vieja en bolsas: abre igual, y agregar los kilos no cambia el total', async () => {
+    const old = resolveMerchVisitLine({
+      productId: 'patitas', name: 'Patitas', catalogUnit: 'unit', purchasePackLabel: 'Bolsa', purchasePackContents: null,
+      kg: null, packCount: 4, count: null, weightsKg: [], unitCost: 250_000, costUnit: 'pack',
+    }, { id: 'l1', sortOrder: 0 })
+    if (!old.ok) throw new Error(old.error)
+    install(visit({ lines: [old.line] }))
+    vi.mocked(window.hw.getAllProducts).mockResolvedValue({
+      ok: true, data: [{ id: 'patitas', name: 'Patitas', unit: 'kg', pluNumber: 40, category: 'chicken', active: true, available: true }],
+    } as never)
+    const user = userEvent.setup()
+    render(<MerchVisitCorrectionModal intakeId="visita-1" mode="correct" onClose={() => {}} onDone={() => {}} />)
+    await user.type(await screen.findByLabelText('Kilos de cada bolsa'), '2,5')
+    expect(screen.getByText('4 bolsas × 2,5 kg = 10 kg')).toBeInTheDocument()
+    expect(screen.getByText(/\$\s?1\.000\.000 → \$\s?1\.000\.000/)).toBeInTheDocument()
+    expect(screen.getByText('La caja no cambia')).toBeInTheDocument()
+  })
+
   it('corregir: cambiar lo pagado muestra la diferencia de caja y manda los renglones', async () => {
     const user = userEvent.setup()
     render(<MerchVisitCorrectionModal intakeId="visita-1" mode="correct" onClose={() => {}} onDone={() => {}} />)

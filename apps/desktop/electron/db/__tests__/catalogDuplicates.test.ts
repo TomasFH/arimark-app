@@ -172,6 +172,7 @@ describe('mergeUnnumberedDuplicates', () => {
         id: 'stock-1', storeId: STORE, productId: 'papa-original', netWeight: 5, entryDate: T0, createdBy: 'user-jefe',
       }).run()
       addMemory('p:papa-original', 2000, '2026-12-02T11:00:00.000Z')
+      db.update(providerPurchasePrices).set({ costUnit: 'pack', packKg: 2.5, packLabel: 'Bolsa' }).run()
 
       expect(mergeUnnumberedDuplicates('2026-12-11T10:00:00.000Z')).toHaveLength(1)
 
@@ -181,7 +182,7 @@ describe('mergeUnnumberedDuplicates', () => {
       expect(lines.reduce((sum, l) => sum + l.costTotal, 0)).toBe(30000)
       expect(db.select().from(stockEntries).get()?.productId).toBe('papa-lista')
       const memory = db.select().from(providerPurchasePrices).all()
-      expect(memory).toEqual([expect.objectContaining({ productKey: 'p:papa-lista', unitCost: 2000, syncedAt: null })])
+      expect(memory).toEqual([expect.objectContaining({ productKey: 'p:papa-lista', unitCost: 2000, packKg: 2.5, packLabel: 'Bolsa', syncedAt: null })])
       expect(row('papa-original')?.active).toBe(false)
       const audit = db.select().from(catalogAuditEvents).where(eq(catalogAuditEvents.productId, 'papa-original')).get()
       expect(audit?.action).toBe('retire_global')

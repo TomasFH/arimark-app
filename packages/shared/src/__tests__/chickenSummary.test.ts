@@ -76,6 +76,15 @@ describe('pollo en cajones', () => {
     }])).toEqual([])
   })
 
+  it('las bolsas de patitas dicen pollo, pero no son cajones de pollo', () => {
+    const patitas = line({
+      rubroId: 'prod-patitas', rubroName: 'Patitas de pollo', costUnit: 'pack', packCount: 3, netKg: 15, packLabel: 'Bolsa',
+    })
+    expect(isChickenCrateLine(patitas)).toBe(false)
+    expect(isChickenCrateLine({ ...patitas, packLabel: 'Cajón' })).toBe(true)
+    expect(isChickenCrateLine({ ...patitas, packLabel: null })).toBe(true)
+  })
+
   it('en una visita mixta ignora la otra mercadería', () => {
     const visits = chickenVisits([{
       id: 'mixta',
