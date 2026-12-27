@@ -15,6 +15,7 @@ Empezó con la 0.7.12. Para versiones anteriores, ver Novedades.
 - Registrar gasto: ahora se anotan los kilos de cada bolsa y la app suma el total. Lo recuerda para la próxima.
 - Conteo de stock: ahora se puede poner 0 cuando no queda nada.
 - Conteo de stock: ahora los conteos terminados se ven desde cualquier PC.
+- La app ahora guarda sola una copia de seguridad por día en la PC.
 
 **Cambió**
 - Mercadería recibida: diseño nuevo, con las visitas a la izquierda y el detalle de la elegida a la derecha.
@@ -22,10 +23,12 @@ Empezó con la 0.7.12. Para versiones anteriores, ver Novedades.
 - Registrar gasto: las opciones del peso ahora dicen «Todas iguales», «Una por una» y «Peso total».
 - Mercadería recibida: ahora se ve cuántas bolsas y cuántos kilos llegaron.
 - Mercadería entre locales: ahora el producto se elige de la lista del catálogo.
+- Conteo de stock: ahora entran muchos más productos en la pantalla y Enter pasa al siguiente.
 - El icono del escritorio ahora dice solo «App de gestión para carnicerías».
 
 **Arreglado**
 - Conteo de stock: abrir un conteo terminado y cerrarlo ya no lo marca como editado.
+- Kilos: escribir o corregir 1.000 kg o más ya no los convierte en 1 kg.
 
 ---
 

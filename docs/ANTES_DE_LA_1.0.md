@@ -14,10 +14,8 @@ Objetivo: que los jefes puedan dejar el cuaderno. La caja ya coincidió con el c
 
 1. **Comparar una semana del cuaderno con el Resumen**, número por número: igual, distinto o no está. Primero el desarrollador solo, después con los jefes. Lo que «no está» es la lista de lo que falta. **Propuesto, sin arrancar:** hacen falta las fotos del cuaderno de una semana cerrada.
 2. **La deuda de Oso volvió a desfasarse (avisado el 27/12, sin datos todavía).** Hubo desconexiones. Pedir: páginas del cuaderno desde el último día que coincidió, y copia de la base y del registro de la PC del local. No ajustarla a mano antes de revisarla.
-3. **Kilos de 1.000 para arriba** en una visita (más abajo).
-4. **Copia de seguridad diaria** de la PC (`docs/CRECIMIENTO_DE_DATOS.md`).
-5. Probar la rama `claude/tercera-vuelta-rediseno` e instalar la misma versión en todas las PCs, también la de los jefes y San Martín.
-6. Pruebas que debe el desarrollador: deudas sin internet, tickets sin PLU, Chorizo Rosca.
+3. Probar la rama `claude/tercera-vuelta-rediseno`. De poner la misma versión en todas las PCs se encarga el desarrollador.
+4. Pruebas que debe el desarrollador: deudas sin internet, tickets sin PLU, Chorizo Rosca.
 
 **Stock:** el Conteo ya acepta 0 y sube a la nube (27/12, sin probar en la app). Sigue contar por familia, y después el resto de `docs/STOCK_DOMINIO_FUNCIONAL.md`.
 
@@ -58,7 +56,7 @@ Anotado el 2026-12-13 y el 2026-12-14. Una sesión (o varias) dedicada a redise�
 
 **Ya aprobadas, no se tocan:** Fiados y Pedidos (de los jefes), Catálogo, Control de talones, Descuentos, Ajustes, Ingreso de efectivo, Entrega parcial, y en el Resumen las pestañas Resumen y Ventas. Mercadería recibida se vuelve a rediseñar (pedido el 2026-12-27, ver «Tercera vuelta»); sus columnas de plata ya se arreglaron (ver «Mercadería recibida: Pagado y Quedó debiendo» en Prioridad alta).
 
-**Falta mirar antes de opinar:** Conteo de stock e Historial de conteos (nunca se probó, está vacío). El 27/12 se midió: con la pantalla de 1366 × 768 entran solo dos productos a la vez en el conteo. Propuesto, sin decidir: un renglón por producto, para que entren muchos más.
+**Falta mirar antes de opinar:** Conteo de stock e Historial de conteos (nunca se probó, está vacío). El 27/12 el conteo pasó a un renglón por producto (`src/routes/StockCountLine.tsx`).
 
 ### Balanzas: revisar la configuración desde la app (pedido 2026-12-16)
 
@@ -169,13 +167,9 @@ Rama `claude/tercera-vuelta-rediseno`, sin unir a `pre-1.0`. El desarrollador ap
 - **Para qué sirve (dicho por el desarrollador):** que los jefes vean si la semana dejó plata o no. Sin ese costo, el Resumen mostraba $22 millones de más. La deuda y cómo lo pagan no interesan: sigue siendo un costo informado, sin caja ni deuda.
 - ✅ **Mercadería recibida: lista por día a la izquierda, visita a la derecha.** Se mantienen «Ver cuenta» y la cuenta Deuda anterior · Entró · Se pagó · Deuda que queda. La cajera no ve el precio de media res ni de delantero.
 
-## Kilos de 1.000 para arriba en una visita (encontrado el 2026-12-27, sin arreglar)
-
-En Registrar gasto, al cargar un producto por kilo con 1.000 kg o más y sin coma, la app escribe «1.250» pero guarda 1,25 kg, y la plata sale mal (1.250 kg × $1.000 da $1.250 en lugar de $1.250.000). Comprobado con el código. Es de antes; con menos de 1.000 kg anda bien. También afecta el «Peso total» de los envases, ahí sin tocar la plata. Se arregla en `parseKgRaw` (`packages/shared/src/merchVisit.ts`), que usan la PC y el celu.
-
 ## Cómo crece la información (revisado el 2026-12-27, sin decidir)
 
-Diagnóstico y propuestas en `docs/CRECIMIENTO_DE_DATOS.md`: copia diaria de la base (no corre hoy), índices de las ventas y versiones viejas del catálogo. El desarrollador pidió no hacerlo todavía.
+Diagnóstico y propuestas en `docs/CRECIMIENTO_DE_DATOS.md`: copia diaria de la base (hecha el 27/12), índices de las ventas y versiones viejas del catálogo. El desarrollador pidió no hacerlo todavía.
 
 ## Balance semanal de la carnicería (cuándo, sin decidir)
 

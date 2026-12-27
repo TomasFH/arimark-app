@@ -6,8 +6,6 @@
  * Un conteo finalizado se puede seguir editando mientras la caja no esté cerrada (cajera) o siempre (admin).
  */
 import { useEffect, useRef, useState } from 'react'
-import DecimalInput from '../components/DecimalInput'
-import NumericInput from '../components/NumericInput'
 import { todayLocalYmd, toLocalDate } from '../lib/datetime'
 import { useCatalogSyncReload } from '../lib/useCatalogSyncReload'
 import {
@@ -19,6 +17,7 @@ import {
 import { countKgText, countUnitsText } from '../lib/stockCount'
 import type { CreateStockCountItemPayload, ProductRow, StockCountItemRow, StoreRow } from '../types/hw-api'
 import { ModalCloseButton, ModalLayer } from '../components/ui'
+import StockCountLine from './StockCountLine'
 
 interface Props {
   onClose: () => void
@@ -444,6 +443,13 @@ export default function StockCountModal({ onClose, storeId, countDate, onSaved }
     setError(null)
   }
 
+  function focusNextField(field: HTMLInputElement) {
+    const fields = [...(listRef.current?.querySelectorAll<HTMLInputElement>('[data-count-field]') ?? [])]
+    const next = fields[fields.indexOf(field) + 1]
+    next?.focus()
+    next?.select()
+  }
+
   function applyAdjust(row: DraftRow) {
     if (!adjust || adjust.productId !== row.product.id) return
     const sign = adjust.direction === 'add' ? 1 : -1
@@ -498,16 +504,19 @@ export default function StockCountModal({ onClose, storeId, countDate, onSaved }
       onClose={() => { if (!saving) void handleSaveAndClose() }}
       escape={false}
       overlay={!saving}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm px-4 py-2"
     >
-      <div className="flex flex-col bg-panel border border-line rounded-xl shadow-2xl w-full max-w-3xl max-h-[90vh]">
+      <div className="flex flex-col bg-panel border border-line rounded-xl shadow-2xl w-full max-w-4xl max-h-[96vh]">
         <div className="flex items-center justify-between gap-2 min-w-0 border-b border-line px-5 py-3">
           <div className="min-w-0 flex-1">
             <h2 className="text-sm font-bold text-ink truncate">Conteo de stock</h2>
             <p className="text-2xs text-muted mt-0.5 truncate" title={storeName ? `${dateLabel} · ${storeName}` : dateLabel}>
               {dateLabel}
               {storeName ? ` · ${storeName}` : ''}
-              {countStatus === 'draft' ? ' · Borrador' : countStatus === 'final' ? ' · Registrado' : ''}
+              {countStatus === 'final' ? ' · Registrado' : ''}
+              {countStatus === 'draft' && (
+                <span className="text-warning"> · Borrador guardado, finalizalo antes de cerrar caja</span>
+              )}
             </p>
           </div>
           <ModalCloseButton onClick={() => void handleSaveAndClose()} disabled={saving} />
@@ -534,7 +543,7 @@ export default function StockCountModal({ onClose, storeId, countDate, onSaved }
           </div>
         ) : (
           <>
-            <div className="shrink-0 px-4 pt-3 pb-2 bg-panel border-b border-line space-y-2">
+            <div className="shrink-0 px-4 py-2 bg-panel border-b border-line space-y-1.5">
               {needsStorePicker && (
                 <div
                   ref={storePickerRef}
@@ -581,38 +590,34 @@ export default function StockCountModal({ onClose, storeId, countDate, onSaved }
                   )}
                 </div>
               )}
-              {countStatus === 'draft' && draftId && (
-                <p className="text-2xs text-warning">
-                  Borrador guardado. Cerrá con la X para seguir cobrando y reanudar después. Finalizalo antes del cierre de caja.
-                </p>
-              )}
               {editedBySomeoneElse && (
                 <p className="text-2xs text-warning" title={lastEditedByName ?? undefined}>
                   Anotó {recordedByName ?? 'la cajera'}. Editado después por {lastEditedByName ?? 'otra persona'}.
                 </p>
               )}
               <p className="text-2xs text-muted">
-                Si no queda nada, poné 0. Lo que dejes vacío figura como no contado.
+                Si no queda nada, poné 0. Lo que dejes vacío figura como no contado. Enter pasa al siguiente.
               </p>
               {!loading && rows.length > 0 && (
                 <>
-                  <input
-                    type="text"
-                    value={search}
-                    onChange={e => setSearch(e.target.value)}
-                    maxLength={100}
-                    placeholder="Buscar producto o PLU…"
-                    disabled={saving}
-                    className="w-full rounded-lg bg-hover border border-line px-3 py-2 text-sm text-ink placeholder:text-subtle focus:outline-none focus:border-line-accent"
-                  />
-                  <p className="text-2xs text-muted">
-                    {countedRows === 1 ? '1 producto contado' : `${countedRows} productos contados`}
-                    {searchNorm ? ` · ${filteredRows.length} de ${rows.length} en la búsqueda` : ''}
-                  </p>
+                  <div className="flex items-center gap-3">
+                    <input
+                      type="text"
+                      value={search}
+                      onChange={e => setSearch(e.target.value)}
+                      maxLength={100}
+                      placeholder="Buscar producto o PLU…"
+                      disabled={saving}
+                      className="min-w-0 flex-1 rounded-lg bg-hover border border-line px-3 py-2 text-sm text-ink placeholder:text-subtle focus:outline-none focus:border-line-accent"
+                    />
+                    <p className="shrink-0 text-sm tabular-nums text-muted">
+                      {countedRows === 1 ? '1 producto contado' : `${countedRows} productos contados`}
+                    </p>
+                  </div>
                 </>
               )}
             </div>
-            <div ref={listRef} className="flex-1 overflow-y-auto px-4 py-3 space-y-2 min-h-0">
+            <div ref={listRef} className="flex-1 overflow-y-auto px-4 py-2 space-y-2 min-h-0">
 
               {loading && (
                 <p className="text-sm text-muted text-center py-8">Cargando productos…</p>
@@ -626,188 +631,35 @@ export default function StockCountModal({ onClose, storeId, countDate, onSaved }
                 <p className="text-sm text-muted text-center py-6">Ningún producto coincide con la búsqueda.</p>
               )}
 
-              {!loading &&
-                filteredRows.map(row => {
-                  const isAdjusting = adjust?.productId === row.product.id
-                  return (
-                    <div
-                      key={row.product.id}
-                      className="rounded-xl border border-line bg-hover px-3 py-2.5 space-y-2"
-                    >
-                      <div className="flex items-center gap-2 min-w-0">
-                        <span className="shrink-0 text-2xs text-muted tabular-nums w-8">
-                          {row.product.pluNumber}
-                        </span>
-                        <p className="min-w-0 flex-1 text-sm text-ink truncate" title={row.product.name}>
-                          {row.product.name}
-                        </p>
-                        {countedAmount(row) === 0 && (
-                          <span className="shrink-0 rounded-md border border-line-strong bg-raised px-1.5 py-0.5 text-2xs font-medium text-ink">
-                            No queda
-                          </span>
-                        )}
-                        <span className="shrink-0 text-2xs text-subtle uppercase">
-                          {row.product.unit === 'kg' ? 'kg' : 'unid.'}
-                        </span>
-                      </div>
-                      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                        {(row.product.unit === 'kg' || row.product.unit === 'unit') && (
-                          <>
-                            {row.product.unit === 'kg' ? (
-                              <div className="col-span-1">
-                                <label className="block text-2xs text-muted mb-0.5">Kg anotados</label>
-                                <div className="flex items-center gap-1">
-                                  <button
-                                    type="button"
-                                    disabled={saving}
-                                    onClick={() => toggleAdjust(row.product.id, 'kg', 'subtract')}
-                                    className={`shrink-0 h-8 w-8 rounded-lg border text-ink hover:bg-hover disabled:opacity-50 ${
-                                      isAdjusting && adjust.direction === 'subtract'
-                                        ? 'border-success/40 bg-raised text-success-ink'
-                                        : 'border-line'
-                                    }`}
-                                    title="Restar un peso de lo anotado"
-                                  >
-                                    −
-                                  </button>
-                                  <DecimalInput
-                                    value={row.kgText}
-                                    onChange={v => updateRow(row.product.id, { kgText: v })}
-                                    maxDecimals={3}
-                                    weightMode
-                                    disabled={saving}
-                                    placeholder="Sin contar"
-                                    className="min-w-0 flex-1 rounded-lg bg-raised border border-line px-2.5 py-1.5 text-sm text-ink placeholder:text-subtle focus:outline-none focus:border-line-accent"
-                                  />
-                                  <button
-                                    type="button"
-                                    disabled={saving}
-                                    onClick={() => toggleAdjust(row.product.id, 'kg', 'add')}
-                                    className={`shrink-0 h-8 w-8 rounded-lg border text-ink hover:bg-hover disabled:opacity-50 ${
-                                      isAdjusting && adjust.direction === 'add'
-                                        ? 'border-success/40 bg-raised text-success-ink'
-                                        : 'border-line'
-                                    }`}
-                                    title="Sumar un peso a lo anotado"
-                                  >
-                                    +
-                                  </button>
-                                </div>
-                              </div>
-                            ) : (
-                              <div className="col-span-1">
-                                <label className="block text-2xs text-muted mb-0.5">Unidades anotadas</label>
-                                <div className="flex items-center gap-1">
-                                  <button
-                                    type="button"
-                                    disabled={saving}
-                                    onClick={() => toggleAdjust(row.product.id, 'units', 'subtract')}
-                                    className={`shrink-0 h-8 w-8 rounded-lg border text-ink hover:bg-hover disabled:opacity-50 ${
-                                      isAdjusting && adjust.direction === 'subtract'
-                                        ? 'border-success/40 bg-raised text-success-ink'
-                                        : 'border-line'
-                                    }`}
-                                    title="Restar unidades de lo anotado"
-                                  >
-                                    −
-                                  </button>
-                                  <NumericInput
-                                    value={row.unitsText}
-                                    onChange={v => updateRow(row.product.id, { unitsText: v })}
-                                    disabled={saving}
-                                    placeholder="Sin contar"
-                                    className="min-w-0 flex-1 rounded-lg bg-raised border border-line px-2.5 py-1.5 text-sm text-ink placeholder:text-subtle focus:outline-none focus:border-line-accent"
-                                  />
-                                  <button
-                                    type="button"
-                                    disabled={saving}
-                                    onClick={() => toggleAdjust(row.product.id, 'units', 'add')}
-                                    className={`shrink-0 h-8 w-8 rounded-lg border text-ink hover:bg-hover disabled:opacity-50 ${
-                                      isAdjusting && adjust.direction === 'add'
-                                        ? 'border-success/40 bg-raised text-success-ink'
-                                        : 'border-line'
-                                    }`}
-                                    title="Sumar unidades a lo anotado"
-                                  >
-                                    +
-                                  </button>
-                                </div>
-                              </div>
-                            )}
-                            <div className="col-span-1 sm:col-span-2">
-                              <label className="block text-2xs text-muted mb-0.5">Nota (opcional)</label>
-                              <input
-                                type="text"
-                                value={row.notes}
-                                maxLength={500}
-                                disabled={saving}
-                                onChange={e => updateRow(row.product.id, { notes: e.target.value })}
-                                className="w-full rounded-lg bg-raised border border-line px-2.5 py-1.5 text-sm text-ink placeholder:text-subtle focus:outline-none focus:border-line-accent"
-                                placeholder="—"
-                              />
-                            </div>
-                          </>
-                        )}
-                      </div>
-                      {isAdjusting && (
-                        <div className="flex items-center gap-2 min-w-0 rounded-lg bg-raised border border-line px-2 py-1.5">
-                          <p className="shrink-0 text-2xs text-muted">
-                            {adjust.direction === 'add' ? 'Sumar' : 'Restar'}
-                          </p>
-                          {adjust.kind === 'kg' ? (
-                            <DecimalInput
-                              value={deltaText}
-                              onChange={setDeltaText}
-                              maxDecimals={3}
-                              weightMode
-                              autoFocus
-                              disabled={saving}
-                              placeholder="ej. 2,3"
-                              onKeyDown={e => {
-                                if (e.key === 'Enter') {
-                                  e.preventDefault()
-                                  applyAdjust(row)
-                                }
-                                if (e.key === 'Escape') {
-                                  setAdjust(null)
-                                  setDeltaText('')
-                                }
-                              }}
-                              className="min-w-0 flex-1 rounded-md bg-input border border-line px-2 py-1 text-sm text-ink placeholder:text-subtle focus:outline-none focus:border-line-accent"
-                            />
-                          ) : (
-                            <NumericInput
-                              value={deltaText}
-                              onChange={setDeltaText}
-                              autoFocus
-                              disabled={saving}
-                              placeholder="ej. 4"
-                              onKeyDown={e => {
-                                if (e.key === 'Enter') {
-                                  e.preventDefault()
-                                  applyAdjust(row)
-                                }
-                                if (e.key === 'Escape') {
-                                  setAdjust(null)
-                                  setDeltaText('')
-                                }
-                              }}
-                              className="min-w-0 flex-1 rounded-md bg-input border border-line px-2 py-1 text-sm text-ink placeholder:text-subtle focus:outline-none focus:border-line-accent"
-                            />
-                          )}
-                          <button
-                            type="button"
-                            disabled={saving}
-                            onClick={() => applyAdjust(row)}
-                            className="shrink-0 rounded-md px-2.5 py-1 text-xs font-medium bg-accent hover:bg-[color-mix(in_srgb,var(--accent)_86%,black)] text-accent-fg disabled:opacity-50"
-                          >
-                            Aplicar
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  )
-                })}
+              {!loading && filteredRows.length > 0 && (
+                <div className="divide-y divide-line rounded-xl border border-line bg-hover">
+                  {filteredRows.map(row => {
+                    const id = row.product.id
+                    const isKg = row.product.unit === 'kg'
+                    return (
+                      <StockCountLine
+                        key={id}
+                        pluNumber={row.product.pluNumber}
+                        name={row.product.name}
+                        unit={isKg ? 'kg' : 'unit'}
+                        value={isKg ? row.kgText : row.unitsText}
+                        onValue={value => updateRow(id, isKg ? { kgText: value } : { unitsText: value })}
+                        empty={countedAmount(row) === 0}
+                        notes={row.notes}
+                        onNotes={notes => updateRow(id, { notes })}
+                        adjusting={adjust?.productId === id ? adjust.direction : null}
+                        onToggleAdjust={direction => toggleAdjust(id, isKg ? 'kg' : 'units', direction)}
+                        delta={deltaText}
+                        onDelta={setDeltaText}
+                        onApplyDelta={() => applyAdjust(row)}
+                        onCancelDelta={() => { setAdjust(null); setDeltaText('') }}
+                        onNext={focusNextField}
+                        disabled={saving}
+                      />
+                    )
+                  })}
+                </div>
+              )}
 
               {error && !storePrompt && (
                 <div className="rounded-lg bg-danger/10 border border-danger/30 px-3 py-2">

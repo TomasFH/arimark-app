@@ -35,10 +35,13 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 
 - **Se puede anotar que no queda nada.** Antes, poner 0 era lo mismo que dejarlo vacío: no se sabía si no quedaba o si nadie lo había contado. Ahora 0 dice «No queda», y vacío dice «Sin contar».
 - **Los conteos se ven desde cualquier PC.** Antes quedaban solo en la PC donde se contó. Ahora, al finalizarlo, se sube solo, y los jefes lo ven en Stock → Historial de conteos. Sin internet se guarda igual y se sube cuando vuelve. Los borradores no se suben, y los conteos hechos con versiones anteriores quedan en su PC.
+- **Entran muchos más productos en la pantalla.** Antes se veían dos a la vez en un monitor chico; ahora, ocho. Cada producto va en un solo renglón, y con Enter se pasa al siguiente sin usar el mouse.
 - **Mirar no es corregir.** Antes, si un jefe abría un conteo terminado y lo cerraba sin tocar nada, quedaba como editado por él. Ya no.
 
 ### Otros
 
+- **Copia de seguridad todos los días.** Antes la app solo guardaba una copia al actualizarse. Ahora guarda una por día en la PC, sola: al abrir la app y al cerrar cada turno. Quedan las últimas 10. No hay que hacer nada.
+- **Los kilos de 1.000 para arriba se guardan bien.** Antes, si se cargaban 1.250 kg en una visita, la app guardaba 1,25 kg. Y si se escribía 1250 y se borraba el último número, quedaba 1,25 en lugar de 125.
 - **Texto del icono del escritorio.** Antes, al pasar el mouse, mostraba palabras técnicas. Ahora dice solo «App de gestión para carnicerías».
 
 ---

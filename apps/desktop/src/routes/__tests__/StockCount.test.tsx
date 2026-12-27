@@ -58,9 +58,19 @@ describe('Conteo de stock', () => {
     render(<StockCountModal storeId="cam" onClose={vi.fn()} />)
     const [asado] = await fields()
     await userEvent.type(asado!, '5')
-    await userEvent.click(screen.getAllByTitle('Restar un peso de lo anotado')[0]!)
-    await userEvent.type(screen.getByPlaceholderText('ej. 2,3'), '5{Enter}')
+    await userEvent.click(screen.getByRole('button', { name: 'Restar a Asado' }))
+    await userEvent.type(screen.getByLabelText('Cuánto restar'), '5{Enter}')
     expect(asado).toHaveValue('0')
+  })
+
+  it('Enter pasa al siguiente producto, también con la búsqueda puesta', async () => {
+    render(<StockCountModal storeId="cam" onClose={vi.fn()} />)
+    await fields()
+    await userEvent.type(screen.getByLabelText('Asado (kilos)'), '12,5{Enter}3{Enter}30{Enter}')
+    expect((await fields()).map(f => (f as HTMLInputElement).value)).toEqual(['12,5', '3', '30'])
+    await userEvent.type(screen.getByPlaceholderText('Buscar producto o PLU…'), 'a')
+    await userEvent.type(screen.getByLabelText('Vacío (kilos)'), '{Enter}')
+    expect(screen.getByLabelText('Maple (unidades)')).toHaveFocus()
   })
 
   it('sigue el conteo guardado aunque el producto haya cambiado de PLU y de nombre', async () => {
