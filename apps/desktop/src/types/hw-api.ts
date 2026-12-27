@@ -2026,6 +2026,10 @@ export type SetHardwareConfigPayload = HardwareConfig
 export interface StoreTransferRow {
   id: string
   productName: string
+  /** Producto del catálogo. Null en los envíos de antes. */
+  productId: string | null
+  /** PLU del día del envío. */
+  pluNumber: number | null
   quantity: number
   unit: 'kg' | 'u' | 'cajon'
   fromStoreId: string
@@ -2484,7 +2488,8 @@ export interface HwApi {
   /** Un envío, con uno o varios productos. Entra entero o no entra. */
   createStoreTransfer: (payload: {
     items: Array<{
-      productName: string
+      /** Producto del catálogo: el nombre y el PLU los pone el proceso principal. */
+      productId: string
       quantity: number
       unit: 'kg' | 'u' | 'cajon'
       estimatedValue?: number | null

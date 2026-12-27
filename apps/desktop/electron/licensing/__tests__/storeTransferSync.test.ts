@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { eq } from 'drizzle-orm'
 import { createInMemoryDb } from '../../db/__tests__/helpers/inMemoryDb'
-import { storeTransfers, stores } from '../../db/schema'
+import { products, storeTransfers, stores } from '../../db/schema'
 
 const { mockSetDoc, mockGetDoc, mockGetDocs, mockDoc, mockCollection, mockWhere, mockQuery, mockOrderBy, mockLimit, mockOnSnapshot } = vi.hoisted(() => ({
   mockSetDoc: vi.fn().mockResolvedValue(undefined),
@@ -257,6 +258,71 @@ describe('storeTransferSync', () => {
       hasDifference: false,
     })
     expect(db.select().from(storeTransfers).all().find(row => row.id === 'tr-pendiente')?.status).toBe('pending')
+  })
+
+  const saved = (id: string) => db.select().from(storeTransfers).all().find(row => row.id === id)
+  const setProduct = (id: string, productId: string, pluNumber: number | null) =>
+    db.update(storeTransfers).set({ productId, pluNumber }).where(eq(storeTransfers.id, id)).run()
+
+  it('sube el producto y el PLU; sin producto no manda los campos, para no borrar los de la nube', async () => {
+    insertTransfer(db, { id: 'tr-con', syncedAt: null })
+    setProduct('tr-con', 'p-vacio', 7)
+    insertTransfer(db, { id: 'tr-sin', syncedAt: null, status: 'confirmed', receivedQuantity: 4 })
+
+    await pushUnsyncedStoreTransfers(TENANT)
+
+    const bodies = mockSetDoc.mock.calls.map(call => call[1] as Record<string, unknown>)
+    expect(bodies.find(body => body['id'] === 'tr-con')).toMatchObject({ productId: 'p-vacio', pluNumber: 7 })
+    const old = bodies.find(body => body['id'] === 'tr-sin')!
+    expect(old).not.toHaveProperty('productId')
+    expect(old).not.toHaveProperty('pluNumber')
+  })
+
+  it('baja documentos con y sin producto; uno sin los campos no borra el que ya estaba', async () => {
+    insertTransfer(db, { id: 'tr-local', syncedAt: NOW })
+    setProduct('tr-local', 'p-vacio', 7)
+    mockGetDocs.mockResolvedValueOnce({
+      docs: [
+        remoteDoc('tr-local'),
+        remoteDoc('tr-nuevo', { productId: 'p-asado', pluNumber: 1 }),
+        remoteDoc('tr-viejo'),
+        remoteDoc('tr-raro', { productId: 12, pluNumber: 'uno' }),
+      ],
+    })
+
+    expect(await pullStoreTransfersForRange(TENANT, START, END)).toBe(4)
+
+    expect(saved('tr-local')).toMatchObject({ productId: 'p-vacio', pluNumber: 7 })
+    expect(saved('tr-nuevo')).toMatchObject({ productId: 'p-asado', pluNumber: 1 })
+    expect(saved('tr-viejo')).toMatchObject({ productId: null, pluNumber: null })
+    expect(saved('tr-raro')).toMatchObject({ productName: 'Vacío', productId: null, pluNumber: null })
+    const listed = await listStoreTransfersForRange(TENANT, START, END, false)
+    expect(listed.find(row => row.id === 'tr-nuevo')).toMatchObject({ productId: 'p-asado', pluNumber: 1 })
+  })
+
+  it('una confirmación remota de una PC con la versión anterior conserva el producto de acá', async () => {
+    insertTransfer(db, { id: 'tr-tarde', syncedAt: null })
+    setProduct('tr-tarde', 'p-vacio', 7)
+    mockGetDoc.mockResolvedValueOnce({
+      exists: () => true,
+      data: () => remoteDoc('tr-tarde', { status: 'confirmed', receivedQuantity: 4, confirmedAt: NOW, confirmedBy: 'remoto' }).data(),
+    })
+
+    await pushUnsyncedStoreTransfers(TENANT)
+
+    expect(saved('tr-tarde')).toMatchObject({ status: 'confirmed', productId: 'p-vacio', pluNumber: 7 })
+  })
+
+  it('si el producto de la nube acá está unido en otro, queda el que sobrevivió', async () => {
+    db.insert(products).values([
+      { id: 'copia', name: 'Vacío', category: 'beef_cut', unit: 'kg', active: false, createdAt: NOW },
+      { id: 'p-vacio', name: 'Vacío', category: 'beef_cut', unit: 'kg', pluNumber: 7, createdAt: NOW },
+    ]).run()
+    mockGetDocs.mockResolvedValueOnce({ docs: [remoteDoc('tr-copia', { productId: 'copia', pluNumber: null })] })
+
+    await pullStoreTransfersForRange(TENANT, START, END)
+
+    expect(saved('tr-copia')?.productId).toBe('p-vacio')
   })
 
   it('no habla con Firebase si está apagado', async () => {

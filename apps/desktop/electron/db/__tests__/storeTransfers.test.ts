@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { transferOccurredAt } from '@carniceria/shared'
 import { createInMemoryDb } from './helpers/inMemoryDb'
-import { debtEvents, expenses, merchandiseIntakes, shifts, storeTransfers, stores, users, customers } from '../schema'
+import { debtEvents, expenses, merchandiseIntakes, products, shifts, storeTransfers, stores, users, customers } from '../schema'
 import {
   cancelStoreTransferRow,
   confirmStoreTransferRow,
   createStoreTransfer,
+  createStoreTransferFromCatalog,
   type StoreTransferDb,
 } from '../storeTransfers'
 
@@ -107,6 +108,26 @@ describe('storeTransfers', () => {
     })
     expect(createStoreTransfer(db, input({ id: 'tr-archivo', fromStoreId: 'archivado' }))).toEqual({ ok: false, reason: 'STORES' })
     expect(db.select().from(storeTransfers).all()).toHaveLength(1)
+  })
+
+  it('el alta desde el catálogo guarda el nombre y el PLU de la base, no los que lleguen', async () => {
+    const db = await seed()
+    db.insert(products).values([
+      { id: 'p-vacio', name: 'Vacío', category: 'beef_cut', unit: 'kg', pluNumber: 7, createdAt: NOW },
+      { id: 'p-largo', name: `Tapa ${'x'.repeat(95)}`, category: 'beef_cut', unit: 'kg', createdAt: NOW },
+      { id: 'p-baja', name: 'Viejo', category: 'beef_cut', unit: 'kg', active: false, createdAt: NOW },
+    ]).run()
+    const screen = { ...input(), productId: 'p-vacio', productName: 'Otro nombre', pluNumber: 99 }
+    expect(createStoreTransferFromCatalog(db, screen)).toEqual({ ok: true, id: 'tr-1' })
+    expect(db.select().from(storeTransfers).all()[0]).toMatchObject({ productId: 'p-vacio', productName: 'Vacío', pluNumber: 7 })
+
+    expect(createStoreTransferFromCatalog(db, { ...input({ id: 'tr-largo' }), productId: 'p-largo' })).toEqual({ ok: true, id: 'tr-largo' })
+    expect(db.select().from(storeTransfers).all().find(row => row.id === 'tr-largo')?.productName).toHaveLength(80)
+
+    for (const productId of ['no-existe', 'p-baja']) {
+      expect(createStoreTransferFromCatalog(db, { ...input({ id: `tr-${productId}` }), productId })).toEqual({ ok: false, reason: 'NOT_IN_CATALOG' })
+    }
+    expect(db.select().from(storeTransfers).all()).toHaveLength(2)
   })
 
   it('confirmar dos veces no se puede y la cantidad distinta queda marcada', async () => {

@@ -285,6 +285,7 @@ export default function StoreTransfersScreen({ session, onBack, onLogout }: Prop
             {/* Sigue armado aunque se consulte otro envío: lo que se estaba cargando no se pierde. */}
             <div className="flex min-h-0 flex-1 flex-col" style={selected ? { display: 'none' } : undefined}>
               <TransferForm
+                session={session}
                 stores={stores}
                 defaultFromStoreId={session.storeId ?? ''}
                 onCreated={reloadList}
@@ -330,6 +331,8 @@ type FormField = 'from' | 'to' | 'date' | 'product' | 'quantity' | 'value'
 
 interface ShipmentLine {
   key: number
+  productId: string
+  pluNumber: number | null
   productName: string
   quantity: number
   unit: StoreTransferUnit
@@ -359,26 +362,48 @@ function estimatedFromPrice(price: number, quantity: number): string {
   return amount > 0 ? formatIntegerWithDots(String(amount)) : ''
 }
 
-function catalogForIntake(rows: AdminProductRow[]): TransferCatalogProduct[] {
-  return productsForCatalogIntake(rows.filter(product => product.active && product.available)).map(product => ({
-    id: product.id,
-    name: product.name,
-    unit: product.unit,
-    pluNumber: product.pluNumber,
-    price: catalogPrice(product.price),
-  }))
+/**
+ * `fromOrigin`: el catálogo leído es el del local de origen. Si no, no se sabe qué está
+ * disponible allá ni a qué precio: se ofrece todo lo activo, sin valor sugerido.
+ */
+function catalogForIntake(rows: AdminProductRow[], fromOrigin: boolean): TransferCatalogProduct[] {
+  return productsForCatalogIntake(rows.filter(product => product.active && (!fromOrigin || product.available)))
+    // Lo que la lista no ofrece nunca (Maple x2) tampoco vale escrito a mano.
+    .filter(product => matchVisitMerchProducts([product], '').length > 0)
+    .map(product => ({
+      id: product.id,
+      name: product.name,
+      unit: product.unit,
+      pluNumber: product.pluNumber,
+      price: fromOrigin ? catalogPrice(product.price) : null,
+    }))
+}
+
+function productsNamed(products: TransferCatalogProduct[], text: string): TransferCatalogProduct[] {
+  const key = normalizeCatalogSearch(text)
+  return key ? products.filter(product => normalizeCatalogSearch(product.name) === key) : []
+}
+
+/** Lo escrito vale como elegido solo si es el nombre exacto de un único producto. */
+function onlyProductNamed(products: TransferCatalogProduct[], text: string): TransferCatalogProduct | null {
+  const named = productsNamed(products, text)
+  return named.length === 1 ? named[0]! : null
 }
 
 function TransferForm({
+  session,
   stores,
   defaultFromStoreId,
   onCreated,
 }: {
+  session: Pick<SessionInfo, 'role' | 'storeId'>
   stores: StoreRow[]
   defaultFromStoreId: string
   onCreated: () => void
 }) {
   const [productName, setProductName] = useState('')
+  /** El producto del catálogo que corresponde a lo escrito. Null: falta elegirlo. */
+  const [picked, setPicked] = useState<TransferCatalogProduct | null>(null)
   const [unit, setUnit] = useState<StoreTransferUnit>('kg')
   const [quantityRaw, setQuantityRaw] = useState('')
   const [fromStoreId, setFromStoreId] = useState(defaultFromStoreId)
@@ -394,7 +419,8 @@ function TransferForm({
   const [error, setError] = useState<string | null>(null)
   const [badField, setBadField] = useState<FormField | null>(null)
   const formRef = useRef<HTMLFormElement>(null)
-  const [catalog, setCatalog] = useState<TransferCatalogProduct[]>([])
+  /** Null mientras no se leyó. */
+  const [catalog, setCatalog] = useState<TransferCatalogProduct[] | null>(null)
   const [highlight, setHighlight] = useState(0)
   const [listHidden, setListHidden] = useState(false)
   const productRef = useRef<HTMLInputElement>(null)
@@ -405,72 +431,85 @@ function TransferForm({
     ? pickedToStoreId
     : fromStoreId && destinations.length === 1 ? destinations[0]!.id : ''
 
+  // La cajera solo puede leer el catálogo de su local. El id de un producto es el mismo en todos.
+  const catalogStoreId = session.role !== 'admin' && session.storeId ? session.storeId : fromStoreId
+
   useEffect(() => {
     if (!fromStoreId || typeof window.hw.getAllProducts !== 'function') {
-      setCatalog([])
+      setCatalog(null)
       return
     }
     let cancelled = false
-    setCatalog([])
-    void window.hw.getAllProducts(fromStoreId).then(result => {
+    setCatalog(null)
+    void window.hw.getAllProducts(catalogStoreId).then(result => {
       if (cancelled) return
-      setCatalog(result.ok ? catalogForIntake(result.data) : [])
+      if (!result.ok) {
+        setError('No se pudo leer el catálogo.')
+        return
+      }
+      setCatalog(catalogForIntake(result.data, catalogStoreId === fromStoreId))
     })
     return () => { cancelled = true }
-  }, [fromStoreId])
+  }, [fromStoreId, catalogStoreId])
 
-  const matches = useMemo(
-    () => matchVisitMerchProducts(catalog, productName),
-    [catalog, productName],
-  )
-  const queryKey = normalizeCatalogSearch(productName)
-  const exact = queryKey
-    ? catalog.find(product => normalizeCatalogSearch(product.name) === queryKey) ?? null
-    : null
-  const showAdd = Boolean(productName.trim()) && !exact
-  const suggestions = useMemo(() => {
-    const rows: Array<{ id: string; label: string; title: string; name: string; unit: 'kg' | 'unit' | null; pluNumber: number | null; price: number | null }> = matches.map(product => ({
-      id: product.id,
-      label: product.name,
-      title: product.name,
-      name: product.name,
-      unit: product.unit,
-      pluNumber: product.pluNumber,
-      price: product.price,
-    }))
-    if (showAdd) {
-      const name = productName.trim().slice(0, 80)
-      rows.push({
-        id: 'add',
-        label: `Agregar «${name}»`,
-        title: name,
-        name,
-        unit: null,
-        pluNumber: null,
-        price: null,
-      })
+  // Con otro catálogo, lo elegido tiene que seguir estando en la lista.
+  useEffect(() => {
+    if (!catalog) return
+    const same = catalog.find(product => product.id === picked?.id)
+    if (same) {
+      setPicked(same)
+      return
     }
-    return rows
-  }, [matches, productName, showAdd])
-  const listOpen = Boolean(productName.trim()) && !listHidden && suggestions.length > 0
+    const named = onlyProductNamed(catalog, productName)
+    if (named) applyProduct(named)
+    else setPicked(null)
+  }, [catalog])
+
+  const suggestions = useMemo(() => {
+    if (!catalog) return []
+    // El que se llama igual a lo escrito va primero: es el que marca Enter.
+    const named = productsNamed(catalog, productName)
+    return [...named, ...matchVisitMerchProducts(catalog, productName).filter(product => !named.includes(product))]
+  }, [catalog, productName])
+  const listOpen = Boolean(productName.trim()) && !listHidden && catalog != null
   const current = markedIndex(highlight, suggestions.length)
 
-  function chooseProduct(name: string, catalogUnit: 'kg' | 'unit' | null, price: number | null): void {
-    const nextUnit: StoreTransferUnit = catalogUnit == null ? unit : catalogUnit === 'kg' ? 'kg' : 'u'
-    const unitChanged = catalogUnit != null && unit !== nextUnit
-    const qtyRaw = unitChanged ? '' : quantityRaw
-    setProductName(name.slice(0, 80))
+  /** Deja elegido el producto y acomoda la unidad y el valor sugerido. */
+  function applyProduct(product: TransferCatalogProduct): void {
+    setPicked(product)
+    if (badField === 'product') clearProblem()
+    const nextUnit: StoreTransferUnit = product.unit === 'kg' ? 'kg' : 'u'
+    const unitChanged = unit !== nextUnit
     if (unitChanged) {
       setUnit(nextUnit)
       setQuantityRaw('')
     }
-    const nextPrice = catalogPrice(price)
-    setUnitPrice(nextPrice)
+    setUnitPrice(product.price)
     valueEditedRef.current = false
-    const qty = parseQuantity(qtyRaw, nextUnit)
-    setValueRaw(nextPrice != null && qty != null && qty > 0 ? estimatedFromPrice(nextPrice, qty) : '')
+    const qty = parseQuantity(unitChanged ? '' : quantityRaw, nextUnit)
+    setValueRaw(product.price != null && qty != null && qty > 0 ? estimatedFromPrice(product.price, qty) : '')
+  }
+
+  function chooseProduct(product: TransferCatalogProduct): void {
+    setProductName(product.name.slice(0, 80))
+    applyProduct(product)
     setListHidden(true)
     setHighlight(0)
+  }
+
+  function typeProduct(text: string): void {
+    setProductName(text)
+    setHighlight(0)
+    setListHidden(false)
+    const named = catalog ? onlyProductNamed(catalog, text) : null
+    if (named) {
+      if (named.id !== picked?.id) applyProduct(named)
+      return
+    }
+    // Cambió el texto: nunca queda el producto de antes con otro nombre.
+    setPicked(null)
+    setUnitPrice(null)
+    if (!valueEditedRef.current) setValueRaw('')
   }
 
   function changeQuantity(next: string): void {
@@ -483,6 +522,14 @@ function TransferForm({
   function handleProductKeyDown(event: KeyboardEvent<HTMLInputElement>): void {
     if (!listOpen) return
     if (event.altKey || event.ctrlKey || event.metaKey) return
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      event.stopPropagation()
+      setListHidden(true)
+      return
+    }
+    // Sin resultados, Enter sigue al formulario y ahí se explica qué falta.
+    if (suggestions.length === 0) return
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault()
       const step = event.key === 'ArrowDown' ? 1 : -1
@@ -492,13 +539,7 @@ function TransferForm({
     if (event.key === 'Enter') {
       event.preventDefault()
       const pick = suggestions[current]
-      if (pick) chooseProduct(pick.name, pick.unit, pick.price)
-      return
-    }
-    if (event.key === 'Escape') {
-      event.preventDefault()
-      event.stopPropagation()
-      setListHidden(true)
+      if (pick) chooseProduct(pick)
     }
   }
 
@@ -506,7 +547,8 @@ function TransferForm({
     setBadField(field)
     setError(text)
     // La lista de productos abierta taparía el campo que hay que completar.
-    setListHidden(true)
+    // Si lo que falta es el producto, se muestra para elegirlo.
+    setListHidden(field !== 'product')
     formRef.current?.querySelector<HTMLElement>(`[data-field="${field}"]`)?.focus()
     return null
   }
@@ -518,17 +560,26 @@ function TransferForm({
 
   /** El producto que se está escribiendo, listo para sumar; o marca lo que falta. */
   function readLine(): ShipmentLine | null {
-    const name = productName.trim()
-    if (!name) return problem('product', 'Elegí el producto.')
+    if (!fromStoreId) return problem('from', 'Elegí de qué local sale.')
+    if (!picked) return problem('product', 'Elegí el producto de la lista.')
     const quantity = parseQuantity(quantityRaw, unit)
     if (quantity == null || quantity <= 0) return problem('quantity', 'Falta la cantidad.')
     const estimatedValue = valueRaw.trim() === '' ? null : parseNumericInput(valueRaw)
     if (valueRaw.trim() !== '' && estimatedValue == null) return problem('value', 'El valor estimado no es válido.')
-    return { key: nextLineKey.current++, productName: name, quantity, unit, estimatedValue }
+    return {
+      key: nextLineKey.current++,
+      productId: picked.id,
+      pluNumber: picked.pluNumber,
+      productName: picked.name,
+      quantity,
+      unit,
+      estimatedValue,
+    }
   }
 
   function clearLine(): void {
     setProductName('')
+    setPicked(null)
     setQuantityRaw('')
     setValueRaw('')
     setUnitPrice(null)
@@ -564,7 +615,9 @@ function TransferForm({
     }
     setSaving(true)
     const result = await window.hw.createStoreTransfer({
-      items: items.map(({ key: _key, ...item }) => item),
+      items: items.map(({ productId, quantity, unit: lineUnit, estimatedValue }) => (
+        { productId, quantity, unit: lineUnit, estimatedValue }
+      )),
       fromStoreId,
       toStoreId,
       occurredAt,
@@ -656,13 +709,7 @@ function TransferForm({
               ref={productRef}
               data-field="product"
               value={productName}
-              onChange={event => {
-                setProductName(event.target.value)
-                setHighlight(0)
-                setListHidden(false)
-                setUnitPrice(null)
-                if (!valueEditedRef.current) setValueRaw('')
-              }}
+              onChange={event => typeProduct(event.target.value)}
               onKeyDownCapture={handleProductKeyDown}
               placeholder="Buscar producto…"
               maxLength={80}
@@ -671,6 +718,7 @@ function TransferForm({
             />
             <SuggestPopover anchorRef={productRef} open={listOpen}>
               <ul className="w-full">
+                {suggestions.length === 0 && <li className="px-3 py-2 text-sm text-muted">No está en el catálogo.</li>}
                 {suggestions.map((suggestion, index) => {
                   const marked = index === current
                   return (
@@ -688,11 +736,11 @@ function TransferForm({
                         }`}
                         onMouseDown={event => {
                           event.preventDefault()
-                          chooseProduct(suggestion.name, suggestion.unit, suggestion.price)
+                          chooseProduct(suggestion)
                         }}
                         onMouseEnter={() => setHighlight(index)}
                       >
-                        <span className="min-w-0 flex-1 truncate" title={suggestion.title}>{suggestion.label}</span>
+                        <span className="min-w-0 flex-1 truncate" title={suggestion.name}>{suggestion.name}</span>
                         {suggestion.pluNumber != null && (
                           <span className="shrink-0 text-xs text-muted">PLU {suggestion.pluNumber}</span>
                         )}

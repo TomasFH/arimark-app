@@ -451,6 +451,34 @@ describe('reglas por rol', () => {
     expect(snap.data()).toMatchObject({ status: 'confirmed', receivedQuantity: 3.5, hasDifference: true })
   })
 
+  it('el producto y el PLU de más no traban el alta, la confirmación ni la cancelación', async () => {
+    const path = ['licenses', TENANT, 'storeTransfers'] as const
+    const withProduct = { ...pendingTransfer('cashier-a'), productId: 'p-vacio', pluNumber: 7 }
+    const confirm = {
+      status: 'confirmed',
+      receivedQuantity: 4,
+      hasDifference: false,
+      confirmedAt: '2026-11-20T18:00:00.000Z',
+      confirmedBy: 'cashier-a',
+    }
+    const own = doc(db('cashier-a'), ...path, 'tr-producto')
+    await assertSucceeds(setDoc(own, withProduct))
+    // Una PC con la versión anterior confirma sin mandar los campos: se conservan.
+    await assertSucceeds(updateDoc(own, confirm))
+    expect((await assertSucceeds(getDoc(own))).data()).toMatchObject({ productId: 'p-vacio', pluNumber: 7 })
+
+    const other = doc(db('cashier-a'), ...path, 'tr-producto-cancelado')
+    await assertSucceeds(setDoc(other, withProduct))
+    await assertSucceeds(setDoc(other, {
+      ...withProduct,
+      status: 'cancelled',
+    }, { merge: true }))
+
+    const old = doc(db('cashier-a'), ...path, 'tr-sin-producto')
+    await assertSucceeds(setDoc(old, pendingTransfer('cashier-a')))
+    await assertSucceeds(setDoc(old, { ...withProduct, ...confirm }, { merge: true }))
+  })
+
   it('cancela el creador o un admin, y nadie una confirmada', async () => {
     const own = doc(db('cashier-a'), 'licenses', TENANT, 'storeTransfers', 'tr-cancela')
     await assertSucceeds(setDoc(own, pendingTransfer('cashier-a')))

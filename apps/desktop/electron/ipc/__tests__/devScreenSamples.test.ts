@@ -72,6 +72,8 @@ describe('datos de prueba para pantallas', () => {
     db.insert(shifts).values({ id: 'turno-1', storeId: 'store-001', userId: 'user-001', shiftType: 'morning', startedAt: now, openingCash: 0, source: 'desktop', openedLocally: true }).run()
     db.insert(products).values([
       { id: 'p-asado', pluNumber: 1, name: 'Asado', category: 'beef_cut', unit: 'kg', createdAt: now },
+      { id: 'p-pollo', pluNumber: 100, name: 'Pollo', category: 'poultry', unit: 'kg', createdAt: now },
+      { id: 'p-maple', pluNumber: 250, name: 'Maple', category: 'other', unit: 'unit', createdAt: now },
     ] as never).run()
     vi.mocked(getDb).mockReturnValue(db as unknown as ReturnType<typeof getDb>)
     vi.mocked(getActiveSession).mockReturnValue({ userId: 'user-001', storeId: 'store-001', role: 'admin', shiftId: 'turno-1', displayName: 'Jefa' } as ReturnType<typeof getActiveSession>)
@@ -92,7 +94,11 @@ describe('datos de prueba para pantallas', () => {
     expect(db.select().from(providers).all()).toHaveLength(7)
     expect(db.select().from(providerDebtEvents).all().length).toBeGreaterThan(0)
     expect(db.select().from(ceboEntries).all()).toHaveLength(18)
-    expect(groupStoreTransfers(db.select().from(storeTransfers).all())).toHaveLength(12)
+    const transfers = db.select().from(storeTransfers).all()
+    expect(groupStoreTransfers(transfers)).toHaveLength(12)
+    // Cada envío va con un producto del catálogo; el que se llama igual, con el suyo.
+    expect(new Set(transfers.map(row => row.productId))).toEqual(new Set(['p-asado', 'p-pollo', 'p-maple']))
+    expect(transfers.filter(row => row.productName === 'Pollo').every(row => row.productId === 'p-pollo' && row.pluNumber === 100)).toBe(true)
     expect(db.select().from(employeeVales).all()).toHaveLength(24)
   })
 })

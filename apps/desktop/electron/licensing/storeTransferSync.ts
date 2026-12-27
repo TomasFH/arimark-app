@@ -19,6 +19,7 @@ import {
   type StoreTransferStatus,
   type StoreTransferUnit,
 } from '@carniceria/shared'
+import { loadActiveProductIndex, mergedTargetFor } from '../db/activeProducts'
 import { getDb } from '../db/client'
 import { storeTransfers } from '../db/schema'
 import { getFirebaseApp, isFirebaseAvailable } from './firebase'
@@ -28,6 +29,9 @@ const STATUSES = new Set<string>(['pending', 'confirmed', 'cancelled'])
 type RemoteTransfer = {
   id: string
   productName: string
+  /** Null en los envíos de antes y en los que sube una PC con la versión anterior. */
+  productId: string | null
+  pluNumber: number | null
   quantity: number
   unit: StoreTransferUnit
   fromStoreId: string
@@ -65,6 +69,10 @@ function optionalValue(value: unknown): number | null | undefined {
   if (typeof value !== 'number' || !Number.isInteger(value)) return undefined
   if (value < 0 || value > STORE_TRANSFER_VALUE_MAX) return undefined
   return value
+}
+
+function optionalPlu(value: unknown): number | null {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 1 ? value : null
 }
 
 export function parseStoreTransferDoc(id: string, data: Record<string, unknown>): RemoteTransfer | null {
@@ -105,9 +113,14 @@ export function parseStoreTransferDoc(id: string, data: Record<string, unknown>)
   const confirmedBy = status === 'confirmed' ? text(data['confirmedBy'], 128) : null
   if (status === 'confirmed' && (!confirmedAt || !confirmedBy)) return null
 
+  // Un dato de producto raro no esconde un envío que sí pasó: queda solo el nombre.
+  const productId = text(data['productId'], 128)
+
   return {
     id,
     productName,
+    productId,
+    pluNumber: productId ? optionalPlu(data['pluNumber']) : null,
     quantity,
     unit: unit as StoreTransferUnit,
     fromStoreId,
@@ -127,10 +140,16 @@ export function parseStoreTransferDoc(id: string, data: Record<string, unknown>)
   }
 }
 
+/** Sin producto no se mandan los campos: el `merge` no borra los que ya estén en la nube. */
+function productFields(row: { productId: string | null; pluNumber: number | null }): { productId?: string; pluNumber?: number | null } {
+  return row.productId ? { productId: row.productId, pluNumber: row.pluNumber } : {}
+}
+
 function toFirestore(row: RemoteTransfer): Record<string, unknown> {
   return {
     id: row.id,
     productName: row.productName,
+    ...productFields(row),
     quantity: row.quantity,
     unit: row.unit,
     fromStoreId: row.fromStoreId,
@@ -155,6 +174,8 @@ function rowToRemote(row: typeof storeTransfers.$inferSelect): RemoteTransfer {
   return {
     id: row.id,
     productName: row.productName,
+    productId: row.productId,
+    pluNumber: row.pluNumber,
     quantity: row.quantity,
     unit: row.unit,
     fromStoreId: row.fromStoreId,
@@ -174,10 +195,21 @@ function rowToRemote(row: typeof storeTransfers.$inferSelect): RemoteTransfer {
   }
 }
 
+/** Si el producto de la nube acá está unido en otro, vale el que quedó (como en las visitas). */
+function localProductId(productId: string): string {
+  const db = getDb()
+  return mergedTargetFor(db, loadActiveProductIndex(db), productId) ?? productId
+}
+
 function saveRemote(remote: RemoteTransfer, syncedAt: string): void {
   const db = getDb()
   const values = {
     productName: remote.productName,
+    // Si la copia no trae producto, el que ya estaba en esta PC no se borra.
+    ...productFields({
+      productId: remote.productId && localProductId(remote.productId),
+      pluNumber: remote.pluNumber,
+    }),
     quantity: remote.quantity,
     unit: remote.unit,
     fromStoreId: remote.fromStoreId,
@@ -290,6 +322,8 @@ function toListRow(remote: RemoteTransfer): StoreTransferListRow {
   return {
     id: remote.id,
     productName: remote.productName,
+    productId: remote.productId,
+    pluNumber: remote.pluNumber,
     quantity: remote.quantity,
     unit: remote.unit,
     fromStoreId: remote.fromStoreId,
@@ -344,6 +378,8 @@ export async function loadPendingStoreTransfers(
 export interface StoreTransferListRow {
   id: string
   productName: string
+  productId: string | null
+  pluNumber: number | null
   quantity: number
   unit: StoreTransferUnit
   fromStoreId: string
@@ -373,6 +409,8 @@ function readRange(startIso: string, endIso: string): StoreTransferListRow[] {
   )).orderBy(desc(storeTransfers.occurredAt)).all().map(row => ({
     id: row.id,
     productName: row.productName,
+    productId: row.productId,
+    pluNumber: row.pluNumber,
     quantity: row.quantity,
     unit: row.unit,
     fromStoreId: row.fromStoreId,
