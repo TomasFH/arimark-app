@@ -59,25 +59,44 @@ describe('Conteo de stock', () => {
     const [asado] = await fields()
     await userEvent.type(asado!, '5')
     await userEvent.click(screen.getByRole('button', { name: 'Restar a Asado' }))
-    await userEvent.type(screen.getByLabelText('Cuánto restar'), '5{Enter}')
-    expect(asado).toHaveValue('0')
     expect(asado).toHaveFocus()
+    await userEvent.keyboard('5{Enter}')
+    expect(asado).toHaveValue('0')
   })
 
-  it('al sumar muestra cómo queda antes de confirmar; Escape no cambia nada', async () => {
+  it('suma en el mismo campo, sin sacar la nota, y se ve el total mientras se escribe', async () => {
     render(<StockCountModal storeId="cam" onClose={vi.fn()} />)
     const [asado] = await fields()
     await userEvent.type(asado!, '12,5')
     await userEvent.click(screen.getByRole('button', { name: 'Sumar a Asado' }))
-    await userEvent.type(screen.getByLabelText('Cuánto sumar'), '2,3')
-    expect(screen.getByText('= 14,8')).toBeInTheDocument()
-    await userEvent.keyboard('{Escape}')
-    expect(asado).toHaveValue('12,5')
-    expect(screen.queryByLabelText('Cuánto sumar')).not.toBeInTheDocument()
+    await userEvent.keyboard('2,3')
+    expect(asado).toHaveValue('12,5+2,3')
+    expect(screen.getByText('= 14,8 kg')).toBeInTheDocument()
+    expect(screen.getByLabelText('Nota de Asado')).toBeInTheDocument()
+
+    // El botón otra vez sigue desde el total; Escape deshace solo lo último.
     await userEvent.click(screen.getByRole('button', { name: 'Sumar a Asado' }))
-    await userEvent.type(screen.getByLabelText('Cuánto sumar'), '2,3')
-    await userEvent.click(screen.getByRole('button', { name: 'Listo' }))
+    await userEvent.keyboard('4')
+    expect(asado).toHaveValue('14,8+4')
+    await userEvent.keyboard('{Escape}')
     expect(asado).toHaveValue('14,8')
+    expect(window.hw.createStockCount).not.toHaveBeenCalled()
+
+    // Salir del campo con la cuenta escrita la deja resuelta.
+    await userEvent.type(asado!, '+1')
+    await userEvent.click(screen.getByLabelText('Nota de Asado'))
+    expect(asado).toHaveValue('15,8')
+  })
+
+  it('finalizar con una cuenta a medio escribir guarda el total', async () => {
+    render(<StockCountModal storeId="cam" onClose={vi.fn()} />)
+    const [asado] = await fields()
+    await userEvent.type(asado!, '12,5+2,3')
+    await userEvent.click(screen.getByRole('button', { name: 'Finalizar conteo' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Sí, finalizar' }))
+    await waitFor(() => expect(window.hw.createStockCount).toHaveBeenCalledWith(expect.objectContaining({
+      status: 'final', items: [expect.objectContaining({ catalogProductId: 'p-asado', quantityKg: 14800 })],
+    })))
   })
 
   it('Enter pasa al siguiente producto, también con la búsqueda puesta', async () => {

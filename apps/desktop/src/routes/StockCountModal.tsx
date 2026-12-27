@@ -9,8 +9,6 @@ import { useEffect, useRef, useState } from 'react'
 import { todayLocalYmd, toLocalDate } from '../lib/datetime'
 import { useCatalogSyncReload } from '../lib/useCatalogSyncReload'
 import {
-  applyKgDelta,
-  applyUnitsDelta,
   parseDecimalInput,
   parseNumericInput,
 } from '../lib/numericInput'
@@ -33,12 +31,6 @@ interface DraftRow {
   kgText: string
   unitsText: string
   notes: string
-}
-
-type AdjustState = {
-  productId: string
-  kind: 'kg' | 'units'
-  direction: 'add' | 'subtract'
 }
 
 function kgToGrams(kg: number): number {
@@ -100,8 +92,6 @@ export default function StockCountModal({ onClose, storeId, countDate, onSaved }
   const [error, setError] = useState<string | null>(null)
   const [successId, setSuccessId] = useState<string | null>(null)
   const [search, setSearch] = useState('')
-  const [adjust, setAdjust] = useState<AdjustState | null>(null)
-  const [deltaText, setDeltaText] = useState('')
   const [confirmFinalize, setConfirmFinalize] = useState(false)
   const [confirmCancel, setConfirmCancel] = useState(false)
   const [storePrompt, setStorePrompt] = useState(false)
@@ -428,19 +418,6 @@ export default function StockCountModal({ onClose, storeId, countDate, onSaved }
     setChosenStoreId(nextId)
     setError(null)
     setStorePrompt(false)
-    setAdjust(null)
-    setDeltaText('')
-  }
-
-  function toggleAdjust(productId: string, kind: 'kg' | 'units', direction: 'add' | 'subtract') {
-    if (adjust?.productId === productId && adjust.kind === kind && adjust.direction === direction) {
-      setAdjust(null)
-      setDeltaText('')
-      return
-    }
-    setAdjust({ productId, kind, direction })
-    setDeltaText('')
-    setError(null)
   }
 
   function focusNextField(field: HTMLInputElement) {
@@ -450,42 +427,9 @@ export default function StockCountModal({ onClose, storeId, countDate, onSaved }
     next?.select()
   }
 
-  /** Cantidad que queda con lo que se está sumando o restando. Null si no hay nada válido escrito. */
-  function adjustedText(row: DraftRow): string | null {
-    if (!adjust || adjust.productId !== row.product.id) return null
-    const sign = adjust.direction === 'add' ? 1 : -1
-    const next = adjust.kind === 'kg'
-      ? applyKgDelta(row.kgText, deltaText, sign)
-      : applyUnitsDelta(row.unitsText, deltaText, sign)
-    return next === null ? null : next || '0'
-  }
-
-  function applyAdjust(row: DraftRow) {
-    if (!adjust || adjust.productId !== row.product.id) return
-    const next = adjustedText(row)
-    if (next === null) {
-      setError(adjust.kind === 'kg' ? 'Indicá cuántos kg sumar o restar.' : 'Indicá cuántas unidades sumar o restar.')
-      return
-    }
-    updateRow(row.product.id, adjust.kind === 'kg' ? { kgText: next } : { unitsText: next })
-    closeAdjust(row.product.id)
-  }
-
-  /** Cierra sumar/restar y vuelve a la cantidad del producto, para seguir con Enter. */
-  function closeAdjust(productId: string) {
-    setAdjust(null)
-    setDeltaText('')
-    listRef.current?.querySelector<HTMLInputElement>(`[data-count-field="${productId}"]`)?.focus()
-  }
-
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       if (e.key !== 'Escape' || saving) return
-      if (adjust) {
-        setAdjust(null)
-        setDeltaText('')
-        return
-      }
       if (confirmCancel) {
         setConfirmCancel(false)
         return
@@ -602,7 +546,7 @@ export default function StockCountModal({ onClose, storeId, countDate, onSaved }
                 </p>
               )}
               <p className="text-2xs text-muted">
-                Si no queda nada, poné 0. Lo que dejes vacío figura como no contado. Enter pasa al siguiente.
+                Si no queda nada, poné 0. Vacío es sin contar. Para sumar varios pesos: 12,5+2,3. Enter pasa al siguiente.
               </p>
               {!loading && rows.length > 0 && (
                 <>
@@ -654,13 +598,6 @@ export default function StockCountModal({ onClose, storeId, countDate, onSaved }
                         empty={countedAmount(row) === 0}
                         notes={row.notes}
                         onNotes={notes => updateRow(id, { notes })}
-                        adjusting={adjust?.productId === id ? adjust.direction : null}
-                        onToggleAdjust={direction => toggleAdjust(id, isKg ? 'kg' : 'units', direction)}
-                        delta={deltaText}
-                        onDelta={setDeltaText}
-                        onApplyDelta={() => applyAdjust(row)}
-                        onCancelDelta={() => closeAdjust(id)}
-                        deltaResult={adjustedText(row)}
                         striped={index % 2 === 1}
                         onNext={focusNextField}
                         disabled={saving}

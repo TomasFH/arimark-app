@@ -13,7 +13,7 @@ Pedido del desarrollador: ver si con los meses la nube gratis (Spark) o la PC se
 
 1. **Índices de `sales`.** Cada venta es un documento de unos 1,2 KB, pero Firestore indexa solo todos los campos y suma 7 a 9 KB (calculado con la fórmula oficial). `firebase/firestore.indexes.json` tiene `fieldOverrides: []`. Propuesta: sacar los índices que no se usan. Hay que conservar los de las consultas: `shiftId` y también `importedAt` (la bandeja del celu usa el mismo nombre de colección). No borra datos ni cambia la app.
 2. **Versiones viejas del catálogo.** El código quiere dejar las últimas 10 (`catalogPublish.ts`, `MAX_CATALOG_REVISIONS`), pero las reglas prohíben borrar en `revisions`, así que se acumulan. Además, cada publicación vuelve a bajar todas. Propuesta: permitir borrar solo ahí y leer solo las que sobran.
-3. **Copia diaria de la base: hecha el 27/12** (rama `claude/tercera-vuelta-rediseno`). Al abrir la app, si hoy no hay, y al cerrar cada turno. Quedan 10. Está en el mismo disco: no cubre que se rompa el disco.
+3. **Copia diaria de la base: hecha el 27/12** (rama `claude/tercera-vuelta-rediseno`). Al abrir la app, si hoy no hay, y al cerrar cada turno. Quedan 10. Está en el mismo disco: no cubre que se rompa el disco. Tope: 13 copias de la base (10 diarias y 3 de actualizaciones). Con 73 MB por año, cerca de 1 GB al cumplir un año y 5 GB a los cinco.
 4. **Documento del catálogo (tope 1 MiB):** hoy unos 0,2 MB con 160 productos; el tope llegaría cerca de los 290.
 5. **Conteos de stock:** ~~están solo en la PC~~ desde el 27/12 suben al finalizarse (rama `claude/tercera-vuelta-rediseno`). Un documento por conteo; los renglones van como texto para no crear un índice por producto.
 
