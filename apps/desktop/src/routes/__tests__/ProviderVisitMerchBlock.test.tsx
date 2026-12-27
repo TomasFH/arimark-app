@@ -219,7 +219,8 @@ describe('ProviderVisitMerchBlock — envases con kilos', () => {
     expect(screen.getByText('3 bolsas × 5 kg = 15 kg')).toBeInTheDocument()
     expect(screen.getByText('3 bolsas × $ 12.000 · 15 kg')).toHaveClass('text-muted')
     expect(screen.getAllByText(/\$\s?36\.000/).length).toBeGreaterThan(0)
-    expect(screen.getByRole('button', { name: 'Cada bolsa' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Todas iguales' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Una por una' })).toBeInTheDocument()
 
     // Cambiar el envase no borra lo cargado.
     await user.click(screen.getByRole('button', { name: 'Caja' }))
@@ -237,10 +238,15 @@ describe('ProviderVisitMerchBlock — envases con kilos', () => {
   it('el peso total reemplaza la cuenta', async () => {
     const user = userEvent.setup()
     render(<Form products={[patitas]} initial={{ ...formLineFromProduct(patitas, memory), packCountRaw: '3' }} />)
-    await user.click(screen.getByRole('button', { name: 'Peso total' }))
+    await user.click(screen.getByRole('button', { name: 'Todo junto' }))
     expect(screen.queryByText('3 bolsas × 2,5 kg = 7,5 kg')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('1 bolsa =')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Kilos de cada bolsa')).not.toBeInTheDocument()
     await user.type(screen.getByLabelText('Peso total (kg)'), '7,2')
     expect(screen.getByText('3 bolsas × $ 12.000 · 7,2 kg')).toBeInTheDocument()
+    // Al volver, los kilos recordados siguen puestos.
+    await user.click(screen.getByRole('button', { name: 'Todas iguales' }))
+    expect(screen.getByLabelText('Kilos de cada bolsa')).toHaveValue('2,5')
   })
 
   it('bolsas para clientes: el paquete se anota con sus unidades', async () => {
@@ -259,7 +265,8 @@ describe('ProviderVisitMerchBlock — envases con kilos', () => {
     await user.type(screen.getByRole('textbox', { name: 'Precio por cajón' }), '45000')
     expect(screen.getByLabelText('1 cajón =')).toBeInTheDocument()
     expect(screen.getByText('2 cajones × $ 45.000')).toHaveClass('text-muted')
-    await user.click(screen.getByRole('button', { name: 'Cada cajón' }))
+    expect(screen.getByRole('button', { name: 'Sin pesar' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Uno por uno' }))
     expect(screen.getByLabelText('Cajón 1 (kg)')).toBeInTheDocument()
     expect(screen.getByLabelText('Cajón 2 (kg)')).toBeInTheDocument()
   })

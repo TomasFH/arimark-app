@@ -1417,3 +1417,10 @@ En el detalle de un turno cerrado, «Quedó en la caja» aparece dos veces: en l
 
 Al desarrollador no le gusta cómo funciona «Versiones» (Catálogo → ⋯ → Versiones) y lo siente incompleto. Falta charlar qué le molesta y qué esperaría antes de diseñar el cambio. No es lo mismo que «Deshacer / Rehacer» de «Editar precios»: eso vuelve atrás lo que todavía no se guardó; «Versiones» vuelve atrás catálogos ya guardados.
 
+**Charlado el 2026-12-27 (para después de la 1.0, propuesta sin aprobar).** Qué le molesta: el nombre «Versiones», y que cada cambio de un solo precio ocupa uno de los 10 lugares. Qué quiere: volver atrás un cambio grande de precios sin hacerlo producto por producto. Caso que tiene que andar: el martes un jefe cambia 10 precios, el jueves la cajera cambia otro producto, el domingo el jefe quiere volver atrás lo del martes **sin tocar** lo del jueves.
+
+- **Hoy (mirado en el código):** «Restaurar» pisa el catálogo entero del local con la copia vieja (precios, nombres, números de PLU, visibles y bajas), no solo los precios.
+- **Propuesta:** «Cambios de precios», un renglón por cada vez que se guardó («Martes 14:20 · Ana · 10 productos»). Al tocarlo se ven los productos con antes, después y precio de hoy, cada uno tildado, y «Volver a los precios de antes». Si un producto se cambió después, viene sin tildar y lo dice. Volver atrás es un cambio más: también se puede deshacer. Los cambios de un solo producto no ocupan lugar: se pueden filtrar.
+- **De dónde sale:** `product_prices` ya guarda precio, desde cuándo y quién; los de una misma tanda comparten `valid_from` (`SET_PRODUCT_PRICES`). No hace falta guardar copias nuevas. En la nube viajan los últimos 12 precios por producto: en otra PC el historial puede ser más corto.
+- **De paso:** se dejan de guardar las copias enteras del catálogo en la nube, uno de los dos puntos que ocupan lugar (`docs/CRECIMIENTO_DE_DATOS.md`). Falta decidir qué cubre una baja masiva por error.
+

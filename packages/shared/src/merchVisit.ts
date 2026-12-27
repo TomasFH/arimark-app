@@ -74,10 +74,30 @@ export function samePackLabel(a: string | null | undefined, b: string | null | u
   return merchNameKey(visitPackLabel(a)) === merchNameKey(visitPackLabel(b))
 }
 
+/** «la bolsa», «la caja»; «el cajón», «el paquete». */
+function isFemininePack(label: string | null | undefined): boolean {
+  return /^\S*a(\s|$)/.test(packLabelSingular(label))
+}
+
 /** «cuántos cajones», «cuántas bolsas». */
 function howManyPacks(label: string | null | undefined): string {
-  const singular = packLabelSingular(label)
-  return `${/^\S*a(\s|$)/.test(singular) ? 'cuántas' : 'cuántos'} ${packLabelPlural(singular)}`
+  return `${isFemininePack(label) ? 'cuántas' : 'cuántos'} ${packLabelPlural(packLabelSingular(label))}`
+}
+
+/**
+ * Cómo se anota el peso de los envases, con las palabras de la pantalla.
+ * Lo que se vende por kilo lleva los kilos de la etiqueta, iguales en todos: no es «sin pesar».
+ */
+export function weighModeLabels(
+  packLabel: string | null | undefined,
+  soldByKg: boolean,
+): Array<[MerchWeighMode | null, string]> {
+  const feminine = isFemininePack(packLabel)
+  return [
+    [null, soldByKg ? (feminine ? 'Todas iguales' : 'Todos iguales') : 'Sin pesar'],
+    ['each', feminine ? 'Una por una' : 'Uno por uno'],
+    ['total', 'Todo junto'],
+  ]
 }
 
 export function coerceMerchCostUnit(value: unknown): MerchCostUnit | null {
@@ -342,8 +362,8 @@ export function purchaseRecallChanges(
 }
 
 export function formatWeighMode(mode: MerchWeighMode | null, packLabel?: string | null): string {
-  if (mode === 'each') return `cada ${packLabelSingular(packLabel)}`
-  if (mode === 'total') return 'peso total'
+  if (mode === 'each') return isFemininePack(packLabel) ? 'una por una' : 'uno por uno'
+  if (mode === 'total') return 'todo junto'
   return 'sin pesar'
 }
 

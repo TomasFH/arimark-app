@@ -176,6 +176,7 @@ export {
   packLabelSingular,
   samePackLabel,
   visitPackLabel,
+  weighModeLabels,
 } from './merchVisit'
 export type {
   LastPurchasePrice,

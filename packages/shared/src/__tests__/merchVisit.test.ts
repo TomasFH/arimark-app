@@ -619,7 +619,7 @@ describe('envases con kilos (bolsas de patitas)', () => {
   it('los textos usan el nombre del envase, y sin nombre siguen diciendo cajón', () => {
     expect([formatMerchCostUnit('pack'), formatMerchCostUnit('pack', 'Bolsa')]).toEqual(['$/cajón', '$/bolsa'])
     expect([formatRecallCostUnit('pack'), formatRecallCostUnit('pack', 'Caja')]).toEqual(['cajón', 'caja'])
-    expect([formatWeighMode('each'), formatWeighMode('each', 'Bolsa')]).toEqual(['cada cajón', 'cada bolsa'])
+    expect([formatWeighMode('each'), formatWeighMode('each', 'Bolsa')]).toEqual(['uno por uno', 'una por una'])
     expect(['Cajón', 'Bolsa', 'Caja', 'Paquete', 'Maple', 'Cajón de 12'].map(packLabelPlural))
       .toEqual(['cajones', 'bolsas', 'cajas', 'paquetes', 'maples', 'cajones de 12'])
   })

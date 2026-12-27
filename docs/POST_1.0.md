@@ -131,6 +131,10 @@ La 1.0 es la PC. El celu queda para después de la 1.0, y quizás para más adel
   - El total que la app cobra es la **suma de los renglones ya truncados**, y la balanza trunca el total **una sola vez**. Por eso pueden diferir hasta ~$1 por renglón, siempre para abajo. Ejemplo real del 8/12: renglones $10.400,0 + $103.499,9 + $264.497,4; la app cobró $378.396 y el ticket dice $378.397,30. Los centavos ya no viajan en el código, así que no hay forma de calzarlos exactos sumando.
   - El único número que coincide exacto con el papel es el del **código de barras del total** (`20` + `999` + importe), que hoy la app ignora a propósito. Al hacer el control, leerlo y comparar con un margen de unos pocos pesos (el desarrollador propuso hasta $10).
 
+## Volver atrás un cambio grande de precios (reemplaza a «Versiones»)
+
+Pedido del desarrollador del 2026-12-27, para después de la 1.0. Propuesta sin aprobar en `PLAN.md`, «Versiones del catálogo hay que mejorarlo».
+
 ## Reportes de errores a la nube (con Opus; pasado de antes de la 1.0 el 2026-12-14)
 
 Idea del 2026-12-12. Que la app avise sola qué falló y qué se estaba haciendo, sin depender de que las cajeras lo cuenten. Los reportes los ve solo el desarrollador; ni las cajeras ni los jefes los ven.

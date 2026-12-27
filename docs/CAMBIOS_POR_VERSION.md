@@ -17,6 +17,7 @@ Empezó con la 0.7.12. Para versiones anteriores, ver Novedades.
 **Cambió**
 - Mercadería recibida: diseño nuevo, con las visitas a la izquierda y el detalle de la elegida a la derecha.
 - Mercadería recibida: las visitas sin el precio de las medias reses ahora dicen «Falta el precio».
+- Registrar gasto: las opciones del peso ahora dicen «Todas iguales», «Una por una» y «Todo junto».
 - Mercadería recibida: ahora se ve cuántas bolsas y cuántos kilos llegaron.
 - Mercadería entre locales: ahora el producto se elige de la lista del catálogo.
 - El icono del escritorio ahora dice solo «App de gestión para carnicerías».

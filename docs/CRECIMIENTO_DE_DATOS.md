@@ -25,6 +25,13 @@ Pedido del desarrollador: ver si con los meses la nube gratis (Spark) o la PC se
 - **Nunca borrar:** movimientos de fiados y proveedores, sus cortes de saldo, fichas de turno, correcciones, sueldos e historial de precios.
 - **Riesgos:** un movimiento de deuda borrado que otra PC vuelve a subir se cuenta dos veces (`debtCheckpoint.ts`); una PC con versión vieja puede volver a crear lo borrado; los turnos viejos sin ficha completa se recalculan con las ventas.
 
+## Charlado con el desarrollador (2026-12-27)
+
+- Quiere poder revisar lo viejo con todo el detalle, incluso de años atrás (por ejemplo, un problema entre empleados). **No se borra ni se resume nada mientras alcance el lugar.**
+- Propuso que la app sepa cuánto lugar queda y, al llegar al 70 %, empiece a resumir lo más viejo. La app no puede preguntarle a la nube cuánto hay ocupado con lo que usa hoy (la conexión de la app no da ese dato; haría falta otro servicio de Google con credenciales de administrador). Alcanza con mirarlo a mano cada 3 meses. Si hace falta, se puede estimar contando documentos.
+- Se sigue hablando después.
+- **Ojo al activar la copia diaria:** `backupDaily` copia el archivo directo; con la base abierta puede faltarle lo último (queda en el `-wal`). Usar la copia propia de SQLite.
+
 ## Orden propuesto
 
 1. Mirar el espacio usado en la consola de Firebase (el desarrollador), ahora y cada 3 meses. Actuar si pasa de 500 MB.

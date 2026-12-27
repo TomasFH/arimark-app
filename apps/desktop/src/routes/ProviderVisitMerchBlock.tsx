@@ -35,6 +35,7 @@ import {
   samePackLabel,
   visitLinesFromForm,
   visitPackLabel,
+  weighModeLabels,
   type MerchCostUnit,
   type MerchMoneyRole,
   type MerchVisitFormLine,
@@ -541,13 +542,19 @@ function VisitLineEditor({
   // Un renglón ya guardado con kilos los sigue pidiendo aunque el producto no esté más en la lista.
   const hadPackKg = useRef(line.packKgRaw !== '').current
   const asksPackKg = (soldByKg || hadPackKg) && formLineTakesPackKg(line)
+  // Con el peso total a mano no se piden; el valor recordado queda guardado para la próxima.
+  const showPackKg = asksPackKg && line.weighMode == null
+  // Por kilo no hacen falta las unidades, salvo que ese proveedor ya las tuviera anotadas.
+  const hadUnits = useRef(line.purchasePackContents != null).current
+  const asksUnits = !asksPackKg && (hadUnits || !(soldByKg || hadPackKg))
   const packLabel = visitPackLabel(line.purchasePackLabel)
   const packName = packLabelSingular(packLabel)
   const packsName = packLabelPlural(packLabel)
   const ownPackLabel = useRef(line.purchasePackLabel).current
   const packLabels: string[] = [...VISIT_PACK_LABELS]
   if (ownPackLabel && !packLabels.some(label => samePackLabel(label, ownPackLabel))) packLabels.push(ownPackLabel)
-  const packKgTotal = asksPackKg && line.weighMode == null
+  const weighOptions = weighModeLabels(packLabel, soldByKg || hadPackKg)
+  const packKgTotal = showPackKg
     ? formatPackKgTotal(parseNumericInput(line.packCountRaw), parseDecimalInput(line.packKgRaw), packLabel)
     : null
   const summary = lineSummary(line, resolved, asksPackKg)
@@ -693,7 +700,7 @@ function VisitLineEditor({
           </button>
         </div>
 
-        <div className={`grid gap-2.5 ${mode === 'pack' ? 'grid-cols-3' : 'grid-cols-2'}`}>
+        <div className={`grid gap-2.5 ${mode === 'pack' && (showPackKg || asksUnits) ? 'grid-cols-3' : 'grid-cols-2'}`}>
           {mode === 'kg' && (
             <label className="block min-w-0 space-y-1">
               <span className="text-xs text-muted">Kilos</span>
@@ -723,7 +730,7 @@ function VisitLineEditor({
                   className={qtyClass}
                 />
               </label>
-              {asksPackKg ? (
+              {showPackKg ? (
                 <label className="block min-w-0 space-y-1">
                   <span className="block truncate text-xs text-muted" title={`Kilos de cada ${packName}`}>Kilos de cada {packName}</span>
                   <DecimalInput
@@ -735,7 +742,7 @@ function VisitLineEditor({
                     className={fieldClass}
                   />
                 </label>
-              ) : (
+              ) : asksUnits && (
                 <label className="block min-w-0 space-y-1">
                   <span className="block truncate text-xs text-muted" title={`1 ${packName} =`}>1 {packName} =</span>
                   <NumericInput
@@ -768,15 +775,13 @@ function VisitLineEditor({
         {packKgTotal && <p className="text-xs tabular-nums text-muted">{packKgTotal}</p>}
 
         {mode === 'pack' && (
-          <div className="flex flex-wrap gap-1">
-            {([
-              [null, 'Sin pesar'],
-              ['each', `Cada ${packName}`],
-              ['total', 'Peso total'],
-            ] as const).map(([id, label]) => (
+          <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Peso">
+            <span className="pr-1 text-xs text-muted" aria-hidden="true">Peso:</span>
+            {weighOptions.map(([id, label]) => (
               <button
                 key={label}
                 type="button"
+                aria-pressed={line.weighMode === id}
                 onClick={() => setWeigh(id)}
                 className={`rounded-md px-2 py-1 text-xs ${line.weighMode === id ? 'bg-accent-soft text-ink' : 'text-muted hover:bg-hover'}`}
               >
