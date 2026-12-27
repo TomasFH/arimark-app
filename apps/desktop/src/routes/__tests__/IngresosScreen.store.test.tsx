@@ -217,7 +217,8 @@ describe('IngresosScreen — la cuenta de la cajera', () => {
     expect(screen.getAllByTitle(/2\.440\.692/)).toHaveLength(1)
     expect(screen.getAllByTitle(/2\.327\.992/)).toHaveLength(1)
     // Se pagó de verdad, en la visita y en el día.
-    expect(screen.getAllByTitle(/1\.300\.000/)).toHaveLength(2)
+    expect(screen.getAllByTitle(/1\.300\.000/)).toHaveLength(1)
+    expect(screen.getByText(/^Entró .* · Se pagó .*1\.300\.000$/)).toBeInTheDocument()
     expect(screen.getByText(/fue a deuda vieja/)).toHaveTextContent(/112\.700/)
     expect(screen.queryByText('sin confirmar')).not.toBeInTheDocument()
   })
@@ -228,7 +229,10 @@ describe('IngresosScreen — la cuenta de la cajera', () => {
       <IngresosScreen onBack={vi.fn()} onLogout={vi.fn()} canPriceMediaRes={false} focusVisit={{ id: 'visita-guido', createdAt }} />,
     )
     expect(await screen.findAllByText('sin confirmar')).toHaveLength(2)
+    expect(screen.queryByText('—')).not.toBeInTheDocument()
+    await userEvent.setup().click(screen.getAllByRole('button', { name: /^Guido/ })[1]!)
     expect(screen.getAllByText('—')).toHaveLength(2)
+    expect(screen.queryByText('sin confirmar')).not.toBeInTheDocument()
   })
 
   it('un saldo a favor se dice así', async () => {
@@ -237,5 +241,64 @@ describe('IngresosScreen — la cuenta de la cajera', () => {
       <IngresosScreen onBack={vi.fn()} onLogout={vi.fn()} canPriceMediaRes={false} focusVisit={{ id: 'visita-guido', createdAt }} />,
     )
     expect(await screen.findByText(/A favor .*50\.000/)).toBeInTheDocument()
+  })
+})
+
+describe('IngresosScreen — lista y detalle', () => {
+  const now = Date.now()
+  function delivery(id: string, minutesAgo: number, lines: unknown[]) {
+    return {
+      id, createdAt: new Date(now - minutesAgo * 60_000).toISOString(), createdByName: 'Ana', storeId: 'store-cam', storeName: 'Camarones',
+      notes: null, lines, paid: 0, oldDebtSettled: 0, cashOut: 0, debt: 0, debtBefore: 0, debtAfter: 0, debtConfirmed: true, revision: null,
+    }
+  }
+  const media = {
+    ...vacio(1), id: 'linea-media', rubroId: 'custom:media res', rubroName: 'Media res', nameKey: 'media res', template: 'pieces_weight',
+    count: 2, netKg: 187.5, weightsKg: [92.4, 95.1], unitCost: 0, costUnit: null, costTotal: 0, moneyRole: 'none',
+  }
+  function mount(canPriceMediaRes: boolean) {
+    window.hw = {
+      getStores: vi.fn().mockResolvedValue({ ok: true, data: [{ id: 'store-cam', name: 'Camarones' }] }),
+      listMerchWeek: vi.fn().mockResolvedValue({
+        ok: true,
+        data: {
+          ...EMPTY_BOOK,
+          providers: [
+            { providerId: 'oso', providerName: 'Oso', paid: 0, cashOut: 0, debt: 0, deliveries: [delivery('v-oso', 0, [vacio(8)])] },
+            { providerId: 'frigo', providerName: 'Frigorífico', paid: 0, cashOut: 0, debt: 0, deliveries: [delivery('v-frigo', 1, [media])] },
+          ],
+        },
+      }),
+      setMediaResDeliveryPaid: vi.fn().mockResolvedValue({ ok: true, data: { lineId: 'linea-media', costTotal: 4_200_000, moneyRole: 'informed' } }),
+      getUiSettings: vi.fn().mockResolvedValue({ ok: true, data: { zoomFactor: 1, colorScheme: 'light' } }),
+      setUiSettings: vi.fn().mockResolvedValue({ ok: true }),
+      onUiSettingsChanged: vi.fn(() => () => undefined),
+    } as unknown as typeof window.hw
+    render(<IngresosScreen onBack={vi.fn()} onLogout={vi.fn()} canPriceMediaRes={canPriceMediaRes} />)
+  }
+
+  it('abre con la visita más nueva y al elegir otra se ve a la derecha', async () => {
+    const user = userEvent.setup()
+    mount(false)
+    const detail = screen.getByRole('region', { name: 'Visita elegida' })
+    expect(await within(detail).findByRole('heading', { name: 'Oso' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /^Frigorífico/ }))
+    expect(within(detail).getByRole('heading', { name: 'Frigorífico' })).toBeInTheDocument()
+    expect(within(detail).getByText('92,4 · 95,1')).toBeInTheDocument()
+    // La cajera no carga ese precio ni recibe el aviso.
+    expect(screen.queryByText('Falta el precio')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Cargar precio/ })).not.toBeInTheDocument()
+  })
+
+  it('el jefe ve qué visita no tiene precio y lo carga ahí, sin volver a leer la semana', async () => {
+    const user = userEvent.setup()
+    mount(true)
+    await user.click(await screen.findByRole('button', { name: /^Frigorífico.*Falta el precio/ }))
+    await user.click(screen.getByRole('button', { name: 'Cargar precio de Media res de Frigorífico' }))
+    await user.keyboard('4200000{Enter}')
+    expect(window.hw.setMediaResDeliveryPaid).toHaveBeenCalledWith({ lineId: 'linea-media', amount: 4_200_000 })
+    expect(await screen.findByRole('button', { name: /^Frigorífico.*4\.200\.000/ })).toBeInTheDocument()
+    expect(screen.queryByText('Falta el precio')).not.toBeInTheDocument()
+    expect(window.hw.listMerchWeek).toHaveBeenCalledTimes(1)
   })
 })

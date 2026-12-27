@@ -380,6 +380,8 @@ export {
   mediaResAverageKg,
   mediaResProviders,
   mediaResTotals,
+  visitMissingPrice,
+  withPiecePrice,
   mediaResVisits,
   mediaResWeekdayBars,
   onCivilDay,

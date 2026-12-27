@@ -10,6 +10,7 @@ import {
   shiftCloseBoxText,
   summaryBoxLabel,
   summaryBoxTally,
+  visitMissingPrice,
   type ChickenVisit,
   type MediaResVisit,
   type SummaryMoneyView,
@@ -50,6 +51,8 @@ interface KindCard {
   /** Null = no hubo en el período: se muestra «—». */
   value: string | null
   detail: string
+  /** Entregas a las que les falta el precio. */
+  missing?: number
 }
 
 function KindButton({
@@ -87,6 +90,11 @@ function KindButton({
         {card.value ?? '—'}
       </span>
       <span className="line-clamp-2 text-xs text-muted" title={card.detail}>{card.detail}</span>
+      {(card.missing ?? 0) > 0 && (
+        <span className="mt-0.5 text-xs font-medium text-warning">
+          {card.missing === 1 ? 'Falta 1 precio' : `Faltan ${card.missing} precios`}
+        </span>
+      )}
     </button>
   )
 }
@@ -115,6 +123,7 @@ export function SummaryMerchandisePanel({
   transferDetailLoading,
   transferDetailError,
   storeName,
+  onPriced,
 }: {
   kind: MerchandiseKind
   onKind: (kind: MerchandiseKind) => void
@@ -140,6 +149,7 @@ export function SummaryMerchandisePanel({
   transferDetailLoading: boolean
   transferDetailError: string | null
   storeName: Map<string, string>
+  onPriced?: (lineId: string, costTotal: number) => void
 }) {
   const mediaTotals = mediaResTotals(visits)
   const mediaAverage = mediaResAverageKg(visits)
@@ -158,12 +168,14 @@ export function SummaryMerchandisePanel({
       label: 'Medias reses',
       value: mediaTotals.count > 0 ? plural(mediaTotals.count, 'media', 'medias') : null,
       detail: mediaTotals.count > 0 ? withAverage(mediaTotals.kg, mediaAverage) : 'Sin medias',
+      missing: visits.filter(visitMissingPrice).length,
     },
     {
       kind: 'delantero',
       label: 'Delantero',
       value: pieceTotals.count > 0 ? plural(pieceTotals.count, 'pieza', 'piezas') : null,
       detail: pieceTotals.count > 0 ? withAverage(pieceTotals.kg, pieceAverage) : 'Sin delantero',
+      missing: delantero.filter(visitMissingPrice).length,
     },
     {
       kind: 'pollo',
@@ -225,7 +237,7 @@ export function SummaryMerchandisePanel({
               </label>
             )}
           >
-            <PiecesTable visits={visits} countLabel="Medias" showPrice emptyText="No hay medias en este período." />
+            <PiecesTable visits={visits} countLabel="Medias" emptyText="No hay medias en este período." onPriced={onPriced} />
           </DetailFrame>
         )}
         {shown === 'delantero' && (
@@ -233,7 +245,7 @@ export function SummaryMerchandisePanel({
             title="Delantero"
             summary={pieceTotals.count > 0 ? `${plural(pieceTotals.count, 'pieza', 'piezas')} · ${withAverage(pieceTotals.kg, pieceAverage)}` : null}
           >
-            <PiecesTable visits={delantero} countLabel="Piezas" showPrice={false} emptyText="No hay delantero en este período." />
+            <PiecesTable visits={delantero} countLabel="Piezas" emptyText="No hay delantero en este período." onPriced={onPriced} />
           </DetailFrame>
         )}
         {shown === 'pollo' && (

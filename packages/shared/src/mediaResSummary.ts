@@ -17,6 +17,8 @@ export const DELANTERO_RUBRO_ID = 'rubro_delantero'
 export const DELANTERO_CUSTOM_RUBRO_ID = 'custom:delantero'
 
 export interface MediaResLineInput {
+  /** Sin id, el precio se ve pero no se puede cargar desde el Resumen. */
+  id?: string
   rubroId: string
   count: number
   netKg: number | null
@@ -41,6 +43,13 @@ export interface MediaResPiece {
   kg: number
 }
 
+/** Un renglón al que los jefes le ponen precio. `cost` null = todavía no lo tiene. */
+export interface PiecePriceLine {
+  lineId: string
+  count: number
+  cost: number | null
+}
+
 export interface MediaResVisit {
   id: string
   createdAt: string
@@ -52,6 +61,8 @@ export interface MediaResVisit {
   kg: number
   /** Null o ausente = este ingreso no tiene precio. No es un costo en cero. */
   cost?: number | null
+  /** Los renglones que suman en `cost`. Una visita puede traer más de uno. */
+  prices?: PiecePriceLine[]
 }
 
 export interface MediaResDay {
@@ -151,13 +162,16 @@ function pieceArrivalVisits(
     let count = 0
     let kg = 0
     let cost = 0
+    const prices: PiecePriceLine[] = []
     for (const line of intake.lines) {
       if (!match(line)) continue
       const part = linePieces(line)
       pieces.push(...part.pieces)
       count += part.count
       kg = roundKg(kg + part.kg)
-      cost += linePurchaseCost(line)
+      const lineCost = linePurchaseCost(line)
+      cost += lineCost
+      if (line.id) prices.push({ lineId: line.id, count: part.count, cost: lineCost > 0 ? lineCost : null })
     }
     if (count === 0 && kg === 0) continue
     visits.push({
@@ -170,10 +184,27 @@ function pieceArrivalVisits(
       count,
       kg,
       cost: cost > 0 ? cost : null,
+      ...(prices.length > 0 ? { prices } : {}),
     })
   }
   visits.sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id))
   return visits
+}
+
+/** Le falta el precio a algún renglón de la visita. */
+export function visitMissingPrice(visit: MediaResVisit): boolean {
+  if (visit.prices && visit.prices.length > 0) return visit.prices.some(line => line.cost == null)
+  return visit.cost == null || visit.cost <= 0
+}
+
+/** La visita con el precio recién cargado, sin volver a pedir nada. */
+export function withPiecePrice(visit: MediaResVisit, lineId: string, costTotal: number): MediaResVisit {
+  if (!visit.prices?.some(line => line.lineId === lineId)) return visit
+  const prices = visit.prices.map(line => (
+    line.lineId === lineId ? { ...line, cost: costTotal > 0 ? costTotal : null } : line
+  ))
+  const cost = prices.reduce((sum, line) => sum + (line.cost ?? 0), 0)
+  return { ...visit, prices, cost: cost > 0 ? cost : null }
 }
 
 export function filterMediaResProvider(visits: MediaResVisit[], provider: string | null): MediaResVisit[] {

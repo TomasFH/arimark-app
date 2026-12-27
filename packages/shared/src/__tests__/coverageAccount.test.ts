@@ -84,6 +84,22 @@ describe('coverageAccount', () => {
     expect(account.sales).toBe(100)
   })
 
+  it('con una media res con precio y un delantero sin precio, todavía falta', () => {
+    const account = coverageAccount({
+      fichas: [{ soldTotal: 1_000, expenseTotal: 0, providerExpenseTotal: 0 }],
+      intakes: [{
+        lines: [
+          { costTotal: 400, moneyRole: 'informed', mediaRes: true },
+          { costTotal: 0, moneyRole: 'none', mediaRes: true },
+          { costTotal: 0, moneyRole: 'none' },
+        ],
+      }],
+    })
+    expect(account.purchases).toBe(400)
+    expect(account.difference).toBe(600)
+    expect(account.mediaResWithoutPrice).toBe(1)
+  })
+
   it('una semana sin ingresos tiene compras en cero', () => {
     const account = coverageAccount({
       fichas: [{ soldTotal: 2_000, expenseTotal: 40, providerExpenseTotal: 0 }],

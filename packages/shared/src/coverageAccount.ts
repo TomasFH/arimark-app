@@ -12,8 +12,10 @@ export interface CoverageFicha {
 }
 
 export interface CoveragePurchaseLine {
+  id?: string
   costTotal: number
   moneyRole?: 'payable' | 'informed' | 'none' | null
+  /** Media res o delantero: el precio lo cargan los jefes después. */
   mediaRes?: boolean
 }
 
@@ -34,7 +36,7 @@ export interface CoverageAccount {
   otherExpenses: number | null
   difference: number | null
   shiftsLeftOut: number
-  /** Ingresos de media res que no suman porque no tienen precio. */
+  /** Ingresos con alguna media res o delantero sin precio: ese costo falta en la cuenta. */
   mediaResWithoutPrice: number
 }
 
@@ -49,9 +51,7 @@ function fichaCounts(ficha: CoverageFicha): ficha is CoverageFicha & {
 }
 
 function mediaResMissingPrice(intake: CoverageIntake): boolean {
-  const media = intake.lines.filter(line => line.mediaRes)
-  if (media.length === 0) return false
-  return media.every(line => linePurchaseCost(line) === 0)
+  return intake.lines.some(line => line.mediaRes === true && linePurchaseCost(line) === 0)
 }
 
 export function coverageAccount(input: {

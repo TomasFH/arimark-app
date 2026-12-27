@@ -9,7 +9,7 @@ import {
   chickenVisits,
   civilYmd,
   delanteroVisits,
-  isMediaResLine,
+  isAdminPricedPieceLine,
   mediaResVisits,
   mondayWeeksInRange,
   parseMerchWeightsJson,
@@ -695,6 +695,7 @@ async function loadVisits(
       const moneyRole: 'payable' | 'informed' | 'none' =
         line.moneyRole === 'informed' || line.moneyRole === 'none' ? line.moneyRole : 'payable'
       return {
+        id: line.id,
         rubroId: line.rubroId,
         rubroName: line.rubroName,
         nameKey: line.nameKey,
@@ -707,7 +708,7 @@ async function loadVisits(
         weightsKg,
         costTotal: line.costTotal,
         moneyRole,
-        mediaRes: isMediaResLine({
+        mediaRes: isAdminPricedPieceLine({
           rubroId: line.rubroId,
           rubroName: line.rubroName,
           nameKey: line.nameKey,
@@ -722,6 +723,7 @@ async function loadVisits(
   const purchases: SummaryPurchaseIntake[] = mapped.map(row => ({
     createdAt: row.createdAt,
     lines: row.lines.map(line => ({
+      id: line.id,
       costTotal: line.costTotal,
       moneyRole: line.moneyRole,
       mediaRes: line.mediaRes,

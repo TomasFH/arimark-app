@@ -10,6 +10,7 @@ import {
   type ChickenVisit,
   type MediaResVisit,
 } from '@carniceria/shared'
+import PiecePriceField from '../../components/PiecePriceField'
 import TransferStatusTag from '../../components/TransferStatusTag'
 import { cx } from '../../components/ui'
 import { formatARS, toLocalTime } from '../../lib/datetime'
@@ -89,28 +90,55 @@ function Empty({ text }: { text: string }) {
   return <p className="py-6 text-center text-sm text-muted">{text}</p>
 }
 
+/** El precio de la entrega. Los jefes lo cargan ahí mismo; con datos de prueba solo se ve. */
+function PiecePrice({ visit, countLabel, onPriced }: {
+  visit: MediaResVisit
+  countLabel: string
+  onPriced?: (lineId: string, costTotal: number) => void
+}) {
+  const lines = visit.prices ?? []
+  if (!onPriced || lines.length === 0) {
+    return (
+      <span className={cx('text-base tabular-nums', visit.cost != null && visit.cost > 0 ? 'text-ink' : 'text-muted')}>
+        {mediaResPriceText(visit.cost)}
+      </span>
+    )
+  }
+  return (
+    <span className="flex flex-col items-end gap-1 text-base">
+      {lines.map(line => {
+        const unit = line.count === 1 ? countLabel.slice(0, -1) : countLabel
+        const name = `${line.count} ${unit.toLowerCase()} de ${visit.providerName}, ${dayLabel(visit.ymd)}`
+        return (
+          <span key={line.lineId} className="flex max-w-full items-center gap-2">
+            {/* Con más de un renglón hay que saber de cuáles es cada precio. */}
+            {lines.length > 1 && <span className="text-sm text-muted">{line.count} u</span>}
+            <PiecePriceField lineId={line.lineId} cost={line.cost} label={name} onSaved={onPriced} />
+          </span>
+        )
+      })}
+    </span>
+  )
+}
+
 /** Medias reses y delantero: una fila por ingreso, con el peso de cada pieza. */
 export function PiecesTable({
   visits,
   countLabel,
-  showPrice,
   emptyText,
+  onPriced,
 }: {
   visits: MediaResVisit[]
   countLabel: string
-  showPrice: boolean
   emptyText: string
+  /** Sin esto (datos de prueba) el precio no se puede cargar. */
+  onPriced?: (lineId: string, costTotal: number) => void
 }) {
   if (visits.length === 0) return <Empty text={emptyText} />
   const rows = [...visits].sort((a, b) => a.createdAt.localeCompare(b.createdAt))
   return (
     <div
-      className={cx(
-        'grid gap-x-4 xl:gap-x-7',
-        showPrice
-          ? 'grid-cols-[auto_minmax(calc(6rem*var(--letter)),1.3fr)_minmax(calc(6rem*var(--letter)),1fr)_auto_minmax(calc(9rem*var(--letter)),calc(17rem*var(--letter)))_auto_auto]'
-          : 'grid-cols-[auto_minmax(calc(6rem*var(--letter)),1.3fr)_minmax(calc(6rem*var(--letter)),1fr)_auto_minmax(calc(9rem*var(--letter)),calc(17rem*var(--letter)))_auto]',
-      )}
+      className="grid grid-cols-[auto_minmax(calc(6rem*var(--letter)),1.3fr)_minmax(calc(6rem*var(--letter)),1fr)_auto_minmax(calc(9rem*var(--letter)),calc(17rem*var(--letter)))_auto_auto] gap-x-4 xl:gap-x-7"
     >
       <div className={HEAD}>
         <span>Día</span>
@@ -119,7 +147,7 @@ export function PiecesTable({
         <span className="text-center">{countLabel}</span>
         <span className="px-2">Peso de cada una (kg)</span>
         <span className="text-right">Kilos</span>
-        {showPrice && <span className="text-right">Precio</span>}
+        <span className="text-right">Precio</span>
       </div>
       <ul className={ROW}>
         {rows.map(visit => {
@@ -130,12 +158,8 @@ export function PiecesTable({
               <span className="line-clamp-2 min-w-0 text-base leading-snug text-muted" title={visit.receivedByName}>{visit.receivedByName}</span>
               <span className="text-center text-base tabular-nums text-ink">{visit.count}</span>
               <span className="min-w-0"><PieceWeights visit={visit} /></span>
-              <span className="text-right text-base font-medium tabular-nums text-ink">{formatKg3(visit.kg)}</span>
-              {showPrice && (
-                <span className={cx('text-right text-base tabular-nums', visit.cost != null && visit.cost > 0 ? 'text-ink' : 'text-muted')}>
-                  {mediaResPriceText(visit.cost)}
-                </span>
-              )}
+              <span className="whitespace-nowrap text-right text-base font-medium tabular-nums text-ink">{formatKg3(visit.kg)}</span>
+              <span className="flex justify-end"><PiecePrice visit={visit} countLabel={countLabel} onPriced={onPriced} /></span>
             </li>
           )
         })}

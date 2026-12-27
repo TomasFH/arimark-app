@@ -1,5 +1,5 @@
 import { formatKg3, type CoverageAccount } from '@carniceria/shared'
-import { cx } from '../../components/ui'
+import { Button, cx } from '../../components/ui'
 import { formatARS } from '../../lib/datetime'
 import { MoneyRow } from './SummaryMoney'
 
@@ -19,10 +19,10 @@ function shiftsLeftOutText(count: number): string {
   return `${count} turnos quedaron afuera: las fichas no tienen el dato de gastos a proveedores.`
 }
 
-function mediaResUnpricedText(count: number): string {
+function missingPriceText(count: number): string {
   return count === 1
-    ? '1 ingreso de media res sin precio no suma'
-    : `${count} ingresos de media res sin precio no suman`
+    ? 'Falta el precio de 1 entrega de medias reses o delantero. El número real es menor.'
+    : `Falta el precio de ${count} entregas de medias reses o delantero. El número real es menor.`
 }
 
 function Figure({ label, value }: { label: string; value: string }) {
@@ -50,6 +50,7 @@ export function SummaryGlance({
   pendingError,
   pendingKnown,
   onOpenMerchandise,
+  onLoadPrices,
 }: {
   vendio: number | null
   gastos: number | null
@@ -66,6 +67,8 @@ export function SummaryGlance({
   pendingError: string | null
   pendingKnown: boolean
   onOpenMerchandise: (kind: 'medias' | 'entre') => void
+  /** Lleva a las entregas sin precio. */
+  onLoadPrices: () => void
 }) {
   const differenceText = account.difference == null
     ? (account.shiftsLeftOut > 0 ? 'incompleta' : 'sin dato')
@@ -93,9 +96,15 @@ export function SummaryGlance({
       </button>
       <article className="col-span-2 flex min-w-0 flex-col rounded-xl border border-line bg-panel px-5 py-5 max-lg:col-span-1">
         <h2 className="truncate text-sm font-medium text-ink" title="Ventas menos compras y gastos">Ventas menos compras y gastos</h2>
-        <p className={cx('mt-2 truncate text-5xl font-semibold tabular-nums tracking-tight', coverageTone(account.difference))} title={differenceText}>
+        <p className={cx('mt-2 break-words text-4xl font-semibold leading-tight xl:text-5xl tabular-nums tracking-tight', coverageTone(account.difference))} title={differenceText}>
           {differenceText}
         </p>
+        {account.mediaResWithoutPrice > 0 && (
+          <div className="mt-3 flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 rounded-lg bg-warning-soft px-3 py-2">
+            <p className="min-w-[calc(12rem*var(--letter))] flex-1 text-sm text-warning">{missingPriceText(account.mediaResWithoutPrice)}</p>
+            <Button variant="secondary" size="sm" onClick={onLoadPrices}>Cargar precios</Button>
+          </div>
+        )}
         <div className="mt-5 border-t border-line">
           <div className="border-b border-line py-2">
             <MoneyRow label="Ventas" amount={account.sales} empty="sin dato" />
@@ -109,9 +118,6 @@ export function SummaryGlance({
         </div>
         {account.shiftsLeftOut > 0 && (
           <p className="mt-3 text-sm text-muted">{shiftsLeftOutText(account.shiftsLeftOut)}</p>
-        )}
-        {account.mediaResWithoutPrice > 0 && (
-          <p className="mt-3 text-sm text-muted">{mediaResUnpricedText(account.mediaResWithoutPrice)}</p>
         )}
       </article>
       <div className="flex h-full min-w-0 flex-col rounded-xl border border-line bg-panel px-4 py-4">

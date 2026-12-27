@@ -34,6 +34,8 @@ import {
   summaryHoursView,
   summarySoldByDay,
   sumCollections,
+  visitMissingPrice,
+  withPiecePrice,
   type ChickenVisit,
   type ExpenseOrigin,
   type SummaryExpenseInput,
@@ -506,6 +508,21 @@ export default function SummaryScreen({ onBack, onLogout, onOpenDebts }: Props) 
       intakes,
     })
   }, [selected, shownVisits, data, isDay, dates.startYmd, shownShifts])
+  /** El precio recién guardado entra en la cuenta sin volver a leer la nube. */
+  function applyPrice(lineId: string, costTotal: number): void {
+    setData(current => current && {
+      ...current,
+      visits: current.visits.map(visit => withPiecePrice(visit, lineId, costTotal)),
+      delantero: current.delantero?.map(visit => withPiecePrice(visit, lineId, costTotal)),
+      purchases: current.purchases?.map(row => ({
+        ...row,
+        lines: row.lines.map(line => (line.id === lineId
+          ? { ...line, costTotal, moneyRole: costTotal > 0 ? 'informed' as const : 'none' as const }
+          : line)),
+      })),
+    })
+  }
+
   const money = useMemo(() => summaryMoneyView(shownShifts), [shownShifts])
   const payment = useMemo(() => summaryPaymentBreakdown(shownShifts), [shownShifts])
   const expenseDetail = useMemo(() => {
@@ -699,6 +716,12 @@ export default function SummaryScreen({ onBack, onLogout, onOpenDebts }: Props) 
                     setMerchKind(kind)
                     setSection('mercaderia')
                   }}
+                  onLoadPrices={() => {
+                    // Con otro proveedor elegido, las que faltan quedarían escondidas.
+                    setProvider(null)
+                    setMerchKind(shownVisits.some(visitMissingPrice) ? 'medias' : 'delantero')
+                    setSection('mercaderia')
+                  }}
                 />
               )}
               {section === 'ventas' && (
@@ -755,6 +778,7 @@ export default function SummaryScreen({ onBack, onLogout, onOpenDebts }: Props) 
                   transferDetailLoading={transferDetailLoading}
                   transferDetailError={transferDetailError}
                   storeName={storeName}
+                  onPriced={previewOn ? undefined : applyPrice}
                 />
               )}
               {section === 'fiados' && (

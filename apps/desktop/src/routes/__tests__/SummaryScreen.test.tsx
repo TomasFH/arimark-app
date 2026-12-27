@@ -1267,12 +1267,81 @@ describe('SummaryScreen', () => {
     expect(labeledValue('Ventas')).toHaveTextContent('sin dato')
     expect(screen.getByText('Otros gastos').nextElementSibling).toHaveTextContent('sin dato')
     expect(screen.getByText('Ventas menos compras y gastos').nextElementSibling).toHaveTextContent('incompleta')
-    expect(screen.getByText('1 ingreso de media res sin precio no suma')).toBeInTheDocument()
+    expect(screen.getByText(/Falta el precio de 1 entrega de medias reses/)).toBeInTheDocument()
     expect(screen.getByText('Compras').nextElementSibling?.textContent?.replace(/\D/g, '')).toBe('0')
     const day = `${week.startYmd.slice(8, 10)}/${week.startYmd.slice(5, 7)}`
     await openSummaryTab('Mercadería')
     expect(screen.getByText(day)).toBeInTheDocument()
     expect(screen.getByText('sin precio')).toBeInTheDocument()
+  })
+
+  it('el jefe carga el precio desde el Resumen y la cuenta baja sin volver a leer', async () => {
+    const user = userEvent.setup()
+    const week = mondayWeekRange(0)
+    const at = new Date(`${week.startYmd}T12:00:00.000-03:00`).toISOString()
+    const piece = (id: string, count: number) => ({
+      id,
+      createdAt: at,
+      ymd: week.startYmd,
+      providerName: 'Frigorífico',
+      receivedByName: 'Ana',
+      pieces: [{ kg: 90 }],
+      count,
+      kg: 90 * count,
+      cost: null,
+      prices: [{ lineId: `linea-${id}`, count, cost: null }],
+    })
+    const empty = { shifts: [], visits: [], purchases: [], warning: null, fiado: { debtNow: null, payments: null } }
+    window.hw.getAdminSummary = vi.fn().mockImplementation(async (payload: { storeId: string }) => ({
+      ok: true,
+      data: payload.storeId !== 'norte' ? empty : {
+        ...empty,
+        shifts: [card({
+          id: 'turno', startedAt: at, shiftType: 'morning', soldTotal: 22_000_000, cashTotal: 22_000_000,
+          cardWalletTotal: 0, debtTotal: 0, expenseTotal: 0, contributionTotal: 0, walletCashTotal: 0,
+          moneySnapshottedAt: at, providerExpenseTotal: 0,
+        })],
+        visits: [piece('media', 4)],
+        delantero: [piece('delantero', 1)],
+        purchases: [{
+          createdAt: at,
+          lines: [{ id: 'linea-media', costTotal: 0, moneyRole: 'none' as const, mediaRes: true }],
+        }, {
+          createdAt: at,
+          lines: [{ id: 'linea-delantero', costTotal: 0, moneyRole: 'none' as const, mediaRes: true }],
+        }],
+      },
+    }))
+    window.hw.setMediaResDeliveryPaid = vi.fn().mockImplementation(async (payload: { lineId: string; amount: number | null }) => ({
+      ok: true,
+      data: { lineId: payload.lineId, costTotal: payload.amount ?? 0, moneyRole: 'informed' as const },
+    }))
+    render(<SummaryScreen onBack={vi.fn()} />)
+    const digits = () => screen.getByText('Ventas menos compras y gastos').nextElementSibling?.textContent?.replace(/\D/g, '')
+
+    expect(await screen.findByText(/Falta el precio de 2 entregas/)).toBeInTheDocument()
+    expect(digits()).toBe('22000000')
+    await user.click(screen.getByRole('button', { name: 'Cargar precios' }))
+    const calls = vi.mocked(window.hw.getAdminSummary).mock.calls.length
+
+    await user.click(screen.getByRole('button', { name: /Cargar precio de 4 medias de Frigorífico/ }))
+    // Sin monto no guarda: lo dice y queda en el campo.
+    await user.keyboard('{Enter}')
+    expect(screen.getByRole('alert')).toHaveTextContent('Escribí cuánto se pagó.')
+    expect(window.hw.setMediaResDeliveryPaid).not.toHaveBeenCalled()
+    await user.keyboard('12000000{Enter}')
+    expect(window.hw.setMediaResDeliveryPaid).toHaveBeenCalledWith({ lineId: 'linea-media', amount: 12_000_000 })
+    expect(await screen.findByRole('button', { name: /Cambiar el precio de 4 medias/ })).toHaveTextContent('12.000.000')
+
+    await openSummaryTab('Resumen')
+    expect(digits()).toBe('10000000')
+    expect(screen.getByText('Compras').nextElementSibling?.textContent?.replace(/\D/g, '')).toBe('12000000')
+    expect(screen.getByText(/Falta el precio de 1 entrega/)).toBeInTheDocument()
+
+    // Lo que queda es delantero: el botón lleva ahí.
+    await user.click(screen.getByRole('button', { name: 'Cargar precios' }))
+    expect(screen.getByRole('button', { name: /Cargar precio de 1 pieza de Frigorífico/ })).toBeInTheDocument()
+    expect(vi.mocked(window.hw.getAdminSummary).mock.calls.length).toBe(calls)
   })
 
   it('sin ingresos de mercadería, Compras es cero y no sin dato', async () => {
