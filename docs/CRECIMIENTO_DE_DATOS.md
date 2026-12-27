@@ -1,0 +1,32 @@
+# Cómo crece la información (revisado el 2026-12-27)
+
+Pedido del desarrollador: ver si con los meses la nube gratis (Spark) o la PC se quedan chicas, y si conviene resumir lo viejo. **Es diagnóstico: no se cambió nada y no hay nada decidido.**
+
+## Conclusión
+
+- **PC:** aguanta años. Unos 73 MB por año con 200 ventas por día (simulado).
+- **Lecturas y escrituras por día:** bien resueltas. A vigilar: unas 5 lecturas por cliente con fiado en cada ingreso (`customerDebtSync.ts`, `debtBalanceLive.ts`); con unos 500 clientes sería la mitad del cupo. Al 27/12 hay 19.
+- **Espacio en la nube (1 GiB, contando índices):** es lo que puede llenarse. **Estimado** entre 8 y 18 meses con los dos locales a pleno (200 a 350 ventas por día; 350 es el techo de `PLAN.md`, no una medición). Falta mirar el uso real en la consola de Firebase.
+- Envíos, visitas, gastos, vales y pedidos juntos: unos 0,15 GiB por año. Resumirlos casi no ahorra.
+
+## Lo que pesa (comprobado en el código)
+
+1. **Índices de `sales`.** Cada venta es un documento de unos 1,2 KB, pero Firestore indexa solo todos los campos y suma 7 a 9 KB (calculado con la fórmula oficial). `firebase/firestore.indexes.json` tiene `fieldOverrides: []`. Propuesta: sacar los índices que no se usan. Hay que conservar los de las consultas: `shiftId` y también `importedAt` (la bandeja del celu usa el mismo nombre de colección). No borra datos ni cambia la app.
+2. **Versiones viejas del catálogo.** El código quiere dejar las últimas 10 (`catalogPublish.ts`, `MAX_CATALOG_REVISIONS`), pero las reglas prohíben borrar en `revisions`, así que se acumulan. Además, cada publicación vuelve a bajar todas. Propuesta: permitir borrar solo ahí y leer solo las que sobran.
+3. **La copia diaria de la base no corre.** `backupDaily` existe en `electron/db/backup.ts` y nadie la llama; solo se copia antes de una migración. Si se activa, corregir antes el borrado de los `.bak`, que no se borran nunca.
+4. **Documento del catálogo (tope 1 MiB):** hoy unos 0,2 MB con 160 productos; el tope llegaría cerca de los 290.
+5. **Conteos de stock:** están solo en la PC. Si se rompe el disco, se pierden.
+
+## Si algún día hay que recortar
+
+- **Ventas una por una:** 2 años como mínimo en la nube; después queda la ficha del turno, que ya guarda los totales, y el detalle en la PC del local.
+- **Pedidos cerrados sin seña:** 1 año.
+- **Envíos, visitas, gastos y vales:** siempre, pesan poco.
+- **Nunca borrar:** movimientos de fiados y proveedores, sus cortes de saldo, fichas de turno, correcciones, sueldos e historial de precios.
+- **Riesgos:** un movimiento de deuda borrado que otra PC vuelve a subir se cuenta dos veces (`debtCheckpoint.ts`); una PC con versión vieja puede volver a crear lo borrado; los turnos viejos sin ficha completa se recalculan con las ventas.
+
+## Orden propuesto
+
+1. Mirar el espacio usado en la consola de Firebase (el desarrollador), ahora y cada 3 meses. Actuar si pasa de 500 MB.
+2. Copia diaria de la base (antes de la 1.0).
+3. Índices de `sales` y versiones del catálogo, juntos (Opus). Hay que publicar índices y reglas.
