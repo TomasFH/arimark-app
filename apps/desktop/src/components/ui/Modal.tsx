@@ -115,6 +115,9 @@ export type ModalSize = 'sm' | 'md' | 'lg' | 'xl'
 /** hug: alto al contenido. workspace: alto de trabajo, tope moderado. */
 export type ModalFrame = 'hug' | 'workspace'
 
+/** Avisos de toda la app (cerrar, inactividad): por encima de cualquier otra ventana. */
+export const APP_LAYER = 110
+
 export interface ModalProps {
   open: boolean
   onClose: () => void
@@ -126,6 +129,8 @@ export interface ModalProps {
   frame?: ModalFrame
   closeOnOverlay?: boolean
   closeOnEscape?: boolean
+  /** 'app': delante de todo, aunque haya otra ventana abierta. */
+  layer?: 'normal' | 'app'
   className?: string
 }
 
@@ -171,6 +176,7 @@ export function Modal({
   frame = 'hug',
   closeOnOverlay = true,
   closeOnEscape = true,
+  layer = 'normal',
   className,
 }: ModalProps) {
   const titleId = useId()
@@ -206,6 +212,7 @@ export function Modal({
   return createPortal(
     <div
       className="fixed inset-0 z-50 flex items-center justify-center p-4 animate-overlay-fade"
+      style={layer === 'app' ? { zIndex: APP_LAYER } : undefined}
       role="presentation"
     >
       <div

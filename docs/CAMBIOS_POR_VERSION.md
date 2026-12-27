@@ -24,10 +24,12 @@ Empezó con la 0.7.12. Para versiones anteriores, ver Novedades.
 - Mercadería recibida: ahora se ve cuántas bolsas y cuántos kilos llegaron.
 - Mercadería entre locales: ahora el producto se elige de la lista del catálogo.
 - Conteo de stock: ahora entran muchos más productos en la pantalla y Enter pasa al siguiente.
+- Conteo de stock: al sumar o restar un peso, ahora se ve cuánto va a quedar.
 - El icono del escritorio ahora dice solo «App de gestión para carnicerías».
 
 **Arreglado**
 - Conteo de stock: abrir un conteo terminado y cerrarlo ya no lo marca como editado.
+- El aviso para cerrar la app ya no queda detrás de otra ventana, y su Enter ya no puede confirmar un cobro abierto.
 - Kilos: escribir o corregir 1.000 kg o más ya no los convierte en 1 kg.
 
 ---

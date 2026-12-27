@@ -24,6 +24,7 @@ import SummaryScreen from './routes/SummaryScreen'
 import StoreTransfersScreen from './routes/StoreTransfersScreen'
 import ScreenErrorBoundary from './components/ScreenErrorBoundary'
 import { Button, Modal } from './components/ui'
+import QuitConfirmModal from './components/QuitConfirmModal'
 import { AppToastHost } from './components/ui/AppToast'
 import type { InitStatus, SessionInfo, ShiftInfo, StoreRow, SaleItemDraft, DepositPayment } from './types/hw-api'
 import { historyStaysMounted, ingresosBackTarget, providersStaysMounted, summaryStaysMounted } from './lib/ingresosReturn'
@@ -95,17 +96,6 @@ export default function App() {
       setShowQuitConfirm(true)
     })
   }, [])
-
-  useEffect(() => {
-    if (!showQuitConfirm) return
-    function onKey(event: KeyboardEvent) {
-      if (event.key !== 'Enter' || event.repeat || event.altKey || event.ctrlKey || event.metaKey) return
-      event.preventDefault()
-      void window.hw.confirmAppQuit()
-    }
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
-  }, [showQuitConfirm])
 
   /** Carrito pendiente de inyección en el POS proveniente de un pedido */
   const [pendingOrderCart, setPendingOrderCart] = useState<{
@@ -855,21 +845,15 @@ export default function App() {
       </ScreenErrorBoundary>
       </div>
 
-      <Modal
+      <QuitConfirmModal
         open={showQuitConfirm}
-        onClose={() => setShowQuitConfirm(false)}
-        size="sm"
-        title="¿Cerrar la aplicación?"
-        footer={
-          <>
-            <Button variant="secondary" onClick={() => setShowQuitConfirm(false)}>Cancelar</Button>
-            <Button onClick={() => { void window.hw.confirmAppQuit() }}>Cerrar</Button>
-          </>
-        }
+        onCancel={() => setShowQuitConfirm(false)}
+        onConfirm={() => { void window.hw.confirmAppQuit() }}
       />
 
       <Modal
         open={showInactivityWarning}
+        layer="app"
         onClose={() => void handleDismissInactivity()}
         closeOnOverlay={false}
         closeOnEscape={false}
