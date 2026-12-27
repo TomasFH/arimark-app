@@ -2,7 +2,7 @@
   "name": "@carniceria/desktop",
   "version": "0.9.0",
   "private": true,
-  "description": "App de gestión para carnicerías — offline-first, Electron + React",
+  "description": "App de gestión para carnicerías",
   "main": "dist-electron/electron/main.js",
   "scripts": {
     "dev": "cross-env NODE_ENV=development APP_ENV=dev VITE_APP_ENV=dev pnpm run build:main && cross-env NODE_ENV=development APP_ENV=dev VITE_APP_ENV=dev concurrently -k \"pnpm run build:electron:watch\" \"pnpm run vite:dev\" \"pnpm run electron:dev\"",
