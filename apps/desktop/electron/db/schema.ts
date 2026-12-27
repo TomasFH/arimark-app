@@ -1448,6 +1448,10 @@ export const storeTransfers = sqliteTable(
   {
     id: text('id').primaryKey(),
     productName: text('product_name').notNull(),
+    /** Producto elegido del catálogo. null en los envíos de antes, que solo tienen el nombre. */
+    productId: text('product_id'),
+    /** PLU del producto el día del envío: los números se pueden mover después. */
+    pluNumber: integer('plu_number'),
     quantity: real('quantity').notNull(),
     unit: text('unit', { enum: ['kg', 'u', 'cajon'] }).notNull(),
     fromStoreId: text('from_store_id')
