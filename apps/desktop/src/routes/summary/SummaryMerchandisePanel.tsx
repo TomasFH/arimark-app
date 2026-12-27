@@ -15,6 +15,7 @@ import {
   type MediaResVisit,
   type SummaryMoneyView,
 } from '@carniceria/shared'
+import type { SavePiecePrice } from '../../components/PiecePriceField'
 import { cx } from '../../components/ui'
 import { formatARS } from '../../lib/datetime'
 import type { StoreTransferRow } from '../../types/hw-api'
@@ -123,7 +124,7 @@ export function SummaryMerchandisePanel({
   transferDetailLoading,
   transferDetailError,
   storeName,
-  onPriced,
+  onSavePrice,
 }: {
   kind: MerchandiseKind
   onKind: (kind: MerchandiseKind) => void
@@ -149,7 +150,7 @@ export function SummaryMerchandisePanel({
   transferDetailLoading: boolean
   transferDetailError: string | null
   storeName: Map<string, string>
-  onPriced?: (lineId: string, costTotal: number) => void
+  onSavePrice: SavePiecePrice
 }) {
   const mediaTotals = mediaResTotals(visits)
   const mediaAverage = mediaResAverageKg(visits)
@@ -237,7 +238,7 @@ export function SummaryMerchandisePanel({
               </label>
             )}
           >
-            <PiecesTable visits={visits} countLabel="Medias" emptyText="No hay medias en este período." onPriced={onPriced} />
+            <PiecesTable visits={visits} countLabel="Medias" emptyText="No hay medias en este período." onSavePrice={onSavePrice} />
           </DetailFrame>
         )}
         {shown === 'delantero' && (
@@ -245,7 +246,7 @@ export function SummaryMerchandisePanel({
             title="Delantero"
             summary={pieceTotals.count > 0 ? `${plural(pieceTotals.count, 'pieza', 'piezas')} · ${withAverage(pieceTotals.kg, pieceAverage)}` : null}
           >
-            <PiecesTable visits={delantero} countLabel="Piezas" emptyText="No hay delantero en este período." onPriced={onPriced} />
+            <PiecesTable visits={delantero} countLabel="Piezas" emptyText="No hay delantero en este período." onSavePrice={onSavePrice} />
           </DetailFrame>
         )}
         {shown === 'pollo' && (

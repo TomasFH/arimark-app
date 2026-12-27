@@ -294,7 +294,7 @@ describe('IngresosScreen — lista y detalle', () => {
     const user = userEvent.setup()
     mount(true)
     await user.click(await screen.findByRole('button', { name: /^Frigorífico.*Falta el precio/ }))
-    await user.click(screen.getByRole('button', { name: 'Cargar precio de Media res de Frigorífico' }))
+    await user.click(screen.getByRole('button', { name: /^Cargar precio de \d+ medias? res(es)? de Frigorífico/ }))
     await user.keyboard('4200000{Enter}')
     expect(window.hw.setMediaResDeliveryPaid).toHaveBeenCalledWith({ lineId: 'linea-media', amount: 4_200_000 })
     expect(await screen.findByRole('button', { name: /^Frigorífico.*4\.200\.000/ })).toBeInTheDocument()

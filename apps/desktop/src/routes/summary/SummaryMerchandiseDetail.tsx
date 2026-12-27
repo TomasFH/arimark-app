@@ -10,7 +10,7 @@ import {
   type ChickenVisit,
   type MediaResVisit,
 } from '@carniceria/shared'
-import PiecePriceField from '../../components/PiecePriceField'
+import PiecePriceField, { piecesText, type SavePiecePrice } from '../../components/PiecePriceField'
 import TransferStatusTag from '../../components/TransferStatusTag'
 import { cx } from '../../components/ui'
 import { formatARS, toLocalTime } from '../../lib/datetime'
@@ -90,14 +90,14 @@ function Empty({ text }: { text: string }) {
   return <p className="py-6 text-center text-sm text-muted">{text}</p>
 }
 
-/** El precio de la entrega. Los jefes lo cargan ahí mismo; con datos de prueba solo se ve. */
-function PiecePrice({ visit, countLabel, onPriced }: {
+/** El precio de la entrega. Los jefes lo cargan ahí mismo. */
+function PiecePrice({ visit, countLabel, onSavePrice }: {
   visit: MediaResVisit
-  countLabel: string
-  onPriced?: (lineId: string, costTotal: number) => void
+  countLabel: 'Medias' | 'Piezas'
+  onSavePrice: SavePiecePrice
 }) {
   const lines = visit.prices ?? []
-  if (!onPriced || lines.length === 0) {
+  if (lines.length === 0) {
     return (
       <span className={cx('text-base tabular-nums', visit.cost != null && visit.cost > 0 ? 'text-ink' : 'text-muted')}>
         {mediaResPriceText(visit.cost)}
@@ -107,13 +107,19 @@ function PiecePrice({ visit, countLabel, onPriced }: {
   return (
     <span className="flex flex-col items-end gap-1 text-base">
       {lines.map(line => {
-        const unit = line.count === 1 ? countLabel.slice(0, -1) : countLabel
-        const name = `${line.count} ${unit.toLowerCase()} de ${visit.providerName}, ${dayLabel(visit.ymd)}`
         return (
           <span key={line.lineId} className="flex max-w-full items-center gap-2">
             {/* Con más de un renglón hay que saber de cuáles es cada precio. */}
             {lines.length > 1 && <span className="text-sm text-muted">{line.count} u</span>}
-            <PiecePriceField lineId={line.lineId} cost={line.cost} label={name} onSaved={onPriced} />
+            <PiecePriceField
+              lineId={line.lineId}
+              cost={line.cost}
+              providerName={visit.providerName}
+              pieces={piecesText(countLabel === 'Piezas' ? 'delantero' : 'media_res', line.count)}
+              day={dayLabel(visit.ymd)}
+              kg={line.kg}
+              onSave={onSavePrice}
+            />
           </span>
         )
       })}
@@ -126,13 +132,12 @@ export function PiecesTable({
   visits,
   countLabel,
   emptyText,
-  onPriced,
+  onSavePrice,
 }: {
   visits: MediaResVisit[]
-  countLabel: string
+  countLabel: 'Medias' | 'Piezas'
   emptyText: string
-  /** Sin esto (datos de prueba) el precio no se puede cargar. */
-  onPriced?: (lineId: string, costTotal: number) => void
+  onSavePrice: SavePiecePrice
 }) {
   if (visits.length === 0) return <Empty text={emptyText} />
   const rows = [...visits].sort((a, b) => a.createdAt.localeCompare(b.createdAt))
@@ -159,7 +164,7 @@ export function PiecesTable({
               <span className="text-center text-base tabular-nums text-ink">{visit.count}</span>
               <span className="min-w-0"><PieceWeights visit={visit} /></span>
               <span className="whitespace-nowrap text-right text-base font-medium tabular-nums text-ink">{formatKg3(visit.kg)}</span>
-              <span className="flex justify-end"><PiecePrice visit={visit} countLabel={countLabel} onPriced={onPriced} /></span>
+              <span className="flex justify-end"><PiecePrice visit={visit} countLabel={countLabel} onSavePrice={onSavePrice} /></span>
             </li>
           )
         })}

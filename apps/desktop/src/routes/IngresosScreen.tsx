@@ -11,6 +11,7 @@ import {
   formatMerchVisitQty,
   formatWeekRangeLabel,
   isAdminPricedPieceLine,
+  isDelanteroLine,
   mondayWeekContaining,
   merchVisitLineChanges,
   mondayWeekRange,
@@ -20,7 +21,7 @@ import {
 import type { MerchIntakeLineSnapshot } from '@carniceria/shared'
 import { AdminSectionHeader } from '../components/AdminSectionHeader'
 import HistoryStoreSelect from '../components/HistoryStoreSelect'
-import PiecePriceField from '../components/PiecePriceField'
+import PiecePriceField, { piecesText, savePiecePrice, type SavePiecePrice } from '../components/PiecePriceField'
 import { Button } from '../components/ui'
 import VisitRevisionNote, { VisitRevisionBadge } from '../components/VisitRevisionNote'
 import ProviderDebtHistoryModal from '../components/ProviderDebtHistoryModal'
@@ -255,11 +256,11 @@ function VisitListRow({ row, active, showStore, warnMissing, onSelect, rowRef }:
 }
 
 /** La visita elegida: quién la recibió, la cuenta del proveedor y los productos. */
-function VisitDetail({ row, canPriceMediaRes, onAccount, onPriced }: {
+function VisitDetail({ row, canPriceMediaRes, onAccount, onSavePrice }: {
   row: VisitRow
   canPriceMediaRes: boolean
   onAccount: (() => void) | null
-  onPriced: (lineId: string, costTotal: number) => void
+  onSavePrice: SavePiecePrice
 }) {
   const { providerName, delivery } = row
   const total = visitCost(delivery.lines)
@@ -342,7 +343,17 @@ function VisitDetail({ row, canPriceMediaRes, onAccount, onPriced }: {
                   </span>
                   <span className={`text-right text-sm tabular-nums ${line.costTotal > 0 ? 'text-ink' : 'text-muted'}`}>
                     {byOwners
-                      ? <PiecePriceField lineId={line.id} cost={line.costTotal} label={`${line.rubroName} de ${providerName}`} onSaved={onPriced} />
+                      ? (
+                        <PiecePriceField
+                          lineId={line.id}
+                          cost={line.costTotal}
+                          providerName={providerName}
+                          pieces={piecesText(isDelanteroLine(line) ? 'delantero' : 'media_res', line.count)}
+                          day={toVisitDayLabel(delivery.createdAt)}
+                          kg={line.netKg}
+                          onSave={onSavePrice}
+                        />
+                      )
                       : priceText(line.costTotal)}
                   </span>
                 </div>
@@ -561,7 +572,7 @@ export default function IngresosScreen({ onBack, onLogout, canPriceMediaRes, foc
                   providerName: selected.providerName,
                   storeId: storeIdFilter === 'all' ? sessionStoreId : storeIdFilter,
                 }) : null}
-                onPriced={applyPrice}
+                onSavePrice={(lineId, amount) => savePiecePrice(lineId, amount, applyPrice)}
               />
             ) : (
               <p className="m-auto px-6 text-sm text-muted">Acá se ve la visita que elijas.</p>

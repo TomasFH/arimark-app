@@ -611,6 +611,25 @@ describe('SummaryScreen', () => {
     vi.unstubAllEnvs()
   })
 
+  it('con los datos de prueba también se carga un precio, sin guardarlo en la app', async () => {
+    vi.stubEnv('VITE_APP_ENV', 'dev')
+    window.hw.setMediaResDeliveryPaid = vi.fn()
+    const user = userEvent.setup()
+    render(<SummaryScreen onBack={vi.fn()} />)
+    await user.click(screen.getByRole('checkbox', { name: 'Datos de prueba' }))
+    await openSummaryTab('Mercadería')
+    const buttons = screen.getAllByRole('button', { name: /^(Cargar|Cambiar el) precio de/ })
+    await user.click(buttons[0]!)
+    const dialog = await screen.findByRole('dialog', { name: /precio$/ })
+    const field = within(dialog).getByLabelText('Cuánto se pagó en total')
+    await user.clear(field)
+    await user.type(field, '7654321{Enter}')
+    expect(await screen.findByRole('button', { name: /^Cambiar el precio de .*7\.654\.321/ })).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(window.hw.setMediaResDeliveryPaid).not.toHaveBeenCalled()
+    vi.unstubAllEnvs()
+  })
+
   it('sin pollo dice que no hay, y no muestra cero', async () => {
     render(<SummaryScreen onBack={vi.fn()} />)
     await openSummaryTab('Mercadería')
@@ -1289,7 +1308,7 @@ describe('SummaryScreen', () => {
       count,
       kg: 90 * count,
       cost: null,
-      prices: [{ lineId: `linea-${id}`, count, cost: null }],
+      prices: [{ lineId: `linea-${id}`, count, kg: 100, cost: null }],
     })
     const empty = { shifts: [], visits: [], purchases: [], warning: null, fiado: { debtNow: null, payments: null } }
     window.hw.getAdminSummary = vi.fn().mockImplementation(async (payload: { storeId: string }) => ({
@@ -1321,17 +1340,20 @@ describe('SummaryScreen', () => {
 
     expect(await screen.findByText(/Falta el precio de 2 entregas/)).toBeInTheDocument()
     expect(digits()).toBe('22000000')
+    const scrolled: Element[] = []
+    Element.prototype.scrollIntoView = vi.fn(function scroll(this: Element) { scrolled.push(this) })
     await user.click(screen.getByRole('button', { name: 'Cargar precios' }))
+    expect(scrolled).toEqual([screen.getByRole('button', { name: /Cargar precio de 4 medias/ })])
     const calls = vi.mocked(window.hw.getAdminSummary).mock.calls.length
 
-    await user.click(screen.getByRole('button', { name: /Cargar precio de 4 medias de Frigorífico/ }))
+    await user.click(screen.getByRole('button', { name: /Cargar precio de 4 medias reses de Frigorífico/ }))
     // Sin monto no guarda: lo dice y queda en el campo.
     await user.keyboard('{Enter}')
     expect(screen.getByRole('alert')).toHaveTextContent('Escribí cuánto se pagó.')
     expect(window.hw.setMediaResDeliveryPaid).not.toHaveBeenCalled()
     await user.keyboard('12000000{Enter}')
     expect(window.hw.setMediaResDeliveryPaid).toHaveBeenCalledWith({ lineId: 'linea-media', amount: 12_000_000 })
-    expect(await screen.findByRole('button', { name: /Cambiar el precio de 4 medias/ })).toHaveTextContent('12.000.000')
+    expect(await screen.findByRole('button', { name: /Cambiar el precio de 4 medias reses/ })).toHaveTextContent('12.000.000')
 
     await openSummaryTab('Resumen')
     expect(digits()).toBe('10000000')
@@ -1340,7 +1362,7 @@ describe('SummaryScreen', () => {
 
     // Lo que queda es delantero: el botón lleva ahí.
     await user.click(screen.getByRole('button', { name: 'Cargar precios' }))
-    expect(screen.getByRole('button', { name: /Cargar precio de 1 pieza de Frigorífico/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Cargar precio de 1 delantero de Frigorífico/ })).toBeInTheDocument()
     expect(vi.mocked(window.hw.getAdminSummary).mock.calls.length).toBe(calls)
   })
 

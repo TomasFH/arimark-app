@@ -10,7 +10,7 @@ Lo más nuevo va arriba. Mientras se trabaja, lo que todavía no está instalado
 
 ### Para los jefes
 
-- **El precio de las medias reses se carga desde el Resumen.** Antes había que entrar a Mercadería recibida, abrir el día y después la visita. Ahora, en Resumen → Mercadería → Medias reses o Delantero, cada entrega tiene «Cargar precio»: se escribe cuánto se pagó y listo. Tocando un precio ya cargado se cambia. Sigue sin salir de la caja.
+- **El precio de las medias reses se carga desde el Resumen.** Antes había que entrar a Mercadería recibida, abrir el día y después la visita. Ahora, en Resumen → Mercadería → Medias reses o Delantero, cada entrega tiene «Cargar precio»: se abre una ventana chica con la entrega, se escribe cuánto se pagó y muestra a cuánto sale el kilo. Tocando un precio ya cargado se cambia. Sigue sin salir de la caja.
 - **El Resumen avisa cuando falta un precio.** Antes decía en letra chica que esas entregas no sumaban. Ahora, debajo de «Ventas menos compras y gastos», avisa que el número real es menor, con un botón que lleva a cargarlos. Al cargarlos, el número se corrige en el momento. También avisa por el delantero.
 
 ### Mercadería recibida

@@ -43,11 +43,13 @@ import {
   type SummaryFiadoSlice,
   type PeriodFiadoAccount,
   type SummaryPeriodPick,
+  type MediaResVisit,
   type SummaryPreviewVisit,
   type SummaryShiftCard,
 } from '@carniceria/shared'
 import HistoryStoreSelect from '../components/HistoryStoreSelect'
 import { AdminSectionHeader } from '../components/AdminSectionHeader'
+import { savePiecePrice } from '../components/PiecePriceField'
 import { Button } from '../components/ui'
 import { SummaryExpensesPanel } from './summary/SummaryExpensesPanel'
 import { SUMMARY_TOP_DEBTORS, SummaryFiadoPanel, type SummaryDebtor } from './summary/SummaryFiadoPanel'
@@ -78,6 +80,12 @@ function devPreviewEnabled(): boolean {
   return import.meta.env.VITE_APP_ENV === 'dev'
 }
 
+/** Con «Datos de prueba» cada entrega tiene un solo precio, y el que se carga no se guarda. */
+function withPreviewPrice<T extends MediaResVisit>(visit: T, prices: Record<string, number | null>): T {
+  const cost = visit.id in prices ? prices[visit.id] ?? null : visit.cost ?? null
+  return { ...visit, cost, prices: [{ lineId: visit.id, count: visit.count, kg: visit.kg, cost }] }
+}
+
 export default function SummaryScreen({ onBack, onLogout, onOpenDebts }: Props) {
   const [stores, setStores] = useState<StoreRow[]>([])
   const [storesReady, setStoresReady] = useState(false)
@@ -106,6 +114,8 @@ export default function SummaryScreen({ onBack, onLogout, onOpenDebts }: Props) 
   const transferWeeksRef = useRef(new Set<string>())
   const transferRowsRef = useRef(new Map<string, StoreTransferRow[]>())
   const [merchKind, setMerchKind] = useState<MerchandiseKind>('medias')
+  const contentRef = useRef<HTMLDivElement>(null)
+  const showMissingPrice = useRef(false)
   const [expenseOrigin, setExpenseOrigin] = useState<ExpenseOrigin | null>(null)
   /** Turnos cuyos gastos ya se pidieron desde la última carga del resumen. */
   const expenseRequestedRef = useRef(new Set<string>())
@@ -126,6 +136,8 @@ export default function SummaryScreen({ onBack, onLogout, onOpenDebts }: Props) 
   const settling = !samePick(pick, settled)
   const query = summaryPickQuery(settled)
   const isDay = settled.kind === 'day'
+  /** «Datos de prueba»: los precios cargados quedan solo en la pantalla. */
+  const [previewPrices, setPreviewPrices] = useState<Record<string, number | null>>({})
   const previewPack = useMemo(() => (previewOn ? summaryPreview() : null), [previewOn])
 
   useEffect(() => {
@@ -448,15 +460,21 @@ export default function SummaryScreen({ onBack, onLogout, onOpenDebts }: Props) 
   const shownVisits = useMemo(() => {
     const visits: SummaryPreviewVisit[] | AdminSummaryResult['visits'] = selected?.visits ?? data?.visits ?? []
     if (!selected) return isDay ? visits.filter(visit => visit.ymd === dates.startYmd) : visits
-    return visits.filter(visit => ymdInRange(visit.ymd, dates.startYmd, dates.endYmd))
-  }, [selected, data, isDay, dates.startYmd, dates.endYmd])
+    return visits
+      .filter(visit => ymdInRange(visit.ymd, dates.startYmd, dates.endYmd))
+      .map(visit => withPreviewPrice(visit, previewPrices))
+  }, [selected, data, isDay, dates.startYmd, dates.endYmd, previewPrices])
 
   const shownDelantero = useMemo(() => {
-    if (selected) return selected.delantero.filter(visit => ymdInRange(visit.ymd, dates.startYmd, dates.endYmd))
+    if (selected) {
+      return selected.delantero
+        .filter(visit => ymdInRange(visit.ymd, dates.startYmd, dates.endYmd))
+        .map(visit => withPreviewPrice(visit, previewPrices))
+    }
     const rows = data?.delantero ?? []
     if (isDay) return rows.filter(visit => visit.ymd === dates.startYmd)
     return rows
-  }, [selected, data, isDay, dates.startYmd, dates.endYmd])
+  }, [selected, data, isDay, dates.startYmd, dates.endYmd, previewPrices])
 
   const shownChicken = useMemo(() => {
     if (selected) return selected.chicken.filter(visit => ymdInRange(visit.ymd, dates.startYmd, dates.endYmd))
@@ -490,7 +508,7 @@ export default function SummaryScreen({ onBack, onLogout, onOpenDebts }: Props) 
   )
   const account = useMemo(() => {
     const intakes = selected
-      ? shownVisits.map(visit => ({
+      ? [...shownVisits, ...shownDelantero].map(visit => ({
           createdAt: visit.createdAt,
           lines: [{
             costTotal: visit.cost ?? 0,
@@ -507,7 +525,7 @@ export default function SummaryScreen({ onBack, onLogout, onOpenDebts }: Props) 
       })),
       intakes,
     })
-  }, [selected, shownVisits, data, isDay, dates.startYmd, shownShifts])
+  }, [selected, shownVisits, shownDelantero, data, isDay, dates.startYmd, shownShifts])
   /** El precio recién guardado entra en la cuenta sin volver a leer la nube. */
   function applyPrice(lineId: string, costTotal: number): void {
     setData(current => current && {
@@ -521,6 +539,19 @@ export default function SummaryScreen({ onBack, onLogout, onOpenDebts }: Props) 
           : line)),
       })),
     })
+  }
+
+  // «Cargar precios» baja hasta la primera entrega sin precio: con letra grande la tabla queda abajo.
+  useEffect(() => {
+    if (section !== 'mercaderia' || !showMissingPrice.current) return
+    showMissingPrice.current = false
+    contentRef.current?.querySelector('[data-missing-price]')?.scrollIntoView?.({ block: 'center' })
+  }, [section])
+
+  async function savePrice(lineId: string, amount: number | null): Promise<string | null> {
+    if (!previewOn) return savePiecePrice(lineId, amount, applyPrice)
+    setPreviewPrices(current => ({ ...current, [lineId]: amount }))
+    return null
   }
 
   const money = useMemo(() => summaryMoneyView(shownShifts), [shownShifts])
@@ -672,6 +703,7 @@ export default function SummaryScreen({ onBack, onLogout, onOpenDebts }: Props) 
               id={`summary-panel-${section}`}
               aria-labelledby={`summary-tab-${section}`}
               aria-busy={settling || loading}
+              ref={contentRef}
               className={`min-h-0 min-w-0 flex-1 overflow-y-auto transition-opacity duration-150 [scrollbar-gutter:stable] ${section === 'gastos' ? 'xl:flex xl:flex-col' : ''} ${settling ? 'opacity-60' : ''}`}
             >
           {!previewOn && storesReady && stores.length === 0 && !loading && !storesError && (
@@ -721,6 +753,7 @@ export default function SummaryScreen({ onBack, onLogout, onOpenDebts }: Props) 
                     setProvider(null)
                     setMerchKind(shownVisits.some(visitMissingPrice) ? 'medias' : 'delantero')
                     setSection('mercaderia')
+                    showMissingPrice.current = true
                   }}
                 />
               )}
@@ -778,7 +811,7 @@ export default function SummaryScreen({ onBack, onLogout, onOpenDebts }: Props) 
                   transferDetailLoading={transferDetailLoading}
                   transferDetailError={transferDetailError}
                   storeName={storeName}
-                  onPriced={previewOn ? undefined : applyPrice}
+                  onSavePrice={savePrice}
                 />
               )}
               {section === 'fiados' && (

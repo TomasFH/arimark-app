@@ -152,7 +152,7 @@ Tamaño de pantalla ya está unido: esto es lo que sigue. **Bocetos antes de toc
 
 Rama `claude/tercera-vuelta-rediseno`, sin unir a `pre-1.0`. El desarrollador aprobó la idea y pidió aplicarla directo.
 
-- ✅ **Medias reses y delantero: el precio se carga donde se nota que falta.** Resumen → Mercadería → «Cargar precio» en cada entrega; el aviso debajo de «Ventas menos compras y gastos» lleva ahí. El mismo control está en el detalle de Mercadería recibida (`src/components/PiecePriceField.tsx`). Al guardar, la cuenta se corrige sin volver a leer la nube.
+- ✅ **Medias reses y delantero: el precio se carga donde se nota que falta.** Resumen → Mercadería → «Cargar precio» en cada entrega; el aviso debajo de «Ventas menos compras y gastos» lleva ahí. El mismo control está en el detalle de Mercadería recibida (`src/components/PiecePriceField.tsx`): botón amarillo y ventana chica (rediseñado el mismo día, el campo dentro de la fila no gustó). Al guardar, la cuenta se corrige sin volver a leer la nube.
 - **Para qué sirve (dicho por el desarrollador):** que los jefes vean si la semana dejó plata o no. Sin ese costo, el Resumen mostraba $22 millones de más. La deuda y cómo lo pagan no interesan: sigue siendo un costo informado, sin caja ni deuda.
 - ✅ **Mercadería recibida: lista por día a la izquierda, visita a la derecha.** Se mantienen «Ver cuenta» y la cuenta Deuda anterior · Entró · Se pagó · Deuda que queda. La cajera no ve el precio de media res ni de delantero.
 

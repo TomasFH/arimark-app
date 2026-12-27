@@ -47,6 +47,7 @@ export interface MediaResPiece {
 export interface PiecePriceLine {
   lineId: string
   count: number
+  kg: number
   cost: number | null
 }
 
@@ -171,7 +172,7 @@ function pieceArrivalVisits(
       kg = roundKg(kg + part.kg)
       const lineCost = linePurchaseCost(line)
       cost += lineCost
-      if (line.id) prices.push({ lineId: line.id, count: part.count, cost: lineCost > 0 ? lineCost : null })
+      if (line.id) prices.push({ lineId: line.id, count: part.count, kg: part.kg, cost: lineCost > 0 ? lineCost : null })
     }
     if (count === 0 && kg === 0) continue
     visits.push({
