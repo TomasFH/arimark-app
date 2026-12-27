@@ -163,6 +163,55 @@ Idea del 2026-12-12. Que la app avise sola qué falló y qué se estaba haciendo
 
 **Antes, de paso: limpiar los avisos de balanza.** Las balanzas ya andan bien. Sacar los avisos y registros que miran a cada momento si hay una balanza conectada, y dejar solo los que hagan falta de verdad.
 
+## Chatbot para los jefes (idea posible, sin decidir; anotado 2026-12-27)
+
+Que un jefe pregunte con sus palabras, escribiendo o hablando («¿qué fue lo que más se vendió?», «¿cómo venimos contra la semana pasada?»), y la app le conteste en dos o tres renglones. No tiene fecha ni está prometido a nadie.
+
+**Cómo funciona, en una línea.** La app hace las cuentas. La IA solo entiende la pregunta, elige qué número pedir y lo cuenta con palabras.
+
+**Etapa 1: los números, sin IA.** Va primero porque sirve aunque el chatbot no se haga nunca, y sin esto el chatbot no puede contestar lo más interesante.
+- Es «Vendido por producto», ya anotado en «Mercadería, stock y catálogo»: al cerrar el turno, la ficha lleva kilos, unidades y plata de cada producto.
+- Con eso, el Resumen muestra los más vendidos, agrupados por familia (decisión 14 de `docs/STOCK_DOMINIO_FUNCIONAL.md`). Las familias se hacen antes.
+- Está lista cuando los más vendidos de una semana coinciden con sumar a mano las ventas de esa semana.
+
+**Etapa 2: el chatbot.**
+1. **Juntar preguntas reales.** Pedirles a los jefes 15 o 20 que harían de verdad. Si casi todas se contestan mirando el Resumen, no hace falta chatbot: se descarta acá, sin haber gastado nada.
+2. **Pocas consultas fijas, de solo lectura:** vendido, gastos, fiado y más vendidos, por local y por fechas, y comparar dos períodos. Usan las mismas cuentas del Resumen. La IA elige cuál y con qué fechas; no arma consultas propias.
+3. **Un servidor chico en el medio**, entre la app y la IA (el porqué, en los recaudos 1 y 2). Puede ser un Worker de Cloudflare, como el del WhatsApp del lubricentro. Las funciones propias de Firebase piden el plan pago (Blaze).
+4. **Una prueba con respuestas conocidas.** Unas 20 preguntas con el resultado ya calculado a mano, antes de mostrárselo a los jefes. Repetirla cada vez que se cambie de modelo.
+5. **Dónde va.** La idea original es el celu: un botón abajo a la derecha. Como el celu está en pausa, se puede probar primero en el Resumen de la PC.
+6. **La voz.** Para preguntar alcanza con el micrófono del teclado del celu (en Windows, tecla Windows + H): gratis y sin programar nada. Que la app lea la respuesta en voz alta queda para después.
+
+**Qué va a poder contestar.**
+- **Cuánto se vendió, se gastó y quedó fiado,** por turno, local o fechas: sí, con los datos de hoy.
+- **Qué fue lo que más se vendió:** sí, después de la etapa 1.
+- **«¿Ganamos plata esta semana?»:** no del todo. Falta el costo de cada corte (ver «Ganancia de verdad»). Tiene que decir lo vendido, lo gastado y lo fiado, y aclarar que eso no es la ganancia. Cuando exista la rentabilidad por el total (decisión 36 de stock), puede sumar cuánto dejaron la vaca y el pollo.
+
+**Recaudos, y por qué.**
+1. **La clave de la IA nunca va dentro de la app,** ni en la PC ni en el celu. *Por qué:* un instalador o un APK se pueden abrir y leer. Quien saque la clave gasta la plata del desarrollador. Por eso existe el servidor del medio: es el único que la conoce.
+2. **El servidor comprueba quién pregunta:** sesión válida, rol de jefe y de qué licencia es. *Por qué:* esconder el botón no protege nada, porque la dirección del servidor se puede llamar desde cualquier lado. Sin ese control, cualquiera vería los números del negocio, o un cliente los de otro.
+3. **Solo lectura.** *Por qué:* la IA se puede equivocar, y un texto guardado en la app (una nota, un nombre) puede traer una frase que ella tome como una orden. Si no puede cambiar nada, lo peor que pasa es una mala respuesta.
+4. **Las cuentas las hace la app, nunca la IA.** *Por qué:* la IA puede escribir un número falso que suena bien. En plata, «casi bien» es peor que no contestar.
+5. **Cada respuesta dice de qué local y de qué fechas habla,** con un acceso al Resumen. *Por qué:* «esta semana» se puede entender de dos formas. Así el jefe se da cuenta si entendió otra cosa y puede comprobar el número.
+6. **Si no tiene el dato, lo dice.** *Por qué:* la IA tiende a contestar igual. Hay que pedírselo y probarlo, con preguntas sin respuesta dentro de las 20.
+7. **Se manda lo mínimo:** totales y productos, sin nombres de clientes ni de empleados, ni teléfonos. *Por qué:* esos datos salen a otra empresa y para estas preguntas no hacen falta. Avisarles a los jefes y tener su acuerdo antes de prenderlo.
+8. **No usar un plan gratis que se quede con los datos.** *Por qué:* Gemini tiene uno, pero Google usa lo que se le manda para mejorar sus productos. En su plan pago, no. Mirar esto con cualquier proveedor.
+9. **Tope de gasto:** saldo prepago, recarga automática apagada y un máximo de preguntas por día y por licencia. *Por qué:* un error que repite la misma pregunta sin parar gasta sin que nadie se entere. Con el tope, el chatbot deja de contestar y no llega una factura.
+10. **Cuidar las cuotas gratis.** *Por qué:* leer todas las ventas de una semana por cada pregunta se come las lecturas de Firestore, y si se acaban se corta la sincronización hasta el otro día. La etapa 1 lo evita. En Cloudflare, la cuota es por cuenta: si se comparte con el lubricentro y se agota, se frena también el WhatsApp del taller.
+11. **Es un extra, apagado de fábrica.** *Por qué:* la app tiene que funcionar sin internet. Si la IA falla o se queda sin saldo, solo deja de andar el chatbot. Y otra carnicería puede no quererlo ni pagarlo.
+
+**Costo (precios de Claude del 2026-12-27; volver a mirarlos).** Estimado con 10 preguntas por día, de unos 6.000 tokens de entrada y 1.000 de salida cada una. No está medido.
+
+| Modelo | Por pregunta | Por mes |
+|---|---|---|
+| Haiku 5.5 | USD 0,001 | USD 0,35 |
+| Sonnet 5.6 | USD 0,02 | USD 7 |
+| Opus 5.6 | USD 0,045 | USD 13 |
+
+Empezar por el más barato que pase la prueba de las 20 preguntas. Claude no tiene nivel gratis: es prepago, desde USD 5. Precios: `https://platform.claude.com/docs/en/about-claude/pricing`.
+
+**Falta decidir:** quién lo paga (incluido o aparte), si arranca en la PC o espera al celu, y si se guardan las preguntas para mejorarlo (avisándoles a los jefes).
+
 ## Deuda técnica del código (anotada 2026-11-29)
 
 No la ve la cajera. Hace más fácil que un error nuevo pase sin aviso. En orden de prioridad:
